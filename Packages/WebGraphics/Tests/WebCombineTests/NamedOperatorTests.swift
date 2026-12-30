@@ -123,4 +123,37 @@ private struct Boom: Error, Equatable {}
         #expect(subject.map { $0 }._demandPolicy == subject._demandPolicy)
         #expect(subject.removeDuplicates()._demandPolicy == .hold)
     }
+
+    /// The timed and positional operators name their types too, with Apple's properties.
+    @Test func timedAndPositionalOperatorsNameTheirTypes() {
+        typealias Ints = PassthroughSubject<Int, Never>
+        let subject = Ints()
+        let gate = PassthroughSubject<Void, Never>()
+        let scheduler = ImmediateScheduler.shared
+        let delayed: Publishers.Delay<Ints, ImmediateScheduler> = subject.delay(for: .zero, scheduler: scheduler)
+        let debounced: Publishers.Debounce<Ints, ImmediateScheduler> = subject.debounce(for: .zero, scheduler: scheduler)
+        let throttled: Publishers.Throttle<Ints, ImmediateScheduler> = subject.throttle(for: .zero, scheduler: scheduler, latest: true)
+        let measured: Publishers.MeasureInterval<Ints, ImmediateScheduler> = subject.measureInterval(using: scheduler)
+        let grouped: Publishers.CollectByTime<Ints, ImmediateScheduler> = subject.collect(.byTimeOrCount(scheduler, .zero, 2))
+        let second: Publishers.Output<Ints> = subject.output(at: 1)
+        let middle: Publishers.Output<Ints> = subject.output(in: 1..<3)
+        let buffered: Publishers.Buffer<Ints> = subject.buffer(size: 2, prefetch: .byRequest, whenFull: .dropOldest)
+        let gated: Publishers.DropUntilOutput<Ints, PassthroughSubject<Void, Never>> = subject.drop(untilOutputFrom: gate)
+        #expect(second.range == 1..<2 && middle.range == 1..<3 && buffered.size == 2 && throttled.latest)
+        #expect(delayed.upstream === subject && debounced.upstream === subject && measured.upstream === subject && grouped.upstream === subject)
+        var seen: [String: [Int]] = [:]
+        let subscriptions = [
+            delayed.sink { seen["delay", default: []].append($0) },
+            second.sink { seen["second", default: []].append($0) },
+            middle.sink { seen["middle", default: []].append($0) },
+            buffered.sink { seen["buffer", default: []].append($0) },
+            gated.sink { seen["gated", default: []].append($0) },
+        ]
+        subject.send(1)
+        gate.send()
+        for value in [2, 3, 4] { subject.send(value) }
+        #expect(seen["delay"] == [1, 2, 3, 4] && seen["buffer"] == [1, 2, 3, 4])
+        #expect(seen["second"] == [2] && seen["middle"] == [2, 3] && seen["gated"] == [2, 3, 4])
+        subscriptions.forEach { $0.cancel() }
+    }
 }

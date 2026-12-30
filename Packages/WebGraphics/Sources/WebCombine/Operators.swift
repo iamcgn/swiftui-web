@@ -879,15 +879,7 @@ final class _ValuesFeed<Output, Failure: Error>: @unchecked Sendable {
 
 // MARK: - Publishers
 
-// Apple's names for the scheduled operators' publishers, each the pipe its operator returns
-// here. The other operators have types of their own (NamedOperators.swift); TCA's
-// `Effect.cancel(id:)` returns `Publishers.CompactMap<Just<Action?>, Action>` and EhPanda's
-// retry helper `Publishers.Retry<Self>`.
-extension Publishers {
-    public typealias Debounce<Upstream: Publisher, Context: Scheduler> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias Delay<Upstream: Publisher, Context: Scheduler> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias Throttle<Upstream: Publisher, Context: Scheduler> = _Pipe<Upstream.Output, Upstream.Failure>
-}
+// The scheduled operators' publishers have types of their own too (NamedTimedOperators.swift).
 
 
 public enum Publishers {

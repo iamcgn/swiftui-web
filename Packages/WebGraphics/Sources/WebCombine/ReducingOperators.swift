@@ -226,10 +226,10 @@ extension Publisher {
     }
 
     /// The value at `index` (counting from 0), then finished.
-    public func output(at index: Int) -> _Pipe<Output, Failure> { output(in: index...index) }
+    @_disfavoredOverload func output(at index: Int) -> _Pipe<Output, Failure> { output(in: index...index) }
 
     /// The values at the indices in `range` (counting from 0), finished after the last of them.
-    public func output<R: RangeExpression>(in range: R) -> _Pipe<Output, Failure> where R.Bound == Int {
+    @_disfavoredOverload func output<R: RangeExpression>(in range: R) -> _Pipe<Output, Failure> where R.Bound == Int {
         let indices = range.relative(to: 0..<Int.max)
         return _stepping {
             let seen = _State(0)
@@ -323,7 +323,7 @@ extension Publisher {
 
     /// Nothing until `publisher` publishes a value, then the upstream's values; a failure of
     /// either fails the stream.
-    public func drop<P: Publisher>(untilOutputFrom publisher: P) -> _Pipe<Output, Failure> where P.Failure == Failure {
+    @_disfavoredOverload func drop<P: Publisher>(untilOutputFrom publisher: P) -> _Pipe<Output, Failure> where P.Failure == Failure {
         _Pipe { receive, complete in
             let open = _State(false)
             let done = _State(false)
@@ -418,7 +418,7 @@ extension Publisher {
 
     /// Values the downstream hasn't asked for yet are kept for it, as a buffer keeps them;
     /// `size` and `whenFull` are not enforced (values arrive as they are published).
-    public func buffer(size: Int, prefetch: Publishers.PrefetchStrategy, whenFull: Publishers.BufferingStrategy<Failure>) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func buffer(size: Int, prefetch: Publishers.PrefetchStrategy, whenFull: Publishers.BufferingStrategy<Failure>) -> _Pipe<Output, Failure> {
         _Pipe(policy: .hold) { receive, complete in self._subscribeOnMain(receive, complete) }
     }
 }
@@ -452,10 +452,8 @@ extension Publishers {
         case customError(() -> Failure)
     }
 
-    public typealias DropUntilOutput<Upstream: Publisher, Other: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
     public typealias MapKeyPath2<Upstream: Publisher, Output0, Output1> = _Pipe<(Output0, Output1), Upstream.Failure>
     public typealias MapKeyPath3<Upstream: Publisher, Output0, Output1, Output2> = _Pipe<(Output0, Output1, Output2), Upstream.Failure>
-    public typealias Buffer<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
     public typealias ReceiveOn<Upstream: Publisher, Context: Scheduler> = Upstream
     public typealias SubscribeOn<Upstream: Publisher, Context: Scheduler> = Upstream
     public typealias Timeout<Upstream: Publisher, Context: Scheduler> = _Pipe<Upstream.Output, Upstream.Failure>
