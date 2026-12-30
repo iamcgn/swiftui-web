@@ -1,0 +1,15 @@
+{
+  "fixture" : "charts\/repeated-modifiers",
+  "frames" : {
+    "stack" : {
+      "height" : 250,
+      "width" : 520,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 250,
+    "width" : 520
+  }
+}

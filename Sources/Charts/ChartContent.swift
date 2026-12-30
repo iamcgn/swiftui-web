@@ -123,6 +123,21 @@ public struct _MarkRecord {
     /// `accessibilityIdentifier`, `accessibilityHidden`).
     package var accessibility = _MarkAccessibility()
 
+    /// The attributes a modifier has set. The modifier nearest the mark wins (measured,
+    /// `charts/repeated-modifiers`): one outside it, on the mark or on a `Plot` round it, only
+    /// sets what is still open. Offsets add up and shadows and blurs follow one another.
+    package struct Given: OptionSet, Sendable {
+        package let rawValue: Int
+        package init(rawValue: Int) { self.rawValue = rawValue }
+        static let style = Given(rawValue: 1), opacity = Given(rawValue: 2), cornerRadius = Given(rawValue: 4), lineStyle = Given(rawValue: 8)
+        static let interpolation = Given(rawValue: 16), symbol = Given(rawValue: 32), symbolSize = Given(rawValue: 64), position = Given(rawValue: 128)
+        static let zIndex = Given(rawValue: 256), clipShape = Given(rawValue: 512), alignment = Given(rawValue: 1024)
+    }
+    package var given: Given = []
+
+    /// Whether `attribute` is still open, and closes it.
+    package mutating func takes(_ attribute: Given) -> Bool { given.insert(attribute).inserted }
+
     package init(kind: _MarkKind) { self.kind = kind }
 }
 
@@ -528,13 +543,13 @@ extension ChartContent {
     public func foregroundStyle<D: Plottable>(by value: PlottableValue<D>) -> some ChartContent {
         let label = value.label
         let plotted = value.plotValue, series = plotted.seriesName
-        return _modified { $0.seriesLabel = label; $0.series = series; $0.seriesValue = plotted }
+        return _modified { if $0.takes(.style) { $0.seriesLabel = label; $0.series = series; $0.seriesValue = plotted } }
     }
 
     /// Colours the mark with a style (a colour, a gradient, a material).
     public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some ChartContent {
         let erased = AnyShapeStyle(style)
-        return _modified { $0.style = erased }
+        return _modified { if $0.takes(.style) { $0.style = erased } }
     }
 
     /// Masks the content by other marks: it shows where they are drawn.
@@ -543,26 +558,26 @@ extension ChartContent {
     }
 
     public func opacity(_ opacity: Double) -> some ChartContent {
-        _modified { $0.opacity *= opacity }
+        _modified { if $0.takes(.opacity) { $0.opacity = opacity } }
     }
 
     public func cornerRadius(_ radius: CGFloat, style: RoundedCornerStyle = .continuous) -> some ChartContent {
-        _modified { $0.cornerRadius = radius; $0.hasCornerRadius = true }
+        _modified { if $0.takes(.cornerRadius) { $0.cornerRadius = radius; $0.hasCornerRadius = true } }
     }
 
     public func lineStyle(_ style: StrokeStyle) -> some ChartContent {
-        _modified { $0.lineStyle = style }
+        _modified { if $0.takes(.lineStyle) { $0.lineStyle = style } }
     }
 
     /// Line styles by a series value: the marks of each value make a line of their own, styled
     /// by the chart's line style scale (`charts/symbol-scales`).
     public func lineStyle<P: Plottable>(by value: PlottableValue<P>) -> some ChartContent {
         let name = value.plotValue.seriesName
-        return _modified { $0.styleSeries = name }
+        return _modified { if $0.takes(.lineStyle) { $0.styleSeries = name } }
     }
 
     public func interpolationMethod(_ method: InterpolationMethod) -> some ChartContent {
-        _modified { $0.interpolation = method }
+        _modified { if $0.takes(.interpolation) { $0.interpolation = method } }
     }
 
     /// Shows a symbol at each point of a line (`PointMark` draws one already).
@@ -570,6 +585,7 @@ extension ChartContent {
         let basic = shape._symbol
         let custom = basic == nil ? _CustomSymbol(shape) : nil
         return _modified {
+            guard $0.takes(.symbol) else { return }
             if let basic { $0.symbol = basic }
             $0.customSymbol = custom
             $0.symbolView = nil
@@ -581,6 +597,7 @@ extension ChartContent {
     public func symbol<V: View>(@ViewBuilder symbol: () -> V) -> some ChartContent {
         let view = AnyView(symbol())
         return _modified {
+            guard $0.takes(.symbol) else { return }
             $0.symbolView = view
             $0.customSymbol = nil
             if $0.kind == .line, $0.symbolSize == nil { $0.symbolSize = _defaultSymbolArea }
@@ -595,6 +612,7 @@ extension ChartContent {
     public func symbol(by value: PlottableValue<some Plottable>) -> some ChartContent {
         let name = value.plotValue.seriesName
         return _modified {
+            guard $0.takes(.symbol) else { return }
             $0.symbolSeries = name
             if $0.kind == .line, $0.symbolSize == nil { $0.symbolSize = _defaultSymbolArea }
         }
@@ -602,23 +620,23 @@ extension ChartContent {
 
     /// The symbol's area in square points (Swift Charts' default is about 50: an 8 pt circle).
     public func symbolSize(_ area: CGFloat) -> some ChartContent {
-        _modified { $0.symbolSize = area }
+        _modified { if $0.takes(.symbolSize) { $0.symbolSize = area } }
     }
 
     public func symbolSize(_ size: CGSize) -> some ChartContent {
-        _modified { $0.symbolSize = size.width * size.height * .pi / 4 }
+        _modified { if $0.takes(.symbolSize) { $0.symbolSize = size.width * size.height * .pi / 4 } }
     }
 
     /// Symbol sizes by a value: the chart's symbol size scale turns it into an area.
     public func symbolSize(by value: PlottableValue<some Plottable>) -> some ChartContent {
         let plotted = value.plotValue
-        return _modified { $0.sizeValue = plotted }
+        return _modified { if $0.takes(.symbolSize) { $0.sizeValue = plotted } }
     }
 
     /// Dodges marks sharing a band by a category (bars side by side instead of stacked).
     public func position<P: Plottable>(by value: PlottableValue<P>, axis: Axis? = nil, span: MarkDimension = .automatic) -> some ChartContent {
         let dodge = value.plotValue.seriesName
-        return _modified { $0.dodge = dodge; $0.dodgeSpan = span; $0.positioned = true }
+        return _modified { if $0.takes(.position) { $0.dodge = dodge; $0.dodgeSpan = span; $0.positioned = true } }
     }
 
     public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some ChartContent {
@@ -649,7 +667,7 @@ extension ChartContent {
     public func compositingLayer<V: View>(@ViewBuilder style: (PlaceholderContentView<Self>) -> V) -> some ChartContent { self }
 
     public func zIndex(_ value: Double) -> some ChartContent {
-        _modified { $0.zIndex = value }
+        _modified { if $0.takes(.zIndex) { $0.zIndex = value } }
     }
 
     /// Places a view against the mark.
@@ -685,7 +703,7 @@ extension ChartContent {
     /// bar under a capsule has round ends, a square one is a circle).
     public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some ChartContent {
         let outline = AnyShape(shape)
-        return _modified { $0.clipShape = { outline.path(in: $0) }; $0.clipsEvenOdd = style.isEOFilled }
+        return _modified { if $0.takes(.clipShape) { $0.clipShape = { outline.path(in: $0) }; $0.clipsEvenOdd = style.isEOFilled } }
     }
     /// A shadow under the mark.
     public func shadow(color: Color = Color(.sRGBLinear, white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some ChartContent {
@@ -694,7 +712,7 @@ extension ChartContent {
     /// Blurs the mark.
     public func blur(radius: CGFloat) -> some ChartContent { _modified { if radius > 0 { $0.effects.append(.blur(radius: radius)) } } }
     /// Lays the mark's style out across the plot area instead of the mark's own frame.
-    public func alignsMarkStylesWithPlotArea(_ aligns: Bool = true) -> some ChartContent { _modified { $0.alignsStyleWithPlot = aligns } }
+    public func alignsMarkStylesWithPlotArea(_ aligns: Bool = true) -> some ChartContent { _modified { if $0.takes(.alignment) { $0.alignsStyleWithPlot = aligns } } }
 }
 
 /// Passed to an annotation's content closure (the context's members are reserved).

@@ -362,6 +362,23 @@ import Charts
         }
     }
 
+    /// Given twice, the modifier nearest the mark wins, on the mark and round it in a `Plot`;
+    /// offsets add up, shadows and blurs follow one another (`charts/repeated-modifiers`).
+    @Test func theNearestModifierWins() {
+        let bar = BarMark(x: .value("X", 1), y: .value("Y", 1))
+        func one(_ content: some ChartContent) -> _MarkRecord { records { content }[0] }
+        #expect(one(bar.opacity(0.2).opacity(0.6)).opacity == 0.2)
+        #expect(one(Plot { bar.opacity(0.6) }.opacity(0.2)).opacity == 0.6)
+        #expect(one(Plot { bar }.opacity(0.3)).opacity == 0.3)
+        #expect(one(bar.cornerRadius(10).cornerRadius(1)).cornerRadius == 10)
+        #expect(one(bar.foregroundStyle(.red).foregroundStyle(by: .value("K", "A"))).series == nil)
+        #expect(one(bar.foregroundStyle(by: .value("K", "A")).foregroundStyle(.red)).style == nil)
+        #expect(one(bar.symbolSize(150).symbolSize(20)).symbolSize == 150)
+        #expect(one(bar.zIndex(1).zIndex(-1)).zIndex == 1)
+        #expect(one(bar.offset(x: 4).offset(x: 6, y: -5)).offset == CGSize(width: 10, height: -5))
+        #expect(one(bar.shadow(radius: 1).blur(radius: 2).shadow(radius: 3)).effects.count == 3)
+    }
+
     /// The x labels' block and the labels' options (`charts/label-options`): a label's box
     /// and its spacing, the longest turned label, nothing for inset marks; turned labels are
     /// drawn turned.
