@@ -149,16 +149,21 @@ import Foundation
         let star = UIImage(name: "star", isSystemSymbol: true, size: CGSize(width: 20, height: 20)), heart = UIImage(name: "heart", isSystemSymbol: true, size: CGSize(width: 20, height: 20))
         #expect(dots { $0.setIndicatorImage(star, forPage: 1) } == 2)
         #expect(dots { $0.preferredIndicatorImage = star } == 0)
+        // The current page shows the preferred current image in place of its dot.
+        #expect(dots { $0.preferredCurrentPageIndicatorImage = heart } == 2)
+        // The getters give only the images set for a page, never the preferred ones they fall
+        // back to when drawn (issue 1078).
         let pages = UIPageControl()
         pages.numberOfPages = 3
         pages.preferredIndicatorImage = star
-        pages.setIndicatorImage(heart, forPage: 2)
-        #expect(pages.indicatorImage(forPage: 0) === star && pages.indicatorImage(forPage: 2) === heart)
-        #expect(pages.currentPageIndicatorImage(forPage: 2) === heart)
         pages.preferredCurrentPageIndicatorImage = heart
-        #expect(pages.currentPageIndicatorImage(forPage: 0) === heart)
+        #expect(pages.indicatorImage(forPage: 0) == nil && pages.currentPageIndicatorImage(forPage: 0) == nil)
+        pages.setIndicatorImage(heart, forPage: 2)
+        #expect(pages.indicatorImage(forPage: 2) === heart && pages.currentPageIndicatorImage(forPage: 2) == nil)
+        pages.setCurrentPageIndicatorImage(star, forPage: 1)
+        #expect(pages.currentPageIndicatorImage(forPage: 1) === star && pages.indicatorImage(forPage: 1) == nil)
         pages.setIndicatorImage(nil, forPage: 2)
-        #expect(pages.indicatorImage(forPage: 2) === star)
+        #expect(pages.indicatorImage(forPage: 2) == nil)
     }
 
     /// Unselected tab items take the bar's unselected tint; the selected one keeps the tint.

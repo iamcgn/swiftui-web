@@ -113,6 +113,17 @@ import WebGraphicsHeadless
         } else {
             Issue.record("no colour")
         }
+        // A falling channel keeps its signed tangent (-0.5 at both ends of white → black between
+        // two holds), clamped only in the result (issue 1257): the Hermite value at 0.25 is
+        // 0.84375 − 0.0703125 + 0.0234375; a rising channel mirrors it.
+        let white = AnimatableValue.color(RGBA(red: 1, green: 1, blue: 1, alpha: 1)), black = AnimatableValue.color(RGBA(red: 0, green: 0, blue: 0, alpha: 1))
+        if case .color(let falling?)? = KeyframeSpline().value([white, white, black, black], span: 1, 0.25),
+           case .color(let rising?)? = KeyframeSpline().value([black, black, white, white], span: 1, 0.25) {
+            #expect(abs(falling.red - 0.796875) < 1e-9 && abs(falling.blue - 0.796875) < 1e-9)
+            #expect(abs(rising.red - 0.203125) < 1e-9)
+        } else {
+            Issue.record("no colour")
+        }
         // Values of different kinds have no spline.
         #expect(KeyframeSpline().value([.scalar(0), a], span: 0, 0.5) == nil)
     }
