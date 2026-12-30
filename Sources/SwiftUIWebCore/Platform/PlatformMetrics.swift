@@ -530,7 +530,26 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listEditGripFill: RGBA = RGBA(r: 197, g: 197, b: 199)
     package var listSelectionCircleFill: RGBA = RGBA(r: 59, g: 134, b: 247)     // ios/list/multiselect (iOS 27): the checked circle; the ring is the grip grey
     package var listSelectionCircleStroke: CGFloat = 1.5
-    // Swipe actions and pull to refresh (approximate: no golden can hold a swipe or a pull).
+    // iOS swipe actions (iOS 27.2, 2026-12-29; Docs/elements/List.md, Swipe actions).
+    package var swipePillGap: CGFloat = 10                       // between the pills and at both ends of the strip
+    package var swipePillInset: CGFloat = 4                      // above and below them, at least
+    package var swipePillMaxHeight: CGFloat = 80
+    package var swipePillIconMaxHeight: CGFloat = 50             // without a plain title among them
+    package var swipePillIconMinWidth: CGFloat = 60              // an icon's pill lower than that
+    package var swipePillCornerRadius: CGFloat = 16              // with a plain title among them (else capsules)
+    package var swipePillPadding: CGFloat = 12                   // each side of the label
+    package var swipePillCapsuleExtra: CGFloat = 6               // more in all for icons with titles that share a width
+    package var swipePillSharedMaxWidth: CGFloat = 100           // the widest pill that sets the others' width
+    package var swipePillStackedMinHeight: CGFloat = 30          // titles go under the icons from here (30 or 31)
+    package var swipePillTitleSpacing: CGFloat = 4
+    package var swipePillTitleHeight: CGFloat = 19
+    package var swipePillFontSize: CGFloat = 13
+    package var swipePillIconSize: CGFloat = 18                  // fitted: a 17 pt symbol 19.5 wide is drawn 20.5
+    package var swipePillFill: RGBA = RGBA(r: 199, g: 199, b: 204)         // no tint (systemGray3)
+    package var swipePillFillDark: RGBA = RGBA(r: 72, g: 72, b: 74)
+    package var swipedRowFill: RGBA = RGBA(r: 229, g: 229, b: 234)         // the swiped row (systemGray5)
+    package var swipedRowFillDark: RGBA = RGBA(r: 44, g: 44, b: 46)
+    // macOS swipe cells and pull to refresh (approximate).
     package var swipeActionMinimumWidth: CGFloat = 74            // a cell is at least this wide
     package var swipeActionPadding: CGFloat = 16                 // each side of the label
     package var swipeFullFraction: CGFloat = 0.6                 // a swipe past this fraction of the row performs the first action

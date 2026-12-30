@@ -581,8 +581,11 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                               width: max(0, maxX - x), height: PlatformMetrics.listSeparatorThickness)
             return context.absoluteRect(visual(line))
         }
+        // iOS: the lines at both ends of a swiped row go.
+        let swiped = environment.platformProfile.isIOS && swipe.map(presentedSwipeOffset) != 0 ? swipe?.row : nil
         for (index, element) in elements.enumerated() where element.separator {
             if selected[index] || (index + 1 < elements.count && selected[index + 1]), !joinsNext(index) { continue }
+            if let swiped, swiped == index || swiped == index + 1 { continue }
             list.append(.fillRect(separatorLine(element), element.separatorTint?.resolve(in: environment) ?? environment._listSeparator))
         }
         for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {
@@ -640,6 +643,21 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             if element.kind == .row, let background = backgrounds[ObjectIdentifier(element.node)] {
                 for layer in background.layoutChildren { layer.paint(into: &list, context: context.child(at: layer.presentedFrame)) }
             }
+            if swiped == index, let state = swipe, backgrounds[ObjectIdentifier(element.node)] == nil {
+                // iOS: the swiped row is a grey slab over the list's ground, rounded like a card
+                // at the end it uncovers the actions from.
+                let row = CGRect(x: layoutMinX + profile.margin, y: element.frame.minY, width: layoutMaxX - layoutMinX - 2 * profile.margin, height: element.frame.height)
+                let shift = presentedSwipeOffset(state), radius = PlatformMetrics.listGroupedCornerRadius
+                let ground = profile.cards ? profile.background.resolve(in: environment) : nil
+                list.append(.save)
+                let card = cards.first { $0.contains(CGPoint(x: $0.midX, y: element.frame.midY)) }
+                list.append(.clipPath(Path(roundedRect: context.absoluteRect(card ?? row), cornerRadius: card == nil ? 0 : profile.cardCornerRadius, style: .continuous)))
+                list.append(.fillRect(context.absoluteRect(row), ground ?? environment._windowBackground))
+                let radii = shift < 0 ? RectangleCornerRadii(bottomTrailing: radius, topTrailing: radius) : RectangleCornerRadii(topLeading: radius, bottomLeading: radius)
+                list.append(.fillPath(Path(roundedRect: context.absoluteRect(row.offsetBy(dx: shift, dy: 0)), cornerRadii: radii, style: .continuous),
+                                      environment._isDark ? PlatformMetrics.swipedRowFillDark : PlatformMetrics.swipedRowFill))
+                list.append(.restore)
+            }
             let focusedSelection = selected[index] && PlatformMetrics.listSelectionFill == nil && isFocusedInKeyWindow
             if selected[index] {
                 let cell = context.absoluteRect(element.frame.insetBy(dx: PlatformMetrics.listSelectionInset, dy: 0))
@@ -674,9 +692,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             _SelectionInk.painting(focusedSelection) {
                 element.node.paint(into: &list, context: context.child(at: element.node.presentedFrame))
             }
-            if let state = swipe, state.row == index, state.offset != 0 {
+            if let state = swipe, state.row == index, presentedSwipeOffset(state) != 0 {
                 // The revealed strip, clipped to the card.
-                let edge: HorizontalEdge = state.offset < 0 ? .trailing : .leading
+                let edge: HorizontalEdge = presentedSwipeOffset(state) < 0 ? .trailing : .leading
                 if let strip = strips[ObjectIdentifier(element.node)]?[edge], let target = stripNode(strip) {
                     let card = CGRect(x: layoutMinX + profile.margin, y: element.frame.minY, width: layoutMaxX - layoutMinX - 2 * profile.margin, height: element.frame.height)
                     list.append(.save)
@@ -905,8 +923,30 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             if let node = strips[key]?[edge] { node.unmount(); strips[key]?[edge] = nil }
             return nil
         }
-        let view = AnyView(HStack(spacing: 0) { ForEach(Array(sets.enumerated()), id: \.offset) { $0.element.content } }
-            .buttonStyle(_SwipeActionButtonStyle()).font(.body))
+        guard environment.platformProfile.isIOS else {
+            let view = AnyView(HStack(spacing: 0) { ForEach(Array(sets.enumerated()), id: \.offset) { $0.element.content } }
+                .buttonStyle(_SwipeActionButtonStyle()).font(.body))
+            return mountStrip(view, key: key, edge: edge)
+        }
+        func view(_ look: _SwipeStripLook) -> AnyView {
+            AnyView(HStack(spacing: PlatformMetrics.swipePillGap) { ForEach(Array(sets.enumerated()), id: \.offset) { $0.element.content } }
+                .buttonStyle(_SwipeActionButtonStyle()).environment(\._swipeStripLook, look)
+                .environment(\._lazyContainerAxis, nil)   // a strip mounts all its buttons
+                .padding(.horizontal, PlatformMetrics.swipePillGap))
+        }
+        // The buttons decide the look together, once they are mounted.
+        var look = _SwipeStripLook(rowHeight: element.frame.height)
+        var node = mountStrip(view(look), key: key, edge: edge)
+        for _ in 0..<2 {
+            let next = stripLook(of: node, rowHeight: element.frame.height)
+            if next == look { break }
+            look = next
+            node = mountStrip(view(look), key: key, edge: edge)
+        }
+        return node
+    }
+
+    private func mountStrip(_ view: AnyView, key: ObjectIdentifier, edge: HorizontalEdge) -> TypedNode<AnyView> {
         if let node = strips[key]?[edge] {
             node.update(view: view, environment: environment, force: false)
             return node
@@ -914,6 +954,30 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         let node = AnyView._makeNode(_NodeContext(view: view, parent: self, environment: environment))
         strips[key, default: [:]][edge] = node
         return node
+    }
+
+    /// iOS 27.2's rules for the pills of one strip (Docs/elements/List.md, Swipe actions).
+    private func stripLook(of strip: TypedNode<AnyView>, rowHeight: CGFloat) -> _SwipeStripLook {
+        let labels = strip.descendants(where: { $0 is ButtonHostNode }).map { button -> (icon: CGFloat?, title: CGFloat?) in
+            @MainActor func width(_ matches: (ViewNode) -> Bool) -> CGFloat? { button.descendants(where: matches).first?.sizeThatFits(.unspecified).width }
+            return (width { $0 is any _ImageNodeMarker }, width { $0 is TextNode })
+        }
+        var look = _SwipeStripLook(rowHeight: rowHeight)
+        look.hasPlainTitle = labels.contains { $0.icon == nil }
+        if labels.allSatisfy({ $0.icon != nil && $0.title != nil }) {
+            let titles = labels.compactMap(\.title).max() ?? 0
+            look.stacked = _SwipeStripLook.stackedHeight(rowHeight) >= PlatformMetrics.swipePillStackedMinHeight
+            if look.stacked {
+                look.width = max(look.iconWidth, titles)
+            } else {
+                let widest = labels.map { ($0.icon ?? 0) + PlatformMetrics.swipePillTitleSpacing + ($0.title ?? 0) }.max() ?? 0
+                look.width = widest + 2 * PlatformMetrics.swipePillPadding + PlatformMetrics.swipePillCapsuleExtra
+            }
+        } else if labels.allSatisfy({ $0.icon == nil }) {
+            look.width = (labels.compactMap(\.title).max() ?? 0) + 2 * PlatformMetrics.swipePillPadding
+        }
+        if !look.stacked, let width = look.width, width > PlatformMetrics.swipePillSharedMaxWidth { look.width = nil }
+        return look
     }
 
     private func stripNode(_ node: TypedNode<AnyView>) -> ViewNode? { node.layoutChildren.first }
@@ -947,7 +1011,11 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 if edge == .trailing {
                     // The cells: each button's outermost ancestor below the stack, in declaration order.
                     var stack: ViewNode = target
-                    while let modifier = stack as? any _UnaryLayoutModifier { stack = modifier.modifiedContent }
+                    while true {
+                        if let modifier = stack as? any _UnaryLayoutModifier { stack = modifier.modifiedContent }
+                        else if !stack.isLayoutNode, let child = stack.layoutChildren.first { stack = child }   // an environment writer
+                        else { break }
+                    }
                     var cells: [ViewNode] = []
                     for button in stack.descendants(where: { $0 is ButtonHostNode }) {
                         // The outermost layout node below the first container on the way up.
@@ -961,10 +1029,12 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                         }
                         if !cells.contains(where: { $0 === cell }) { cells.append(cell) }
                     }
-                    var cellX = target.frame.width
+                    let gap = environment.platformProfile.isIOS ? PlatformMetrics.swipePillGap : 0
+                    var cellX = stack.frame.width
                     for cell in cells {
                         cellX -= cell.frame.width
                         cell.moveFrame(toOrigin: CGPoint(x: cellX, y: cell.frame.minY))
+                        cellX -= gap
                     }
                 }
             }

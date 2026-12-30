@@ -872,22 +872,115 @@ extension View {
 /// grey) under a white label.
 package struct _SwipeActionButtonStyle: ButtonStyle {
     package func makeBody(configuration: Configuration) -> some View {
-        _SwipeActionCell(label: configuration.label, role: configuration.role)
+        _SwipeActionCell(configuration: configuration)
     }
 }
 
 private struct _SwipeActionCell: View {
-    let label: ButtonStyleConfiguration.Label
-    let role: ButtonRole?
+    let configuration: ButtonStyleConfiguration
     @Environment(\._tint) private var tint
+    @Environment(\._swipeStripLook) private var look
 
     var body: some View {
+        if let look { pill(look) } else { cell }
+    }
+
+    /// iOS 27.2's action (Docs/elements/List.md, Swipe actions): a pill of its own, or over a
+    /// tall row an icon's pill above its title.
+    private func pill(_ look: _SwipeStripLook) -> some View {
+        let fill: Color = configuration.role == .destructive ? .red : tint ?? Color(storage: .dynamic(light: PlatformMetrics.swipePillFill, dark: PlatformMetrics.swipePillFillDark))
+        let isIcon = configuration._labelIsImage
+        return configuration.label
+            .labelStyle(_SwipeLabelStyle(look: look, fill: fill))
+            .symbolVariant(.fill)
+            .font(.system(size: isIcon ? PlatformMetrics.swipePillIconSize : PlatformMetrics.swipePillFontSize))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .modifier(_SwipePill(look: look, fill: fill, isIcon: isIcon, isDrawn: isIcon || !look.stacked))
+            .frame(maxHeight: .infinity)
+    }
+
+    /// macOS: a full-height cell (approximate, not measured).
+    private var cell: some View {
+        let role = configuration.role
+        let label = configuration.label
         let fill: Color = role == .destructive ? Color(red: 1, green: 59.0 / 255, blue: 48.0 / 255) : tint ?? Color(red: 142.0 / 255, green: 142.0 / 255, blue: 147.0 / 255)
-        label
+        return label
             .foregroundStyle(.white)
             .padding(.horizontal, PlatformMetrics.swipeActionPadding)
             .frame(minWidth: PlatformMetrics.swipeActionMinimumWidth, maxHeight: .infinity)
             .background(fill)
+    }
+}
+
+/// How one strip of iOS swipe actions looks, which its buttons decide together.
+package struct _SwipeStripLook: Equatable, Sendable {
+    package var rowHeight: CGFloat
+    /// A button with a title alone is among them: 16 pt corners instead of capsules, and taller.
+    package var hasPlainTitle = false
+    /// Every button has an icon and a title and the row is tall: the titles go under the icons.
+    package var stacked = false
+    /// The width the buttons share; nil for each its own.
+    package var width: CGFloat?
+
+    package var pillHeight: CGFloat {
+        if stacked { return Self.stackedHeight(rowHeight) }
+        return min(rowHeight - 2 * PlatformMetrics.swipePillInset, hasPlainTitle ? PlatformMetrics.swipePillMaxHeight : PlatformMetrics.swipePillIconMaxHeight)
+    }
+    /// An icon alone (or over its title): 50 wide at its full height, 60 below it.
+    package var iconWidth: CGFloat { pillHeight < PlatformMetrics.swipePillIconMaxHeight ? PlatformMetrics.swipePillIconMinWidth : PlatformMetrics.swipePillIconMaxHeight }
+
+    package static func stackedHeight(_ rowHeight: CGFloat) -> CGFloat {
+        min(rowHeight - 2 * PlatformMetrics.swipePillInset - PlatformMetrics.swipePillTitleSpacing - PlatformMetrics.swipePillTitleHeight, PlatformMetrics.swipePillIconMaxHeight)
+    }
+}
+
+package struct _SwipeStripLookKey: EnvironmentKey { package static let defaultValue: _SwipeStripLook? = nil }
+extension EnvironmentValues {
+    package var _swipeStripLook: _SwipeStripLook? {
+        get { self[_SwipeStripLookKey.self] }
+        set { self[_SwipeStripLookKey.self] = newValue }
+    }
+}
+
+/// The pill behind an action's label.
+private struct _SwipePill: ViewModifier {
+    let look: _SwipeStripLook
+    let fill: Color
+    let isIcon: Bool
+    var isDrawn = true
+
+    func body(content: Content) -> some View {
+        if isDrawn {
+            content
+                .padding(.horizontal, isIcon ? 0 : PlatformMetrics.swipePillPadding)
+                .frame(minWidth: !isIcon || look.stacked ? look.width : look.iconWidth)
+                .frame(height: look.pillHeight)
+                .background(fill, in: RoundedRectangle(cornerRadius: look.hasPlainTitle ? PlatformMetrics.swipePillCornerRadius : look.pillHeight / 2, style: .continuous))
+        } else {
+            content
+        }
+    }
+}
+
+private struct _SwipeLabelStyle: LabelStyle {
+    let look: _SwipeStripLook
+    let fill: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        if look.stacked {
+            VStack(spacing: PlatformMetrics.swipePillTitleSpacing) {
+                configuration.icon
+                    .font(.system(size: PlatformMetrics.swipePillIconSize))
+                    .modifier(_SwipePill(look: look, fill: fill, isIcon: true))
+                configuration.title.foregroundStyle(Color.secondary).frame(height: PlatformMetrics.swipePillTitleHeight)
+            }
+        } else {
+            HStack(spacing: PlatformMetrics.swipePillTitleSpacing) {
+                configuration.icon
+                configuration.title
+            }
+        }
     }
 }
 

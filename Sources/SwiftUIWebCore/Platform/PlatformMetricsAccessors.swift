@@ -377,6 +377,24 @@ extension PlatformMetrics {
     package static var listEditGripFill: RGBA { current.listEditGripFill }
     package static var listSelectionCircleFill: RGBA { current.listSelectionCircleFill }
     package static var listSelectionCircleStroke: CGFloat { current.listSelectionCircleStroke }
+    package static var swipePillGap: CGFloat { current.swipePillGap }
+    package static var swipePillInset: CGFloat { current.swipePillInset }
+    package static var swipePillMaxHeight: CGFloat { current.swipePillMaxHeight }
+    package static var swipePillIconMaxHeight: CGFloat { current.swipePillIconMaxHeight }
+    package static var swipePillIconMinWidth: CGFloat { current.swipePillIconMinWidth }
+    package static var swipePillCornerRadius: CGFloat { current.swipePillCornerRadius }
+    package static var swipePillPadding: CGFloat { current.swipePillPadding }
+    package static var swipePillCapsuleExtra: CGFloat { current.swipePillCapsuleExtra }
+    package static var swipePillSharedMaxWidth: CGFloat { current.swipePillSharedMaxWidth }
+    package static var swipePillStackedMinHeight: CGFloat { current.swipePillStackedMinHeight }
+    package static var swipePillTitleSpacing: CGFloat { current.swipePillTitleSpacing }
+    package static var swipePillTitleHeight: CGFloat { current.swipePillTitleHeight }
+    package static var swipePillFontSize: CGFloat { current.swipePillFontSize }
+    package static var swipePillIconSize: CGFloat { current.swipePillIconSize }
+    package static var swipePillFill: RGBA { current.swipePillFill }
+    package static var swipePillFillDark: RGBA { current.swipePillFillDark }
+    package static var swipedRowFill: RGBA { current.swipedRowFill }
+    package static var swipedRowFillDark: RGBA { current.swipedRowFillDark }
     package static var swipeActionMinimumWidth: CGFloat { current.swipeActionMinimumWidth }
     package static var swipeActionPadding: CGFloat { current.swipeActionPadding }
     package static var swipeFullFraction: CGFloat { current.swipeFullFraction }
