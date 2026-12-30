@@ -1254,19 +1254,24 @@ package struct _ChartPainter {
         return .color(_ChartModel.defaultColor(in: context.environment))
     }
 
-    /// Runs a mark's drawing with the mark's opacity, shadow, blur and, for a mark with a
-    /// frame, its clip shape (measured, `charts/mark-effects`).
+    /// Runs a mark's drawing with the mark's opacity, its shadows and blurs in the order they
+    /// were asked for and, for a mark with a frame, its clip shape (measured,
+    /// `charts/mark-effects`, `charts/mark-shadows`: the mark is cut and faded first, so its
+    /// shadow is that of what is left, as faint, and seen through it).
     private func withOpacity(_ r: _MarkRecord, frame: CGRect? = nil, _ body: (GraphicsContext) -> Void) {
-        guard r.opacity < 1 || r.shadow != nil || r.blur > 0 || (r.clipShape != nil && frame != nil) else { return body(context) }
-        var changed = context
-        if r.opacity < 1 { changed.opacity *= r.opacity }
-        if let shadow = r.shadow {
-            context.recorder.drawsChart = true
-            changed.addFilter(.shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y))
+        guard r.opacity < 1 || !r.effects.isEmpty || (r.clipShape != nil && frame != nil) else { return body(context) }
+        func plain(_ context: GraphicsContext) {
+            var changed = context
+            if r.opacity < 1 { changed.opacity *= r.opacity }
+            if let clip = r.clipShape, let frame { changed.clip(to: clip(frame), style: FillStyle(eoFill: r.clipsEvenOdd)) }
+            body(changed)
         }
-        if r.blur > 0 { changed.addFilter(.blur(radius: r.blur)) }
-        if let clip = r.clipShape, let frame { changed.clip(to: clip(frame), style: FillStyle(eoFill: r.clipsEvenOdd)) }
-        body(changed)
+        guard !r.effects.isEmpty else { return plain(context) }
+        context.recorder.drawsChart = true
+        var layer = context
+        // A context's last filter is the innermost, a mark's last modifier the outermost.
+        for effect in r.effects.reversed() { layer.addFilter(effect) }
+        layer.drawLayer { plain($0) }
     }
 
     /// Fills a mark's outline with its style: across the outline's own box, or across the

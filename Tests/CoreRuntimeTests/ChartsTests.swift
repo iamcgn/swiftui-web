@@ -330,6 +330,22 @@ import Charts
         #expect(aligned.count > own.count, "\(aligned) \(own)")
     }
 
+    /// A mark's shadow is a full one on a Mac, not a canvas's half one, and falls from the mark
+    /// after it is faded and cut (`charts/mark-shadows`, `charts/mark-effects`).
+    @Test func markShadowsFallFromTheFadedMark() {
+        let bar = BarMark(x: .value("X", "a"), y: .value("Y", 1)).opacity(0.5).clipShape(Circle()).shadow(color: .black, radius: 4)
+        let (_, commands) = render(Chart { bar }.chartXAxis(.hidden).chartYAxis(.hidden), size: CGSize(width: 120, height: 100))
+        let faded = commands.map(\.description)
+        let shadow = faded.firstIndex { $0.contains("beginShadow") }, fade = faded.firstIndex { $0.contains("beginGroup") }, clip = faded.lastIndex { $0.contains("clipPath") }
+        #expect(shadow != nil && fade != nil && clip != nil, "\(faded)")
+        #expect((shadow ?? 0) < (fade ?? 0) && (shadow ?? 0) < (clip ?? 0), "\(faded)")
+        #expect(faded.contains { $0.contains("beginShadow") && $0.contains("r=4 ") }, "\(faded)")
+        // Each effect works on those before it.
+        let blurred = render(Chart { BarMark(x: .value("X", "a"), y: .value("Y", 1)).shadow(radius: 1).blur(radius: 3) }.chartXAxis(.hidden).chartYAxis(.hidden), size: CGSize(width: 120, height: 100)).1.map(\.description)
+        let blur = blurred.firstIndex { $0.contains("beginFilter") }, under = blurred.firstIndex { $0.contains("beginShadow") }
+        #expect(blur != nil && under != nil && (blur ?? 0) < (under ?? 0), "\(blurred)")
+    }
+
     /// The x labels' block and the labels' options (`charts/label-options`): a label's box
     /// and its spacing, the longest turned label, nothing for inset marks; turned labels are
     /// drawn turned.

@@ -103,8 +103,7 @@ public struct _MarkRecord {
     package var zIndex: Double = 0
     /// `shadow(color:radius:x:y:)`, `blur(radius:)` and `clipShape(_:style:)` on the mark, and
     /// `alignsMarkStylesWithPlotArea(_:)`: the style laid out across the plot area.
-    package var shadow: (color: Color, radius: CGFloat, x: CGFloat, y: CGFloat)?
-    package var blur: CGFloat = 0
+    package var effects: [GraphicsContext.Filter] = []
     package var clipShape: (@Sendable (CGRect) -> Path)?
     package var clipsEvenOdd = false
     package var alignsStyleWithPlot = false
@@ -690,10 +689,10 @@ extension ChartContent {
     }
     /// A shadow under the mark.
     public func shadow(color: Color = Color(.sRGBLinear, white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some ChartContent {
-        _modified { $0.shadow = (color, radius, x, y) }
+        _modified { $0.effects.append(.shadow(color: color, radius: radius, x: x, y: y)) }
     }
     /// Blurs the mark.
-    public func blur(radius: CGFloat) -> some ChartContent { _modified { $0.blur = radius } }
+    public func blur(radius: CGFloat) -> some ChartContent { _modified { if radius > 0 { $0.effects.append(.blur(radius: radius)) } } }
     /// Lays the mark's style out across the plot area instead of the mark's own frame.
     public func alignsMarkStylesWithPlotArea(_ aligns: Bool = true) -> some ChartContent { _modified { $0.alignsStyleWithPlot = aligns } }
 }
