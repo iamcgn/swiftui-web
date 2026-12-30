@@ -29,6 +29,79 @@ import UIKit
         #expect(heart.imageView?.frame.minX == 2 + 0.75 && heart.titleLabel?.frame.minX == 27)
     }
 
+    /// A scene measuring with the synthetic engine (the strings below are not in the goldens).
+    private func syntheticScene() -> UIKitScene {
+        let scene = scene()
+        scene.textEngine = SyntheticTextEngine()
+        return scene
+    }
+
+    @Test func attributedTitlesWinAndKeepTheirRuns() {
+        _ = syntheticScene()
+        let button = UIButton(type: .system)
+        button.setTitle("Plain", for: .normal)
+        let plainWidth = button.intrinsicContentSize.width
+        let title = NSMutableAttributedString(string: "Bold", attributes: [.font: UIFont.boldSystemFont(ofSize: 22), .foregroundColor: UIColor.systemRed])
+        title.append(NSAttributedString(string: " text"))
+        button.setAttributedTitle(title, for: .normal)
+        // The attributed title wins over the plain one, and its string is the current title.
+        #expect(button.currentAttributedTitle?.string == "Bold text")
+        #expect(button.currentTitle == "Bold text")
+        #expect(button.titleLabel?.attributedText?.string == "Bold text")
+        // The first run's font does not replace the button's title font.
+        #expect(button.titleLabel?.font.pointSize == 15)
+        let runs = button.titleLabel?.runs ?? []
+        #expect(runs.map(\.text) == ["Bold", " text"])
+        #expect(runs.first?.font.pointSize == 22 && runs.last?.font.pointSize == 15)
+        // The plain run has no colour of its own: it draws in the state's title colour.
+        #expect(runs.last?.color == nil && button.titleLabel?.textColor == button.currentTitleColor)
+        #expect(button.intrinsicContentSize.width > plainWidth)
+        // A state with neither shows the normal state's attributed title...
+        #expect(button.attributedTitle(for: .highlighted)?.string == "Bold text")
+        // ...and a state with its own plain title shows that.
+        button.setTitle("Chosen", for: .selected)
+        #expect(button.attributedTitle(for: .selected) == nil)
+        button.isSelected = true
+        #expect(button.titleLabel?.text == "Chosen" && button.titleLabel?.attributedText == nil)
+        button.isSelected = false
+        #expect(button.titleLabel?.text == "Bold text")
+        // Taking the attributed title away brings the plain title back.
+        button.setAttributedTitle(nil, for: .normal)
+        #expect(button.titleLabel?.text == "Plain" && button.titleLabel?.attributedText == nil)
+    }
+
+    @Test func anActivityIndicatorTakesTheImagesPlace() {
+        _ = syntheticScene()
+        var configuration = UIButton.Configuration.filled()
+        configuration.title = "Upload"
+        configuration.image = UIImage(systemName: "arrow.up")
+        configuration.imagePadding = 6
+        let button = UIButton(configuration: configuration)
+        button.sizeToFit()
+        let withImage = button.frame.size
+        configuration.showsActivityIndicator = true
+        button.configuration = configuration
+        button.sizeToFit()
+        button.layoutSubviews()
+        let indicators = button.subviews.compactMap { $0 as? UIActivityIndicatorView }
+        #expect(indicators.count == 1)
+        guard let indicator = indicators.first else { return }
+        #expect(indicator.isAnimating && !indicator.isHidden)
+        #expect(button.imageView?.isHidden == true)
+        #expect(indicator.color == button.currentTitleColor)
+        // A 20-point spinner sits where the image was, before the title and its padding.
+        #expect(indicator.frame.size == CGSize(width: 20, height: 20))
+        if let title = button.titleLabel {
+            #expect(abs(indicator.frame.maxX + 6 - title.frame.minX) < 0.01)
+        }
+        #expect(button.frame.size.width < withImage.width)   // the 28-wide symbol slot gives way to 20
+        // Turning it off brings the image back.
+        configuration.showsActivityIndicator = false
+        button.configuration = configuration
+        #expect(button.subviews.compactMap { $0 as? UIActivityIndicatorView }.isEmpty)
+        #expect(button.imageView?.isHidden == false && !indicator.isAnimating)
+    }
+
     @Test func preferredSymbolConfigurationsByState() {
         _ = scene()
         let delete = UIButton(type: .custom)
