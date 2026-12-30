@@ -90,7 +90,65 @@ import WebGraphicsHeadless
         view.blend = false
         view.setNeedsDisplay()
         #expect(!kinds(scene.render(scale: 2, background: false)).contains("beginGroup"))
-        #expect(UIGraphicsRecordingContext.blendMode(.copy) == nil && UIGraphicsRecordingContext.blendMode(.clear) == .destinationOut && UIGraphicsRecordingContext.blendMode(.plusLighter) == .plusLighter)
+        #expect(UIGraphicsRecordingContext.blendMode(.copy) == .copy && UIGraphicsRecordingContext.blendMode(.xor) == .xor && UIGraphicsRecordingContext.blendMode(.clear) == .destinationOut && UIGraphicsRecordingContext.blendMode(.plusLighter) == .plusLighter)
+    }
+
+    @Test func porterDuffModesCompositeInsideTheShape() {
+        let (scene, root) = scene()
+        final class PorterDuffView: UIView {
+            override func draw(_ rect: CGRect) {
+                guard let context = UIGraphicsGetCurrentContext() else { return }
+                UIColor.systemBlue.setFill()
+                UIRectFill(CGRect(x: 0, y: 0, width: 40, height: 40))
+                // copy with a half-clear red: replaces what is under the oval, and only there.
+                context.setBlendMode(.copy)
+                context.setFillColor(red: 1, green: 0, blue: 0, alpha: 0.5)
+                context.fillEllipse(in: CGRect(x: 10, y: 10, width: 20, height: 20))
+                // sourceIn on a stroke: confined to the stroke's outline.
+                context.setBlendMode(.sourceIn)
+                context.setStrokeColor(red: 0, green: 1, blue: 0, alpha: 1)
+                context.setLineWidth(4)
+                context.stroke(CGRect(x: 2, y: 2, width: 36, height: 36))
+                // clear with a half-clear colour still erases the whole shape.
+                context.setBlendMode(.clear)
+                context.setFillColor(red: 0, green: 0, blue: 0, alpha: 0.25)
+                context.fill(CGRect(x: 0, y: 44, width: 10, height: 10))
+                // xor leaves the clear source alone: no confining clip.
+                context.setBlendMode(.xor)
+                context.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+                context.fill(CGRect(x: 20, y: 44, width: 10, height: 10))
+            }
+        }
+        func near(_ a: CGRect, _ b: CGRect) -> Bool {
+            abs(a.minX - b.minX) < 0.01 && abs(a.minY - b.minY) < 0.01 && abs(a.width - b.width) < 0.01 && abs(a.height - b.height) < 0.01
+        }
+        let view = PorterDuffView(frame: CGRect(x: 10, y: 10, width: 60, height: 60))
+        view.backgroundColor = .clear
+        root.addSubview(view)
+        let commands = scene.render(scale: 2, background: false).commands
+        let blends = commands.indices.compactMap { index -> (Int, BlendMode)? in
+            if case .beginBlend(let mode, _) = commands[index] { return (index, mode) } else { return nil }
+        }
+        #expect(blends.map(\.1) == [.copy, .sourceIn, .destinationOut, .xor])
+        // copy: a clip to the oval just before its group, the fill keeping its own alpha.
+        let copy = blends[0].0
+        if case .clipPath(let path, _) = commands[copy - 1] {
+            #expect(near(path.boundingRect, CGRect(x: 20, y: 20, width: 20, height: 20)))
+        } else { Issue.record("no clip before the copy group: \(commands[copy - 1])") }
+        if case .fillPath(_, let color, _) = commands[copy + 1] { #expect(abs(color.alpha - 0.5) < 0.001) } else { Issue.record("no fill in the copy group") }
+        #expect(commands[copy + 2] == .endGroup && commands[copy + 3] == .restore)
+        // sourceIn on a stroke: clipped to the outline, which reaches 2 points either side.
+        let sourceIn = blends[1].0
+        if case .clipPath(let path, let evenOdd) = commands[sourceIn - 1] {
+            #expect(!evenOdd)
+            #expect(near(path.boundingRect, CGRect(x: 10, y: 10, width: 40, height: 40)))
+            #expect(!path.contains(CGPoint(x: 30, y: 30)))   // the inside of the frame is not covered
+        } else { Issue.record("no clip before the sourceIn group") }
+        // clear: an opaque ink, whatever the colour's alpha.
+        let clear = blends[2].0
+        if case .fillPath(_, let color, _) = commands[clear + 1] { #expect(color.alpha == 1) } else { Issue.record("no fill in the clear group") }
+        // xor: no clip around its group.
+        if case .clipPath = commands[blends[3].0 - 1] { Issue.record("xor should not be confined") }
     }
 
     @Test func attributedRangesDrawWithDecorations() {
