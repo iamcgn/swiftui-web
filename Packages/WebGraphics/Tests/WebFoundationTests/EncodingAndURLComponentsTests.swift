@@ -74,8 +74,11 @@ import Foundation
 
     @Test func nonLossyASCIIEscapes() {
         #expect(_TextEncoding.encode("café\\日🙂", as: .nonLossyASCII).map { String(decoding: $0, as: UTF8.self) } == "caf\\351\\\\\\u65e5\\ud83d\\ude42")
-        #expect(_TextEncoding.decode(Array("caf\\351 \\u65e5\\\\".utf8), as: .nonLossyASCII) == "café 日\\")
-        #expect(_TextEncoding.decode(Array("bad \\u12".utf8), as: .nonLossyASCII) == nil && _TextEncoding.decode([0xE9], as: .nonLossyASCII) == nil)
+        // Control characters escape as octal, as Foundation's do.
+        #expect(_TextEncoding.encode("\u{0}a\u{1F}", as: .nonLossyASCII).map { String(decoding: $0, as: UTF8.self) } == "\\000a\\037")
+        // Reading keeps the escapes as Foundation's reading on Apple's platforms does.
+        #expect(_TextEncoding.decode(Array("caf\\351 \\u65e5".utf8), as: .nonLossyASCII) == "caf\\351 \\u65e5")
+        #expect(_TextEncoding.decode([0xE9], as: .nonLossyASCII) == nil)
     }
 
     @Test func singleByteEncodingsRoundTrip() {
