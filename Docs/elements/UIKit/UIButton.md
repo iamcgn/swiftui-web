@@ -45,7 +45,17 @@ the overridable hook, `Configuration.updated(for:)` returns the configuration un
 (UIKit's state-dependent adjustments are what the handler is for here). Pixels: `uikit/button/looks`
 within 3 % (text anti-aliasing and the symbols' strokes).
 
-Open: `UIButton.Configuration` with `attributedTitle`, `showsActivityIndicator` (accepted),
+Attributed titles (2026-12-30): `setAttributedTitle(_:for:)`, `attributedTitle(for:)` and
+`currentAttributedTitle`. An attributed title wins over a plain one: a state with its own shows
+it, and a state with neither shows the normal state's (a state with only a plain title shows
+that). The runs keep their own fonts and colours; a run with none takes the title label's font
+and the state's title colour (an assumption, not measured). The first run's font does not
+replace the button's title font. A configuration's `showsActivityIndicator` puts a medium
+`UIActivityIndicatorView`, spinning in the title colour, in the image's place (its 20 × 20 size
+in place of the image's slot) and hides the image; turning it off brings the image back. The
+indicator's place against the simulator is not measured.
+
+Open: `UIButton.Configuration`'s `attributedTitle` and `attributedSubtitle`,
 `titleTextAttributesTransformer`, pointer interactions on buttons beyond the hand cursor. Menus
 (`menu`, `showsMenuAsPrimaryAction`, `changesSelectionAsPrimaryAction`) landed 2026-10-04:
 `Docs/elements/UIKit/Menus.md`.
