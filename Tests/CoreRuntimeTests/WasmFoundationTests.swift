@@ -47,7 +47,7 @@ import WebCombine
         let ascii: Data? = text.data(using: .ascii), latin: Data? = text.data(using: .isoLatin1), shiftJIS: Data? = text.data(using: .shiftJIS)
         #expect(ascii == nil && latin == nil && shiftJIS == nil)
         let lossy: Data = text.data(using: .ascii, allowLossyConversion: true)!
-        #expect(String(decoding: lossy, as: UTF8.self) == "caf? ? ?? ?")
+        #expect(String(decoding: lossy, as: UTF8.self) == "cafe u ?? ?")
         // With the lossy flag and nothing to pick the result type, ours wins (KeychainAccess).
         guard let strict = text.data(using: .utf8, allowLossyConversion: false) else { Issue.record("no UTF-8"); return }
         let ours: Data = strict
@@ -931,6 +931,56 @@ private extension PersonNameComponents {
         var copy = self
         copy.nickname = nil
         return copy
+    }
+}
+
+/// A package target's resources (`Bundle.module`): the build lists the files it copied beside
+/// the assets, and `Bundle` reads a listed one when asked, once; an unlisted one costs no read.
+@Suite(.serialized) struct WasmBundleResourceTests {
+    final class Reads: @unchecked Sendable { var paths: [String] = [] }
+
+    @Test func listedResourcesAreReadAndTablesLookedUp() throws {
+        let files: [String: String] = [
+            "assets/res-config.json": #"{"name": "Probe", "version": 2}"#,
+            "assets/en.lproj/ResTable.strings": "/* note */\n\"hello\" = \"Hi \\U00E9t\u{00E9}\";\n// line\n\"bare\";\nkey = value;\n",
+            "assets/Certificates/one.cer": "x",
+        ]
+        let reads = Reads()
+        Bundle._hostResources = Set(files.keys.map { String($0.dropFirst("assets/".count)) })
+        Bundle._hostReadResource = { path in reads.paths.append(path); return files[path].map { Array($0.utf8) } }
+        Bundle._hostLocalizations = (languages: ["en"], source: "en")
+        defer { Bundle._hostResources = nil; Bundle._hostReadResource = nil; Bundle._hostLocalizations = nil }
+
+        let url = try #require(Bundle.main.url(forResource: "res-config", withExtension: "json"))
+        #expect(String(decoding: try Data(contentsOf: url), as: UTF8.self).contains("Probe"))
+        // The same file through a bundle's own path, as `Bundle.module.resourceURL` builds it.
+        let module = try #require(Bundle(path: "/Probe_Probe.resources"))
+        #expect(try Data(contentsOf: module.bundleURL.appendingPathComponent("res-config.json")).count == 31)
+        #expect(reads.paths == ["assets/res-config.json"])
+        #expect(FileManager.default.fileExists(atPath: "/Probe_Probe.resources/res-config.json"))
+        #expect(throws: (any Error).self) { try Data(contentsOf: URL(string: "assets/missing.json")!) }
+        #expect(reads.paths.count == 1)
+
+        #expect(module.localizedString(forKey: "hello", value: nil, table: "ResTable") == "Hi \u{00E9}t\u{00E9}")
+        #expect(module.localizedString(forKey: "bare", value: nil, table: "ResTable") == "bare")
+        #expect(module.localizedString(forKey: "key", value: nil, table: "ResTable") == "value")
+        #expect(module.localizedString(forKey: "absent", value: "Fallback", table: "ResTable") == "Fallback")
+        #expect(NSLocalizedString("absent", tableName: "Nowhere", bundle: module, comment: "") == "absent")
+
+        #expect(module.urls(forResourcesWithExtension: "cer", subdirectory: "Certificates")?.map(\.relativeString) == ["assets/Certificates/one.cer"])
+        #expect(module.urls(forResourcesWithExtension: "cer", subdirectory: nil)?.isEmpty == true)
+        #expect(module.paths(forResourcesOfType: "json", inDirectory: nil) == ["assets/res-config.json"])
+    }
+
+    @Test func stringsFilesInTheirEncodings() {
+        let text = "\"a\" = \"\\n\";"
+        #expect(_StringsFile.parse(Array(text.utf8)) == ["a": "\n"])
+        var utf16: [UInt8] = [0xFF, 0xFE]
+        for unit in text.utf16 { utf16 += [UInt8(unit & 0xFF), UInt8(unit >> 8)] }
+        #expect(_StringsFile.parse(utf16) == ["a": "\n"])
+        let plist = #"<?xml version="1.0"?><plist version="1.0"><dict><key>k</key><string>v</string></dict></plist>"#
+        #expect(_StringsFile.parse(Array(plist.utf8)) == ["k": "v"])
+        #expect(_StringsFile.parse(Array("\"a\" = ".utf8)) == nil)
     }
 }
 

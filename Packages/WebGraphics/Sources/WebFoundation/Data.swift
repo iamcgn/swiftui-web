@@ -222,7 +222,10 @@ public enum _MemoryFiles {
     public static func read(_ url: URL) -> Data? {
         let key = url.absoluteString
         if let data = files[key] { return data }
-        guard isDurable(url), let text = _hostStore?.load(url.path), let data = Data(base64Encoded: text) else { return nil }
+        guard isDurable(url), let text = _hostStore?.load(url.path), let data = Data(base64Encoded: text) else {
+            // A package resource the build copied beside the assets (`Bundle.module`'s files).
+            return Bundle._resource(at: url)
+        }
         files[key] = data
         return data
     }
@@ -305,6 +308,7 @@ public enum _MemoryFiles {
 
     public static func exists(_ url: URL) -> Bool {
         files[url.absoluteString] != nil || (isDurable(url) && _hostStore?.list().contains(url.path) == true)
+            || Bundle._resourcePath(url) != nil
     }
     public static func isDirectory(_ url: URL) -> Bool { directories.contains(directoryKey(url)) }
     /// When the file was last written here (a file kept by the host from an earlier load has none).

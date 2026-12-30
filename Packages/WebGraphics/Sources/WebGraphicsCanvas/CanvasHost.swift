@@ -155,6 +155,7 @@ public final class CanvasSceneHost {
         scene.assetCatalog = Self.assetCatalog(from: window.__swiftuiwebAssets)
         // The app's languages reach `Bundle.main` (EnvironmentOverrides lists them, decision 0021).
         Bundle._hostLocalizations = (languages: scene.assetCatalog.localizations, source: scene.assetCatalog.sourceLanguage)
+        Self.installResources(manifest: window.__swiftuiwebAssets)
         loadFonts(scene.assetCatalog, base: window.__swiftuiwebAssets.object?.base.string ?? "")
         scene.onNeedsFrame = { [weak self] in self?.scheduleFrame() }
         // An image the painter had to fetch has arrived: paint the frame again (and let the
@@ -338,6 +339,33 @@ public final class CanvasSceneHost {
 
     /// The catalog `scripts/assets.py --js` published as `window.__swiftuiwebAssets`, or an empty
     /// one when the page has no manifest script.
+    /// The package resources the build copied (`resources` in the manifest) reach `Bundle`, which
+    /// reads one when the app asks: `Data(contentsOf:)` is synchronous, so the file is fetched with
+    /// a synchronous request, its bytes kept whole through the `x-user-defined` charset. Only a
+    /// listed file is asked for, so a lookup that misses costs no request.
+    static func installResources(manifest: JSValue) {
+        guard let list = manifest.object?.resources.object else { return }
+        var paths = Set<String>()
+        for index in 0..<Int(list.length.number ?? 0) { if let path = list[index].string { paths.insert(path) } }
+        Bundle._hostResources = paths
+        let base = manifest.object?.base.string ?? ""
+        // The response text's characters as bytes, turned in the page: a Swift string made from
+        // it would stop at the first zero byte.
+        let toBytes = JSObject.global.Function.function!.new("text",
+            "var a = new Uint8Array(text.length); for (var i = 0; i < text.length; i++) a[i] = text.charCodeAt(i) & 255; return a;")
+        Bundle._hostReadResource = { path in
+            guard let request = JSObject.global.XMLHttpRequest.function?.new() else { return nil }
+            // `path` starts at the assets folder (`assets/config.json`); the manifest's base is that
+            // folder's address, so the request goes beside the manifest wherever the page lives.
+            let address = base.isEmpty ? path : base + path.drop { $0 != "/" }.dropFirst()
+            guard (try? request.throwing.open!("GET", address, false)) != nil else { return nil }
+            _ = request.overrideMimeType?("text/plain; charset=x-user-defined")
+            guard (try? request.throwing.send!()) != nil, request.status.number == 200,
+                  let array = toBytes(request.responseText).object else { return nil }
+            return JSTypedArray<UInt8>(unsafelyWrapping: array).withUnsafeBytes { Array($0) }
+        }
+    }
+
     static func assetCatalog(from manifest: JSValue) -> AssetCatalog {
         guard let manifest = manifest.object else { return .empty }
         var images: [String: CatalogImage] = [:]

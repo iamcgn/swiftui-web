@@ -40,6 +40,7 @@ public enum AttributeScopes {
         public let languageIdentifier: LanguageIdentifierAttribute
         public let imageURL: ImageURLAttribute
         public let presentationIntent: PresentationIntentAttribute
+        public let replacementIndex: ReplacementIndexAttribute
 
         public enum LinkAttribute: AttributedStringKey {
             public typealias Value = URL
@@ -52,6 +53,12 @@ public enum AttributeScopes {
         public enum LanguageIdentifierAttribute: AttributedStringKey {
             public typealias Value = String
             public static let name = "NSLanguage"
+        }
+        /// Which interpolated value of a localized string a run is (from 0), when the string was
+        /// made with `applyReplacementIndexAttribute`.
+        public enum ReplacementIndexAttribute: CodableAttributedStringKey {
+            public typealias Value = Int
+            public static let name = "NSReplacementIndex"
         }
         /// The image a run stands for (Markdown's `![alt](url)`; EmojiText's custom emoji).
         public enum ImageURLAttribute: AttributedStringKey {
@@ -249,19 +256,30 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
 
     /// A localized string, looked up as `String(localized:)` does, read as inline Markdown the
     /// way Foundation reads a localized attributed string ("**Unsupported**" comes in bold); text
-    /// the Markdown reader can't take comes in plain.
+    /// the Markdown reader can't take comes in plain. Interpolated values are part of the text the
+    /// Markdown reader reads, as on Apple's.
     public init(localized keyAndValue: String.LocalizationValue, options: LocalizationOptions = LocalizationOptions(),
                 table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
-        self.init(_localizedMarkdown: String(localized: keyAndValue, table: table, bundle: bundle, locale: locale, comment: comment))
+        let text = String(localized: keyAndValue, table: table, bundle: bundle, locale: locale, comment: comment)
+        self.init(_localized: text, value: keyAndValue, options: options)
     }
 
     /// A localized string from a static key, with a localization value as the default.
     public init(localized key: StaticString, defaultValue: String.LocalizationValue, options: LocalizationOptions = LocalizationOptions(),
                 table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
-        self.init(_localizedMarkdown: String(localized: key, defaultValue: defaultValue, table: table, bundle: bundle, locale: locale, comment: comment))
+        let text = String(localized: key, defaultValue: defaultValue, table: table, bundle: bundle, locale: locale, comment: comment)
+        self.init(_localized: text, value: defaultValue, options: options)
     }
 
-    /// The string a localized string resource names, read as inline Markdown.
+    /// `text` as a localized attributed string: read as Markdown with the values in place, as
+    /// Foundation reads it.
+    private init(_localized text: String, value: String.LocalizationValue, options: LocalizationOptions) {
+        self.init(_localizedMarkdown: text)
+    }
+
+    /// The string a localized string resource names, read as inline Markdown. Disfavoured, so an
+    /// interpolated literal is a localization value, as on Apple's.
+    @_disfavoredOverload
     public init(localized resource: LocalizedStringResource, options: LocalizationOptions = LocalizationOptions()) {
         self.init(_localizedMarkdown: String(localized: resource))
     }
@@ -637,7 +655,9 @@ extension AttributedString: ExpressibleByStringLiteral {}
 
 /// A namespace of attribute keys (`AttributeScopes.FoundationAttributes`, SwiftUI's, UIKit's):
 /// the keys an attributed string keeps when it is made from an `NSAttributedString`.
-public protocol AttributeScope {
+/// A scope is the configuration its attributed strings are coded with (its keys travel).
+public protocol AttributeScope: EncodingConfigurationProviding, DecodingConfigurationProviding
+    where EncodingConfiguration == _AttributeCodingKeys, DecodingConfiguration == _AttributeCodingKeys {
     /// The scope's keys, each named as its `NSAttributedString.Key` is.
     static var _webKeys: [any AttributedStringKey.Type] { get }
 }

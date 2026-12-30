@@ -14,6 +14,16 @@ enum NetworkHost {
     static func install() {
         guard JSObject.global.fetch.function != nil else { return }
         _WebHTTPHost.send = { request, completion in FetchTask(request: request, completion: completion) }
+        // The body read as it arrives (the response body's stream reader), for the delegates'
+        // incremental data, download progress and `bytes(for:)`.
+        _WebHTTPHost.stream = { request, events in
+            FetchTask(request: request, stream: events) { result in
+                switch result {
+                case .success: events.end(nil)
+                case .failure(let failure): events.end(failure)
+                }
+            }
+        }
         if JSObject.global.WebSocket.function != nil {
             _WebSocketHost.open = { url, protocols, events in BrowserWebSocket(url: url, protocols: protocols, events: events) }
         }
@@ -36,7 +46,14 @@ final class FetchTask: _WebHTTPTask, @unchecked Sendable {
     private var timeout: JSValue = .undefined
     private var done = false
 
-    init?(request: _WebHTTPRequest, completion: @escaping @Sendable (Result<_WebHTTPResponse, _WebHTTPFailure>) -> Void) {
+    convenience init?(request: _WebHTTPRequest, completion: @escaping @Sendable (Result<_WebHTTPResponse, _WebHTTPFailure>) -> Void) {
+        self.init(request: request, stream: nil, completion: completion)
+    }
+
+    /// With `stream`, the head and each piece of the body go to it as they arrive and the
+    /// completion's response carries no body; without, the body is read whole.
+    init?(request: _WebHTTPRequest, stream: _WebHTTPStreamEvents?,
+          completion: @escaping @Sendable (Result<_WebHTTPResponse, _WebHTTPFailure>) -> Void) {
         guard let fetch = JSObject.global.fetch.function else { return nil }
         let options = JSObject.global.Object.function!.new()
         options.method = .string(request.method)
@@ -63,10 +80,18 @@ final class FetchTask: _WebHTTPTask, @unchecked Sendable {
         nonisolated(unsafe) var timedOut = false
         let cancelledFlag = _CancelFlag()
         self.cancelledFlag = cancelledFlag
+        // A streamed body restarts the timeout with each piece, as Foundation's request timeout
+        // is the longest wait for data, so a long download or event stream isn't cut off.
+        nonisolated(unsafe) var restartTimeout: (() -> Void)?
         if request.timeout > 0, let setTimeout = JSObject.global.setTimeout.function, let controller {
             let fire = JSClosure { (_: [JSValue]) -> JSValue in timedOut = true; _ = controller.abort?(); return .undefined }
             closures.append(fire)
             timeout = setTimeout(fire, request.timeout * 1000)
+            restartTimeout = { [weak self] in
+                guard let self, !self.done, let clear = JSObject.global.clearTimeout.function else { return }
+                _ = clear(self.timeout)
+                self.timeout = setTimeout(fire, request.timeout * 1000)
+            }
         }
         let onResponse = JSClosure { (arguments: [JSValue]) -> JSValue in
             guard let response = arguments.first?.object, let status = response.status.number else { finish(.failure(.unreachable("no response"))); return .undefined }
@@ -78,15 +103,6 @@ final class FetchTask: _WebHTTPTask, @unchecked Sendable {
                     return .undefined
                 }
                 _ = each(this: list, collect)   // synchronous: the pairs are collected before this returns
-            }
-            guard let bytesPromise = response.arrayBuffer?().object else { finish(.success(_WebHTTPResponse(url: url, status: Int(status), headers: headers, body: []))); return .undefined }
-            let onBytes = JSClosure { (bytes: [JSValue]) -> JSValue in
-                var body: [UInt8] = []
-                if let buffer = bytes.first?.object, let array = JSObject.global.Uint8Array.function?.new(buffer) {
-                    body = JSTypedArray<UInt8>(unsafelyWrapping: array).withUnsafeBytes { Array($0) }
-                }
-                finish(.success(_WebHTTPResponse(url: url, status: Int(status), headers: headers, body: body)))
-                return .undefined
             }
             // The body can fail after the headers arrived: the timeout fired (-1001), the app
             // cancelled (-999), or the connection dropped (unreachable with the browser's reason).
@@ -100,9 +116,47 @@ final class FetchTask: _WebHTTPTask, @unchecked Sendable {
                 }
                 return .undefined
             }
+            FetchTask.retained.append(onBytesError)
+            if let stream {
+                stream.head(url, Int(status), headers)
+                // Each read hands over the next piece until the reader says it is done.
+                guard let reader = response.body.object?.getReader?().object else {
+                    finish(.success(_WebHTTPResponse(url: url, status: Int(status), headers: headers, body: [])))
+                    return .undefined
+                }
+                nonisolated(unsafe) var readNext: (() -> Void)?
+                let onRead = JSClosure { (arguments: [JSValue]) -> JSValue in
+                    guard let result = arguments.first?.object, result.done.boolean != true else {
+                        readNext = nil
+                        finish(.success(_WebHTTPResponse(url: url, status: Int(status), headers: headers, body: [])))
+                        return .undefined
+                    }
+                    if let value = result.value.object {
+                        let bytes = JSTypedArray<UInt8>(unsafelyWrapping: value).withUnsafeBytes { Array($0) }
+                        if !bytes.isEmpty { restartTimeout?(); stream.chunk(bytes) }
+                    }
+                    readNext?()
+                    return .undefined
+                }
+                readNext = {
+                    guard let promise = reader.read?().object else { finish(.failure(.unreachable("the response body could not be read"))); return }
+                    _ = promise.then!(onRead, onBytesError)
+                }
+                FetchTask.retained.append(onRead)
+                readNext?()
+                return .undefined
+            }
+            guard let bytesPromise = response.arrayBuffer?().object else { finish(.success(_WebHTTPResponse(url: url, status: Int(status), headers: headers, body: []))); return .undefined }
+            let onBytes = JSClosure { (bytes: [JSValue]) -> JSValue in
+                var body: [UInt8] = []
+                if let buffer = bytes.first?.object, let array = JSObject.global.Uint8Array.function?.new(buffer) {
+                    body = JSTypedArray<UInt8>(unsafelyWrapping: array).withUnsafeBytes { Array($0) }
+                }
+                finish(.success(_WebHTTPResponse(url: url, status: Int(status), headers: headers, body: body)))
+                return .undefined
+            }
             _ = bytesPromise.then!(onBytes, onBytesError)
             FetchTask.retained.append(onBytes)
-            FetchTask.retained.append(onBytesError)
             return .undefined
         }
         let onError = JSClosure { [weak self] (arguments: [JSValue]) -> JSValue in

@@ -17,17 +17,18 @@ extension String {
         self = _PrintfFormat.format(format, arguments)
     }
 
-    /// Formats in `locale`'s conventions; only en_US's exist on wasm, so the locale is unused.
+    /// Formats in `locale`'s conventions: integers and fixed-point numbers grouped with its
+    /// grouping separator, and its decimal separator. With no locale, as `String(format:)`.
     public init(format: String, locale: Locale?, _ arguments: Any...) {
-        self = _PrintfFormat.format(format, arguments)
+        self = _PrintfFormat.format(format, arguments, locale: locale)
     }
 
     public init(format: String, locale: Locale?, arguments: [Any]) {
-        self = _PrintfFormat.format(format, arguments)
+        self = _PrintfFormat.format(format, arguments, locale: locale)
     }
 
     public static func localizedStringWithFormat(_ format: String, _ arguments: Any...) -> String {
-        _PrintfFormat.format(format, arguments)
+        _PrintfFormat.format(format, arguments, locale: Locale.current)
     }
 
     /// The string with `%` conversions filled from `arguments`, as `String(format:)`.
@@ -38,7 +39,7 @@ extension String {
 
 public enum _PrintfFormat {
     struct Spec {
-        // `'` (grouping) is read and dropped: without a locale Foundation doesn't group either.
+        // `'` is no flag in Foundation's formatter: it ends the conversion and prints as itself.
         var leftAlign = false, plus = false, space = false, zero = false, alternate = false
         var width: Int?
         var precision: Int?
@@ -46,7 +47,7 @@ public enum _PrintfFormat {
         var conversion: Character = "@"
     }
 
-    public static func format(_ format: String, _ arguments: [Any]) -> String {
+    public static func format(_ format: String, _ arguments: [Any], locale: Locale? = nil) -> String {
         var out = ""
         var next = 0
         let characters = Array(format)
@@ -78,7 +79,6 @@ public enum _PrintfFormat {
                 case " ": spec.space = true
                 case "0": spec.zero = true
                 case "#": spec.alternate = true
-                case "'": break
                 default: break flags
                 }
                 i += 1
@@ -110,12 +110,49 @@ public enum _PrintfFormat {
             guard i < characters.count else { break }
             spec.conversion = characters[i]
             i += 1
-            out += render(spec, argument(position))
+            out += render(spec, argument(position), locale: locale)
         }
         return out
     }
 
-    static func render(_ spec: Spec, _ value: Any?) -> String {
+    /// A C-formatted number in `locale`'s conventions: its decimal separator for a floating
+    /// conversion, its grouping separator in the integer digits of `%d`, `%i`, `%u` and `%f`.
+    /// A width is filled after the separators are in, so the number keeps it.
+    static func localized(_ spec: Spec, _ value: Any?, locale: Locale) -> String {
+        let floating = "fFeEgGaA".contains(spec.conversion)
+        let grouped = "diuDUfF".contains(spec.conversion)
+        guard floating || grouped else { return render(spec, value, locale: nil) }
+        var bare = spec
+        bare.width = nil
+        var text = render(bare, value, locale: nil)
+        let decimal = locale.decimalSeparator ?? "."
+        if floating, decimal != ".", let point = text.firstIndex(of: ".") { text.replaceSubrange(point...point, with: decimal) }
+        if grouped, let separator = locale.groupingSeparator, !separator.isEmpty {
+            // The integer digits: the run of digits after any sign.
+            let start = text.firstIndex(where: \.isNumber) ?? text.endIndex
+            let end = text[start...].firstIndex(where: { !$0.isNumber }) ?? text.endIndex
+            let digits = Array(text[start..<end])
+            if digits.count > 3 {
+                var joined = ""
+                for (offset, digit) in digits.enumerated() {
+                    if offset > 0, (digits.count - offset) % 3 == 0 { joined += separator }
+                    joined.append(digit)
+                }
+                text.replaceSubrange(start..<end, with: joined)
+            }
+        }
+        guard let width = spec.width, text.count < width else { return text }
+        let fill = width - text.count
+        if spec.leftAlign { return text + String(repeating: " ", count: fill) }
+        if spec.zero, let first = text.firstIndex(where: \.isNumber) {
+            text.insert(contentsOf: String(repeating: "0", count: fill), at: first)
+            return text
+        }
+        return String(repeating: " ", count: fill) + text
+    }
+
+    static func render(_ spec: Spec, _ value: Any?, locale: Locale?) -> String {
+        if let locale { return localized(spec, value, locale: locale) }
         switch spec.conversion {
         case "d", "i", "D":
             guard let n = integer(value) else { return pad(describe(value), spec) }
@@ -140,6 +177,8 @@ public enum _PrintfFormat {
             return pad(body, spec)
         case "p":
             return pad("0x" + String(integer(value).map { UInt64(bitPattern: $0) } ?? 0, radix: 16), spec)
+        case "'":
+            return "'"
         default:
             return "%" + String(spec.conversion)
         }

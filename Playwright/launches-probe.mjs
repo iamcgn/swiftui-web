@@ -96,6 +96,14 @@ for (let load = 1; load <= 3; load++) {
   const data = shown.find(t => t.startsWith('data: ')) || '';
   const expectedData = `data: ${load} visits, ${load} notes linked, last ${load}, reopened ${load} launch ${load}`;
   if (data !== expectedData) problems.push(`load ${load}: data "${data}", expected "${expectedData}"`);
+  // The package target's resources (Bundle.module): the JSON decoded, two string-table entries,
+  // the PNG's 75 bytes with its signature, one JSON file listed. The line may wrap: join from
+  // "resources:" up to the line that starts the network check.
+  const resourcesStart = shown.findIndex(t => t.startsWith('resources: '));
+  const resourcesEnd = shown.findIndex(t => t.startsWith('network: '));
+  const resources = resourcesStart < 0 ? '' : shown.slice(resourcesStart, resourcesEnd > resourcesStart ? resourcesEnd : resourcesStart + 1).join(' ');
+  const expectedResources = 'resources: json Launches v3 | Hello from the table | Au revoir, à bientôt | png 75 signed | listed 1';
+  if (resources !== expectedResources) problems.push(`load ${load}: resources "${resources}", expected "${expectedResources}"`);
   // The network line wraps: join the lines from "network:" up to the button.
   const last = url.includes('slow=') ? 'completions' : 'cancel';
   const settledNetwork = async () => { for (let i = 0; i < 150; i++) { const t = await texts(); const line = networkLine(t); if (line.includes(last)) return line; await page.waitForTimeout(100); } return networkLine(await texts()); };

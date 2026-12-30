@@ -18,7 +18,7 @@ extension Date {
         _CalendarMath(zone: timeZone.rule, system: calendar.system, firstWeekday: calendar.firstWeekday, minimumDaysInFirstWeek: calendar.minimumDaysInFirstWeek)
     }
 
-    fileprivate static func input(_ date: Date, calendar: Calendar, timeZone: TimeZone) -> _DateFormatInput {
+    static func input(_ date: Date, calendar: Calendar, timeZone: TimeZone) -> _DateFormatInput {
         let math = math(calendar: calendar, timeZone: timeZone)
         return _DateFormatInput(time: date.timeIntervalSince1970, math: math) { style in
             switch style {
@@ -593,18 +593,55 @@ open class DateFormatter: Formatter, @unchecked Sendable {
     open var formattingContext: Context = .unknown
     public enum Context: Int, Sendable { case unknown = 0, dynamic, standalone, listItem, beginningOfSentence, middleOfSentence }
 
-    open var amSymbol: String! = "AM"
-    open var pmSymbol: String! = "PM"
-    open var monthSymbols: [String]! = _DatePattern.monthNames
-    open var shortMonthSymbols: [String]! = _DatePattern.shortMonthNames
-    open var standaloneMonthSymbols: [String]! = _DatePattern.monthNames
-    open var shortStandaloneMonthSymbols: [String]! = _DatePattern.shortMonthNames
+    /// The names a pattern writes: the locale's (German, French, Spanish, Italian, Portuguese
+    /// and Dutch are carried, other languages are English), with any set on the formatter.
+    private var setSymbols = _DateSymbols.english
+    private var setNames: Set<String> = []
+    private var localeSymbols: _DateSymbols { _DateSymbols.forLanguage(locale?.languageCode) }
+    private func symbol<T>(_ name: String, _ path: WritableKeyPath<_DateSymbols, T>) -> T {
+        setNames.contains(name) ? setSymbols[keyPath: path] : localeSymbols[keyPath: path]
+    }
+    private func setSymbol<T>(_ name: String, _ path: WritableKeyPath<_DateSymbols, T>, _ value: T?) {
+        guard let value else { setNames.remove(name); return }
+        setSymbols[keyPath: path] = value
+        setNames.insert(name)
+    }
+    /// The names `string(from:)` and `date(from:)` use: the locale's, with any set on the
+    /// formatter.
+    private var patternSymbols: _DateSymbols {
+        var symbols = localeSymbols
+        let paths: [(String, WritableKeyPath<_DateSymbols, [String]>)] = [
+            ("months", \.months), ("shortMonths", \.shortMonths), ("standaloneMonths", \.standaloneMonths),
+            ("shortStandaloneMonths", \.shortStandaloneMonths), ("weekdays", \.weekdays), ("shortWeekdays", \.shortWeekdays),
+            ("standaloneWeekdays", \.standaloneWeekdays), ("shortStandaloneWeekdays", \.shortStandaloneWeekdays),
+        ]
+        for (name, path) in paths where setNames.contains(name) { symbols[keyPath: path] = setSymbols[keyPath: path] }
+        if setNames.contains("am") { symbols.am = setSymbols.am }
+        if setNames.contains("pm") { symbols.pm = setSymbols.pm }
+        return symbols
+    }
+
+    open var amSymbol: String! { get { symbol("am", \.am) } set { setSymbol("am", \.am, newValue) } }
+    open var pmSymbol: String! { get { symbol("pm", \.pm) } set { setSymbol("pm", \.pm, newValue) } }
+    open var monthSymbols: [String]! { get { symbol("months", \.months) } set { setSymbol("months", \.months, newValue) } }
+    open var shortMonthSymbols: [String]! { get { symbol("shortMonths", \.shortMonths) } set { setSymbol("shortMonths", \.shortMonths, newValue) } }
+    open var standaloneMonthSymbols: [String]! { get { symbol("standaloneMonths", \.standaloneMonths) } set { setSymbol("standaloneMonths", \.standaloneMonths, newValue) } }
+    open var shortStandaloneMonthSymbols: [String]! {
+        get { symbol("shortStandaloneMonths", \.shortStandaloneMonths) }
+        set { setSymbol("shortStandaloneMonths", \.shortStandaloneMonths, newValue) }
+    }
     open var veryShortMonthSymbols: [String]! = _DatePattern.monthNames.map { String($0.prefix(1)) }
     open var veryShortStandaloneMonthSymbols: [String]! = _DatePattern.monthNames.map { String($0.prefix(1)) }
-    open var weekdaySymbols: [String]! = _DatePattern.weekdayNames
-    open var shortWeekdaySymbols: [String]! = _DatePattern.shortWeekdayNames
-    open var standaloneWeekdaySymbols: [String]! = _DatePattern.weekdayNames
-    open var shortStandaloneWeekdaySymbols: [String]! = _DatePattern.shortWeekdayNames
+    open var weekdaySymbols: [String]! { get { symbol("weekdays", \.weekdays) } set { setSymbol("weekdays", \.weekdays, newValue) } }
+    open var shortWeekdaySymbols: [String]! { get { symbol("shortWeekdays", \.shortWeekdays) } set { setSymbol("shortWeekdays", \.shortWeekdays, newValue) } }
+    open var standaloneWeekdaySymbols: [String]! {
+        get { symbol("standaloneWeekdays", \.standaloneWeekdays) }
+        set { setSymbol("standaloneWeekdays", \.standaloneWeekdays, newValue) }
+    }
+    open var shortStandaloneWeekdaySymbols: [String]! {
+        get { symbol("shortStandaloneWeekdays", \.shortStandaloneWeekdays) }
+        set { setSymbol("shortStandaloneWeekdays", \.shortStandaloneWeekdays, newValue) }
+    }
     open var veryShortWeekdaySymbols: [String]! = _DatePattern.weekdayNames.map { String($0.prefix(1)) }
     open var veryShortStandaloneWeekdaySymbols: [String]! = _DatePattern.weekdayNames.map { String($0.prefix(1)) }
     open var eraSymbols: [String]! = ["BC", "AD"]
@@ -619,7 +656,9 @@ open class DateFormatter: Formatter, @unchecked Sendable {
     /// The `en` patterns of the styles: short "10/9/26, 3:04 PM", medium "Oct 9, 2026",
     /// long "October 9, 2026 at 3:04:05 PM GMT", full "Friday, October 9, 2026 at 3:04:05 PM
     /// Greenwich Mean Time".
-    private var stylePattern: String { _DatePattern.formatterPattern(dateStyle: Int(dateStyle.rawValue), timeStyle: Int(timeStyle.rawValue)) }
+    private var stylePattern: String {
+        _DatePattern.formatterPattern(dateStyle: Int(dateStyle.rawValue), timeStyle: Int(timeStyle.rawValue), language: locale?.languageCode)
+    }
 
     /// Sets the pattern from a skeleton ("yMMMd" becomes "MMM d, y").
     open func setLocalizedDateFormatFromTemplate(_ template: String) { explicitFormat = _DatePattern.pattern(forSkeleton: template) }
@@ -636,12 +675,12 @@ open class DateFormatter: Formatter, @unchecked Sendable {
     }
 
     open func string(from date: Date) -> String {
-        _DatePattern.format(dateFormat ?? "", Date.input(date, calendar: calendar, timeZone: timeZone))
+        _DatePattern.format(dateFormat ?? "", Date.input(date, calendar: calendar, timeZone: timeZone), symbols: patternSymbols)
     }
 
     /// The date in `string`, read by the pattern; nil when it does not fit.
     open func date(from string: String) -> Date? {
-        guard let fields = _DatePattern.parse(string, pattern: dateFormat ?? "") else { return nil }
+        guard let fields = _DatePattern.parse(string, pattern: dateFormat ?? "", symbols: patternSymbols) else { return nil }
         let math = Date.math(calendar: calendar, timeZone: timeZone)
         // Out-of-range fields are refused unless the formatter is lenient (#1056).
         guard isLenient || fields.isValid(in: math) else { return nil }

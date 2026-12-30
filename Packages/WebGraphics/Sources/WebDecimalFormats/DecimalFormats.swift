@@ -19,11 +19,11 @@ extension Decimal {
     public struct FormatStyle: WebFoundation.ParseableFormatStyle, Hashable, Sendable {
         var core = _NumberFormatting()
         public init() {}
-        public init(locale: Locale) {}
+        public init(locale: Locale) { core = core.localized(locale) }
         public func format(_ value: Decimal) -> String { core.format(value._double) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
-        public func locale(_ locale: Locale) -> Self { self }
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
         /// When a sign is shown: a minus only, none, or a plus too ("+2.5").
         public func sign(strategy: NumberFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core = core.sign(strategy: strategy); return copy }
         /// Compact ("1.2K") or scientific ("1.234E3") notation.
@@ -36,11 +36,11 @@ extension Decimal {
         public struct Percent: WebFoundation.ParseableFormatStyle, Hashable, Sendable {
             var core = _NumberFormatting(style: .percent)
             public init() {}
-            public init(locale: Locale) {}
+            public init(locale: Locale) { core = core.localized(locale) }
             public func format(_ value: Decimal) -> String { core.format(value._double) }
             public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
             public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
-            public func locale(_ locale: Locale) -> Self { self }
+            public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
             public func sign(strategy: NumberFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core = core.sign(strategy: strategy); return copy }
             public func rounded(rule: FloatingPointRoundingRule = .toNearestOrEven, increment: Int? = nil) -> Self { var copy = self; copy.core = core.rounded(rule: rule, increment: increment.map(Double.init)); return copy }
             public var parseStrategy: Decimal.ParseStrategy<Self> { Decimal.ParseStrategy(core: core) }
@@ -61,7 +61,7 @@ extension Decimal {
             public func format(_ value: Decimal) -> String { core.format(value._double) }
             public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
             public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
-            public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
+            public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; copy.core = core.localized(locale); return copy }
             public func rounded(rule: FloatingPointRoundingRule = .toNearestOrEven, increment: Int? = nil) -> Self { var copy = self; copy.core = core.rounded(rule: rule, increment: increment.map(Double.init)); return copy }
             public var parseStrategy: Decimal.ParseStrategy<Self> { Decimal.ParseStrategy(core: core) }
         }
@@ -97,6 +97,23 @@ extension Decimal {
     public func formatted<S: WebFoundation.FormatStyle>(_ style: S) -> S.FormatOutput where S.FormatInput == Decimal { style.format(self) }
     /// The decimal formatted the default way ("1,234.5").
     public func formatted() -> String { FormatStyle().format(self) }
+}
+
+extension Decimal.FormatStyle {
+    /// The attributed form of a decimal style, its percent style or its currency style: the same
+    /// text, its parts marked by the number-format attributes.
+    public struct Attributed: WebFoundation.FormatStyle, Hashable, Sendable {
+        let render: _NumberFormatting
+        public func format(_ value: Decimal) -> AttributedString { _attributedNumber(render.format(value._double), decimal: render.decimalSeparator, grouping: render.groupingSeparator) }
+        public func locale(_ locale: Locale) -> Self { self }
+    }
+    public var attributed: Attributed { Attributed(render: core) }
+}
+extension Decimal.FormatStyle.Percent {
+    public var attributed: Decimal.FormatStyle.Attributed { Decimal.FormatStyle.Attributed(render: core) }
+}
+extension Decimal.FormatStyle.Currency {
+    public var attributed: Decimal.FormatStyle.Attributed { Decimal.FormatStyle.Attributed(render: core) }
 }
 
 extension FormatStyle where Self == Decimal.FormatStyle {

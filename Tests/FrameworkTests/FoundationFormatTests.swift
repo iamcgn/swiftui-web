@@ -35,13 +35,15 @@ extension Locale: CurrencyNaming {}
         #expect(both("de_DE") == [",", "."])
         #expect(both("fr_FR") == [",", "\u{202F}"])
         #if canImport(Darwin)
-        // macOS 26's locale data groups Swiss German with an ASCII apostrophe; earlier releases,
-        // and the wasm table, with a right single quotation mark.
+        // macOS 26's locale data groups Swiss German with an ASCII apostrophe, as the wasm table
+        // does; earlier releases, and Linux's ICU, with a right single quotation mark.
         if #available(macOS 26, *) {
             #expect(both("de_CH") == [".", "'"])
         } else {
             #expect(both("de_CH") == [".", "\u{2019}"])
         }
+        #elseif os(WASI)
+        #expect(both("de_CH") == [".", "'"])
         #else
         #expect(both("de_CH") == [".", "\u{2019}"])
         #endif
@@ -55,8 +57,8 @@ extension Locale: CurrencyNaming {}
         #expect(both("fr_CA") == [",", "\u{00A0}"])
         #expect(both("pt_PT") == [",", "\u{00A0}"])
         #expect(both("es_ES") == [",", "."])
-        #expect(both("it_CH") == [".", "\u{2019}"])
-        #expect(both("rm_CH") == [".", "\u{2019}"])
+        #expect(both("it_CH") == [".", "'"])
+        #expect(both("rm_CH") == [".", "'"])
         #expect(both("en_DE") == [",", "."])
         #endif
     }
@@ -214,6 +216,38 @@ extension Locale: CurrencyNaming {}
     }
 
     #if os(WASI) || canImport(Darwin)
+    /// A number formatter writes and reads in its locale, and takes separators set on it.
+    @Test func numberFormattersFollowTheirLocale() {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "de_DE")
+        formatter.numberStyle = .decimal
+        #expect(formatter.string(from: NSNumber(value: 1234.5)) == "1.234,5")
+        #expect(formatter.decimalSeparator == "," && formatter.groupingSeparator == ".")
+        #expect(formatter.number(from: "1.234,5").map { "\($0)" } == "1234.5")
+        formatter.numberStyle = .currency
+        formatter.currencyCode = "EUR"
+        #expect(formatter.string(from: NSNumber(value: 1234.5)) == "1.234,50\u{00A0}€")
+        let dotted = NumberFormatter()
+        dotted.locale = Locale(identifier: "de_DE")
+        dotted.numberStyle = .decimal
+        dotted.decimalSeparator = "·"
+        #expect(dotted.string(from: NSNumber(value: 2.5)) == "2·5")
+    }
+    #endif
+
+    #if os(WASI) || canImport(Darwin)
+    /// A name in Chinese, Japanese or Korean script is written family name first, with no space.
+    @Test func easternNamesPutTheFamilyNameFirst() {
+        let japanese = PersonNameComponents(givenName: "太郎", familyName: "山田")
+        #expect(PersonNameComponentsFormatter.localizedString(from: japanese, style: .medium) == "山田太郎")
+        let korean = PersonNameComponents(givenName: "길동", familyName: "홍")
+        #expect(PersonNameComponentsFormatter.localizedString(from: korean, style: .medium) == "홍길동")
+        let latin = PersonNameComponents(givenName: "Jane", familyName: "Appleseed")
+        #expect(PersonNameComponentsFormatter.localizedString(from: latin, style: .medium) == "Jane Appleseed")
+    }
+    #endif
+
+    #if os(WASI) || canImport(Darwin)
     /// Likely subtags fill in a language's script and region, and the minimal form drops them.
     @Test func likelyScriptsAndRegions() {
         #expect(Locale.Language(identifier: "en").maximalIdentifier == "en-Latn-US")
@@ -221,6 +255,10 @@ extension Locale: CurrencyNaming {}
         #expect(Locale.Language(identifier: "zh-TW").maximalIdentifier == "zh-Hant-TW")
         #expect(Locale.Language(identifier: "zh-Hant").maximalIdentifier == "zh-Hant-TW")
         #expect(Locale.Language(identifier: "pt").maximalIdentifier == "pt-Latn-BR")
+        #expect(Locale.Language(identifier: "yo").maximalIdentifier == "yo-Latn-NG")
+        #expect(Locale.Language(identifier: "ps").maximalIdentifier == "ps-Arab-AF")
+        #expect(Locale.Language(identifier: "dv").maximalIdentifier == "dv-Thaa-MV")
+        #expect(Locale.Language(identifier: "mi-Latn-NZ").minimalIdentifier == "mi")
         #expect(Locale.Language(identifier: "en-Latn-US").minimalIdentifier == "en")
         #expect(Locale.Language(identifier: "en-GB").minimalIdentifier == "en-GB")
         #expect(Locale.Language(identifier: "zh-Hant-TW").minimalIdentifier == "zh-TW")
@@ -332,6 +370,74 @@ extension Locale: CurrencyNaming {}
     #endif
 
     #if os(WASI)
+    /// The number styles' attributed forms mark the integer and fraction digits, the
+    /// separators, the sign, the percent sign and the currency symbol.
+    @Test func numberStylesMarkTheirParts() {
+        typealias Part = AttributeScopes.FoundationAttributes.NumberFormatAttributes.NumberPartAttribute
+        typealias Symbol = AttributeScopes.FoundationAttributes.NumberFormatAttributes.SymbolAttribute
+        func describe(_ text: AttributedString) -> [String] {
+            text.runs.map { run in
+                let piece = String(text[run.range].characters)
+                return piece + ":" + (run[Symbol.self].map { "\($0)" } ?? run[Part.self].map { "\($0)" } ?? "-")
+            }
+        }
+        let money = FloatingPointFormatStyle<Double>.Currency(code: "USD").attributed.format(1234.5)
+        #expect(String(money.characters) == "$1,234.50")
+        #expect(describe(money) == ["$:currency", "1:integer", ",:groupingSeparator", "234:integer", ".:decimalSeparator", "50:fraction"])
+        #expect(describe(IntegerFormatStyle<Int>.Percent().attributed.format(-25)) == ["-:sign", "25:integer", "%:percent"])
+        #expect(describe(Decimal.FormatStyle().attributed.format(Decimal(string: "0.5")!)) == ["0:integer", ".:decimalSeparator", "5:fraction"])
+        #expect(describe(1234.formatted(IntegerFormatStyle<Int>().attributed)) == ["1:integer", ",:groupingSeparator", "234:integer"])
+    }
+
+    /// A date style's attributed form marks each field's run.
+    @Test func dateStylesMarkTheirFields() {
+        typealias DateField = AttributeScopes.FoundationAttributes.DateFieldAttribute
+        let date = Date(timeIntervalSince1970: 1_767_441_600)   // 2026-01-03 12:00Z
+        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: "en_US"),
+                                     calendar: Calendar(identifier: .gregorian), timeZone: TimeZone(secondsFromGMT: 0)!)
+        let text = style.attributed.format(date)
+        #expect(String(text.characters) == style.format(date))
+        let fields = text.runs.compactMap { run in run[DateField.self].map { "\(String(text[run.range].characters)):\($0)" } }
+        #expect(fields == ["Jan:month", "3:day", "2026:year", "12:hour", "00:minute", "PM:amPM"])
+    }
+
+    /// The duration styles' attributed forms mark each field, and a units style's numbers and
+    /// names with the measurement attribute too.
+    @Test func durationStylesMarkTheirFields() {
+        typealias DurationField = AttributeScopes.FoundationAttributes.DurationFieldAttribute
+        typealias MeasurementPart = AttributeScopes.FoundationAttributes.MeasurementAttribute
+        let clock = Duration.TimeFormatStyle(pattern: .hourMinuteSecond).attributed.format(.seconds(3725))
+        #expect(String(clock.characters) == "1:02:05")
+        let clockFields = clock.runs.compactMap { run in run[DurationField.self].map { "\(String(clock[run.range].characters)):\($0)" } }
+        #expect(clockFields == ["1:hours", "02:minutes", "05:seconds"])
+        let units = Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes], width: .wide).attributed.format(.seconds(3900))
+        #expect(String(units.characters) == "1 hour, 5 minutes")
+        let parts = units.runs.compactMap { run in run[MeasurementPart.self].map { "\(String(units[run.range].characters)):\($0)" } }
+        #expect(parts == ["1:value", "hour:unit", "5:value", "minutes:unit"])
+    }
+
+    /// NumberFormatter's scientific style: a mantissa and an exponent.
+    @Test func numberFormatterScientific() {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .scientific
+        #expect(formatter.string(from: 1234.5) == "1.2345E3")
+        #expect(formatter.string(from: 100) == "1E2")
+        #expect(formatter.string(from: 0.00012) == "1.2E-4")
+    }
+
+    /// A compact number's scale in a measurement: written out in the wide width, a letter in the
+    /// others, left off when the style hides it.
+    @Test func measurementScaleNames() {
+        let trip = Measurement(value: 1500, unit: UnitLength.meters)
+        let compact = FloatingPointFormatStyle<Double>().notation(.compactName)
+        var wide = Measurement<UnitLength>.FormatStyle(width: .wide, locale: Locale(identifier: "en_US"), usage: .asProvided, numberFormatStyle: compact)
+        #expect(wide.format(trip) == "1.5 thousand meters")
+        let short = Measurement<UnitLength>.FormatStyle(width: .abbreviated, locale: Locale(identifier: "en_US"), usage: .asProvided, numberFormatStyle: compact)
+        #expect(short.format(trip) == "1.5K m")
+        wide.hidesScaleName = true
+        #expect(wide.format(trip) == "1.5 meters")
+    }
+
     /// With fractional units, what the smallest allowed unit can't hold is its fraction.
     @Test func fractionalDurationUnits() {
         let formatter = DateComponentsFormatter()

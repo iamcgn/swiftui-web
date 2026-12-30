@@ -31,6 +31,15 @@ import Foundation
         }
     }
 
+    /// Lossy ASCII writes a Latin letter with marks as its plain letter, as Foundation does.
+    @Test func lossyASCIIDropsMarks() {
+        let text = "café ünïcödé"
+        #expect(_TextEncoding.encode(text, as: .ascii, lossy: true) == Array("cafe unicode".utf8))
+        #if os(macOS)
+        #expect(_TextEncoding.encode(text, as: .ascii, lossy: true) == text.data(using: .ascii, allowLossyConversion: true).map { Array($0) })
+        #endif
+    }
+
     /// The single-byte encodings, held to Foundation's tables on macOS (Linux's Foundation may
     /// not carry them all): text each can hold encodes and decodes as Foundation's does.
     #if canImport(Darwin)

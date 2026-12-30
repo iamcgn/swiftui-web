@@ -5,6 +5,7 @@ struct LaunchesApp: App {
     @StateObject private var model = LaunchModel()
     @StateObject private var network = NetworkCheck()
     @State private var data = "data: pending"
+    @State private var resources = "resources: pending"
     @StateObject private var keyboard = KeyboardCheck()
     @StateObject private var speech = SpeechCheck()
 
@@ -18,12 +19,13 @@ struct LaunchesApp: App {
                 Text(keyboard.summary).font(.caption)
                 TextField("A field for the keyboard", text: .constant(""))
                 Text(data).font(.caption)
+                Text(resources).font(.caption).fixedSize(horizontal: false, vertical: true)
                 Text(network.summary).font(.caption).fixedSize(horizontal: false, vertical: true)
                 if !speech.summary.isEmpty { Text(speech.summary).font(.caption).fixedSize(horizontal: false, vertical: true) }
                 Button("Record again") { model.record() }
             }
             .padding()
-            .onAppear { model.record(); network.run(); data = DataCheck.run(); speech.run() }
+            .onAppear { model.record(); network.run(); data = DataCheck.run(); resources = ResourceCheck.run(); speech.run() }
         }
     }
 }

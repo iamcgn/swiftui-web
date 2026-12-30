@@ -359,6 +359,59 @@ import Foundation
         }
     }
 
+    // A locale's separators, grouping sizes, minus sign and percent sign, as Foundation's ICU
+    // styles write them, and read back by the same style.
+    @Test func localesMatchFoundation() {
+        // Swiss German groups with an apostrophe: Apple's ICU writes U+0027, the one on Linux
+        // U+2019; the code follows Apple's, so the case is held to Foundation on Apple only.
+        #if canImport(Darwin)
+        let swiss = ["de_CH"]
+        #else
+        let swiss: [String] = []
+        #endif
+        for identifier in ["en_US", "de_DE", "fr_FR", "en_IN", "es_ES", "it_IT", "pt_BR", "sv_SE"] + swiss {
+            let locale = Locale(identifier: identifier)
+            let number = _NumberFormatting().localized(locale)
+            for value in [1234.5, 1234567.891, -98765.4321, 0.5, 12.0] {
+                #expect(number.format(value) == value.formatted(.number.locale(locale)), "\(identifier) \(value): \(number.format(value))")
+                #expect(number.parse(number.format(value)) == value, "\(identifier) \(value) read back")
+            }
+            for integer in [1234, 12345, 1234567, -5000] {
+                #expect(number.format(integer) == integer.formatted(.number.locale(locale)), "\(identifier) \(integer): \(number.format(integer))")
+            }
+        }
+        for identifier in ["en_US", "de_DE", "fr_FR", "es_ES", "it_IT", "nl_NL"] {
+            let locale = Locale(identifier: identifier)
+            let euros = _NumberFormatting(style: .currency("EUR")).localized(locale)
+            for value in [1234.5, -98765.4321, 0.5] {
+                #expect(euros.format(value) == value.formatted(.currency(code: "EUR").locale(locale)), "\(identifier) \(value): \(euros.format(value))")
+                #expect(euros.parse(euros.format(value)) == (value * 100).rounded() / 100, "\(identifier) \(value) read back")
+            }
+        }
+        for identifier in ["en_US", "de_DE", "fr_FR", "es_ES"] {
+            let locale = Locale(identifier: identifier)
+            let percent = _NumberFormatting(style: .percent).localized(locale)
+            for value in [0.25, 12.345] {
+                #expect(percent.format(value) == value.formatted(.percent.locale(locale)), "\(identifier) \(value): \(percent.format(value))")
+            }
+        }
+    }
+
+    // Significant digits and a rounding increment together: the increment is the precision.
+    @Test func significantDigitsWithAnIncrementMatchFoundation() {
+        let locale = Locale(identifier: "en_US")
+        for value in [12345.0, 7.3, 0.123, 99.96, -2.5] {
+            for increment in [0.5, 5.0, 0.05] {
+                var core = _NumberFormatting()
+                core.minimumSignificantDigits = 3
+                core.maximumSignificantDigits = 3
+                core.roundingIncrement = increment
+                let theirs = value.formatted(.number.precision(.significantDigits(3)).rounded(increment: increment).locale(locale))
+                #expect(core.format(value) == theirs, "\(value) by \(increment): \(core.format(value))")
+            }
+        }
+    }
+
     // Dime's chart labels: `.number.notation(.compactName)` with and without a precision, and
     // the scientific notation, written as Foundation's ICU styles write them.
     @Test func notationsMatchFoundation() {

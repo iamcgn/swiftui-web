@@ -117,6 +117,91 @@ import WebFoundation
         #expect(delegate.events == ["created", "sent 3", "data hello", "complete 0"])
     }
 
+    /// A host that reads the body as it arrives: the head, then the body in two pieces.
+    final class Streamer: @unchecked Sendable {
+        func install(_ pieces: [String] = ["hel", "lo"]) {
+            _WebHTTPHost.stream = { request, events in
+                let length = pieces.reduce(0) { $0 + $1.utf8.count }
+                events.head(request.url, 200, ["Content-Type": "text/plain", "Content-Length": String(length)])
+                for piece in pieces { events.chunk(Array(piece.utf8)) }
+                events.end(nil)
+                return Host()
+            }
+        }
+    }
+
+    @Test func delegatesHearTheBodyAsItArrives() async throws {
+        final class Delegate: NSObject, URLSessionDownloadDelegate, URLSessionDataDelegate {
+            var events: [String] = []
+            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                            completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
+                events.append("response \((response as? HTTPURLResponse)?.statusCode ?? 0)")
+                completionHandler(.allow)
+            }
+            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+                events.append("data " + String(decoding: data, as: UTF8.self))
+            }
+            func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                            totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+                events.append("wrote \(bytesWritten) \(totalBytesWritten)/\(totalBytesExpectedToWrite)")
+            }
+            func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+                events.append("file " + String(decoding: (try? Data(contentsOf: location)) ?? Data(), as: UTF8.self))
+            }
+            func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+                events.append("complete \((error as? URLError)?.errorCode ?? 0)")
+            }
+        }
+        Streamer().install()
+        defer { _WebHTTPHost.stream = nil }
+        let delegate = Delegate()
+        let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: .main)
+        let data = session.dataTask(with: URL(string: "https://api.example/text")!)
+        data.resume()
+        #expect(delegate.events == ["response 200", "data hel", "data lo", "complete 0"])
+        #expect(data.countOfBytesReceived == 5 && data.countOfBytesExpectedToReceive == 5 && data.progress.fractionCompleted == 1)
+
+        delegate.events = []
+        session.downloadTask(with: URL(string: "https://files.example/hello")!).resume()
+        #expect(delegate.events == ["wrote 3 3/5", "wrote 2 5/5", "file hello", "complete 0"])
+
+        // A completion handler still gets the whole body.
+        final class Whole: @unchecked Sendable { var text: String? }
+        let whole = Whole()
+        session.dataTask(with: URL(string: "https://api.example/text")!) { body, _, _ in whole.text = body.map { String(decoding: $0, as: UTF8.self) } }.resume()
+        #expect(whole.text == "hello")
+
+        // `bytes(for:)` answers at the head and reads the pieces as they come.
+        let (bytes, response) = try await URLSession.shared.bytes(from: URL(string: "https://api.example/lines")!)
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+        var text = ""
+        for try await byte in bytes { text.append(Character(Unicode.Scalar(byte))) }
+        #expect(text == "hello")
+    }
+
+    /// The data delegate may refuse the response at its head: nothing more is told but the
+    /// cancelled completion.
+    @Test func aRefusedResponseStopsTheStream() {
+        final class Refuser: NSObject, URLSessionDataDelegate {
+            var events: [String] = []
+            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                            completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
+                events.append("response")
+                completionHandler(.cancel)
+            }
+            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) { events.append("data") }
+            func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+                events.append("complete \((error as? URLError)?.errorCode ?? 0)")
+            }
+        }
+        Streamer().install()
+        defer { _WebHTTPHost.stream = nil }
+        let delegate = Refuser()
+        let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: .main)
+        session.dataTask(with: URL(string: "https://api.example/text")!).resume()
+        #expect(delegate.events == ["response", "complete \(URLError.cancelled.rawValue)"])
+    }
+
     /// A request's body stream is read to its end and sent (EhPanda reads it back for its
     /// domain-fronting requests); setting either body clears the other.
     @Test func aBodyStreamIsSentAsTheBody() async throws {

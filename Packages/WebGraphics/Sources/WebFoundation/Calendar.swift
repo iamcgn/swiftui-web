@@ -553,24 +553,27 @@ public struct Calendar: Hashable, Sendable, Codable, CustomStringConvertible {
         }
     }
 
-    public var monthSymbols: [String] { ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] }
-    public var shortMonthSymbols: [String] { ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] }
-    public var veryShortMonthSymbols: [String] { ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"] }
-    public var standaloneMonthSymbols: [String] { monthSymbols }
-    public var shortStandaloneMonthSymbols: [String] { shortMonthSymbols }
+    /// The calendar's locale's names (German, French, Spanish, Italian, Portuguese and Dutch are
+    /// carried; other languages are English).
+    private var symbols: _DateSymbols { _DateSymbols.forLanguage(locale?.languageCode) }
+    public var monthSymbols: [String] { symbols.months }
+    public var shortMonthSymbols: [String] { symbols.shortMonths }
+    public var veryShortMonthSymbols: [String] { symbols.months.map { String($0.prefix(1)).uppercased() } }
+    public var standaloneMonthSymbols: [String] { symbols.standaloneMonths }
+    public var shortStandaloneMonthSymbols: [String] { symbols.shortStandaloneMonths }
     public var veryShortStandaloneMonthSymbols: [String] { veryShortMonthSymbols }
-    public var weekdaySymbols: [String] { ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] }
-    public var shortWeekdaySymbols: [String] { ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] }
-    public var veryShortWeekdaySymbols: [String] { ["S", "M", "T", "W", "T", "F", "S"] }
-    public var standaloneWeekdaySymbols: [String] { weekdaySymbols }
-    public var shortStandaloneWeekdaySymbols: [String] { shortWeekdaySymbols }
+    public var weekdaySymbols: [String] { symbols.weekdays }
+    public var shortWeekdaySymbols: [String] { symbols.shortWeekdays }
+    public var veryShortWeekdaySymbols: [String] { symbols.weekdays.map { String($0.prefix(1)).uppercased() } }
+    public var standaloneWeekdaySymbols: [String] { symbols.standaloneWeekdays }
+    public var shortStandaloneWeekdaySymbols: [String] { symbols.shortStandaloneWeekdays }
     public var veryShortStandaloneWeekdaySymbols: [String] { veryShortWeekdaySymbols }
     public var quarterSymbols: [String] { ["1st quarter", "2nd quarter", "3rd quarter", "4th quarter"] }
     public var shortQuarterSymbols: [String] { ["Q1", "Q2", "Q3", "Q4"] }
     public var eraSymbols: [String] { ["BC", "AD"] }
     public var longEraSymbols: [String] { ["Before Christ", "Anno Domini"] }
-    public var amSymbol: String { "AM" }
-    public var pmSymbol: String { "PM" }
+    public var amSymbol: String { symbols.am }
+    public var pmSymbol: String { symbols.pm }
 
     public var description: String { identifier.rawValue }
 }

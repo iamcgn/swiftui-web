@@ -92,6 +92,16 @@ private final class ReleasedCount: @unchecked Sendable {
         let settings = try decoder.decode(Settings.self, from: Data(text.utf8))
         #expect(settings == Settings(name: "Ice Cubes", size: 16, ratio: 0.5, tags: ["a", "b"]))
         #expect(throws: (any Error).self) { try JSONDecoder().decode(Settings.self, from: Data(text.utf8)) }
+        // JSON5's Infinity and NaN are numbers, with no non-conforming-float strategy.
+        struct Limits: Decodable { var high: Double; var low: Double; var unset: Float }
+        let limits = try decoder.decode(Limits.self, from: Data("{high: Infinity, low: -Infinity, unset: NaN}".utf8))
+        #expect(limits.high == .infinity && limits.low == -.infinity && limits.unset.isNaN)
+        // Linux's Foundation has no `.json5Allowed`.
+        #if os(WASI) || canImport(Darwin)
+        let object = try JSONSerialization.jsonObject(with: Data("[+Infinity, NaN]".utf8), options: .json5Allowed) as? [Any]
+        #expect((object?.first as? Double) == .infinity)
+        #expect((object?.last as? Double)?.isNaN == true)
+        #endif
     }
 
     /// Regular expressions compare and hash as Foundation's NSObjects do, so a struct that keeps
@@ -135,10 +145,35 @@ private final class ReleasedCount: @unchecked Sendable {
     #endif
 
     #if os(WASI)
+    /// Phone numbers and dates in running text, with their values.
+    @Test func dataDetectorPhoneNumbersAndDates() throws {
+        let kinds = NSTextCheckingResult.CheckingType.phoneNumber.rawValue | NSTextCheckingResult.CheckingType.date.rawValue
+        let detector = try NSDataDetector(types: kinds)
+        let text = "Call +1 (555) 123-4567 or 555-765-4321 before January 5, 2027 at 3:30 PM, not on 2026-12-30."
+        let found = detector.matches(in: text, range: NSRange(location: 0, length: text.utf16.count))
+        #expect(found.compactMap(\.phoneNumber) == ["+1 (555) 123-4567", "555-765-4321"])
+        let dates = found.filter { $0.resultType == .date }
+        #expect(dates.count == 2)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let meeting = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: try #require(dates.first?.date))
+        #expect(meeting.year == 2027 && meeting.month == 1 && meeting.day == 5 && meeting.hour == 15 && meeting.minute == 30)
+        #expect((text as NSString).substring(with: try #require(dates.first?.range)) == "January 5, 2027 at 3:30 PM")
+        let day = calendar.dateComponents([.year, .month, .day, .hour], from: try #require(dates.last?.date))
+        #expect(day.year == 2026 && day.month == 12 && day.day == 30 && day.hour == 12)
+        #expect(detector.matches(in: "Room 12 holds 3 people.", range: NSRange(location: 0, length: 23)).isEmpty)
+    }
+
     @Test func dataDetectorKinds() throws {
-        // A detector for kinds it does not find makes no matches; one for no detectable kind throws.
+        // A date detector finds the date and not the link; one for no detectable kind throws.
         let dates = try NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
+        // Cut short, "tomorro" is no date.
         #expect(dates.numberOfMatches(in: "https://example.com tomorrow", range: NSRange(location: 0, length: 27)) == 0)
+        // Linux's Foundation finds no dates.
+        #if os(WASI) || canImport(Darwin)
+        let tomorrow = dates.matches(in: "https://example.com tomorrow", range: NSRange(location: 0, length: 28))
+        #expect(tomorrow.count == 1 && tomorrow.first?.resultType == .date && tomorrow.first?.range == NSRange(location: 20, length: 8))
+        #endif
         #expect(throws: (any Error).self) { try NSDataDetector(types: NSTextCheckingResult.CheckingType.spelling.rawValue) }
         let links = try NSDataDetector(types: NSTextCheckingAllTypes)
         let text = "github.com/apple and file:///tmp/x but not README.md or e.g. this"

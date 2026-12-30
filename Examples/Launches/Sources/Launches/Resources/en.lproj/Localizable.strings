@@ -1,0 +1,4 @@
+/* The resource check's table (Examples/Launches, ResourceCheck.swift). */
+"greeting" = "Hello from the table";
+// A second entry, with escaped characters (the page's text is read back without quotes).
+"farewell" = "Au revoir, \U00E0 bient\U00F4t";
