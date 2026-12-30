@@ -115,6 +115,8 @@ func uiFont(_ font: FixtureFont) -> UIFont {
     case .custom(let name, let size, _, _):
         FixtureAssets.registerFonts()
         result = UIFont(name: name, size: size) ?? UIFont.systemFont(ofSize: size)
+    case .systemTabular(let size, let weight):
+        result = UIFont.monospacedDigitSystemFont(ofSize: size, weight: weights[weight]!)
     }
     if let design, let systemDesign = designs[design], let descriptor = result.fontDescriptor.withDesign(systemDesign) {
         result = UIFont(descriptor: descriptor, size: result.pointSize)
