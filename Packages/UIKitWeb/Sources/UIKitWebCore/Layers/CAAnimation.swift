@@ -503,11 +503,14 @@ open class CAAnimationGroup: CAAnimation {
 
 /// A layer property an animation names: `opacity`, `position`, `position.x` / `.y`, `bounds`,
 /// `bounds.size.width` / `.height`, `transform`, `transform.scale`, `transform.rotation` (`.z`),
-/// `cornerRadius`, `borderWidth`, `backgroundColor`, `borderColor`, `shadowOpacity`, and a shape
-/// layer's `strokeStart`, `strokeEnd`, `lineWidth`, `fillColor` and `strokeColor`.
+/// `cornerRadius`, `borderWidth`, `backgroundColor`, `borderColor`, `shadowOpacity`, a shape
+/// layer's `strokeStart`, `strokeEnd`, `lineWidth`, `fillColor` and `strokeColor`, and the keys
+/// in Docs/elements/UIKit/Animation.md ("More layer keys").
 struct LayerKeyPath {
     enum Component {
         case whole, x, y, width, height, scale, rotation
+        /// A rectangle's origin or size as a whole, or its origin's x or y.
+        case origin, size, originX, originY
         /// The transform's parts a key path names alone (turns about x and y, scale and
         /// translation along one axis, translation in the plane).
         case rotationX, rotationY, scaleX, scaleY, scaleZ, translationX, translationY, translationZ, translation
@@ -554,6 +557,21 @@ struct LayerKeyPath {
         case "locations": property = .locations; component = .whole
         case "startPoint": property = .startPoint; component = .whole
         case "endPoint": property = .endPoint; component = .whole
+        case "lineDashPhase": property = .lineDashPhase; component = .whole
+        case "lineDashPattern": property = .lineDashPattern; component = .whole
+        case "miterLimit": property = .miterLimit; component = .whole
+        case "zPosition": property = .zPosition; component = .whole
+        case "anchorPoint": property = .anchorPoint; component = .whole
+        case "anchorPoint.x": property = .anchorPoint; component = .x
+        case "anchorPoint.y": property = .anchorPoint; component = .y
+        case "contentsRect": property = .contentsRect; component = .whole
+        case "shadowPath": property = .shadowPath; component = .whole
+        case "bounds.origin": property = .bounds; component = .origin
+        case "bounds.size": property = .bounds; component = .size
+        case "bounds.origin.x": property = .bounds; component = .originX
+        case "bounds.origin.y": property = .bounds; component = .originY
+        case "shadowOffset.width": property = .shadowOffset; component = .x
+        case "shadowOffset.height": property = .shadowOffset; component = .y
         default: return nil
         }
     }
@@ -571,7 +589,7 @@ struct LayerKeyPath {
     var namesTransformPart: Bool {
         switch component {
         case .scale, .rotation, .rotationX, .rotationY, .scaleX, .scaleY, .scaleZ, .translationX, .translationY, .translationZ, .translation: return true
-        case .whole, .x, .y, .width, .height: return false
+        case .whole, .x, .y, .width, .height, .origin, .size, .originX, .originY: return false
         }
     }
 
@@ -586,27 +604,25 @@ struct LayerKeyPath {
     /// An animation value (a number, point, rect, colour or transform) as the property's value,
     /// a component (`position.x`, `transform.scale`) applied to the model.
     @MainActor func value(from any: Any, model: AnimatableValue) -> AnimatableValue? {
-        let number: Double? = {
-            switch any {
-            case let value as Double: return value
-            case let value as CGFloat: return Double(value)
-            case let value as Float: return Double(value)
-            case let value as Int: return Double(value)
-            default: return nil
-            }
-        }()
+        let number = Self.number(any)
+        let point = Self.point(any), size = Self.size(any)
         switch component {
         case .whole:
             switch property {
-            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth, .transitionProgress, .shadowRadius:
+            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth, .transitionProgress, .shadowRadius,
+                 .lineDashPhase, .miterLimit, .zPosition:
                 return number.map { .scalar($0) }
             case .shadowOffset:
-                if let size = any as? CGSize { return .point(CGPoint(x: size.width, y: size.height)) }
-                return (any as? CGPoint).map { .point($0) }
-            case .path:
+                if let size { return .point(CGPoint(x: size.width, y: size.height)) }
+                return point.map { .point($0) }
+            case .path, .shadowPath:
                 return Self.path(any).map { .path($0) }
-            case .position, .startPoint, .endPoint:
-                return (any as? CGPoint).map { .point($0) }
+            case .position, .startPoint, .endPoint, .anchorPoint:
+                return point.map { .point($0) }
+            case .lineDashPattern:
+                guard let list = any as? [Any] else { return nil }
+                let numbers = list.compactMap(Self.number)
+                return numbers.count == list.count ? .numbers(numbers) : nil
             case .colors:
                 guard let list = any as? [Any] else { return nil }
                 let colors = list.compactMap { Self.color($0) }
@@ -615,11 +631,11 @@ struct LayerKeyPath {
                 guard let list = any as? [Any] else { return nil }
                 let numbers = list.compactMap(Self.number)
                 return numbers.count == list.count ? .numbers(numbers) : nil
-            case .bounds:
-                return (any as? CGRect).map { .rect($0) }
+            case .bounds, .contentsRect:
+                return Self.rect(any).map { .rect($0) }
             case .transform:
-                if let transform = any as? CATransform3D { return .layerTransform(transform) }
-                return (any as? CGAffineTransform).map { .transform($0) }
+                if let transform = Self.transform3D(any) { return .layerTransform(transform) }
+                return Self.affineTransform(any).map { .transform($0) }
             case .backgroundColor, .borderColor, .fillColor, .strokeColor, .shadowColor:
                 return Self.color(any).map { .color($0) }
             }
@@ -627,6 +643,10 @@ struct LayerKeyPath {
         case .y: return number.map { .point(CGPoint(x: model.point.x, y: CGFloat($0))) }
         case .width: return number.map { .rect(CGRect(origin: model.rect.origin, size: CGSize(width: CGFloat($0), height: model.rect.height))) }
         case .height: return number.map { .rect(CGRect(origin: model.rect.origin, size: CGSize(width: model.rect.width, height: CGFloat($0)))) }
+        case .origin: return point.map { .rect(CGRect(origin: $0, size: model.rect.size)) }
+        case .size: return size.map { .rect(CGRect(origin: model.rect.origin, size: $0)) }
+        case .originX: return number.map { .rect(CGRect(x: CGFloat($0), y: model.rect.minY, width: model.rect.width, height: model.rect.height)) }
+        case .originY: return number.map { .rect(CGRect(x: model.rect.minX, y: CGFloat($0), width: model.rect.width, height: model.rect.height)) }
         case .scale, .rotation, .rotationX, .rotationY, .scaleX, .scaleY, .scaleZ, .translationX, .translationY, .translationZ:
             // The part as a number on the model's transform, so it interpolates as one.
             guard let number else { return nil }
@@ -647,7 +667,7 @@ struct LayerKeyPath {
             return .transform3D(parts.reduce(base) { $0.setting($1, to: number) })
         case .translation:
             let base = split(model).layerTransform ?? LayerTransform(base: CATransform3DIdentity)
-            let offset: CGSize? = (any as? CGSize) ?? (any as? CGPoint).map { CGSize(width: $0.x, height: $0.y) }
+            let offset: CGSize? = size ?? point.map { CGSize(width: $0.x, height: $0.y) }
             guard let offset else { return nil }
             return .transform3D(base.setting(LayerTransform.translationX, to: Double(offset.width)).setting(LayerTransform.translationY, to: Double(offset.height)))
         }
@@ -680,6 +700,14 @@ extension LayerKeyPath {
         default: return nil
         }
     }
+
+    /// A point, size, rectangle or affine transform, bare or boxed in an `NSValue`
+    /// (`NSValue(cgPoint:)`), as apps written for Foundation pass them.
+    static func point(_ any: Any) -> CGPoint? { (any as? CGPoint) ?? (any as? NSValue)?.boxed(CGPoint.self) }
+    static func size(_ any: Any) -> CGSize? { (any as? CGSize) ?? (any as? NSValue)?.boxed(CGSize.self) }
+    static func rect(_ any: Any) -> CGRect? { (any as? CGRect) ?? (any as? NSValue)?.boxed(CGRect.self) }
+    static func affineTransform(_ any: Any) -> CGAffineTransform? { (any as? CGAffineTransform) ?? (any as? NSValue)?.boxed(CGAffineTransform.self) }
+    static func transform3D(_ any: Any) -> CATransform3D? { any as? CATransform3D }
 
     /// A path value: the substrate's `Path` (`UIBezierPath.cgPath`), a `UIBezierPath`, or a
     /// `CGPath` (a CoreFoundation type on Apple platforms, tested by its type id).
@@ -891,5 +919,22 @@ public enum CATransaction {
             transaction.completion = nil
             UIKitScene.shared.schedule(after: 0) { completion() }
         }
+    }
+}
+
+extension NSValue {
+    /// The geometry value the box holds when it is a `T`, nil for a box of another kind.
+    func boxed<T>(_ type: T.Type) -> T? {
+        #if os(WASI)
+        return _webGeometry as? T
+        #else
+        let kind = String(cString: objCType)
+        switch type {
+        case is CGPoint.Type: return kind.hasPrefix("{CGPoint") || kind.hasPrefix("{_NSPoint") ? pointValue as? T : nil
+        case is CGSize.Type: return kind.hasPrefix("{CGSize") || kind.hasPrefix("{_NSSize") ? sizeValue as? T : nil
+        case is CGRect.Type: return kind.hasPrefix("{CGRect") || kind.hasPrefix("{_NSRect") ? rectValue as? T : nil
+        default: return nil
+        }
+        #endif
     }
 }

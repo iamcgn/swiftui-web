@@ -38,6 +38,8 @@ extension CALayer {
         let animating = !animatingGroups.isEmpty
         let position = animating ? presented(.position, model: .point(self.position)).point : self.position
         let bounds = animating ? presented(.bounds, model: .rect(self.bounds)).rect : self.bounds
+        let anchorPoint = animating ? presented(.anchorPoint, model: .point(self.anchorPoint)).point : self.anchorPoint
+        let zPosition = animating ? CGFloat(presented(.zPosition, model: .scalar(Double(self.zPosition))).scalar) : self.zPosition
         let opacity = (animating ? Float(presented(.opacity, model: .scalar(Double(self.opacity))).scalar) : self.opacity) * inheritedOpacity
         // A running animation's transform, in 3D (its parts and any depth kept), else the model's.
         let shown = animating ? presented(.transform, model: modelValue(.transform)).transform3D : self.transform
@@ -158,13 +160,20 @@ extension CALayer {
         let shadowOffset = CGSize(width: offsetPoint.x, height: offsetPoint.y)
         if shadowOpacity > 0, let color = shownShadowColor {
             let shadow = color.multiplyingAlpha(by: Double(shadowOpacity))
-            if let shadowPath {
-                // The shadow path casts the shadow on its own, in the layer's background colour
-                // (nothing without one), under what the layer paints.
-                if let fill = background, fill.alpha > 0 {
+            if let shadowPath = shadowAnimating ? presented(.shadowPath, model: .path(self.shadowPath)).pathValue : self.shadowPath {
+                // The shadow path casts the shadow on its own, under what the layer paints,
+                // whatever the layer's content: an opaque layer's path is filled in its background
+                // colour under its shadow (`uikit/view/looks`, measured), and a layer that isn't
+                // opaque, a clear one included, casts the path's shadow alone, the path itself
+                // unpainted and nothing knocked out under it (modelled on Core Animation, not yet
+                // measured against the simulator).
+                let placed = shadowPath.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY))
+                if let fill = background, fill.alpha >= 1 {
                     list.append(.beginShadow(shadow, radius: shadowRadius, offset: CGSize(width: shadowOffset.width, height: shadowOffset.height)))
-                    list.append(.fillPath(shadowPath.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY)), fill))
+                    list.append(.fillPath(placed, fill))
                     list.append(.endGroup)
+                } else {
+                    list.commands.append(contentsOf: Self.pathShadow(placed, color: shadow, radius: shadowRadius, offset: shadowOffset))
                 }
             } else {
                 list.append(.beginShadow(shadow, radius: shadowRadius, offset: CGSize(width: shadowOffset.width, height: shadowOffset.height)))
@@ -252,7 +261,7 @@ extension CALayer {
             replicator.paintInstances(into: &list, context: child, rect: rect, sublayerTransform: sublayers, style: effective)
             closePart()
         } else {
-            for layer in (self.sublayers ?? []).sorted(by: { $0.zPosition < $1.zPosition }) {
+            for layer in (self.sublayers ?? []).sorted(by: { $0.presentedZPosition < $1.presentedZPosition }) {
                 openPart()
                 layer.paint(into: &list, context: child, style: effective, sublayerTransform: sublayers)
                 closePart()
@@ -341,6 +350,9 @@ extension CAShapeLayer {
         let strokeStart = min(1, max(0, scalar(.strokeStart, self.strokeStart)))
         let strokeEnd = min(1, max(0, scalar(.strokeEnd, self.strokeEnd)))
         let lineWidth = scalar(.lineWidth, self.lineWidth)
+        let dashPhase = scalar(.lineDashPhase, lineDashPhase), miterLimit = scalar(.miterLimit, self.miterLimit)
+        let modelDash = (lineDashPattern ?? []).map { Double($0) }
+        let dash = (animating ? presented(.lineDashPattern, model: .numbers(modelDash)).numbers : modelDash).map { CGFloat(max(0, $0)) }
         let shift = CGAffineTransform(translationX: context.origin.x, y: context.origin.y)
         if let color = color(.fillColor, fillColor), color.alpha > 0 {
             list.append(.fillPath(path.applying(shift), color, eoFill: fillRule == .evenOdd))
@@ -348,7 +360,7 @@ extension CAShapeLayer {
         if let color = color(.strokeColor, strokeColor), color.alpha > 0, lineWidth > 0, strokeEnd > strokeStart {
             let stroked = strokeStart > 0 || strokeEnd < 1 ? path.trimmedPath(from: strokeStart, to: strokeEnd) : path
             list.append(.strokePath(stroked.applying(shift), style: StrokeStyle(lineWidth: lineWidth, lineCap: lineCap, lineJoin: lineJoin, miterLimit: miterLimit,
-                                                                               dash: lineDashPattern ?? [], dashPhase: lineDashPhase), color))
+                                                                               dash: dash, dashPhase: dashPhase), color))
         }
     }
 }
@@ -397,5 +409,23 @@ extension DisplayProjection {
     /// projection is the determinant over w cubed).
     var showsBack: Bool {
         m11 * (m22 * m33 - m23 * m32) - m12 * (m21 * m33 - m23 * m31) + m13 * (m21 * m32 - m22 * m31) < 0
+    }
+}
+
+extension CALayer {
+    /// The depth siblings are painted in, back to front: the presented zPosition while an
+    /// animation moves it, else the model's (issue 1423). Equal depths keep their order.
+    var presentedZPosition: CGFloat {
+        animatingGroups.isEmpty ? zPosition : CGFloat(presented(.zPosition, model: .scalar(Double(zPosition))).scalar)
+    }
+
+    /// A shadow path's shadow with nothing of the path painted: the path moved by the offset in
+    /// the shadow's colour, blurred by the radius (as a shadow's, the Gaussian's sigma), so a
+    /// layer that isn't opaque still casts its shadow path's shadow, seen through the layer.
+    static func pathShadow(_ path: Path, color: RGBA, radius: CGFloat, offset: CGSize) -> [DisplayCommand] {
+        guard color.alpha > 0, !path.isEmpty else { return [] }
+        let moved = path.applying(CGAffineTransform(translationX: offset.width, y: offset.height))
+        guard radius > 0 else { return [.fillPath(moved, color)] }
+        return [.beginFilter(.blur(radius: radius, opaque: false), bounds: moved.boundingRect), .fillPath(moved, color), .endGroup]
     }
 }

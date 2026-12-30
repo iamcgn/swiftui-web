@@ -45,7 +45,10 @@ overall), and `uikit/view/looks` adds the rest (0.3 %):
 
 - A `shadowPath` casts the shadow instead of the layer's composite, in the layer's background
   colour under the layer (a white view's oval path shows only where it reaches past the
-  view); a transparent layer's shadow path casts nothing (open). A shadow colour and tight
+  view). A layer that isn't opaque, a clear one included, casts its shadow path's shadow alone:
+  the path moved by the offset and blurred by the radius in the shadow's colour, the path
+  itself unpainted and nothing knocked out under it, so a clear container still shows the
+  shadow (2026-12-29; modelled on Core Animation, not yet measured). A shadow colour and tight
   offset (`systemBlue` at 0.6, radius 2, offset 3) match; a container with a clear background
   casts its rounded child's shadow.
 - Borders: a 0.5 pt hairline on a 10 pt corner, a 4 pt border on a capsule (`cornerRadius`
@@ -60,7 +63,7 @@ overall), and `uikit/view/looks` adds the rest (0.3 %):
 - `layer.mask`: a `CAShapeLayer` mask (its path's alpha) clips the layer's fill, border and
   sublayers, through the substrate's mask group.
 
-Open: `draw(_:)` (see Drawing.md); animations (Phase 3); a transparent layer's shadow path;
+Open: `draw(_:)` (see Drawing.md); animations (Phase 3);
 masks with `contents`.
 
 ## Hover and pointer interactions (2026-09-18, `Events/Hover.swift`, `HoverTests`)

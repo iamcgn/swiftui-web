@@ -147,6 +147,9 @@ enum AnimatableProperty: Hashable {
     case path, shadowRadius, shadowOffset, shadowColor
     /// A gradient layer's colours, their locations and its start and end points.
     case colors, locations, startPoint, endPoint
+    /// A shape layer's dash phase, dash lengths and miter limit; a layer's depth, anchor point,
+    /// the part of its contents it shows and its shadow's shape.
+    case lineDashPhase, lineDashPattern, miterLimit, zPosition, anchorPoint, contentsRect, shadowPath
     /// A transition's progress from its old picture to the new content (Layers/CATransition.swift).
     case transitionProgress
 }
