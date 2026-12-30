@@ -16,6 +16,8 @@ open class UICollectionViewLayoutAttributes {
     var listPosition: (first: Bool, last: Bool)?
     /// A plain list header held at the visible top by scrolling (it paints its ground).
     var listHeaderPinned = false
+    /// How far a pinned list header has been pushed past the visible top.
+    var listHeaderPush: CGFloat = 0
     /// Whether a list row draws its separator (Containers/ListLayout.swift decides per appearance).
     var listSeparatorAfter: Bool?
     var listAppearance: UICollectionLayoutListConfiguration.Appearance?
@@ -83,6 +85,7 @@ open class UICollectionViewLayoutAttributes {
         copy.transform = transform
         copy.listPosition = listPosition
         copy.listHeaderPinned = listHeaderPinned
+        copy.listHeaderPush = listHeaderPush
         copy.listSeparatorAfter = listSeparatorAfter
         copy.listAppearance = listAppearance
         copy.orthogonalSection = orthogonalSection

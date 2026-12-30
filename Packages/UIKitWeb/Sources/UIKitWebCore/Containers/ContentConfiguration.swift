@@ -117,6 +117,7 @@ public struct UIListContentConfiguration: UIContentConfiguration, Sendable {
             secondaryTextProperties.color = .secondaryLabel
             directionalLayoutMargins = UIEdgeInsets(top: 15, left: 16, bottom: 15, right: 16)
             textToSecondaryTextVerticalPadding = 4
+            usesPresetMargins = true
         }
     }
 
@@ -173,11 +174,14 @@ public struct UIListContentConfiguration: UIContentConfiguration, Sendable {
         configuration.usesPresetMargins = true
         return configuration
     }
-    /// A grouped list header (uikit/collection/listheaders): headline text 10 down in 44.5.
+    /// A grouped list header (uikit/collection/listheaders): headline text in the secondary
+    /// colour 10 down in 44.5.
     public static func groupedHeader() -> UIListContentConfiguration {
         var configuration = UIListContentConfiguration(layout: .cell)
         configuration.textProperties.font = .preferredFont(forTextStyle: .headline)
+        configuration.textProperties.color = .secondaryLabel
         configuration.directionalLayoutMargins = UIEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
+        configuration.usesPresetMargins = true
         configuration.listRole = .header
         return configuration
     }
@@ -188,6 +192,7 @@ public struct UIListContentConfiguration: UIContentConfiguration, Sendable {
         configuration.textProperties.font = .preferredFont(forTextStyle: .footnote)
         configuration.textProperties.color = .secondaryLabel
         configuration.directionalLayoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 6, right: 16)
+        configuration.usesPresetMargins = true
         configuration.listRole = .footer
         return configuration
     }
