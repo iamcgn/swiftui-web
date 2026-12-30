@@ -134,6 +134,37 @@ import SwiftUIWebHeadless
         #expect(grey(Section { Text("Plain") } header: { pick(1) } footer: { pick(1) }).map(\.0.height) == [24, 24])
     }
 
+    /// A grouped `LabeledContent` row (macOS 27.0.1, 38 rows read twice; Docs/elements/Form.md):
+    /// one line while label and value fit with 20 pt between them, a flexible value on 55 % of it.
+    @Test func aLabeledValueTakesItsShareOfTheRow() {
+        func value<V: View>(label: CGFloat, width: CGFloat = 360, _ value: V) -> (label: CGRect, value: CGRect) {
+            let row = LabeledContent { value.frame(height: 10)._probe("value") } label: { Color.red.frame(width: label, height: 10)._probe("label") }
+            let frames = runtime(Form { row }.formStyle(.grouped), size: CGSize(width: width, height: 300)).probeFrames
+            return (frames["label"]!, frames["value"]!)
+        }
+        // Label width, the form's width, the value's start and end.
+        for (label, width, start, end) in [(120.0, 360.0, 170.0, 330.0), (130, 360, 175, 330), (200, 360, 175, 330), (150, 500, 228, 470), (200, 500, 238, 470)] {
+            let r = value(label: label, width: width, Color.blue)
+            #expect(abs(r.value.minX - start) < 0.01 && abs(r.value.maxX - end) < 0.01 && r.value.minY == r.label.minY, "\(label) in \(width): \(r)")
+        }
+        // A fixed value keeps its width, and goes under the label when the two do not fit.
+        let fits = value(label: 28, Color.blue.frame(width: 240)), falls = value(label: 28, Color.blue.frame(width: 262))
+        #expect(fits.value.minX == 90 && fits.value.minY == fits.label.minY)
+        #expect(falls.value.minX == 68 && falls.value.minY == falls.label.maxY + 8)
+        // One that would like more than its share gets all the label leaves.
+        let wants = Color.blue.frame(minWidth: 10, idealWidth: 290, maxWidth: .infinity)
+        #expect(value(label: 28, width: 500, wants).value.width == 392)
+        #expect(value(label: 28, wants).value.width == 300)
+    }
+
+    /// A text field in such a row keeps a label of its own and still shows only its prompt.
+    @Test func aFieldInALabeledRowKeepsItsLabel() throws {
+        let r = runtime(Form { LabeledContent("Name") { TextField("Hello", text: .constant(""))._probe("field") } }.formStyle(.grouped))
+        let texts = r.render(scale: 2).commands.compactMap { if case .drawText(let text, _, let origin, _) = $0 { (text, origin.x) } else { nil } }
+        #expect(texts.map(\.0) == ["Name", "Hello"] && texts.last?.1 == 165)
+        #expect(r.probeFrames["field"]!.minX == 165 && r.probeFrames["field"]!.width == 165)
+    }
+
     @Test func groupedCardsAndRows() {
         let r = runtime(Form {
             TextField("Name", text: .constant("Hello"))._probe("field")

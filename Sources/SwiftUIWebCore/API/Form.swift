@@ -74,11 +74,20 @@ struct _MacForm<Content: View>: View {
     }
 }
 
+package struct FieldFormStyleKey: EnvironmentKey { package static let defaultValue: _FormStyleKind? = nil }
+
 package struct RoundPopUpsKey: EnvironmentKey { package static let defaultValue = false }
 
 package struct ScrollContentSnapsKey: EnvironmentKey { package static let defaultValue = false }
 
 extension EnvironmentValues {
+    /// The form style a text field in a `LabeledContent` row still sees: it keeps a label of its
+    /// own there, where the other controls are themselves (macOS 27.0.1).
+    package var _fieldFormStyle: _FormStyleKind? {
+        get { self[FieldFormStyleKey.self] }
+        set { self[FieldFormStyleKey.self] = newValue }
+    }
+
     /// Whether pop-up and pull-down buttons draw as a bare title with a round chevron button: in
     /// a macOS grouped form's rows, not its section headers and footers (macOS 27.0.1).
     package var _roundPopUps: Bool {
@@ -299,6 +308,9 @@ public enum _FormRowMode: Sendable {
     /// down, a stepper rises 4.5): `LabeledContent` and `Stepper` rows (`label/corners`,
     /// `form/grouped`, macOS 27).
     case groupedBaseline
+    /// A macOS grouped form's `LabeledContent` row (macOS 27.0.1): on one line as `groupedBaseline`
+    /// while both fit with 20 pt between them, else the value 8 pt under the label.
+    case groupedValue
     /// The macOS form slider row: a 16 pt label 7 pt down, the track 1 pt down, 23 pt tall.
     case sliderColumns
     /// A grouped form row: the label at the leading edge, the control at the trailing edge.

@@ -240,7 +240,9 @@ public struct TextField<Label: View>: View {
 
     @Environment(\.textFieldStyle) private var style
 
-    @Environment(\._formStyle) private var formStyle
+    @Environment(\._formStyle) private var ownFormStyle
+    @Environment(\._fieldFormStyle) private var rowFormStyle
+    private var formStyle: _FormStyleKind? { ownFormStyle ?? rowFormStyle }
     @Environment(\.labelsHidden) private var labelsHidden
     @Environment(\.multilineTextAlignment) private var textAlignment
 
@@ -296,6 +298,7 @@ public struct TextField<Label: View>: View {
 
     private var _labelString: String {
         if let text = label as? Text { return text.resolvedString }
+        if let label = label as? SwiftUIWebCore.Label<Text, Image> { return label.title.resolvedString }
         if let label = label as? _TextFieldStyleLabel { return label.text }
         return ""
     }

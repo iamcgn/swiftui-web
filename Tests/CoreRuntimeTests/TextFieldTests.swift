@@ -26,6 +26,12 @@ import SwiftUIWebHeadless
         return runtime
     }
 
+    /// A `Label` as the label: its title is the placeholder (macOS 27.0.1).
+    @Test func aLabelGivesItsTitleAsThePlaceholder() {
+        let r = runtime(TextField(text: .constant("")) { Label("Hello", systemImage: "star") })
+        #expect(r.semanticsTree().first { $0.role == .textField }?.textInput?.placeholder == "Hello")
+    }
+
     /// The boxes and colours of the first two filled paths: a field's border and fill.
     private func bezel(_ runtime: Runtime) -> [(CGRect, RGBA)] {
         runtime.render(scale: 2).commands.prefix(2).compactMap { if case .fillPath(let path, let color, _) = $0 { (path.boundingRect, color) } else { nil } }

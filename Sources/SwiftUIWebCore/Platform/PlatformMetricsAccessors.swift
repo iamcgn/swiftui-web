@@ -266,6 +266,8 @@ extension PlatformMetrics {
     package static var formSliderLabelTop: CGFloat { current.formSliderLabelTop }
     package static var formSliderTrackTop: CGFloat { current.formSliderTrackTop }
     package static var formGroupedInset: CGFloat { current.formGroupedInset }
+    package static var formGroupedValueGap: CGFloat { current.formGroupedValueGap }
+    package static var formGroupedValueSpacing: CGFloat { current.formGroupedValueSpacing }
     package static var formGroupedSliderFraction: CGFloat { current.formGroupedSliderFraction }
     package static var formGroupedPrompt: RGBA? { current.formGroupedPrompt }
     package static var formGroupedPromptDark: RGBA? { current.formGroupedPromptDark }

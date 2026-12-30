@@ -396,6 +396,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // macOS 27 (form/grouped-controls): a grouped slider's track is 55 % of the row (165 of
     // 300); a segmented control's title baseline is 17 down its 24, which a grouped row puts on
     // the label's (the control rises 3 above a 21 pt row)
+    package var formGroupedValueGap: CGFloat = 10                   // a LabeledContent row's two gaps between label and value, 20 in all
+    package var formGroupedValueSpacing: CGFloat = 8                // and between them when the value goes under the label
     package var formGroupedSliderFraction: CGFloat = 0.55
     package var formGroupedPrompt: RGBA? = RGBA(r: 0, g: 0, b: 0, a: 0.75)   // an empty grouped field's prompt (light; dark unmeasured)
     package var formGroupedPromptDark: RGBA? = RGBA(r: 255, g: 255, b: 255, a: 0.8)   // dark/form-grouped: 211 over the card's 37

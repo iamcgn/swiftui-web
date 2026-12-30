@@ -167,9 +167,7 @@ stays the accessible name of a field without a prompt.
 Tier C: `form/steps` 0.18 → 0.00 %, its step 0.21 → 0.03 %, `labeledcontent/form` 0.18 → 0.00 %.
 `FormTests.anEmptyFieldShowsOnlyItsPrompt` holds it.
 
-Open: a field inside a `LabeledContent` row of a form keeps its own label on macOS ("Row", then
-"Inner", then the field); ours drops it and shows the title as a placeholder. Outside a form a
-`Label` as the label gives its title as the placeholder; ours gives none. A vertical grouped
+Outside a form a `Label` as the label gives its title as the placeholder. A vertical grouped
 field is still sized to its text.
 
 ## Pop-ups and menus in a grouped form (macOS 27.0.1, 2026-12-29)
@@ -189,6 +187,24 @@ identical.
 `FormTests.groupedPopUpsHaveARoundButton` holds it: the greys are 10 to 20 apart, under the
 pixel tier's threshold of 32, so no golden's figure moved. Not measured: an open menu's button,
 right to left, a menu's control sizes (ours keeps its regular metrics) and `extraLarge`.
+
+## `LabeledContent` rows in a grouped form (macOS 27.0.1, 2026-12-29)
+
+Thirty-eight rows in forms 360 and 500 wide (300 and 440 inside the cards), frames read twice from
+a window that is never shown, identical. For a row W wide:
+
+| Case | Apple |
+|---|---|
+| Label and value fit in W with 20 between them, at their natural widths | one line, the value at the trailing edge on the label's baseline |
+| They do not (26 + 273.5 in 300; 28 + 262) | the value 8 under the label, still at the trailing edge, both offered W |
+| A value naturally wider than 0.55 W | all that the label and the 20 leave (392 for an ideal of 290 in 440) |
+| A flexible value (a colour, a field, a slider) | 0.55 W: 165 and 242; beside a wide label what is left, but at least 0.55 W - 10: 155 and 232 |
+| A long label beside a flexible value | wraps within 0.45 W |
+| A `TextField` as the value | keeps its own label at the value's start, then the field |
+| `Toggle`, `Picker`, `Stepper`, `Slider` as the value | themselves with their labels, not form rows |
+
+`FormTests.aLabeledValueTakesItsShareOfTheRow` holds the figures. The rule is worked out from these
+rows; Apple's own layout is not known. Rows with a label of several views were not measured.
 
 ## Verification (2026-09-02; 2026-10-04 for the grouped constants)
 
