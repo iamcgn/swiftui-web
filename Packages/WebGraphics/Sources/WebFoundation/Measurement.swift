@@ -306,6 +306,88 @@ open class UnitInformationStorage: Dimension, @unchecked Sendable {
     open override class func baseUnit() -> Self { bits as! Self }
 }
 
+/// A unit whose base value is `reciprocal / value`: miles per gallon against liters per 100
+/// kilometers.
+private final class _UnitConverterReciprocal: UnitConverter, @unchecked Sendable {
+    let reciprocal: Double
+    init(_ reciprocal: Double) { self.reciprocal = reciprocal }
+    override func baseUnitValue(fromValue value: Double) -> Double { reciprocal / value }
+    override func value(fromBaseUnitValue baseUnitValue: Double) -> Double { reciprocal / baseUnitValue }
+}
+
+/// Fuel efficiency; the base unit is liters per 100 kilometers.
+open class UnitFuelEfficiency: Dimension, @unchecked Sendable {
+    public static let litersPer100Kilometers = UnitFuelEfficiency(symbol: "L/100km", converter: linear(1))
+    public static let milesPerImperialGallon = UnitFuelEfficiency(symbol: "mpg", converter: _UnitConverterReciprocal(282.481))
+    public static let milesPerGallon = UnitFuelEfficiency(symbol: "mpg", converter: _UnitConverterReciprocal(235.215))
+    open override class func baseUnit() -> Self { litersPer100Kilometers as! Self }
+}
+
+/// Electric charge; the base unit is coulombs.
+open class UnitElectricCharge: Dimension, @unchecked Sendable {
+    public static let coulombs = UnitElectricCharge(symbol: "C", converter: linear(1))
+    public static let megaampereHours = UnitElectricCharge(symbol: "MAh", converter: linear(3.6e9))
+    public static let kiloampereHours = UnitElectricCharge(symbol: "kAh", converter: linear(3_600_000))
+    public static let ampereHours = UnitElectricCharge(symbol: "Ah", converter: linear(3600))
+    public static let milliampereHours = UnitElectricCharge(symbol: "mAh", converter: linear(3.6))
+    public static let microampereHours = UnitElectricCharge(symbol: "µAh", converter: linear(0.0036))
+    open override class func baseUnit() -> Self { coulombs as! Self }
+}
+
+/// Electric current; the base unit is amperes.
+open class UnitElectricCurrent: Dimension, @unchecked Sendable {
+    public static let megaamperes = UnitElectricCurrent(symbol: "MA", converter: linear(1e6))
+    public static let kiloamperes = UnitElectricCurrent(symbol: "kA", converter: linear(1000))
+    public static let amperes = UnitElectricCurrent(symbol: "A", converter: linear(1))
+    public static let milliamperes = UnitElectricCurrent(symbol: "mA", converter: linear(0.001))
+    public static let microamperes = UnitElectricCurrent(symbol: "µA", converter: linear(1e-6))
+    open override class func baseUnit() -> Self { amperes as! Self }
+}
+
+/// Electric potential difference; the base unit is volts.
+open class UnitElectricPotentialDifference: Dimension, @unchecked Sendable {
+    public static let megavolts = UnitElectricPotentialDifference(symbol: "MV", converter: linear(1e6))
+    public static let kilovolts = UnitElectricPotentialDifference(symbol: "kV", converter: linear(1000))
+    public static let volts = UnitElectricPotentialDifference(symbol: "V", converter: linear(1))
+    public static let millivolts = UnitElectricPotentialDifference(symbol: "mV", converter: linear(0.001))
+    public static let microvolts = UnitElectricPotentialDifference(symbol: "µV", converter: linear(1e-6))
+    open override class func baseUnit() -> Self { volts as! Self }
+}
+
+/// Electric resistance; the base unit is ohms.
+open class UnitElectricResistance: Dimension, @unchecked Sendable {
+    public static let megaohms = UnitElectricResistance(symbol: "MΩ", converter: linear(1e6))
+    public static let kiloohms = UnitElectricResistance(symbol: "kΩ", converter: linear(1000))
+    public static let ohms = UnitElectricResistance(symbol: "Ω", converter: linear(1))
+    public static let milliohms = UnitElectricResistance(symbol: "mΩ", converter: linear(0.001))
+    public static let microohms = UnitElectricResistance(symbol: "µΩ", converter: linear(1e-6))
+    open override class func baseUnit() -> Self { ohms as! Self }
+}
+
+/// Illuminance; the base unit is lux.
+open class UnitIlluminance: Dimension, @unchecked Sendable {
+    public static let lux = UnitIlluminance(symbol: "lx", converter: linear(1))
+    open override class func baseUnit() -> Self { lux as! Self }
+}
+
+/// Mass concentration; the base unit is grams per liter.
+open class UnitConcentrationMass: Dimension, @unchecked Sendable {
+    public static let gramsPerLiter = UnitConcentrationMass(symbol: "g/L", converter: linear(1))
+    public static let milligramsPerDeciliter = UnitConcentrationMass(symbol: "mg/dL", converter: linear(0.01))
+    /// Millimoles per liter of a substance whose molar mass is `gramsPerMole`, with Foundation's
+    /// coefficient (18 times the molar mass, as swift-corelibs-foundation writes it).
+    public static func millimolesPerLiter(withGramsPerMole gramsPerMole: Double) -> UnitConcentrationMass {
+        UnitConcentrationMass(symbol: "mmol/L", converter: linear(18 * gramsPerMole))
+    }
+    open override class func baseUnit() -> Self { gramsPerLiter as! Self }
+}
+
+/// Dispersion; the base unit is parts per million.
+open class UnitDispersion: Dimension, @unchecked Sendable {
+    public static let partsPerMillion = UnitDispersion(symbol: "ppm", converter: linear(1))
+    open override class func baseUnit() -> Self { partsPerMillion as! Self }
+}
+
 /// An amount in a unit: `Measurement(value: 72, unit: UnitTemperature.fahrenheit)`.
 public struct Measurement<UnitType: Unit>: CustomStringConvertible, CustomDebugStringConvertible, @unchecked Sendable {
     public var value: Double

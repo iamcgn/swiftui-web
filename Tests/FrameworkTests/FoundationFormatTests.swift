@@ -337,6 +337,35 @@ extension Locale: CurrencyNaming {}
         #expect(Measurement(value: 5, unit: UnitLength.kilometers).formatted(.measurement(width: .abbreviated, usage: .road).locale(Locale(identifier: "de_DE"))) == "5 km")
     }
 
+    /// Foundation's fuel-efficiency, electrical, light, concentration and dispersion units convert
+    /// by its factors (miles per gallon through its reciprocal).
+    @Test func theOtherDimensionsConvert() {
+        let mpg = Measurement(value: 30, unit: UnitFuelEfficiency.milesPerGallon)
+        #expect(abs(mpg.converted(to: .litersPer100Kilometers).value - 7.8405) < 0.001)
+        #expect(abs(mpg.converted(to: .milesPerImperialGallon).value - 36.028) < 0.01)
+        #expect(Measurement(value: 2, unit: UnitElectricCharge.ampereHours).converted(to: .coulombs).value == 7200)
+        #expect(Measurement(value: 1500, unit: UnitElectricCurrent.milliamperes).converted(to: .amperes).value == 1.5)
+        #expect(Measurement(value: 3, unit: UnitElectricPotentialDifference.kilovolts).converted(to: .volts).value == 3000)
+        #expect(Measurement(value: 4.7, unit: UnitElectricResistance.kiloohms).converted(to: .ohms).value == 4700)
+        #expect(Measurement(value: 90, unit: UnitConcentrationMass.milligramsPerDeciliter).converted(to: .gramsPerLiter).value == 0.9)
+        #expect(UnitIlluminance.baseUnit() == .lux && UnitDispersion.baseUnit() == .partsPerMillion)
+    }
+
+    #if os(WASI)
+    /// Areas and fuel efficiency in the locale's system, by CLDR's unit preferences.
+    @Test func areasAndFuelEfficiencyConvertToTheLocalesUnits() {
+        let plot = Measurement(value: 5000, unit: UnitArea.squareMeters)
+        #expect(plot.formatted(.measurement(width: .wide, usage: .general).locale(english)) == "1.2 acres")
+        let field = Measurement(value: 50_000, unit: UnitArea.squareMeters)
+        #expect(field.formatted(.measurement(width: .abbreviated, usage: .general).locale(Locale(identifier: "en_DE"))) == "5 ha")
+        #expect(field.formatted(.measurement(width: .wide, usage: .general).locale(english)) == "12 acres")
+        let economy = Measurement(value: 8, unit: UnitFuelEfficiency.litersPer100Kilometers)
+        #expect(economy.formatted(.measurement(width: .wide, usage: .general).locale(english)) == "29 miles per gallon")
+        #expect(economy.formatted(.measurement(width: .abbreviated, usage: .general).locale(Locale(identifier: "en_GB"))) == "35 mpg")
+        #expect(Measurement(value: 6, unit: UnitElectricPotentialDifference.volts).formatted(.measurement(width: .wide).locale(english)) == "6 volts")
+    }
+    #endif
+
     // OscarWeather picks its display units with `UnitTemperature(forLocale:)` and the rest.
     @Test func unitsForALocaleAndUsage() {
         let us = Locale(identifier: "en_US"), de = Locale(identifier: "de_DE"), gb = Locale(identifier: "en_GB")
