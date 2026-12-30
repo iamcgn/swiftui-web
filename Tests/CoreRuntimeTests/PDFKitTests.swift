@@ -109,6 +109,47 @@ private final class LineTextEngine: TextEngine {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// A reader's search and table of contents: every match of a word, the next and previous
+    /// match from one, a stretch across pages, and an outline of titled destinations.
+    @Test func searchSelectionsAndOutlines() throws {
+        let document = try #require(PDFDocument(data: report().pdfData { draw($0) }))
+        let first = try #require(document.page(at: 0)), second = try #require(document.page(at: 1))
+        let matches = document.findString("c", withOptions: .caseInsensitive)
+        #expect(matches.map { $0.string } == ["c", "C"] && matches.map { $0.pages.first === first } == [true, false])
+        #expect(matches[0].range(at: 0, on: first) == NSRange(location: 4, length: 1))
+        #expect(document.findString("CAFÉ", withOptions: .caseInsensitive).first?.string == "Café")
+        #expect(document.findString("tyre").isEmpty && document.findString("").isEmpty)
+        #expect(document.findString("c", fromSelection: matches[0], withOptions: .caseInsensitive)?.pages.first === second)
+        #expect(document.findString("c", fromSelection: matches[1], withOptions: [.caseInsensitive, .backwards])?.string == "c")
+        #expect(document.findString("c", fromSelection: matches[1], withOptions: .caseInsensitive) == nil)
+
+        let stretch = try #require(document.selection(from: first, atCharacterIndex: 4, to: second, atCharacterIndex: 1))
+        #expect(stretch.string == "change\nCa" && stretch.pages.count == 2 && stretch.bounds(for: first) == .zero)
+        let word = try #require(first.selection(for: NSRange(location: 0, length: 3)))
+        let more = try #require(first.selection(for: NSRange(location: 3, length: 3)))
+        word.add(more)
+        #expect(word.string == "Oil ch" && word.numberOfTextRanges(on: first) == 1)
+        word.extendForLineBoundaries()
+        #expect(word.string == "Oil change" && word.selectionsByLine().count == 1)
+        #expect(first.selection(for: NSRange(location: 8, length: 5)) == nil)
+
+        let root = PDFOutline()
+        let oil = PDFOutline(), cafe = PDFOutline()
+        oil.label = "Oil change"
+        oil.destination = PDFDestination(page: first, at: CGPoint(x: 20, y: 50))
+        cafe.label = "Café"
+        cafe.destination = PDFDestination(page: second, at: CGPoint(x: 20, y: 50))
+        root.insertChild(cafe, at: 0)
+        root.insertChild(oil, at: 0)
+        document.outlineRoot = root
+        #expect(root.numberOfChildren == 2 && root.child(at: 0)?.label == "Oil change" && cafe.index == 1)
+        #expect(cafe.parent === root && cafe.document === document)
+        let cafeDestination = try #require(cafe.destination)
+        #expect(oil.destination?.compare(cafeDestination) == .orderedAscending)
+        cafe.removeFromParent()
+        #expect(root.numberOfChildren == 1 && cafe.parent == nil)
+    }
+
     @Test func noPagesAndPagesOfTheirOwnSize() throws {
         let empty = UIGraphicsPDFRenderer(bounds: a4).pdfData { _ in }
         #expect(PDFDocument(data: empty)?.pageCount == 0)
