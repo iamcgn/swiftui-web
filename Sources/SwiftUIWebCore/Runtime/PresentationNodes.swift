@@ -769,10 +769,11 @@ package final class PresentationNode: ViewNode {
     package var semanticsRoots: [ViewNode] { (toolbarBar?.layoutChildren ?? []) + content.layoutChildren }
     override package var nodeDescription: String { "Presentation(\(kind))" }
 
+    /// The content is a structural child, which `super` unmounts: unmounting it here too ran
+    /// its `onDisappear` twice (#1027).
     override package func unmount() {
         toolbarBar?.unmount()
         toolbarBar = nil
-        content.unmount()
         super.unmount()
     }
 }
@@ -786,6 +787,9 @@ extension Runtime {
                                     onDismissRequested: onDismissRequested)
         node.focusToRestore = focusedIdentifier.map { ($0, focusVisible) }
         presentations.append(node)
+        // A modal presentation takes the keyboard: the covered field stops taking keys, and
+        // Tab goes into the presentation; dismissing it gives focus back (#1010).
+        if node.isModal, focusedIdentifier != nil || focusedTextFieldIdentifier != nil { focus(semanticsIdentifier: nil) }
         requestLayout()
         return node
     }
@@ -856,6 +860,8 @@ extension Runtime {
 @MainActor
 package final class PresentationSyncNode<Content: View>: UnaryLayoutModifierNode<Content, _PresentationSync> {
     private var presented: PresentationNode?
+    /// The item the presentation shows, for the `item:` forms (#1026).
+    private var presentedIdentity: AnyHashable?
 
     override package init(_ context: _NodeContext<ModifiedContent<Content, _PresentationSync>>) {
         super.init(context)
@@ -869,12 +875,22 @@ package final class PresentationSyncNode<Content: View>: UnaryLayoutModifierNode
 
     private func sync() {
         if modifier.presented {
+            // Another item replaces the presentation: the old one goes, and the new one starts
+            // with fresh state, as SwiftUI's does (#1026).
+            if let presented, presented.isMounted, modifier.identity != presentedIdentity {
+                self.presented = nil
+                runtime.remove(presentation: presented)
+            }
             if let presented, presented.isMounted {
                 presented.update(view: modifier.content.make())
             } else {
                 let binding = modifier.binding, onDismiss = modifier.onDismiss
-                presented = runtime.present(kind: modifier.kind, view: modifier.content.make(), environment: environment, anchor: self) {
+                presentedIdentity = modifier.identity
+                presented = runtime.present(kind: modifier.kind, view: modifier.content.make(), environment: environment, anchor: self) { [weak self] in
                     binding.wrappedValue = false
+                    // `onDismiss` runs here, once: the binding's update then finds nothing
+                    // presented (#1025).
+                    self?.presented = nil
                     onDismiss?.run()
                 }
                 presented?.options.fullScreen = modifier.fullScreen

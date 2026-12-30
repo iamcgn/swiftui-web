@@ -314,10 +314,8 @@ package final class NavigationSplitViewNode: LayoutNode<_NavigationSplitViewHost
     override package var structuralChildren: [ViewNode] { [sidebar, content, detail].compactMap { $0 } }
     override package var nodeDescription: String { "NavigationSplitView" }
 
+    /// The columns are structural children, which `super` unmounts once each (#1027).
     override package func unmount() {
-        sidebar.unmount()
-        content?.unmount()
-        detail.unmount()
         super.unmount()
     }
 
