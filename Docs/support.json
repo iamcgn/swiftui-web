@@ -711,12 +711,14 @@
         {
           "api": "DisclosureGroup (title, isExpanded:, custom label) / DisclosureGroupStyle (automatic) / disclosureGroupStyle(_:)",
           "status": "partial",
-          "notes": "Right to left (macOS 27.0.1, 2026-12-27): the chevron is right of the label and points left (layout/rtl-controls). In a list right to left the chevron mirrors too, on both platforms (layout/rtl-list, ios/list/rtl). A full-width 24 pt row (grey chevron, 5, label, 4 above/below) toggling the content centred below; own state without a binding; no animation, outline rows in lists or OutlineGroup; the row's press expands and collapses under the default animation with the content fading (2026-10-04); outline rows in lists since 2026-09-19. iOS 27.2 since 2026-12-25: the label in the accent colour with a black chevron at the trailing edge (32.5 row), and in a form or list the children as rows 20 further in under a full-width label row. Not done: Apple's chevron glyph (two strokes here), the reveal's clip, and on iOS the whole label row toggling in a list is not measured on a device 2026-12-26: disabled, the label dims and the chevron does not (macOS half strength, iOS the disabled ink); the macOS chevron is white in dark.",
+          "notes": "Right to left (macOS 27.0.1, 2026-12-27): the chevron is right of the label and points left (layout/rtl-controls). In a list right to left the chevron mirrors too, on both platforms (layout/rtl-list, ios/list/rtl). A full-width 24 pt row (grey chevron, 5, label, 4 above/below) toggling the content centred below; own state without a binding; no animation, outline rows in lists or OutlineGroup; the row's press expands and collapses under the default animation (2026-10-04); outline rows in lists since 2026-09-19. iOS 27.2 since 2026-12-25: the label in the accent colour with a black chevron at the trailing edge (32.5 row), and in a form or list the children as rows 20 further in under a full-width label row. The content is cut at its own bounds (disclosure/clip, ios/disclosure/clip, two identical captures each, 2026-12-30); on macOS opening uncovers it from the top at full strength, closing takes it away at once and the chevrons crossfade, as measured on 27.0.1 (2026-12-30); on iOS it still fades. Not done: Apple's chevron glyph (two strokes here), the iOS animation (not measured), and on iOS the whole label row toggling in a list is not measured on a device 2026-12-26: disabled, the label dims and the chevron does not (macOS half strength, iOS the disabled ink); the macOS chevron is white in dark.",
           "fixtures": [
             "layout/rtl-controls",
             "disclosure/basic",
+            "disclosure/clip",
             "ios/disclosure/basic",
             "ios/disclosure/form",
+            "ios/disclosure/clip",
             "button/disabled-more",
             "dark/disabled-more",
             "ios/controls/disabled-more",

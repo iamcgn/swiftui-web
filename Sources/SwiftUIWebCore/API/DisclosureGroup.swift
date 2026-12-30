@@ -162,9 +162,17 @@ extension AutomaticDisclosureGroupStyle: DisclosureGroupStyle {
         VStack(spacing: 0) {
             _DisclosureRow(isExpanded: configuration.$isExpanded, label: AnyView(configuration.label))
             if configuration.isExpanded {
-                // Under the row's animation the content fades in while the group grows (and
-                // fades out as it shrinks); the chevron turns with it.
-                VStack { configuration.content }.transition(.opacity)
+                if PlatformMetrics.disclosureChevronTrailing {
+                    // iOS: cut at its own bounds too (ios/disclosure/clip); the animation is not
+                    // measured, the content fades in and out.
+                    VStack { configuration.content }.clipped().transition(.opacity)
+                } else {
+                    // macOS 27.0.1 (2026-12-30): the content is cut at its own bounds
+                    // (disclosure/clip); opening uncovers it from the top as the group grows,
+                    // closing takes it away at once and the group shrinks.
+                    VStack { configuration.content }.clipped()
+                        .transition(AnyTransition(kind: .reveal))
+                }
             }
         }
     }
@@ -243,10 +251,18 @@ package struct _DisclosureChevron: View {
         // macOS: (191, 191, 191) in light and white in dark (dark/disabled-more; a disabled
         // group's chevron is the enabled one's in light, so the dark one is taken to be too).
         let macOS = colorScheme == .dark ? Color.white : Color.black.opacity(PlatformMetrics.disclosureChevronAlpha)
-        return _DisclosureChevronShape(isExpanded: isExpanded)
-            .stroke(style: StrokeStyle(lineWidth: PlatformMetrics.disclosureChevronStroke, lineCap: .round, lineJoin: .round))
-            .foregroundStyle(PlatformMetrics.disclosureChevronTrailing ? Color.primary : macOS)
-            .frame(width: PlatformMetrics.disclosureChevronWidth, height: PlatformMetrics.disclosureChevronHeight)
+        let stroke = StrokeStyle(lineWidth: PlatformMetrics.disclosureChevronStroke, lineCap: .round, lineJoin: .round)
+        return ZStack {
+            if PlatformMetrics.disclosureChevronTrailing {
+                _DisclosureChevronShape(isExpanded: isExpanded).stroke(style: stroke)
+            } else {
+                // The two chevrons change over in a crossfade (macOS 27.0.1).
+                _DisclosureChevronShape(isExpanded: false).stroke(style: stroke).opacity(isExpanded ? 0 : 1)
+                _DisclosureChevronShape(isExpanded: true).stroke(style: stroke).opacity(isExpanded ? 1 : 0)
+            }
+        }
+        .foregroundStyle(PlatformMetrics.disclosureChevronTrailing ? Color.primary : macOS)
+        .frame(width: PlatformMetrics.disclosureChevronWidth, height: PlatformMetrics.disclosureChevronHeight)
     }
 }
 

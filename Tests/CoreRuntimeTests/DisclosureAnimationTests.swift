@@ -38,15 +38,27 @@ private struct Group: View {
         runtime.pointerDown(at: CGPoint(x: row.minX + 20, y: row.midY))
         runtime.pointerUp(at: CGPoint(x: row.minX + 20, y: row.midY))
         runtime.layout(in: CGSize(width: 200, height: 200))
-        // The binding flipped under an animation: the group is 40 taller (its frames tween) and
-        // the content fades in.
+        // The binding flipped under an animation: the group is 40 taller (its frames tween), the
+        // content is uncovered from the top at full strength and the chevrons crossfade.
         #expect(model.expanded && runtime.isAnimating)
         #expect(runtime.probeFrames["group"]!.height == row.height + 40)
         _ = runtime.advanceAnimations(elapsed: 0.1)
         let commands = runtime.render(scale: 2).commands.map(\.description)
-        #expect(commands.contains { $0.hasPrefix("beginGroup(opacity:") })
+        // The content's own clip is 40 tall; the one that uncovers it starts at the same top and is shorter.
+        let clips = commands.filter { $0.hasPrefix("clipRect(80, 101.5, 40, ") }
+        let heights = clips.compactMap { Double($0.dropFirst("clipRect(80, 101.5, 40, ".count).dropLast()) }
+        #expect(heights.count == 2 && heights.max() == 40 && (heights.min() ?? 40) < 40, "\(commands)")
+        #expect(commands.contains { $0.contains("#FF383C") && !$0.contains("opacity") }, "\(commands)")
         _ = runtime.advanceAnimations(elapsed: 2)
         #expect(!runtime.isAnimating)
+        // Closing takes the content away at once; the group's end moves up with the animation.
+        withAnimation(.linear(duration: 1)) { model.expanded = false }
+        runtime.layout(in: CGSize(width: 200, height: 200))
+        _ = runtime.advanceAnimations(elapsed: 0.1)
+        #expect(runtime.isAnimating && !runtime.render(scale: 2).commands.map(\.description).contains { $0.contains("#FF383C") })
+        _ = runtime.advanceAnimations(elapsed: 2)
+        model.expanded = true
+        runtime.layout(in: CGSize(width: 200, height: 200))
         // A binding changed outside a transaction snaps.
         model.expanded = false
         runtime.layout(in: CGSize(width: 200, height: 200))
