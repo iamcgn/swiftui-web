@@ -167,8 +167,13 @@ private final class ReleasedCount: @unchecked Sendable {
     @Test func dataDetectorKinds() throws {
         // A date detector finds the date and not the link; one for no detectable kind throws.
         let dates = try NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
-        let tomorrow = dates.matches(in: "https://example.com tomorrow", range: NSRange(location: 0, length: 27))
+        // Cut short, "tomorro" is no date.
+        #expect(dates.numberOfMatches(in: "https://example.com tomorrow", range: NSRange(location: 0, length: 27)) == 0)
+        // Linux's Foundation finds no dates.
+        #if os(WASI) || canImport(Darwin)
+        let tomorrow = dates.matches(in: "https://example.com tomorrow", range: NSRange(location: 0, length: 28))
         #expect(tomorrow.count == 1 && tomorrow.first?.resultType == .date && tomorrow.first?.range == NSRange(location: 20, length: 8))
+        #endif
         #expect(throws: (any Error).self) { try NSDataDetector(types: NSTextCheckingResult.CheckingType.spelling.rawValue) }
         let links = try NSDataDetector(types: NSTextCheckingAllTypes)
         let text = "github.com/apple and file:///tmp/x but not README.md or e.g. this"
