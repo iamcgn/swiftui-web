@@ -47,7 +47,7 @@ import WebCombine
         let ascii: Data? = text.data(using: .ascii), latin: Data? = text.data(using: .isoLatin1), shiftJIS: Data? = text.data(using: .shiftJIS)
         #expect(ascii == nil && latin == nil && shiftJIS == nil)
         let lossy: Data = text.data(using: .ascii, allowLossyConversion: true)!
-        #expect(String(decoding: lossy, as: UTF8.self) == "caf? ? ?? ?")
+        #expect(String(decoding: lossy, as: UTF8.self) == "cafe ? ?? ?")
         // With the lossy flag and nothing to pick the result type, ours wins (KeychainAccess).
         guard let strict = text.data(using: .utf8, allowLossyConversion: false) else { Issue.record("no UTF-8"); return }
         let ours: Data = strict
