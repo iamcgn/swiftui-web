@@ -1,5 +1,5 @@
 // UIAlertController and modal presentation (Docs/elements/UIKit/Presentation.md): alerts and
-// action sheets as the iOS 26 centred glass card, presented view controllers as a page sheet
+// action sheets as the iOS 27 centred glass card, presented view controllers as a page sheet
 // card over a dimmed screen. Geometry from UIKit on the iPhone SE simulator.
 import WebFoundation   // NSCoder, for init?(coder:)
 
@@ -45,18 +45,17 @@ open class UIAlertController: UIViewController {
     /// shows both alike; the Mac Catalyst warning badge is not drawn.
     open var severity: UIAlertControllerSeverity = .default
 
-    /// The card: 300 wide, 10 in from a 320 pt window, 34 pt corners.
-    static let cardWidth: CGFloat = 300
+    /// The card on iOS 27: 320 wide, centred, 34 pt corners (uikit/alert/basic; 27.5 in from the
+    /// sides of a 375 pt window).
+    static let cardWidth: CGFloat = 320
     static let cornerRadius: CGFloat = 34
     static let actionHeight: CGFloat = 48
     static let actionGap: CGFloat = 8
-    static let actionInset: CGFloat = 14
+    static let actionInset: CGFloat = 16
     /// An action sheet anchored to a source (its popover presentation controller's source view
-    /// or bar button item) is a 240 pt popover above it: the actions 15.5 in and 14 from the
-    /// bottom, the title 24 down in a 71 pt header, no cancel action (uikit/alert/anchored).
+    /// or bar button item) is a 240 pt popover above it, laid out as the card is but with a
+    /// header 1.5 shorter, and without the cancel action (uikit/alert/anchored).
     static let anchoredWidth: CGFloat = 240
-    static let anchoredActionInset: CGFloat = 15.5
-    static let anchoredBottomInset: CGFloat = 14
 
     /// Whether the action sheet floats over its source as a popover.
     package var isAnchored: Bool {
@@ -77,24 +76,26 @@ open class UIAlertController: UIViewController {
         viewIfLoaded?.setNeedsLayout()
     }
 
-    /// A text field in the card: 13 pt in a white 7 pt-cornered box 15 in, 34 tall
-    /// (uikit/alert/textfield); the handler configures it before it is added.
+    /// A text field in the card: 17 pt over a grey pill (uikit/alert/textfield); the handler
+    /// configures it before it is added.
     open func addTextField(configurationHandler: ((UITextField) -> Void)? = nil) {
         let field = UITextField()
         field.borderStyle = .none
-        field.font = .systemFont(ofSize: 13)
+        field.font = .systemFont(ofSize: 17)
         configurationHandler?(field)
         textFields = (textFields ?? []) + [field]
         viewIfLoaded?.setNeedsLayout()
     }
 
-    static let fieldRowHeight: CGFloat = 34
-    static let fieldsBottomGap: CGFloat = 12
+    static let fieldRowHeight: CGFloat = 48
+    /// The pill is 12 below the header and 20 above the actions, 16 of which are the actions' own.
+    static let fieldsTopGap: CGFloat = 12
+    static let fieldsBottomGap: CGFloat = 4
 
-    /// The text fields' block under the header: 34 per field and 12 below (46, 80).
+    /// The text fields' block under the header: 48 per field in one pill, 12 above and 4 below.
     var fieldsHeight: CGFloat {
         let count = textFields?.count ?? 0
-        return count == 0 ? 0 : Self.fieldRowHeight * CGFloat(count) + Self.fieldsBottomGap
+        return count == 0 ? 0 : Self.fieldsTopGap + Self.fieldRowHeight * CGFloat(count) + Self.fieldsBottomGap
     }
 
     open override func loadView() {
@@ -110,21 +111,18 @@ open class UIAlertController: UIViewController {
         let actionsHeight: CGFloat
         if actionsAreSideBySide {
             actionsHeight = Self.actionHeight + 2 * Self.actionInset
-        } else if isAnchored {
-            // The header's 26 under the title already separates the actions.
-            actionsHeight = shown == 0 ? 0 : Self.anchoredBottomInset + Self.actionHeight * CGFloat(shown) + Self.actionGap * CGFloat(shown - 1)
         } else {
             actionsHeight = shown == 0 ? 0 : Self.actionInset * 2 + Self.actionHeight * CGFloat(shown) + Self.actionGap * CGFloat(shown - 1)
         }
         return CGSize(width: width, height: header + fieldsHeight + actionsHeight)
     }
 
-    /// Two actions of an alert share one row; an action sheet's and three or more stack.
-    var actionsAreSideBySide: Bool { preferredStyle == .alert && actions.count == 2 }
+    /// Two actions share one row, an action sheet's too (iOS 27); three or more stack, and so do
+    /// an anchored sheet's.
+    var actionsAreSideBySide: Bool { !isAnchored && actions.count == 2 }
 
     /// The actions in the order shown: the cancel action last (and, side by side, first on the
-    /// left as the filled button); an anchored sheet shows no cancel action (a tap outside
-    /// dismisses it).
+    /// left); an anchored sheet shows no cancel action (a tap outside dismisses it).
     package var orderedActions: [UIAlertAction] {
         let cancel = actions.filter { $0.style == .cancel }
         let others = actions.filter { $0.style != .cancel }
@@ -137,9 +135,11 @@ open class UIAlertController: UIViewController {
     }
 }
 
-/// The alert card: a glass capsule-cornered panel with the title (17 pt semibold, 28 in, 21.5
-/// down), the message (15 pt, 23 tall lines) and the action buttons (48 tall capsules 14 in,
-/// 8 apart; the cancel action filled with the tint, the others with the tertiary fill).
+/// The alert card on iOS 27: a glass panel with 34 pt corners. A title over a message is 17 pt
+/// semibold and leading, 30 in and 23.5 down, with the message 7 below it in the secondary
+/// label's colour (15 pt, 23 pt lines); a title alone is 17 pt regular and centred. The action
+/// buttons are 48 tall capsules 16 in, 8 apart, in one grey; only the preferred action takes
+/// the tint. Frames read from UIKit's own views.
 @preconcurrency @MainActor
 final class AlertCardView: UIView {
     /// No archive to decode on the web: nil, as for an archive this class cannot read.
@@ -153,49 +153,56 @@ final class AlertCardView: UIView {
     init(controller: UIAlertController) {
         self.controller = controller
         super.init(frame: .zero)
-        titleLabel.font = controller.preferredStyle == .actionSheet ? .systemFont(ofSize: 15) : .systemFont(ofSize: 17, weight: .semibold)
-        titleLabel.textAlignment = .center
         titleLabel.numberOfLines = 0
         messageLabel.font = .systemFont(ofSize: 15)
-        messageLabel.textAlignment = .center
         messageLabel.numberOfLines = 0
         addSubview(titleLabel)
         addSubview(messageLabel)
     }
 
-    /// The header: 21.5 above a 24.5 pt title line, 4.5 to 23 pt message lines, 10.5 below
-    /// (84 for one line each); an action sheet's title alone is 15 pt, 24 down in 64.
-    var headerHeight: CGFloat {
-        let width = (controller.isAnchored ? UIAlertController.anchoredWidth : UIAlertController.cardWidth) - 56
+    static let textInset: CGFloat = 30
+    static let titleTop: CGFloat = 23.5
+    static let titleLine: CGFloat = 24.5
+    static let messageGap: CGFloat = 7
+    static let messageLine: CGFloat = 23
+    /// The secondary label's colour in the light; on the dark glass fainter (110 on 32, fitted).
+    static let messageInk = UIColor(_light: UIColor.secondaryLabel.light, _dark: RGBA(r: 255, g: 255, b: 255, a: 0.35))
+
+    private var hasTitle: Bool { !(controller.title ?? "").isEmpty }
+    private var hasMessage: Bool { !(controller.message ?? "").isEmpty }
+
+    /// Gives the labels their text and looks: which look a title takes depends on the message.
+    private func updateLabels() {
         titleLabel.text = controller.title
         messageLabel.text = controller.message
-        let hasTitle = !(controller.title ?? "").isEmpty
-        let hasMessage = !(controller.message ?? "").isEmpty
-        if controller.preferredStyle == .actionSheet {
-            guard hasTitle || hasMessage else { return 0 }
-            var height: CGFloat = 24
-            if hasTitle { height += max(21, messageStyleHeight(titleLabel, width: width)) }
-            if hasMessage { height += (hasTitle ? 4 : 0) + max(21, messageStyleHeight(messageLabel, width: width)) }
-            // An anchored sheet's actions start 26 under the title (a 71 pt header), 19 otherwise.
-            return height + (controller.isAnchored ? 26 : 19)
-        }
-        guard hasTitle || hasMessage else { return 0 }
-        var height: CGFloat = 21.5
-        if hasTitle { height += max(24.5, lines(titleLabel, width: width) * 24.5) }
-        if hasMessage { height += (hasTitle ? 4.5 : 0) + max(23, lines(messageLabel, width: width) * 23) }
-        // Text fields under a title alone sit 18 below it (uikit/alert/textfields: 64), 10.5 otherwise.
-        return height + (hasTitle && !hasMessage && !(controller.textFields ?? []).isEmpty ? 18 : 10.5)
+        titleLabel.font = .systemFont(ofSize: 17, weight: hasMessage ? .semibold : .regular)
+        titleLabel.textAlignment = hasMessage ? .natural : .center
+        titleLabel.textColor = .label
+        // A message without a title is centred as a lone title is (not measured).
+        messageLabel.textAlignment = hasTitle ? .natural : .center
+        messageLabel.textColor = Self.messageInk
     }
 
-    /// The text fields' boxes (in the card): 270 wide 15 in, 34 tall from the header, each
-    /// row 34 lower less half a point after the first (uikit/alert/textfields), a secure
-    /// field's box 32 tall.
-    var fieldBoxes: [CGRect] {
-        let top = headerHeight
-        return (controller.textFields ?? []).enumerated().map { index, field in
-            let y = top + UIAlertController.fieldRowHeight * CGFloat(index) - (index > 0 ? 0.5 : 0)
-            return CGRect(x: 15, y: y, width: bounds.width - 30, height: field.isSecureTextEntry ? 32 : 34)
-        }
+    private func titleHeight(width: CGFloat) -> CGFloat { lines(titleLabel, width: width) * Self.titleLine }
+    private func messageHeight(width: CGFloat) -> CGFloat { lines(messageLabel, width: width) * Self.messageLine - 2 }
+
+    /// The header over the fields and the actions: 50 for a title alone (48.5 anchored), 79 with
+    /// a one-line message, 23 more per further line.
+    var headerHeight: CGFloat {
+        let width = (controller.isAnchored ? UIAlertController.anchoredWidth : bounds.width > 0 ? bounds.width : UIAlertController.cardWidth) - 2 * Self.textInset
+        updateLabels()
+        guard hasTitle || hasMessage else { return 0 }
+        var height = Self.titleTop
+        if hasTitle { height += titleHeight(width: width) }
+        if hasMessage { height += (hasTitle ? Self.messageGap : 0) + messageHeight(width: width) }
+        return height + (hasMessage ? 3 : 2) - (controller.isAnchored ? 1.5 : 0)
+    }
+
+    /// The pill the text fields share (in the card): 15 in, a 48 pt row per field, with a line
+    /// between two rows (uikit/alert/textfields).
+    var fieldPill: CGRect? {
+        guard let count = controller.textFields?.count, count > 0 else { return nil }
+        return CGRect(x: 15, y: headerHeight + UIAlertController.fieldsTopGap, width: bounds.width - 30, height: UIAlertController.fieldRowHeight * CGFloat(count))
     }
 
     private func lines(_ label: UILabel, width: CGFloat) -> CGFloat {
@@ -203,50 +210,38 @@ final class AlertCardView: UIView {
         return max(1, (fitted.height / (label.font.lineHeight + label.font.leading)).rounded())
     }
 
-    private func messageStyleHeight(_ label: UILabel, width: CGFloat) -> CGFloat { lines(label, width: width) * 21 }
-
     override func layoutSubviews() {
         super.layoutSubviews()
-        let width = bounds.width - 56
-        let sheet = controller.preferredStyle == .actionSheet
-        titleLabel.font = sheet ? .systemFont(ofSize: 15) : .systemFont(ofSize: 17, weight: .semibold)
-        titleLabel.textColor = sheet ? .secondaryLabel : .label
-        messageLabel.textColor = sheet ? .secondaryLabel : .label
-        var y: CGFloat = sheet ? 24 : 21.5
-        if !(controller.title ?? "").isEmpty {
-            let height = sheet ? max(21, messageStyleHeight(titleLabel, width: width)) : max(24.5, lines(titleLabel, width: width) * 24.5)
-            titleLabel.frame = CGRect(x: 28, y: y, width: width, height: height)
-            titleLabel.isHidden = false
-            y += height + (sheet ? 4 : 4.5)
-        } else {
-            titleLabel.isHidden = true
+        updateLabels()
+        let width = bounds.width - 2 * Self.textInset
+        var y = Self.titleTop
+        titleLabel.isHidden = !hasTitle
+        messageLabel.isHidden = !hasMessage
+        if hasTitle {
+            titleLabel.frame = CGRect(x: Self.textInset, y: y, width: width, height: titleHeight(width: width))
+            y = titleLabel.frame.maxY + Self.messageGap
         }
-        if !(controller.message ?? "").isEmpty {
-            let height = sheet ? max(21, messageStyleHeight(messageLabel, width: width)) : max(23, lines(messageLabel, width: width) * 23)
-            messageLabel.frame = CGRect(x: 28, y: y, width: width, height: height)
-            messageLabel.isHidden = false
-        } else {
-            messageLabel.isHidden = true
-        }
-        // The text fields in their boxes: 7 in, 7 down, the text line tall (20.5; 19 secure).
-        for (field, box) in zip(controller.textFields ?? [], fieldBoxes) {
-            if field.superview !== self { addSubview(field) }
-            let height: CGFloat = field.isSecureTextEntry ? 19 : 20.5
-            field.frame = CGRect(x: box.minX + 7.5, y: box.minY + 7, width: box.width - 15, height: height)
+        if hasMessage { messageLabel.frame = CGRect(x: Self.textInset, y: y, width: width, height: messageHeight(width: width)) }
+        // The text fields in their rows: 15 in, 7 down, 35 tall.
+        if let pill = fieldPill {
+            for (index, field) in (controller.textFields ?? []).enumerated() {
+                if field.superview !== self { addSubview(field) }
+                field.frame = CGRect(x: pill.minX + 15, y: pill.minY + UIAlertController.fieldRowHeight * CGFloat(index) + 7, width: pill.width - 30, height: 35)
+            }
         }
         // The action buttons under the header and the fields.
         let ordered = controller.orderedActions
-        if buttons.count != ordered.count || zip(buttons, ordered).contains(where: { $0.action !== $1 }) {
+        if buttons.count != ordered.count || zip(buttons, ordered).contains(where: { $0.action !== $1 || $0.isPreferred != ($1 === controller.preferredAction) }) {
             for button in buttons { button.removeFromSuperview() }
             buttons = ordered.map { action in
-                let button = AlertActionButton(action: action)
+                let button = AlertActionButton(action: action, isPreferred: action === controller.preferredAction)
                 button.addAction(UIAction { [weak self] _ in self?.controller.perform(action) }, for: .primaryActionTriggered)
                 addSubview(button)
                 return button
             }
         }
-        let sideInset = controller.isAnchored ? UIAlertController.anchoredActionInset : UIAlertController.actionInset
-        let top = headerHeight + controller.fieldsHeight + (controller.isAnchored ? 0 : sideInset)
+        let sideInset = UIAlertController.actionInset
+        let top = headerHeight + controller.fieldsHeight + sideInset
         let inner = bounds.width - 2 * sideInset
         if controller.actionsAreSideBySide {
             let each = (inner - UIAlertController.actionGap) / 2
@@ -263,35 +258,50 @@ final class AlertCardView: UIView {
 
     override func drawContent(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
-        // The glass: white at 67 % over the dimmed screen ((238, 238, 238) over the 20 % dim on
-        // white, uikit/alert/basic).
-        var fill: RGBA = style == .dark ? RGBA(r: 44, g: 44, b: 46, a: 0.9) : RGBA(r: 255, g: 255, b: 255, a: 0.67)
-        // Anchored, the card floats over the undimmed screen: (244, 244, 244) on white.
-        if controller.isAnchored { fill = style == .dark ? RGBA(r: 44, g: 44, b: 46, a: 1) : RGBA(r: 244, g: 244, b: 244, a: 1) }
+        // The glass: (237, 237, 237) over the 20 % dim on white and 32 over black. Anchored, the
+        // card floats over the undimmed screen and takes the popover's ground.
+        let fill: RGBA = controller.isAnchored ? PresentedGround.popover.rgba(for: style)
+            : style == .dark ? RGBA(r: 36, g: 36, b: 36, a: 0.9) : RGBA(r: 255, g: 255, b: 255, a: 0.65)
         list.append(.fillPath(Path(roundedRect: rect, cornerRadius: UIAlertController.cornerRadius, style: .continuous), fill))
-        // Each text field's box: a white 7 pt-cornered ring 0.5 wide around the system background.
-        let ring: RGBA = style == .dark ? RGBA(r: 255, g: 255, b: 255, a: 0.15) : RGBA(r: 255, g: 255, b: 255, a: 1)
-        let inside = UIColor.systemBackground.rgba(for: style)
-        for box in fieldBoxes {
-            let absolute = context.absoluteRect(box)
-            list.append(.fillRRect(absolute, cornerRadius: 7, ring))
-            list.append(.fillRRect(absolute.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 7, inside))
+        if style == .light {
+            // The hairline just outside the card, as round the other floating panels.
+            let outside = Path(roundedRect: rect.insetBy(dx: -0.25, dy: -0.25), cornerRadius: UIAlertController.cornerRadius + 0.25, style: .continuous)
+            list.append(.strokePath(outside, style: StrokeStyle(lineWidth: 0.5), PresentedGround.edge))
         }
+        if let pill = fieldPill {
+            list.append(.fillPath(Path(roundedRect: context.absoluteRect(pill), cornerRadius: UIAlertController.fieldRowHeight / 2, style: .continuous), Self.controlFill(for: style)))
+            // Between two rows, a one point line from the text to 15 short of the pill's end.
+            for row in 1..<max(1, controller.textFields?.count ?? 0) {
+                let y = pill.minY + UIAlertController.fieldRowHeight * CGFloat(row) - 1
+                let line = context.absoluteRect(CGRect(x: pill.minX + 15, y: y, width: pill.width - 30, height: 1))
+                list.append(.fillRect(line, style == .dark ? RGBA(r: 255, g: 255, b: 255, a: 0.31) : RGBA(r: 0, g: 0, b: 0, a: 0.31)))
+            }
+        }
+    }
+
+    /// The grey of the buttons and the fields' pill, fitted: 206 on the card's 237, 223 on an
+    /// anchored card's 254, 60 on the dark card's 32.
+    static func controlFill(for style: UIUserInterfaceStyle) -> RGBA {
+        style == .dark ? RGBA(r: 255, g: 255, b: 255, a: 0.126) : RGBA(r: 0, g: 0, b: 0, a: 0.125)
     }
 }
 
-/// One action button: a 48 pt capsule (the cancel action in the tint with a white semibold
-/// title, the others in the tertiary fill with a 17 pt title, red for a destructive one).
+/// One action button: a 48 pt grey capsule with a 17 pt medium title, red for a destructive
+/// action; the preferred action is filled with the tint under a white semibold title.
 @preconcurrency @MainActor
 final class AlertActionButton: UIControl {
     /// No archive to decode on the web: nil, as for an archive this class cannot read.
     required init?(coder: NSCoder) { return nil }
 
     let action: UIAlertAction
+    let isPreferred: Bool
+    /// The system red, lighter on the dark glass (uikit/dark/alert).
+    static let destructiveInk = UIColor(_light: UIColor.systemRed.light, _dark: RGBA(r: 255, g: 104, b: 107))
     private let label = UILabel()
 
-    init(action: UIAlertAction) {
+    init(action: UIAlertAction, isPreferred: Bool) {
         self.action = action
+        self.isPreferred = isPreferred
         super.init(frame: .zero)
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -299,21 +309,21 @@ final class AlertActionButton: UIControl {
         accessibilityIdentifier = action.accessibilityIdentifier
         isEnabled = action.isEnabled
         label.text = action.title
-        label.font = .systemFont(ofSize: 17, weight: action.style == .cancel ? .semibold : .regular)
+        label.font = .systemFont(ofSize: 17, weight: isPreferred ? .semibold : .medium)
         label.textAlignment = .center
         addSubview(label)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        label.textColor = action.style == .cancel ? .white : (action.style == .destructive ? .systemRed : .label)
+        label.textColor = isPreferred ? .white : (action.style == .destructive ? Self.destructiveInk : .label)
         let width = label.intrinsicContentSize.width
-        label.frame = CGRect(x: ((bounds.width - width) / 2 * 2).rounded() / 2, y: 11, width: width, height: 26.5)
+        label.frame = CGRect(x: ((bounds.width - width) / 2 * 2).rounded() / 2, y: 12, width: width, height: 24.5)
     }
 
     override func drawContent(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
-        let fill = action.style == .cancel ? tintColor.rgba(for: style) : UIColor.tertiarySystemFill.rgba(for: style)
+        let fill = isPreferred ? tintColor.rgba(for: style) : AlertCardView.controlFill(for: style)
         list.append(.fillRRect(rect, cornerRadius: rect.height / 2, fill))
     }
 }
@@ -338,6 +348,29 @@ final class PresentationContainerView: UIView {
         dimming.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(dimming)
     }
+
+    /// Whether what lies behind shows its tint dimmed: under an alert, a sheet or a popover, not
+    /// under a menu or a full-screen presentation, nor a detent the app left undimmed.
+    var dimsTint: Bool {
+        guard let controller, !(controller is MenuPanelController) else { return false }
+        if controller is UIAlertController { return true }
+        if let sheet = controller.sheetPresentationController, let undimmed = sheet.largestUndimmedDetentIdentifier {
+            let order = sheet.detents.map(\.identifier)
+            if let limit = order.firstIndex(of: undimmed), let now = order.firstIndex(where: { $0 == sheet.currentDetent?.identifier }), now <= limit { return false }
+        }
+        switch controller.modalPresentationStyle {
+        case .fullScreen, .overFullScreen, .currentContext, .overCurrentContext, .custom, .none: return false
+        default: return true
+        }
+    }
+
+    /// Tells what lies behind that its tint may have changed.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        (window ?? lastWindow)?.tintColorDidChange()
+        lastWindow = window
+    }
+    private weak var lastWindow: UIWindow?
 
     /// A tap on the dimming outside a sheet dismisses it (alerts stay).
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -368,22 +401,22 @@ final class PresentationContainerView: UIView {
         let size = bounds.size
         if let alert = controller as? UIAlertController, alert.isAnchored {
             // An anchored action sheet: a 240 pt card above its source with the arrow below it
-            // (the arrow outside the card's frame; uikit/alert/anchored).
-            layoutPopover(content, size: size, panelSize: alert.cardSize(width: UIAlertController.anchoredWidth), arrowInsideFrame: false)
+            // (uikit/alert/anchored).
+            layoutPopover(content, size: size, panelSize: alert.cardSize(width: UIAlertController.anchoredWidth))
             return
         }
         if let alert = controller as? UIAlertController {
-            // The alert card: 300 wide (10 in from 320), centred.
-            dimming.backgroundColor = UIColor(white: 0, alpha: 0.2)
-            let width = min(UIAlertController.cardWidth, size.width - 20)
+            // The alert card: 320 wide, centred to the half point.
+            dimming.backgroundColor = Self.dim
+            let width = min(UIAlertController.cardWidth, size.width)
+            content.bounds.size.width = width
             let card = alert.cardSize(width: width)
-            content.frame = CGRect(x: ((size.width - width) / 2).rounded(), y: ((size.height - card.height) / 2).rounded(), width: width, height: card.height)
+            func centred(_ room: CGFloat) -> CGFloat { room.rounded() / 2 }
+            content.frame = CGRect(x: centred(size.width - width), y: centred(size.height - card.height), width: width, height: card.height)
             content.layer.cornerRadius = UIAlertController.cornerRadius
             content.layer.cornerCurve = .continuous
-            content.clipsToBounds = true
             return
         }
-        content.layer.popoverArrow = nil
         if let menu = controller as? MenuPanelController {
             dimming.backgroundColor = .clear
             menu.layoutPanel(in: self)
@@ -396,47 +429,79 @@ final class PresentationContainerView: UIView {
         case .popover where controller.popoverPresentationController?.staysPopover == true:
             var panelSize = controller.preferredContentSize
             if panelSize.width <= 0 || panelSize.height <= 0 { panelSize = CGSize(width: 320, height: 480) }
-            layoutPopover(content, size: size, panelSize: panelSize, arrowInsideFrame: true)
+            layoutPopover(content, size: size, panelSize: panelSize)
         default:
-            dimming.backgroundColor = UIColor(white: 0, alpha: 0.2)
+            dimming.backgroundColor = Self.dim
             let sheet = controller.sheetPresentationController
-            if sheet?.currentDetent?.identifier == .medium || sheet?.currentDetent?.resolver != nil {
-                // The medium detent (uikit/sheet/medium, a 500 pt window): a card 0.592 of the
-                // window tall ending a third of a point above the bottom, scaled by 0.971318
-                // about its centre (4.59 in from the sides and the bottom), every corner 39; a
-                // custom detent takes the height its resolver gives.
-                var height = (size.height * Self.mediumDetentHeightFraction).rounded()
-                if let resolver = sheet?.currentDetent?.resolver, let custom = resolver(size.height - Self.sheetTop) { height = custom }
-                let radius = sheet?.preferredCornerRadius ?? 39
-                content.transform = .identity
-                content.frame = CGRect(x: 0, y: size.height - height - Self.mediumDetentBottomGap, width: size.width, height: height)
-                content.transform = CGAffineTransform(scaleX: Self.mediumDetentScale, y: Self.mediumDetentScale)
-                content.layer.cornerRadius = radius
-                content.layer.cornerCurve = .continuous
-                content.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
-                content.clipsToBounds = true
+            let insets = safeAreaInsets
+            let top = max(Self.sheetTop, insets.top)
+            let detented = sheet?.currentDetent?.identifier == .medium || sheet?.currentDetent?.resolver != nil
+            content.transform = .identity
+            content.layer.cornerCurve = .continuous
+            content.clipsToBounds = true
+            if size.height < Self.fullScreenBelowHeight {
+                // A short window (an iPhone on its side): the sheet covers it.
+                content.frame = bounds
+                content.layer.cornerRadius = 0
+                content.layer.cornerRadii = nil
+                content.presentedGround = nil
+                layoutGrabber(over: content, visible: false)
+                return
+            }
+            if detented {
+                // The sheet floats 8 in from the sides and the bottom, scaled to that width
+                // about its bottom edge. It is as tall as the detent plus the bottom safe area.
+                let room = size.height - top - insets.bottom
+                let detent = sheet?.currentDetent?.resolver.flatMap { $0(room) } ?? Self.mediumDetentHeight(room: room, window: size.height)
+                let height = min(detent, room) + insets.bottom
+                let scale = (size.width - 2 * Self.detentMargin) / size.width
+                content.bounds = CGRect(origin: content.bounds.origin, size: CGSize(width: size.width, height: height))
+                content.center = CGPoint(x: size.width / 2, y: size.height - Self.detentMargin - height * scale / 2)
+                content.transform = CGAffineTransform(scaleX: scale, y: scale)
+                content.layer.cornerRadius = sheet?.preferredCornerRadius ?? Self.detentTopRadius
+                // The bottom corners follow the display's: rounder on a screen with a home indicator.
+                let bottom = insets.bottom > 0 ? Self.detentBottomRadiusWithHomeIndicator : Self.detentBottomRadius
+                content.layer.cornerRadii = sheet?.preferredCornerRadius == nil
+                    ? RectangleCornerRadii(topLeading: Self.detentTopRadius, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: Self.detentTopRadius) : nil
+                content.layer.maskedCorners = .all
+                content.presentedGround = .sheet
+                Self.castShadow(from: content.layer, opacity: 0.115, radius: 14.5, down: 7)
             } else {
-                // The page sheet: a card 29.86875 down to the bottom (measured in a 500 pt window with
-                // no status bar; uikit/sheet/page), 38 pt top corners, over a 20 % dim.
-                content.transform = .identity
-                content.frame = CGRect(x: 0, y: Self.sheetTop, width: size.width, height: size.height - 30)
+                // The page sheet: from the status bar (20 where there is none) to the bottom, 38 pt
+                // top corners and square bottom ones, over the dim (uikit/sheet/page).
+                content.frame = CGRect(x: 0, y: top, width: size.width, height: size.height - top)
                 content.layer.cornerRadius = sheet?.preferredCornerRadius ?? 38
-                content.layer.cornerCurve = .continuous
+                content.layer.cornerRadii = nil
                 content.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-                content.clipsToBounds = true
+                content.presentedGround = .elevated
+                content.layer.shadowOpacity = 0
             }
             layoutGrabber(over: content, visible: sheet?.prefersGrabberVisible == true)
         }
     }
 
-    static let sheetTop: CGFloat = 29.86875
-    // Fitted to uikit/sheet/medium's frames (a 500 pt window) to a hundredth of a point: the
-    // card is 296 tall (0.592 of the window) and scaled 0.9713175 about its centre.
-    static let mediumDetentHeightFraction: CGFloat = 0.592
-    static let mediumDetentBottomGap: CGFloat = 0.3343
-    static let mediumDetentScale: CGFloat = 0.9713175
+    /// What an alert or a sheet lays over the screen: white reads 204 under it, 133 in the dark.
+    static let dim = UIColor(_light: RGBA(red: 0, green: 0, blue: 0, alpha: 0.2), _dark: RGBA(red: 0, green: 0, blue: 0, alpha: 0.48))
+    /// The page sheet's top where there is no status bar or notch.
+    static let sheetTop: CGFloat = 20
+    /// Below this window height a sheet covers the window: it does at 460 and floats at 480.
+    static let fullScreenBelowHeight: CGFloat = 470
+    static let detentMargin: CGFloat = 8
+    // Unscaled corner radii, fitted: 37 on screen at the top of an iPhone 17 (width 402); at the
+    // bottom 53 there, and 20 on an iPhone SE, whose display has square corners.
+    static let detentTopRadius: CGFloat = 38.5
+    static let detentBottomRadius: CGFloat = 20
+    static let detentBottomRadiusWithHomeIndicator: CGFloat = 55
 
-    /// The grabber: 34 × 5, 5.5 below the card's top, black at 25 % (uikit/sheet/medium).
+    /// The medium detent: 0.56 of the room between the sheet's top and the bottom safe area, and
+    /// 0.63 in a short window. Fitted: 0.63 at window heights 480, 500, 560 and 568, 0.56 at
+    /// 570, 667, 874 and 956, to the half point; the switch lies between 568 and 570.
+    static func mediumDetentHeight(room: CGFloat, window: CGFloat) -> CGFloat {
+        let scale = UIScreen.main.scale
+        return ((window < 569 ? 0.63 : 0.56) * room * scale).rounded() / scale
+    }
+
+    /// The grabber: 60 × 4, 6 below the sheet's top, scaled with the sheet (uikit/sheet/medium).
     private var grabber: GrabberView?
 
     private func layoutGrabber(over content: UIView, visible: Bool) {
@@ -444,16 +509,16 @@ final class PresentationContainerView: UIView {
         let view = grabber ?? GrabberView(frame: .zero)
         if view.superview !== self { addSubview(view) }
         grabber = view
-        view.frame = CGRect(x: content.frame.midX - 17, y: content.frame.minY + 5.5, width: 34, height: 5)
+        let scale = content.transform.a
+        view.frame = CGRect(x: content.frame.midX - 30 * scale, y: content.frame.minY + 6 * scale, width: 60 * scale, height: 4 * scale)
         bringSubviewToFront(view)
     }
 
     /// A popover (or an anchored action sheet): a card of `panelSize` centred on its source,
     /// 13 above it with a 24 × 13 arrow pointing at the source's centre (below it when there is
-    /// no room above), 34 pt corners, no dim, a soft shadow (uikit/popover/basic). A presented
-    /// controller's view spans the arrow too (133 tall for a 120 pt content size); the alert
-    /// card keeps the arrow outside its frame.
-    private func layoutPopover(_ content: UIView, size: CGSize, panelSize: CGSize, arrowInsideFrame: Bool) {
+    /// no room above), 34 pt corners, no dim, a soft shadow (uikit/popover/basic). The arrow lies
+    /// outside the presented view's frame.
+    private func layoutPopover(_ content: UIView, size: CGSize, panelSize: CGSize) {
         dimming.backgroundColor = .clear
         guard let popover = controller?.popoverPresentationController else { content.frame = bounds; return }
         var panelSize = panelSize
@@ -468,28 +533,25 @@ final class PresentationContainerView: UIView {
         x = min(max(x, popover.popoverLayoutMargins.left), size.width - popover.popoverLayoutMargins.right - panelSize.width)
         let cardY = pointsDown ? source.minY - arrow.height - panelSize.height : source.maxY + arrow.height
         let arrowFrame = CGRect(x: source.midX - arrow.width / 2, y: pointsDown ? cardY + panelSize.height : cardY - arrow.height, width: arrow.width, height: arrow.height)
-        if arrowInsideFrame {
-            content.frame = CGRect(x: x, y: pointsDown ? cardY : cardY - arrow.height, width: panelSize.width, height: panelSize.height + arrow.height)
-            content.layer.popoverArrow = CGRect(x: arrowFrame.minX - content.frame.minX, y: arrowFrame.minY - content.frame.minY, width: arrow.width, height: arrow.height)
-            content.layer.popoverArrowPointsDown = pointsDown
-            content.layer.popoverCardHeight = panelSize.height
-            arrowView.isHidden = true
-        } else {
-            content.frame = CGRect(x: x, y: cardY, width: panelSize.width, height: panelSize.height)
-            arrowView.isHidden = false
-            if arrowView.superview !== self { addSubview(arrowView) }
-            arrowView.pointsDown = pointsDown
-            arrowView.frame = arrowFrame
-        }
+        content.frame = CGRect(x: x, y: cardY, width: panelSize.width, height: panelSize.height)
+        content.presentedGround = .popover
+        if arrowView.superview !== self { addSubview(arrowView) }
+        arrowView.pointsDown = pointsDown
+        arrowView.frame = arrowFrame
         content.layer.cornerRadius = Self.popoverCornerRadius
         content.layer.cornerCurve = .continuous
-        content.clipsToBounds = true
-        // The soft shadow around a popover (the screen darkens to (236) beside the card and
-        // fades out over some 60 pt; approximated by the layer's shadow).
-        content.layer.shadowColor = RGBA(red: 0, green: 0, blue: 0, alpha: 1).cgColor
-        content.layer.shadowOpacity = 0.16
-        content.layer.shadowRadius = 30
-        content.layer.shadowOffset = CGSize(width: 0, height: 10)
+        content.clipsToBounds = !(content is AlertCardView)
+        Self.castShadow(from: content.layer, opacity: 0.09, radius: 9, down: 6)
+    }
+
+    /// A floating card's shadow, fitted: beside a popover on white the screen reads 244 at its
+    /// edge and 251 8 pt out, 250 above and 239 below; around a sheet on the dimmed 204 it reads
+    /// 193 at the sides, 196 above and 188 below.
+    private static func castShadow(from layer: CALayer, opacity: Float, radius: CGFloat, down: CGFloat) {
+        layer.shadowColor = RGBA(red: 0, green: 0, blue: 0, alpha: 1).cgColor
+        layer.shadowOpacity = opacity
+        layer.shadowRadius = radius
+        layer.shadowOffset = CGSize(width: 0, height: down)
     }
 
     static let popoverArrowSize = CGSize(width: 24, height: 13)
@@ -509,11 +571,12 @@ final class GrabberView: UIView {
     }
     override func drawContent(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
-        list.append(.fillRRect(rect, cornerRadius: rect.height / 2, RGBA(red: 0, green: 0, blue: 0, alpha: 0.25)))
+        // (197, 197, 201) on the light sheet; the dark one is not measured.
+        list.append(.fillRRect(rect, cornerRadius: rect.height / 2, UIColor.tertiaryLabel.rgba(for: style)))
     }
 }
 
-/// A popover's arrow (the panel's colour).
+/// A popover's arrow: the bare glass, whatever the panel's own background is.
 @preconcurrency @MainActor
 final class PopoverArrowView: UIView {
     /// No archive to decode on the web: nil, as for an archive this class cannot read.
@@ -537,7 +600,6 @@ final class PopoverArrowView: UIView {
             path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
         }
         path.closeSubpath()
-        // The alert card's arrow takes the anchored card's colour.
-        list.append(.fillPath(path, style == .dark ? RGBA(r: 44, g: 44, b: 46, a: 1) : RGBA(r: 244, g: 244, b: 244, a: 1)))
+        list.append(.fillPath(path, PresentedGround.popover.rgba(for: style)))
     }
 }

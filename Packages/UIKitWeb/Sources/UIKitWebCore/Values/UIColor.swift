@@ -275,6 +275,18 @@ extension UIColor: _ExpressibleByColorLiteral {
     }
 }
 
+extension UIColor {
+    /// A dimmed tint: the grey of the colour's mean at 80 %. The system blue's reads 155 on white
+    /// (measured under a popover, uikit/popover/basic) and 106 on black, where iOS shows 112.
+    var _dimmed: UIColor {
+        func grey(_ c: RGBA) -> RGBA {
+            let mean = (c.red + c.green + c.blue) / 3
+            return RGBA(red: mean, green: mean, blue: mean, alpha: c.alpha * 0.8)
+        }
+        return UIColor(_light: grey(light), _dark: grey(dark))
+    }
+}
+
 #if !canImport(ObjectiveC)
 extension UIColor: Hashable {
     public static func == (lhs: UIColor, rhs: UIColor) -> Bool { lhs.light == rhs.light && lhs.dark == rhs.dark }

@@ -121,16 +121,18 @@ public final class UIKitScene: HostedScene {
         }
         container.dimming.alpha = 0
         let isAlert = controller is UIAlertController
+        // A sheet at a detent rests scaled.
+        let resting = view.transform
         if isAlert {
             view.alpha = 0
             view.transform = CGAffineTransform(scaleX: 1.15, y: 1.15)
         } else {
-            view.transform = CGAffineTransform(translationX: 0, y: window.bounds.height - view.frame.minY)
+            view.transform = resting.concatenating(CGAffineTransform(translationX: 0, y: window.bounds.height - view.frame.minY))
         }
         let animations = {
             container.dimming.alpha = 1
             view.alpha = 1
-            view.transform = .identity
+            view.transform = resting
         }
         if isAlert {
             UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0, animations: animations, completion: { _ in completion?() })
@@ -181,7 +183,7 @@ public final class UIKitScene: HostedScene {
                 view.alpha = 0
                 view.transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
             } else {
-                view.transform = CGAffineTransform(translationX: 0, y: container.bounds.height - view.frame.minY)
+                view.transform = view.transform.concatenating(CGAffineTransform(translationX: 0, y: container.bounds.height - view.frame.minY))
             }
         }, completion: { _ in
             container.removeFromSuperview()
