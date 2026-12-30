@@ -293,6 +293,48 @@ package enum _DatePattern {
         return joined(datePattern, timePattern, long: dateStyle >= 2)
     }
 
+    /// The styles' patterns in German, French, Spanish, Italian, Portuguese or Dutch (CLDR's,
+    /// as ICU joins a date and a time), or the English ones for a language not carried.
+    package static func formatterPattern(dateStyle: Int, timeStyle: Int, language: String?) -> String {
+        let dates: [String], times: [String], join: (Int) -> String
+        switch language?.lowercased() {
+        case "de":
+            dates = ["dd.MM.yy", "dd.MM.y", "d. MMMM y", "EEEE, d. MMMM y"]
+            times = ["HH:mm", "HH:mm:ss", "HH:mm:ss z", "HH:mm:ss zzzz"]
+            join = { $0 >= 3 ? " 'um' " : ", " }
+        case "fr":
+            dates = ["dd/MM/y", "d MMM y", "d MMMM y", "EEEE d MMMM y"]
+            times = ["HH:mm", "HH:mm:ss", "HH:mm:ss z", "HH:mm:ss zzzz"]
+            join = { $0 >= 3 ? " 'à' " : $0 == 2 ? ", " : " " }
+        case "es":
+            dates = ["d/M/yy", "d MMM y", "d 'de' MMMM 'de' y", "EEEE, d 'de' MMMM 'de' y"]
+            times = ["H:mm", "H:mm:ss", "H:mm:ss z", "H:mm:ss (zzzz)"]
+            join = { _ in ", " }
+        case "it":
+            dates = ["dd/MM/yy", "d MMM y", "d MMMM y", "EEEE d MMMM y"]
+            times = ["HH:mm", "HH:mm:ss", "HH:mm:ss z", "HH:mm:ss zzzz"]
+            join = { $0 >= 3 ? " 'alle ore' " : ", " }
+        case "pt":
+            dates = ["dd/MM/y", "d 'de' MMM 'de' y", "d 'de' MMMM 'de' y", "EEEE, d 'de' MMMM 'de' y"]
+            times = ["HH:mm", "HH:mm:ss", "HH:mm:ss z", "HH:mm:ss zzzz"]
+            join = { $0 >= 3 ? " 'às' " : " " }
+        case "nl":
+            dates = ["dd-MM-y", "d MMM y", "d MMMM y", "EEEE d MMMM y"]
+            times = ["HH:mm", "HH:mm:ss", "HH:mm:ss z", "HH:mm:ss zzzz"]
+            join = { $0 >= 3 ? " 'om' " : " " }
+        default:
+            return formatterPattern(dateStyle: dateStyle, timeStyle: timeStyle)
+        }
+        let date = (1...4).contains(dateStyle) ? dates[dateStyle - 1] : nil
+        let time = (1...4).contains(timeStyle) ? times[timeStyle - 1] : nil
+        switch (date, time) {
+        case (let d?, let t?): return d + join(dateStyle) + t
+        case (let d?, nil): return d
+        case (nil, let t?): return t
+        case (nil, nil): return ""
+        }
+    }
+
     private static func joined(_ date: String?, _ time: String?, long: Bool) -> String {
         switch (date, time) {
         case (let d?, let t?): return long ? d + " 'at' " + t : d + ", " + t

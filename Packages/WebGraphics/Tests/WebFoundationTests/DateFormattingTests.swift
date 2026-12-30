@@ -65,6 +65,15 @@ let foundationIsCurrent: Bool = {
                     formatter.dateFormat = pattern
                     #expect(_DatePattern.format(pattern, Self.input(date), symbols: symbols) == formatter.string(from: date), "\(language) \(pattern) \(month)")
                 }
+                for dateStyle in 0...4 {
+                    for timeStyle in 0...2 {
+                        formatter.dateStyle = DateFormatter.Style(rawValue: UInt(dateStyle))!
+                        formatter.timeStyle = DateFormatter.Style(rawValue: UInt(timeStyle))!
+                        formatter.dateFormat = nil
+                        let pattern = _DatePattern.formatterPattern(dateStyle: dateStyle, timeStyle: timeStyle, language: language)
+                        #expect(_DatePattern.format(pattern, Self.input(date), symbols: symbols) == formatter.string(from: date), "\(language) styles \(dateStyle) \(timeStyle): \(pattern)")
+                    }
+                }
                 let read = _DatePattern.parse(_DatePattern.format("d MMMM y", Self.input(date), symbols: symbols), pattern: "d MMMM y", symbols: symbols)
                 #expect(read?.month == Self.calendar.component(.month, from: date), "\(language) read back \(month)")
             }

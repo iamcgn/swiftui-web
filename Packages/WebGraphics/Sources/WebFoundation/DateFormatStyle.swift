@@ -606,10 +606,10 @@ open class DateFormatter: Formatter, @unchecked Sendable {
         setSymbols[keyPath: path] = value
         setNames.insert(name)
     }
-    /// The names `string(from:)` and `date(from:)` use: an explicit pattern's in the locale, a
-    /// style's (whose patterns are English) in English, with any set on the formatter.
+    /// The names `string(from:)` and `date(from:)` use: the locale's, with any set on the
+    /// formatter.
     private var patternSymbols: _DateSymbols {
-        var symbols = explicitFormat == nil ? _DateSymbols.english : localeSymbols
+        var symbols = localeSymbols
         let paths: [(String, WritableKeyPath<_DateSymbols, [String]>)] = [
             ("months", \.months), ("shortMonths", \.shortMonths), ("standaloneMonths", \.standaloneMonths),
             ("shortStandaloneMonths", \.shortStandaloneMonths), ("weekdays", \.weekdays), ("shortWeekdays", \.shortWeekdays),
@@ -656,7 +656,9 @@ open class DateFormatter: Formatter, @unchecked Sendable {
     /// The `en` patterns of the styles: short "10/9/26, 3:04 PM", medium "Oct 9, 2026",
     /// long "October 9, 2026 at 3:04:05 PM GMT", full "Friday, October 9, 2026 at 3:04:05 PM
     /// Greenwich Mean Time".
-    private var stylePattern: String { _DatePattern.formatterPattern(dateStyle: Int(dateStyle.rawValue), timeStyle: Int(timeStyle.rawValue)) }
+    private var stylePattern: String {
+        _DatePattern.formatterPattern(dateStyle: Int(dateStyle.rawValue), timeStyle: Int(timeStyle.rawValue), language: locale?.languageCode)
+    }
 
     /// Sets the pattern from a skeleton ("yMMMd" becomes "MMM d, y").
     open func setLocalizedDateFormatFromTemplate(_ template: String) { explicitFormat = _DatePattern.pattern(forSkeleton: template) }
