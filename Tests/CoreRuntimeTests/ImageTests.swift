@@ -31,6 +31,8 @@ import SwiftUIWebHeadless
         colors: [
             "Accent": [ColorVariant(red: 0, green: 0.533, blue: 1)],
             "Panel": [ColorVariant(red: 0.95, green: 0.95, blue: 0.97), ColorVariant(appearance: "dark", red: 0.1, green: 0.1, blue: 0.12)],
+            // A colour set naming a system colour (SimpleScores' `"reference": "systemGreenColor"`, #1063).
+            "Lawn": [ColorVariant(red: 0, green: 0, blue: 0, reference: "systemGreenColor")],
         ])
 
     private func render<V: View>(_ view: V, size: CGSize = CGSize(width: 200, height: 100), scale: CGFloat = 2,
@@ -127,6 +129,11 @@ import SwiftUIWebHeadless
         dark.colorScheme = .dark
         #expect(render(Color("Panel").frame(width: 10, height: 10), environment: dark).commands == ["fillRect(95, 45, 10, 10) #1A1A1F"])
         #expect(render(Image("dual")._probe("i"), environment: dark).commands == ["drawImage(dual-dark@2x.png @2x (76, 38, 48, 24))"])
+        // #1063: a set that names a system colour draws that colour, in each appearance.
+        #expect(render(Color("Lawn").frame(width: 10, height: 10)).commands == render(Color.green.frame(width: 10, height: 10)).commands)
+        #expect(render(Color("Lawn").frame(width: 10, height: 10), environment: dark).commands
+                == render(Color.green.frame(width: 10, height: 10), environment: dark).commands)
+        #expect(!render(Color("Lawn").frame(width: 10, height: 10)).commands.isEmpty)
     }
 
     /// sw-images: a catalog's slicing applies to a resizable image unless the view slices itself,

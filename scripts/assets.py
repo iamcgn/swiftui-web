@@ -230,6 +230,18 @@ class Catalog:
         for entry in doc.get("colors", []):
             color = entry.get("color", {})
             components = color.get("components", {})
+            reference = color.get("reference")
+            if not components and reference:
+                # A system colour by name (`"reference": "systemBlueColor"`): the runtime draws the
+                # system colour for the platform and appearance (#1063).
+                if reference not in SYSTEM_COLOR_REFERENCES:
+                    warn(f"{name}: system colour {reference} is not known here"); continue
+                luminosity, contrast = appearance(entry)
+                variant = {"idiom": entry.get("idiom", "universal"), "appearance": luminosity, "colorSpace": "srgb",
+                           "red": 0, "green": 0, "blue": 0, "alpha": 1, "reference": reference}
+                if contrast: variant["contrast"] = contrast
+                variants.append(variant)
+                continue
             if not components: continue
             luminosity, contrast = appearance(entry)
             variant = {"idiom": entry.get("idiom", "universal"), "appearance": luminosity,
@@ -269,6 +281,15 @@ class Catalog:
 
 
 FONT_SUFFIXES = {".ttf", ".otf"}
+# The system colours a colour set may name instead of components, as the runtime knows them
+# (Color.SystemColor(catalogReference:)).
+SYSTEM_COLOR_REFERENCES = {
+    "systemRedColor", "systemOrangeColor", "systemYellowColor", "systemGreenColor", "systemMintColor", "systemTealColor",
+    "systemCyanColor", "systemBlueColor", "systemIndigoColor", "systemPurpleColor", "systemPinkColor", "systemBrownColor",
+    "systemGrayColor", "whiteColor", "blackColor", "clearColor", "labelColor", "secondaryLabelColor", "linkColor",
+    "controlAccentColor", "systemBackgroundColor", "windowBackgroundColor", "controlBackgroundColor",
+    "systemGroupedBackgroundColor", "secondarySystemGroupedBackgroundColor",
+}
 # The largest data set file carried in the manifest (base64 grows it by a third).
 DATA_LIMIT = 1 << 20
 

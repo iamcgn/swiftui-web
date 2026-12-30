@@ -39,6 +39,7 @@ extension AssetCatalog {
             let green: Double
             let blue: Double
             let alpha: Double
+            let reference: String?
         }
         struct ColorSet: Decodable {
             let variants: [ColorEntry]
@@ -84,7 +85,7 @@ extension AssetCatalog {
         for (name, set) in document.colors {
             colors[name] = set.variants.map {
                 ColorVariant(idiom: $0.idiom ?? "universal", appearance: $0.appearance ?? "any", colorSpace: $0.colorSpace ?? "srgb",
-                             red: $0.red, green: $0.green, blue: $0.blue, alpha: $0.alpha)
+                             red: $0.red, green: $0.green, blue: $0.blue, alpha: $0.alpha, reference: $0.reference)
             }
         }
         var fonts: [String: FontResource] = [:]

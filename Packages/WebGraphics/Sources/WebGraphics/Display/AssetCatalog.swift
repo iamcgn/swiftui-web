@@ -79,9 +79,13 @@ public struct ColorVariant: Hashable, Sendable {
     public var green: Double
     public var blue: Double
     public var alpha: Double
+    /// A system colour the entry names in place of components (`"reference": "systemBlueColor"`
+    /// in its Contents.json), which follows the platform and appearance as the system colour does.
+    public var reference: String?
 
     public init(idiom: String = "universal", appearance: String = "any", colorSpace: String = "srgb",
-                red: Double, green: Double, blue: Double, alpha: Double = 1) {
+                red: Double, green: Double, blue: Double, alpha: Double = 1, reference: String? = nil) {
+        self.reference = reference
         self.idiom = idiom
         self.appearance = appearance
         self.colorSpace = colorSpace
@@ -183,12 +187,20 @@ public struct AssetCatalog: Sendable, Equatable {
     /// The colour set's value for a colour scheme, with the same idiom and appearance rules as
     /// images; `nil` when the name is unknown.
     public func color(named name: String, scheme: ColorScheme, idiom: String = "mac") -> RGBA? {
+        colorVariant(named: name, scheme: scheme, idiom: idiom)?.rgba
+    }
+
+    /// The system colour the colour set's entry for the scheme names, if it names one (#1063).
+    public func colorReference(named name: String, scheme: ColorScheme, idiom: String = "mac") -> String? {
+        colorVariant(named: name, scheme: scheme, idiom: idiom)?.reference
+    }
+
+    private func colorVariant(named name: String, scheme: ColorScheme, idiom: String) -> ColorVariant? {
         guard let variants = colors[name] else { return nil }
         let native = variants.filter { $0.idiom == idiom }
         let byIdiom = native.isEmpty ? variants.filter { $0.idiom == "universal" } : native
         let wanted = scheme == .dark ? "dark" : "light"
-        let chosen = byIdiom.first { $0.appearance == wanted } ?? byIdiom.first { $0.appearance == "any" } ?? byIdiom.first
-        return chosen?.rgba
+        return byIdiom.first { $0.appearance == wanted } ?? byIdiom.first { $0.appearance == "any" } ?? byIdiom.first
     }
 }
 

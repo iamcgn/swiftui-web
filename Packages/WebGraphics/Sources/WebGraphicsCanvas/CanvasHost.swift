@@ -372,7 +372,7 @@ public final class CanvasSceneHost {
                         idiom: variant.idiom.string ?? "universal", appearance: variant.appearance.string ?? "any",
                         colorSpace: variant.colorSpace.string ?? "srgb",
                         red: variant.red.number ?? 0, green: variant.green.number ?? 0, blue: variant.blue.number ?? 0,
-                        alpha: variant.alpha.number ?? 1))
+                        alpha: variant.alpha.number ?? 1, reference: variant.reference.string))
                 }
                 colors[name] = entries
             }
