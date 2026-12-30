@@ -127,6 +127,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                              baseline: PlatformMetrics.popUpBaseline)
     }
 
+    /// A grouped form's pop-up: the bare title and a round button around the chevrons.
+    private var isRound: Bool { style == .menu && !isIOS && environment._roundPopUps }
+
     private func optionEnvironment() -> EnvironmentValues {
         var environment = environment
         environment.font = style == .radioGroup ? .body : .system(size: PlatformMetrics.buttonLabelSize)
@@ -163,7 +166,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                 font = .body
             } else {
                 // macOS under a tint (paint/tint): a pop-up's value in the tint.
-                color = enabled ? (style == .menu ? environment._tint : nil) ?? Color.primary : Color.black.opacity(PlatformMetrics.popUpDisabledTextAlpha)
+                // In a grouped form a tint only makes it quieter.
+                let tint = style == .menu ? environment._tint : nil
+                color = enabled ? (isRound && tint != nil ? environment._quietPopUpInk : tint) ?? Color.primary : Color.black.opacity(PlatformMetrics.popUpDisabledTextAlpha)
                 if style == .menu { font = .system(size: popUp.fontSize) }
             }
         }
@@ -330,7 +335,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             // macOS sizes the pop-up to its widest option; iOS's menu button fits the selected value.
             let selectedWidth = zip(options, sizes).first(where: { isSelected($0.0) })?.1.width ?? widest
             let popUp = popUp
-            let width = (isIOS ? selectedWidth : widest) + popUp.chrome
+            // In a grouped form it fits the selected option too (none selected: the button alone).
+            let shownWidth = isRound ? (options.contains(where: isSelected) ? selectedWidth : 0) : isIOS ? selectedWidth : widest
+            let width = shownWidth + popUp.chrome
             let height = max(popUp.height, labelSize.height)
             let control = CGRect(x: labelWidth, y: (height - popUp.height) / 2, width: width, height: popUp.height)
             for index in options.indices {
@@ -493,15 +500,20 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         // Under a tint (paint/tint, macOS 27): the tint at 13/255 under a value and chevrons in it.
         let tint = enabled ? environment._tint?.resolve(in: environment) : nil
         let tintAlpha = environment._isDark ? PlatformMetrics.buttonTintedFillAlphaDark : PlatformMetrics.buttonTintedFillAlpha
-        list.append(.fillRRect(control, cornerRadius: popUp.cornerRadius ?? control.height / 2,
-                               tint?.multiplyingAlpha(by: tintAlpha) ?? black(enabled ? PlatformMetrics.popUpFill : PlatformMetrics.popUpDisabledFill)))
+        let round = isRound ? environment._roundPopUpFrame(in: control) : nil
+        if let round {
+            list.append(.fillRRect(round, cornerRadius: round.width / 2, black(enabled ? PlatformMetrics.popUpFill : PlatformMetrics.popUpDisabledFill)))
+        } else {
+            list.append(.fillRRect(control, cornerRadius: popUp.cornerRadius ?? control.height / 2,
+                                   tint?.multiplyingAlpha(by: tintAlpha) ?? black(enabled ? PlatformMetrics.popUpFill : PlatformMetrics.popUpDisabledFill)))
+        }
         if let shown = options.first(where: isSelected)?.shown {
             shown.paint(into: &list, context: context.child(at: shown.presentedFrame))
         }
         // Up and down chevrons before the trailing edge (the left one, right to left).
-        let x0 = rightToLeft ? control.minX + popUp.chevronTrailing : control.maxX - popUp.chevronTrailing - popUp.chevronWidth
+        let x0 = round.map { $0.midX - popUp.chevronWidth / 2 } ?? (rightToLeft ? control.minX + popUp.chevronTrailing : control.maxX - popUp.chevronTrailing - popUp.chevronWidth)
         let x1 = x0 + popUp.chevronWidth
-        let midX = (x0 + x1) / 2, midY = control.midY
+        let midX = (x0 + x1) / 2, midY = round?.midY ?? control.midY
         var chevrons = Path()
         chevrons.move(to: CGPoint(x: x0, y: midY - popUp.upFeet))
         chevrons.addLine(to: CGPoint(x: midX, y: midY - popUp.upFeet - popUp.chevronRise))
@@ -517,7 +529,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             return
         }
         let style = StrokeStyle(lineWidth: popUp.stroke, lineCap: .round, lineJoin: .round)
-        list.append(.strokePath(chevrons, style: style, tint ?? black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.popUpDisabledTextAlpha)))
+        let quiet = round != nil && tint != nil ? environment._quietPopUpInk.resolve(in: environment) : tint
+        list.append(.strokePath(chevrons, style: style, quiet ?? black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.popUpDisabledTextAlpha)))
     }
 
     private func paintSegmented(into list: inout DisplayList, context: PaintContext) {

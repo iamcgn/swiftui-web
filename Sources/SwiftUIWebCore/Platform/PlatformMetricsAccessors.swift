@@ -180,6 +180,10 @@ extension PlatformMetrics {
     package static var popUpDisabledFill: Double { current.popUpDisabledFill }
     package static var popUpDisabledTextAlpha: Double { current.popUpDisabledTextAlpha }
     package static var popUpGeometries: [ControlSize: PopUpGeometry] { current.popUpGeometries }
+    package static var roundPopUpSizes: [ControlSize: CGSize] { current.roundPopUpSizes }
+    package static var roundPopUpTrailing: CGFloat { current.roundPopUpTrailing }
+    package static var roundPopUpQuietAlpha: Double { current.roundPopUpQuietAlpha }
+    package static var roundPopUpQuietAlphaDark: Double { current.roundPopUpQuietAlphaDark }
     package static var segmentPadding: CGFloat { current.segmentPadding }
     package static var segmentImagePadding: CGFloat { current.segmentImagePadding }
     package static var segmentedHeight: CGFloat { current.segmentedHeight }

@@ -108,6 +108,32 @@ import SwiftUIWebHeadless
         #expect(try field(.grouped, prompt: Text("Name")).drawn[1].1 > 250)
     }
 
+    /// A grouped form's pop-ups and menus (macOS 27.0.1, twice from a hidden window): the bare
+    /// title and a 20 pt round button that ends 3.5 pt before the row's edge (306.5 to 326.5),
+    /// as wide as the selected option needs. Headers, footers and split menus keep the grey box.
+    @Test func groupedPopUpsHaveARoundButton() {
+        func grey<V: View>(_ view: V, dark: Bool = false) -> [(CGRect, RGBA)] {
+            runtime(Form { view }.formStyle(.grouped).environment(\.colorScheme, dark ? .dark : .light)).render(scale: 2).commands.compactMap {
+                if case .fillRRect(let rect, _, let color) = $0, rect.width < 200 { (rect, color) } else { nil }
+            }
+        }
+        func pick(_ selected: Int) -> some View {
+            Picker("Fruit", selection: .constant(selected)) { Text("Apple").tag(1); Text("Banana").tag(2) }
+        }
+        let button = grey(pick(2))
+        #expect(button.count == 1 && button[0].0 == CGRect(x: 306.5, y: 29.5, width: 20, height: 20) && button[0].1 == RGBA(r: 0, g: 0, b: 0, a: 20.0 / 255))
+        #expect(grey(pick(2).disabled(true)).map(\.1.alpha) == [10.0 / 255])
+        #expect(grey(pick(2), dark: true).map(\.1) == [RGBA(r: 255, g: 255, b: 255, a: 20.0 / 255)])
+        #expect(grey(pick(2).controlSize(.mini)).map(\.0.size) == [CGSize(width: 12, height: 16)])
+        // Without its label the picker leads in the row, its button right after the option.
+        #expect(grey(pick(2).labelsHidden())[0].0.minX - grey(pick(1).labelsHidden())[0].0.minX == 10)
+        let menu = Menu("Name") { Button("Save") {} }
+        #expect(grey(menu).map(\.0.size) == [CGSize(width: 20, height: 20)])
+        #expect(grey(menu.menuIndicator(.hidden)).isEmpty)
+        #expect(grey(Menu("Name") { Button("Save") {} } primaryAction: {}).map(\.0.height) == [24])
+        #expect(grey(Section { Text("Plain") } header: { pick(1) } footer: { pick(1) }).map(\.0.height) == [24, 24])
+    }
+
     @Test func groupedCardsAndRows() {
         let r = runtime(Form {
             TextField("Name", text: .constant("Hello"))._probe("field")

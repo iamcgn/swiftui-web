@@ -263,6 +263,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
         .extraLarge: PopUpGeometry(height: 36, fontSize: 13, textInset: 18, chevronGap: 29.25, chevronWidth: 7.75, chevronTrailing: 14.5,
                                    chevronRise: 3.5, upFeet: 2.375, downFeet: 1.875, stroke: 1.75, cornerRadius: nil, baseline: 22.75)
     ]
+    // Pop-ups in a grouped form (macOS 27.0.1, 2026-12-29): the chevrons' round button, its fills
+    // the pop-up's, and the quieter ink of a tinted one and of a menu without an indicator.
+    package var roundPopUpSizes: [ControlSize: CGSize] = [.mini: CGSize(width: 12, height: 16), .small: CGSize(width: 16, height: 20),
+                                                          .regular: CGSize(width: 20, height: 20), .large: CGSize(width: 24, height: 24)]
+    package var roundPopUpTrailing: CGFloat = 3.5
+    package var roundPopUpQuietAlpha = 138.0 / 255
+    package var roundPopUpQuietAlphaDark = 149.0 / 255
     // Picker: segmented control
     package var segmentPadding: CGFloat = 24                             // segment = widest option + 24 (macOS 26.2: 21)
     package var segmentImagePadding: CGFloat = 10                        // symbol-only options: widest + 10 (picker/palette, macOS 27.0.1: 26.5 pt segments)

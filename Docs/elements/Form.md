@@ -172,6 +172,24 @@ Open: a field inside a `LabeledContent` row of a form keeps its own label on mac
 `Label` as the label gives its title as the placeholder; ours gives none. A vertical grouped
 field is still sized to its text.
 
+## Pop-ups and menus in a grouped form (macOS 27.0.1, 2026-12-29)
+
+Thirty-seven pickers and menus drawn twice by a window that is never shown, light and dark, all
+identical.
+
+| What | Apple |
+|---|---|
+| A pop-up picker in a row (also with `.menu`, in a `LabeledContent`, a stack, a `GroupBox` or a `DisclosureGroup`) | the bare title and a round button with the chevrons; the title at the button, as wide as the selected option (no selection: the button alone) |
+| The button | 20 × 20, large 24 × 24, small 16 × 20, mini 12 × 16; it ends 3.5 before the control's edge; ink at 20/255, disabled 10/255 |
+| With the label hidden | the picker leads in the row |
+| Under a tint | no colour: title and chevrons in a quieter ink (138/255 light, 149/255 dark, read from pixels) |
+| A menu | the same with one chevron; without an indicator the quieter title alone; with a primary action the grey split button as elsewhere |
+| In a section's header or footer, and outside a form | the grey pop-up button |
+
+`FormTests.groupedPopUpsHaveARoundButton` holds it: the greys are 10 to 20 apart, under the
+pixel tier's threshold of 32, so no golden's figure moved. Not measured: an open menu's button,
+right to left, a menu's control sizes (ours keeps its regular metrics) and `extraLarge`.
+
 ## Verification (2026-09-02; 2026-10-04 for the grouped constants)
 
 Tier A: 4 fixtures exact (`form/steps` steps included). Tier B, frames exact: Chromium ≤ 0.66 %
