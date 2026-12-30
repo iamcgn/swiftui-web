@@ -2,7 +2,6 @@
 // transforms, actions stepped frame by frame, Core Animation animations worked out at a time,
 // and SCNView's projection, hit testing and painting.
 import Testing
-import Foundation
 import SwiftUI
 import SwiftUIWebCore
 import SwiftUIWebHeadless
@@ -29,12 +28,12 @@ import SwiftUIWebHeadless
         #expect(abs(omni.reach(distance: 5, toLight: SCNVector3(0, 1, 0)) - 0.25) < 1e-9)   // linear
 
         // A spot pointing down with a 20° inner and 60° outer cone (half angles 10° and 30°).
-        let cos10 = cos(10 * Double.pi / 180), cos30 = cos(30 * Double.pi / 180), cos20 = cos(20 * Double.pi / 180)
+        let cos10 = _cos(10 * Double.pi / 180), cos30 = _cos(30 * Double.pi / 180), cos20 = _cos(20 * Double.pi / 180)
         let spot = _FrameLight(type: .spot, color: (1, 1, 1), position: SCNVector3(0, 0, 0), direction: down,
                                cone: (cos10, cos30))
         func from(_ degrees: Double) -> SCNVector3 {   // from a point below, `degrees` off the axis, towards the light
             let r = degrees * .pi / 180
-            return SCNVector3(Float(-sin(r)), Float(cos(r)), 0)
+            return SCNVector3(Float(-_sin(r)), Float(_cos(r)), 0)
         }
         #expect(abs(spot.reach(distance: 3, toLight: from(5)) - 1) < 1e-6)
         #expect(spot.reach(distance: 3, toLight: from(40)) == 0)
