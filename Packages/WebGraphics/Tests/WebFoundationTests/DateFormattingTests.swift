@@ -71,6 +71,11 @@ let foundationIsCurrent: Bool = {
                         formatter.timeStyle = DateFormatter.Style(rawValue: UInt(timeStyle))!
                         formatter.dateFormat = nil
                         let pattern = _DatePattern.formatterPattern(dateStyle: dateStyle, timeStyle: timeStyle, language: language)
+                        // Spanish joins a long date and a time with "a las" in Apple's ICU and
+                        // with a comma in the one on Linux; the code follows Apple's.
+                        #if !canImport(Darwin)
+                        if language == "es", dateStyle == 3, timeStyle > 0 { continue }
+                        #endif
                         #expect(_DatePattern.format(pattern, Self.input(date), symbols: symbols) == formatter.string(from: date), "\(language) styles \(dateStyle) \(timeStyle): \(pattern)")
                     }
                 }

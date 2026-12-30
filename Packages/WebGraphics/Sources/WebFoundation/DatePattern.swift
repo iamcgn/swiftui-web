@@ -309,7 +309,7 @@ package enum _DatePattern {
         case "es":
             dates = ["d/M/yy", "d MMM y", "d 'de' MMMM 'de' y", "EEEE, d 'de' MMMM 'de' y"]
             times = ["H:mm", "H:mm:ss", "H:mm:ss z", "H:mm:ss (zzzz)"]
-            join = { _ in ", " }
+            join = { $0 == 3 ? " 'a las' " : ", " }
         case "it":
             dates = ["dd/MM/yy", "d MMM y", "d MMMM y", "EEEE d MMMM y"]
             times = ["HH:mm", "HH:mm:ss", "HH:mm:ss z", "HH:mm:ss zzzz"]
