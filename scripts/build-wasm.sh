@@ -89,11 +89,24 @@ python3 "$ROOT/scripts/assets.py" "$ASSETS" --js "$BUNDLE/assets/manifest.js" --
 # in `wasm32-unknown-wasip1/<configuration>/<Package>_<Target>.resources`. Only this build's
 # configuration is read, so a bundle left by an earlier build of the other one is not copied.
 if [[ $DEBUG == 1 ]]; then CONFIG=debug; CONFIGURATION=Debug; else CONFIG=release; CONFIGURATION=Release; fi
+# The copied files are listed in the manifest (`resources`), so `Bundle` reads one when the app
+# asks (`Data(contentsOf: Bundle.module.url(forResource:withExtension:)!)`, a `.strings` table)
+# and never asks for a file that isn't there.
+RESOURCE_LIST="$BUNDLE/assets/.resources"
+: > "$RESOURCE_LIST"
 for RES in "$SCRATCH/out/Products/$CONFIGURATION-webassembly-wasm32"/*.bundle "$SCRATCH/wasm32-unknown-wasip1/$CONFIG"/*.resources; do
   [[ -d "$RES" ]] || continue
   (cd "$RES" && find . -type f ! -path '*.xcassets/*' ! -name '*.xcstrings' ! -name 'Info.plist' | while read -r f; do
-    mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f"; done)
+    mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"; done)
 done
+python3 -I - "$RESOURCE_LIST" "$BUNDLE/assets/manifest.js" <<'PY'
+import json, sys
+paths = sorted(set(line.strip() for line in open(sys.argv[1], encoding="utf-8") if line.strip()))
+if paths:
+    with open(sys.argv[2], "a", encoding="utf-8") as script:
+        script.write("(function(){var m=window.__swiftuiwebAssets;if(m)m.resources=" + json.dumps(paths, separators=(",", ":")) + ";})();\n")
+PY
+rm -f "$RESOURCE_LIST"
 # The full SF Symbol layout table (sw-symbols): fetched by the host on the first symbol outside
 # the built-in set.
 cp "$ROOT/Fixtures/Goldens/symbol/metrics-full.txt" "$BUNDLE/assets/symbol-metrics.txt"

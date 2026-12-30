@@ -111,15 +111,174 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
     public func path(forResource name: String?, ofType ext: String?, inDirectory subpath: String?) -> String? {
         url(forResource: name, withExtension: ext, subdirectory: subpath)?.relativeString
     }
-    /// Resource listings: a page can't list the files beside it, so a bundle answers none, as one
-    /// with no resources of that type does (Alamofire's pinned-certificate scan finds nothing).
-    public func urls(forResourcesWithExtension ext: String?, subdirectory: String?) -> [URL]? { [] }
-    public func paths(forResourcesOfType ext: String?, inDirectory subpath: String?) -> [String] { [] }
+    /// Resource listings: the package resources the build copied (`scripts/build-wasm.sh` lists
+    /// them in the manifest) in that folder with that extension; none where the build listed none,
+    /// as a bundle with no resources of that type answers (Alamofire's pinned-certificate scan).
+    public func urls(forResourcesWithExtension ext: String?, subdirectory: String?) -> [URL]? {
+        Bundle._listed(ext, in: subdirectory).compactMap { URL(string: Bundle._resourceBase + $0) }
+    }
+    public func paths(forResourcesOfType ext: String?, inDirectory subpath: String?) -> [String] {
+        Bundle._listed(ext, in: subpath).map { Bundle._resourceBase + $0 }
+    }
 
-    /// Localized strings: the key itself (or `value`), as a bundle without tables answers.
+    /// The package resources the build copied beside the assets, as paths under them
+    /// (`config.json`, `en.lproj/Localizable.strings`); the host installs the manifest's list.
+    nonisolated(unsafe) public static var _hostResources: Set<String>?
+    /// Reads a listed resource's bytes, given its address relative to the page (the browser host
+    /// asks for it at once, as a file read is synchronous). Nil when it can't be read.
+    nonisolated(unsafe) public static var _hostReadResource: ((String) -> [UInt8]?)?
+    nonisolated(unsafe) private static var resourceCache: [String: Data] = [:]
+    nonisolated(unsafe) private static var tables: [String: [String: String]] = [:]
+
+    static func _listed(_ ext: String?, in subdirectory: String?) -> [String] {
+        let folder = subdirectory.map { $0.hasSuffix("/") ? $0 : $0 + "/" } ?? ""
+        return (_hostResources ?? []).filter { path in
+            guard path.hasPrefix(folder) else { return false }
+            let rest = path.dropFirst(folder.count)
+            guard !rest.contains("/") else { return false }
+            guard let ext, !ext.isEmpty else { return true }
+            return rest.hasSuffix("." + (ext.hasPrefix(".") ? String(ext.dropFirst()) : ext))
+        }.sorted()
+    }
+
+    /// Where a URL lands among the listed resources: a relative one under the assets
+    /// (`assets/config.json`, as `url(forResource:)` makes them), or a file URL under a bundle's
+    /// path (`Bundle.module.resourceURL` appending `config.json`, `/<Package>_<Target>.resources/
+    /// config.json`). Nil for anything else.
+    static func _resourcePath(_ url: URL) -> String? {
+        guard let listed = _hostResources, !listed.isEmpty else { return nil }
+        var path: Substring
+        if url.scheme == nil { path = Substring(url.relativeString) }
+        else if url.isFileURL { path = Substring(url.path) } else { return nil }
+        while path.hasPrefix("./") { path = path.dropFirst(2) }
+        while path.hasPrefix("/") { path = path.dropFirst() }
+        if path.hasPrefix(_resourceBase) { path = path.dropFirst(_resourceBase.count) }
+        if let slash = path.firstIndex(of: "/") {
+            let first = path[..<slash]
+            if first.hasSuffix(".resources") || first.hasSuffix(".bundle") { path = path[path.index(after: slash)...] }
+        }
+        return listed.contains(String(path)) ? String(path) : nil
+    }
+
+    /// A listed resource's bytes, read once (`Data(contentsOf:)` on a resource URL).
+    public static func _resource(at url: URL) -> Data? {
+        guard let path = _resourcePath(url) else { return nil }
+        if let data = resourceCache[path] { return data }
+        guard let bytes = _hostReadResource?(_resourceBase + path) else { return nil }
+        let data = Data(bytes)
+        resourceCache[path] = data
+        return data
+    }
+
+    /// Localized strings: the key's entry in the bundle's string table (`<table>.strings`, else
+    /// `Localizable.strings`) for the first of its preferred languages that has one, then the
+    /// development language's and the table beside the languages; else `value`, else the key.
     public func localizedString(forKey key: String, value: String?, table: String?) -> String {
+        let name = (table?.isEmpty ?? true) ? "Localizable" : table!
+        var languages = preferredLocalizations
+        if let development = developmentLocalization, !languages.contains(development) { languages.append(development) }
+        for folder in languages.map({ $0 + ".lproj/" }) + ["Base.lproj/", ""] {
+            if let found = Bundle._table(folder + name + ".strings")?[key] { return found }
+        }
         if let value, !value.isEmpty { return value }
         return key
+    }
+
+    static func _table(_ path: String) -> [String: String]? {
+        if let table = tables[path] { return table }
+        guard _hostResources?.contains(path) == true, let url = URL(string: _resourceBase + path), let data = _resource(at: url) else { return nil }
+        let table = _StringsFile.parse(Array(data)) ?? [:]
+        tables[path] = table
+        return table
+    }
+}
+
+/// A `.strings` file's entries: an old-style table (`"key" = "value";`, comments, UTF-8 or
+/// UTF-16), or a property list of strings (a build that compiled the table).
+public enum _StringsFile {
+    public static func parse(_ bytes: [UInt8]) -> [String: String]? {
+        if bytes.starts(with: Array("bplist".utf8)) || bytes.drop(while: { $0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09 || $0 == 0xEF || $0 == 0xBB || $0 == 0xBF }).first == UInt8(ascii: "<") {
+            guard let (value, _) = try? _PlistValue.read(bytes), case .dictionary(let entries) = value else { return nil }
+            var table: [String: String] = [:]
+            for (key, item) in entries { if case .string(let text) = item { table[key] = text } }
+            return table
+        }
+        let text: String
+        if bytes.starts(with: [0xFF, 0xFE]) || bytes.starts(with: [0xFE, 0xFF]) {
+            let little = bytes[0] == 0xFF
+            var units: [UInt16] = []
+            var i = 2
+            while i + 1 < bytes.count {
+                units.append(little ? UInt16(bytes[i]) | UInt16(bytes[i + 1]) << 8 : UInt16(bytes[i]) << 8 | UInt16(bytes[i + 1]))
+                i += 2
+            }
+            text = String(decoding: units, as: UTF16.self)
+        } else {
+            text = String(decoding: bytes.starts(with: [0xEF, 0xBB, 0xBF]) ? Array(bytes.dropFirst(3)) : bytes, as: UTF8.self)
+        }
+        return table(Array(text.unicodeScalars))
+    }
+
+    private static func table(_ s: [Unicode.Scalar]) -> [String: String]? {
+        var i = 0
+        var table: [String: String] = [:]
+        func skip() {
+            while i < s.count {
+                if s[i].properties.isWhitespace { i += 1 }
+                else if s[i] == "/", i + 1 < s.count, s[i + 1] == "/" { while i < s.count, s[i] != "\n" { i += 1 } }
+                else if s[i] == "/", i + 1 < s.count, s[i + 1] == "*" {
+                    i += 2
+                    while i + 1 < s.count, !(s[i] == "*" && s[i + 1] == "/") { i += 1 }
+                    i += 2
+                } else { return }
+            }
+        }
+        func token() -> String? {
+            guard i < s.count else { return nil }
+            if s[i] != "\"" {
+                var out = ""
+                while i < s.count, s[i].properties.isAlphabetic || ("0"..."9").contains(s[i]) || "_.$:/-".unicodeScalars.contains(s[i]) {
+                    out.unicodeScalars.append(s[i]); i += 1
+                }
+                return out.isEmpty ? nil : out
+            }
+            i += 1
+            var out = ""
+            while i < s.count, s[i] != "\"" {
+                if s[i] == "\\", i + 1 < s.count {
+                    i += 1
+                    switch s[i] {
+                    case "n": out += "\n"
+                    case "t": out += "\t"
+                    case "r": out += "\r"
+                    case "U", "u":
+                        var hex = ""
+                        while hex.count < 4, i + 1 < s.count, s[i + 1].properties.isASCIIHexDigit { i += 1; hex.unicodeScalars.append(s[i]) }
+                        if let code = UInt32(hex, radix: 16), let scalar = Unicode.Scalar(code) { out.unicodeScalars.append(scalar) }
+                    default: out.unicodeScalars.append(s[i])
+                    }
+                } else { out.unicodeScalars.append(s[i]) }
+                i += 1
+            }
+            guard i < s.count else { return nil }
+            i += 1
+            return out
+        }
+        while true {
+            skip()
+            guard i < s.count else { return table }
+            guard let key = token() else { return nil }
+            skip()
+            if i < s.count, s[i] == ";" { table[key] = key; i += 1; continue }
+            guard i < s.count, s[i] == "=" else { return nil }
+            i += 1
+            skip()
+            guard let value = token() else { return nil }
+            skip()
+            guard i < s.count, s[i] == ";" else { return nil }
+            i += 1
+            table[key] = value
+        }
     }
 }
 #endif
