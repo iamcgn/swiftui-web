@@ -42,20 +42,21 @@ public struct Toggle<Label: View>: View {
     @Environment(\._formStyle) private var formStyle
     @Environment(\.labelsHidden) private var labelsHidden
     @Environment(\._inMenu) private var inMenu
+    @State private var isPressed = false
 
     public var body: some View {
         let isMixed = mixed?.isMixed() == true
         let configuration = ToggleStyleConfiguration(label: ToggleStyleConfiguration.Label(AnyView(label)), isOn: isOn, isMixed: isMixed)
         if inMenu {
             // A menu row with a check mark while on (Docs/elements/Menu.md).
-            _ToggleHost(isOn: isOn, content: AnyView(_MenuRowLabel(label: AnyView(label), submenu: false, checked: isOn.wrappedValue)))
+            _ToggleHost(isOn: isOn, isPressed: $isPressed, content: AnyView(_MenuRowLabel(label: AnyView(label), submenu: false, checked: isOn.wrappedValue)))
         } else if formStyle == .grouped {
             // A grouped form row: the label leading, a switch trailing (Docs/elements/Form.md).
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)),
-                            content: AnyView(_ToggleHost(isOn: isOn, content: AnyView(_SwitchControl(isOn: isOn.wrappedValue, small: true)))),
+                            content: AnyView(_ToggleHost(isOn: isOn, isPressed: $isPressed, content: AnyView(_SwitchControl(isOn: isOn.wrappedValue, small: true)))),
                             mode: .grouped)
         } else {
-            _ToggleHost(isOn: isOn, content: AnyView((fromConfiguration ? DefaultToggleStyle() : style).makeBodyErased(configuration)))
+            _ToggleHost(isOn: isOn, isPressed: $isPressed, content: AnyView((fromConfiguration ? DefaultToggleStyle() : style).makeBodyErased(configuration).environment(\._toggleIsHeld, isPressed)))
         }
     }
 }
@@ -362,29 +363,73 @@ struct _ButtonToggleBody: View {
         if environment.platformProfile.isIOS { iOSBody } else { macBody }
     }
 
-    /// macOS: off, a bordered button; on, filled with the control accent under a white label.
+    /// macOS, by the button style around it and the control size (button/kinds): off, that style's
+    /// button; on, the bordered ones fill with the control accent under a white label, or under a
+    /// tint with the tint's held fill under a label in the tint; the borderless label takes the
+    /// accent and the accessory bar's shows its fill.
     /// Disabled (button/disabled-more): the off one a disabled bordered button (the fill at
     /// half, the label at a third), the on one the accent at 176/255 under a white label at
-    /// half, as a disabled prominent button.
-    private var macBody: some View {
-        let on = configuration.isOn
+    /// half, as a disabled prominent button. Held, as the buttons.
+    @ViewBuilder private var macBody: some View {
+        switch environment._primitiveButtonStyle {
+        case is BorderlessButtonStyle: textBody(.borderless)
+        case is LinkButtonStyle: textBody(.link)
+        case is AccessoryBarButtonStyle: textBody(.accessoryBar)
+        case is PlainButtonStyle:
+            configuration.label.opacity(environment._toggleIsHeld ? environment.platformProfile.metrics.buttonPlainPressedAlpha : isEnabled ? 1 : PlatformMetrics.buttonPlainDisabledAlpha)
+        // Prominent (button/kinds): an off one is a prominent button; an on one fills as any
+        // other, except under a tint (not measured), where it stays the prominent button.
+        case is BorderedProminentButtonStyle where !configuration.isOn || environment._tint != nil:
+            _MacProminentButtonBody(configuration: ButtonStyleConfiguration(label: ButtonStyleConfiguration.Label(AnyView(configuration.label)), isPressed: environment._toggleIsHeld, role: nil))
+        default: borderedBody
+        }
+    }
+
+    @ViewBuilder private func textBody(_ look: _MacTextButtonBody.Look) -> some View {
         let metrics = environment.platformProfile.metrics
+        let size = _ButtonSizeMetrics(controlSize, metrics: metrics, isIOS: false)
+        let on = configuration.isOn, held = environment._toggleIsHeld
+        let font = _macTextButtonFont(look, size, environment: environment)
+        if look == .accessoryBar {
+            configuration.label
+                .font(font)
+                .foregroundStyle(on && isEnabled ? Color.primary : _macTextButtonLabel(look, held: held, environment: environment))
+                .padding(.horizontal, size.horizontal)
+                .padding(.vertical, size.vertical)
+                .frame(minHeight: size.height)
+                .background { if held || on { size.bezel((held ? metrics.buttonPressedFill : metrics.toggleButtonOnQuietFill).opacity(isEnabled ? 1 : metrics.buttonDisabledFillAlpha)) } }
+        } else {
+            configuration.label
+                .font(font)
+                .foregroundStyle(on && look == .borderless && !isEnabled && environment._tint == nil
+                    ? Color(red: 0.5, green: 0.5, blue: 0.5, opacity: metrics.toggleBorderlessOnDisabledAlpha)
+                    : _macTextButtonLabel(look, held: held, own: on && look == .borderless ? environment._tint ?? Color.accentColor : nil, environment: environment))
+        }
+    }
+
+    private var borderedBody: some View {
+        let on = configuration.isOn, held = environment._toggleIsHeld
+        let metrics = environment.platformProfile.metrics
+        let size = _ButtonSizeMetrics(controlSize, metrics: metrics, isIOS: false)
         // toggle/styles `buttonOn`: the control accent, (0, 120, 249) on macOS 27.
         let fill = environment._controlAccent
         let accent = Color(red: fill.red, green: fill.green, blue: fill.blue, opacity: fill.alpha)
-        let label: Color? = on
+        let tint = environment._tint
+        let label: Color? = tint.map { $0.opacity(isEnabled ? 1 : metrics.buttonTintedDisabledLabelAlpha) } ?? (on
             ? Color.white.opacity(isEnabled ? 1 : metrics.buttonProminentDisabledLabelAlpha)
-            : (isEnabled ? nil : Color.primary.opacity(metrics.buttonDisabledLabelAlpha))
-        let background: Color = on
+            : (isEnabled ? nil : Color.primary.opacity(metrics.buttonDisabledLabelAlpha)))
+        // Under a tint, an on toggle that is held or disabled is not measured.
+        let background: Color = tint.map { $0.opacity(!isEnabled ? metrics.buttonTintedDisabledFillAlpha ?? 0 : on || held ? metrics.buttonTintedPressedFillAlpha : metrics.buttonTintedFillAlpha) } ?? (on
             ? accent.opacity(isEnabled ? 1 : metrics.buttonProminentDisabledFillAlpha)
-            : PlatformMetrics.buttonFill.opacity(isEnabled ? 1 : metrics.buttonDisabledFillAlpha)
+            : (held ? metrics.buttonPressedFill : metrics.buttonFill).opacity(isEnabled ? 1 : metrics.buttonDisabledFillAlpha))
         return configuration.label
-            .font(.system(size: PlatformMetrics.buttonLabelSize))
+            .font(size.font)
             .foregroundColor(label)
-            .padding(.horizontal, PlatformMetrics.buttonHorizontalPadding)
-            .padding(.vertical, PlatformMetrics.buttonVerticalPadding)
-            .frame(minHeight: PlatformMetrics.buttonHeight)
-            .background(RoundedRectangle(cornerRadius: PlatformMetrics.buttonCornerRadius, style: .circular).fill(background))
+            .padding(.horizontal, size.horizontal)
+            .padding(.vertical, size.vertical)
+            .frame(minHeight: size.height)
+            .background { if on, held, tint == nil { size.bezel(_macPressedOverlay(metrics)) } }
+            .background(size.bezel(background))
     }
 
     /// iOS 27.2 (ios/toggle/button-style): a bordered button's capsule and sizes; on, the tint
@@ -409,13 +454,25 @@ struct _ButtonToggleBody: View {
 
 // MARK: - Primitives
 
+private struct ToggleIsHeldKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Whether the toggle around this view is held down (macOS's looks change with it).
+    package var _toggleIsHeld: Bool {
+        get { self[ToggleIsHeldKey.self] }
+        set { self[ToggleIsHeldKey.self] = newValue }
+    }
+}
+
 /// Owns a toggle's activation: a press released inside flips the binding. Transparent to layout.
 public struct _ToggleHost: View {
     package let isOn: Binding<Bool>
+    package let isPressed: Binding<Bool>
     package let content: AnyView
 
-    package init(isOn: Binding<Bool>, content: AnyView) {
+    package init(isOn: Binding<Bool>, isPressed: Binding<Bool>, content: AnyView) {
         self.isOn = isOn
+        self.isPressed = isPressed
         self.content = content
     }
 

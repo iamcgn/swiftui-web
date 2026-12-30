@@ -12,7 +12,8 @@ Apple docs: [Button](https://developer.apple.com/documentation/swiftui/button),
 | `controlSize` on buttons | implemented, measured: iOS from `ios/button/looks`, macOS from `button/looks` (both below): 13 / 20 / 24 / 28 / 36 pt bezels for mini to extra large |
 | Destructive role | implemented: iOS measured (a red label in the bordered and borderless styles, a red capsule with a white label in the prominent one); macOS measured in the harness's window, where the role changes nothing (`button/looks`) |
 | Disabled look | implemented: iOS measured (a prominent button wears the bordered fill with its label at 17 %, a plain one its label at 50 %; the bordered label at 24 % from `ios/button/basic`; iOS 27.2 re-measured 2026-12-26: disabled labels are tertiaryLabel, at 0.75 strength over a bordered or prominent fill, see iOS.md "Disabled labels"); macOS measured (`button/looks`): the label at a third of its strength over the fill at half, a prominent button's accent at 69 % under a white label at half strength, a plain label at 50 % |
-| Pressed look | unverified: the bordered fill darkened to 50/255, the prominent and bordered capsules at 80 / 70 %, borderless and plain labels dimmed |
+| `.link`, `.accessoryBar`, `.accessoryBarAction` (`LinkButtonStyle`, `AccessoryBarButtonStyle`, `AccessoryBarActionButtonStyle`) | implemented for macOS, measured: "Link and accessory bar styles" below. Apple has none of them on iOS, where they draw a borderless or bordered button |
+| Pressed look | macOS measured: "Held" below. iOS unverified: the bordered capsule at 70 %, the borderless label at 50 %, the plain one at 70 % |
 | Hover | no change, as on macOS |
 | Keyboard focus | the runtime's accent ring around the focused button (approximate, `KeyboardNodes.swift`) |
 
@@ -29,7 +30,39 @@ Apple docs: [Button](https://developer.apple.com/documentation/swiftui/button),
 | Plain | label only, default-font metrics (16 pt line) |
 | Borderless | label only (65 pt for "Borderless"), default-font metrics; the label is black at 128/255, the ink at half strength, whatever the role |
 | Spacing between buttons | 8 pt default |
-| Pressed appearance | unverified (fill darkened to 50/255) |
+| Pressed appearance | "Held" below |
+
+## Held (macOS 27.0.1)
+
+Measured on buttons in an ordered-in, active window while a mouse press was down, two runs in
+light and in dark, each press checked by the action it fired. The pixel limit can't see most of
+these, so `HeldControlTests` checks the emitted colours.
+
+| Property | Value |
+|---|---|
+| Bordered, `.accessoryBarAction`, an off button toggle | the ink at 43/255, up from 20 (light 235 → 212, dark 20 → 43); the label stays |
+| Bordered under a tint | the tint at 38/255, up from 13; the label stays |
+| Prominent, a button toggle that is on, a checked box | the ink at a tenth over the fill, under the label: (0, 123, 255) → (0, 111, 230) in light, (25, 136, 255) in dark |
+| An unchecked box | the ink at 48/255, up from 25 |
+| Borderless | the label's ink at 217/255, up from half |
+| Accessory bar | the bordered button's held fill and label |
+| Plain | the label at 75 %, whatever its colour |
+| Link, a `Link`, borderless under a tint | fitted per channel: 0.92 of it less 19.5 in light, 46 more in dark: (0, 104, 218) → (0, 76, 181), (65, 156, 255) → (111, 202, 255) |
+| A label's own colours | unchanged, except under `.plain` |
+
+Not measured: a destructive button (the press never reached it in the probe), glass, the switch,
+pop-up and menu buttons, iOS.
+
+## Link and accessory bar styles (macOS 27.0.1, `button/kinds`, `dark/button-kinds`)
+
+| Property | Value |
+|---|---|
+| Link | the label alone in the link blue, whatever the tint or role; half strength when disabled; an own colour stays |
+| Borderless | the label alone, the ink at half strength or the tint; disabled, the ink at 64/255 or the tint at half |
+| Accessory bar | a bordered button's size at every control size with nothing behind the borderless label; the tint changes nothing |
+| Accessory bar action | the bordered button |
+| Font | link and borderless: the font set around them, else 9 pt at mini, 11 at small, 13; the others always the control size's |
+| Button toggles | drawn in the style around them; on: bordered ones fill with the control accent, the borderless label takes the accent or the tint, the accessory bar's shows the ink at 32/255 behind a full-strength label, link and plain show no difference |
 
 ## Behaviour
 

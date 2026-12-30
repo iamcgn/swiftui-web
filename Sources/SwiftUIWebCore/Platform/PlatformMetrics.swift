@@ -27,10 +27,17 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var buttonLabelSize: CGFloat = 13              // label line is 16 pt: point-size metrics, not .body
     package var buttonCornerRadius: CGFloat = 6
     package var buttonFill = Color(storage: .system(.controlInk), opacityMultiplier: 19.0 / 255)
-    package var buttonPressedFill = Color(storage: .system(.controlInk), opacityMultiplier: 50.0 / 255)   // unverified
+    package var buttonPressedFill = Color(storage: .system(.controlInk), opacityMultiplier: 43.0 / 255)   // held (macOS 27.0.1 window, light and dark)
+    package var buttonPressedOverlayAlpha = 0.1                      // held: the ink over a filled bezel (prominent, a toggle that is on, a checked box)
+    package var buttonTintedPressedFillAlpha = 38.0 / 255            // held: the tint's fill, 13/255 at rest
+    package var buttonBorderlessPressedAlpha = 217.0 / 255           // held: the borderless label's ink, half at rest
+    package var buttonBorderlessDisabledAlpha = 64.0 / 255           // a disabled borderless or accessory bar label's ink
+    package var buttonPlainPressedAlpha = 0.75                       // held: a plain label, whatever its colour
+    package var toggleBorderlessOnDisabledAlpha = 102.0 / 255        // a disabled borderless toggle that is on: middle grey at this alpha, in dark too
+    package var toggleButtonOnQuietFill = Color(storage: .system(.controlInk), opacityMultiplier: 32.0 / 255)   // an accessory bar toggle that is on
     /// A borderless button's label: the ink at half strength (button/styles `borderless`,
     /// button/looks `destructiveBorderless`: black at 128 of 255).
-    package var buttonBorderlessLabel = Color(storage: .system(.borderlessLabel))   // the ink at 128 of 255
+    package var buttonBorderlessLabel = Color(storage: .system(.borderlessLabel))   // the ink at 128 of 255, at 140 in dark (the secondary label)
     /// A bordered button is its label plus 4 pt above and below (32 for a 24 pt Label, label/basic).
     package var buttonVerticalPadding: CGFloat = 4
     // Control sizes (button/looks, macOS 27.0.1): 13, 20, 24, 28 and 36 pt bezels for mini to
@@ -78,6 +85,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var checkboxCornerRadius: CGFloat = 5                // from the corner ramp at 2×, approximate
     package var checkboxFillOn = 36.0 / 255
     package var checkboxFillOff = 25.0 / 255
+    package var checkboxPressedFillOff = 48.0 / 255                  // held (macOS 27.0.1 window, light and dark)
     package var checkboxDisabledFillOn = 18.0 / 255              // approximate
     package var checkboxDisabledFillOff = 13.0 / 255
     // Control sizes (toggle/sizes, macOS 27.0.1): 12 / 14 / 16 / 18 / 18 pt boxes for mini to
