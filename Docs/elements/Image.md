@@ -202,14 +202,18 @@ SF Symbols are never shipped (`Docs/ROADMAP.md`). A symbol image has two parts:
   an estimate, because Apple's sizes follow the glyph's pixel-rounded bounds and not a straight
   line: over 18 symbols at 14 unmeasured sizes from 14 to 72 pt it gives the exact width or
   height 215 times in 504 and is never more than 1.5 pt off (with the first eight sizes alone
-  it was up to 2.5 pt off). iOS 27.2 lays symbols out at the macOS 27 sizes but for two
-  symbols: twelve symbols at the nine iOS text styles (`ios/symbol/classes`, 108 probes) and at
+  it was up to 2.5 pt off). iOS 27.2 lays nearly every symbol out at the macOS 27
+  size: twelve symbols at the nine iOS text styles (`ios/symbol/classes`, 108 probes) and at
   17 pt in five weights and two image scales agree with a macOS measurement of the same 204
   variants everywhere, and the table holds every one
-  (`theTableGivesIOSItsSizesAtEveryTextStyle`); over the 240 built-in symbols at twelve variants
-  iOS has the table's size at 2868 of 2880 (`wifi` half a point shorter at nine, `battery.100`
-  half a point wider at 17 pt medium, semibold and bold). The OS 26 values the iOS profile
-  still reads agree at 36 of the 108. Symbol frames are glyph bounds, so a 40 pt star (Apple 51.5 × 47) can come out a
+  (`theTableGivesIOSItsSizesAtEveryStyleWeightAndScale`). The whole catalog at all 23 variants on the
+  iOS 27.2 simulator (2026-12-30, `scripts/symbol-metrics-ios.py`, two agreeing runs) differs from
+  the Mac's at 42 of 9388 symbols: the stars hang half a point less below the baseline (a point at
+  36 pt) at the same size, `wifi` is half a point shorter, then the batteries, the printers with
+  paper (up to 2.5 pt), the double chevrons, `eyes` and a few more. They have rows of their own
+  (`metrics-ios.txt`, `SystemSymbolMetricsTable.iOSSizes`), which the iOS profile reads first
+  (`ios/symbol/descents`). Measured at 2x only, on both
+  systems. Symbol frames are glyph bounds, so a 40 pt star (Apple 51.5 × 47) can come out a
   point or two off (`symbol/basic` `approximateRow`, allowed 2 pt in Tier A and Tier B).
 - **Painting** is a stand-in. `scripts/symbol-glyphs.py` maps SF Symbol names to icons of the
   Lucide set (ISC licence, notice in the generated `SystemSymbolGlyphs.swift`) and converts

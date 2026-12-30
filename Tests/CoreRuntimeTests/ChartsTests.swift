@@ -454,7 +454,8 @@ import Charts
 
     /// `charts/dodge-spans`: a span on a continuous axis is the room about the value (24 pt
     /// holds two 8.4 pt bars 12 pt apart), and dodged rules and lines are moved to the
-    /// middles of their shares, where a line that only has a series is not.
+    /// middles of their shares, where a line that only has a series is not. The bars stand 0.2 pt
+    /// after 80: a Mac puts the first one's edge, at -10.2, on a pixel (`numbersSpan`).
     @Test func dodgesReachContinuousAxesRulesAndLines() {
         let blue = Color(red: 0, green: 0, blue: 1), green = Color(red: 0, green: 1, blue: 0)
         let (_, spanned) = render(Chart {
@@ -469,7 +470,7 @@ import Charts
         }.filter { $0.width < 30 }
         #expect(bars.count == 6, "\(bars)")
         if bars.count == 6 {
-            #expect(abs(bars[2].width - 8.4) < 0.01 && abs(bars[3].midX - bars[2].midX - 12) < 0.01 && abs((bars[2].midX + bars[3].midX) / 2 - 80) < 0.01, "\(bars)")
+            #expect(abs(bars[2].width - 8.4) < 0.01 && abs(bars[3].midX - bars[2].midX - 12) < 0.01 && abs((bars[2].midX + bars[3].midX) / 2 - 80.2) < 0.01, "\(bars)")
         }
         func lines(positioned: Bool) -> [CGRect] {
             let (_, commands) = render(Chart {
@@ -1042,8 +1043,117 @@ import Charts
         }, configuration: _ChartConfiguration())
         // 1 to 36 shows circles for 10, 20, 30 and 40; nothing for 0, whose area would be negative.
         #expect(sized.sizeLegend.map(\.label) == ["10", "20", "30", "40"])
-        #expect(sized.sizeLegend.first.map { abs($0.area - (32 + 9.0 / 35 * 1168)) < 0.01 } == true)
+        #expect(sized.sizeLegend.first.map { abs($0.area - 1200 * 10 / 36.0) < 0.01 } == true)
         #expect(sized.styleNames == ["A", "B"] && sized.lineStylesBySeries["B"]?.dash == [4, 4])
+    }
+
+    /// The sizes a legend shows, read from Swift Charts' pictures (macOS 27.0.1, 2026-12-30): the
+    /// default scale takes in zero, a scale with a range is on the data's own values.
+    @Test func aSizeLegendShowsTheRoundValuesSwiftChartsDoes() {
+        func labels(_ values: [Double], range: ClosedRange<CGFloat>? = nil, domain: ClosedRange<Double>? = nil) -> [String] {
+            var configuration = _ChartConfiguration()
+            configuration.symbolSizeRange = range
+            configuration.symbolSizeDomain = domain
+            return _ChartModel(records: records {
+                ForEach(values, id: \.self) { PointMark(x: .value("X", 1), y: .value("Y", 1)).symbolSize(by: .value("W", $0)) }
+            }, configuration: configuration).sizeLegend.map(\.label)
+        }
+        let cases: [([Double], [String], [String])] = [
+            ([1, 26], ["10", "20", "30"], ["0", "10", "20", "30"]),
+            ([1, 36], ["10", "20", "30", "40"], ["0", "10", "20", "30", "40"]),
+            ([10, 20], ["5", "10", "15", "20"], ["10", "15", "20"]),
+            ([5, 10, 30], ["10", "20", "30"], ["10", "20", "30"]),
+            ([20, 21], ["10", "20", "30"], ["20.0", "20.5", "21.0"]),
+            ([100, 101], ["50", "100", "150"], ["100.0", "100.5", "101.0"]),
+            ([0, 4, 8], ["2", "4", "6", "8"], ["0", "2", "4", "6", "8"]),
+            ([-5, 0, 5], ["0", "5"], ["-5", "0", "5"]),
+            ([-10, -5], ["-5", "0"], ["-10", "-8", "-6", "-4"]),
+            ([7], ["2", "4", "6", "8"], []),
+            ([0.1, 0.5], ["0.2", "0.4", "0.6"], ["0.2", "0.4", "0.6"]),
+            ([1000, 5000], ["2,000", "4,000", "6,000"], ["2,000", "4,000", "6,000"]),
+            ([0], [], []),
+            ([3, 12], ["5", "10", "15"], ["5", "10", "15"]),
+            ([3, 17], ["5", "10", "15", "20"], ["5", "10", "15", "20"]),
+            ([1, 50], ["20", "40", "60"], ["0", "20", "40", "60"]),
+            ([90, 100], ["25", "50", "75", "100"], ["90", "95", "100"]),
+        ]
+        for (values, plain, ranged) in cases {
+            #expect(labels(values) == plain, "\(values): \(labels(values))")
+            #expect(labels(values, range: 50...500) == ranged, "\(values) in 50...500: \(labels(values, range: 50...500))")
+            #expect(labels(values, domain: 0...40) == ["10", "20", "30", "40"], "\(values) on 0...40")
+        }
+    }
+
+    /// Bars without axes, as Swift Charts drew them on macOS 27.0.1: the first of four in 100 pt
+    /// starts at 4, not 3.75, and the first of three in 252 pt stays at 12.6.
+    @Test(arguments: [(4, 100.0, 4.0), (3, 252, 12.6), (5, 100, 3)])
+    func theFirstBarStandsOnAMacsPixel(count: Int, width: Double, leading: Double) {
+        let (_, commands) = render(Chart(0..<count, id: \.self) { i in
+            BarMark(x: .value("X", "c\(i)"), y: .value("Y", 1))
+        }.chartXAxis(.hidden).chartYAxis(.hidden), size: CGSize(width: width, height: 100))
+        let bars = commands.compactMap { command -> CGFloat? in
+            switch command {
+            case .fillPath(let path, _, _): return path.boundingRect.minX
+            case .fillRect(let rect, _): return rect.minX
+            default: return nil
+            }
+        }
+        #expect(abs(Double(bars.min() ?? -1) - leading) < 0.01)
+    }
+
+    /// Bars without labels drawn by Swift Charts on macOS 27.0.1 at 2x, a set the rule was not
+    /// made from: their box's top lands on a pixel too, and beside grid lines nothing moves.
+    @Test func theBarsTopStandsOnAMacsPixelAndGridLinesHoldThem() {
+        func box(_ width: CGFloat, _ height: CGFloat, top: Double, lines: Bool) -> CGRect {
+            let bars = Chart(0..<4, id: \.self) { i in
+                BarMark(x: .value("X", "c\(i)"), y: .value("Y", [5.0, 9, 3, 7][i]))
+            }.chartYScale(domain: 0...top).chartYAxis(.hidden)
+            let size = CGSize(width: width, height: height)
+            let commands = lines ? render(bars.chartXAxis { AxisMarks { AxisGridLine() } }, size: size).1 : render(bars.chartXAxis(.hidden), size: size).1
+            return commands.compactMap { command -> CGRect? in
+                if case .fillPath(let path, _, _) = command { return path.boundingRect }
+                return nil
+            }.reduce(.null) { $0.union($1) }
+        }
+        let bare = box(151, 63, top: 9.7, lines: false), lined = box(131, 65, top: 9, lines: true)
+        #expect(abs(bare.minX - 5.5) < 0.01 && abs(bare.minY - 4.5) < 0.01, "\(bare)")
+        #expect(abs(lined.minX - 4.9125) < 0.01, "\(lined)")
+    }
+
+    /// Pies of 40, 25, 15, 12 and 8 drawn by Swift Charts on macOS 27.0.1 at 2x: how far, in
+    /// pixels, their sectors stand from where their size puts them.
+    @Test(arguments: [(136.0, 0.0, 0.02, 0.41), (136, 0.5, -0.33, -0.43), (135, 0, 0.41, -0.19), (135, 0.5, -0.13, -0.21), (136, 0.85, -0.37, 0.18), (100, 0, 0.04, -0.14), (104, 0, 0.48, 0.26), (200, 0, 0.08, -0.28)])
+    func sectorsLandOnAMacsPixels(size: Double, inner: Double, x: Double, y: Double) {
+        let radius = CGFloat(size) / 2
+        var start = -Double.pi / 2
+        var centres: [CGPoint] = []
+        for value in [40.0, 25, 15, 12, 8] {
+            let end = start + value / 100 * 2 * Double.pi
+            centres.append(_sectorCentre(center: CGPoint(x: radius, y: radius), inner: radius * CGFloat(inner), outer: radius, span: start...end))
+            start = end
+        }
+        let nudge = _sectorNudge(centres: centres, half: CGSize(width: radius, height: radius), scale: 2)
+        #expect(abs(Double(nudge.width) * 2 - x) < 0.015)
+        #expect(abs(Double(nudge.height) * 2 - y) < 0.015)
+    }
+
+    /// The steps of the same legends, each a domain and the step read from the picture.
+    @Test func aSizeLegendStepsAsSwiftChartsDoes() {
+        let measured: [(Double, Double, Double)] = [
+            (0, 26, 10), (0, 36, 10), (0, 20, 5), (0, 30, 10), (0, 21, 10), (0, 101, 50), (0, 8, 2), (-5, 5, 5),
+            (-10, 0, 5), (0, 7, 2), (0, 0.5, 0.2), (0, 5000, 2000), (0, 12, 5), (0, 17, 5), (0, 50, 20), (0, 100, 25),
+            (0, 70, 25), (0, 60, 20), (0, 55, 20), (0, 75, 25), (0, 45, 20), (0, 250, 100), (0, 120, 50), (0, 3, 1),
+            (0, 1, 0.5), (0, 2, 0.5), (0, 4, 1), (0, 6, 2), (0, 9, 5), (0, 15, 5), (0, 65, 25), (0, 90, 25),
+            (0, 175, 50), (0, 1.5, 0.5), (0, 25, 10), (0, 700, 250), (0, 40, 10), (1, 26, 10), (1, 36, 10), (10, 20, 5),
+            (5, 30, 10), (20, 21, 0.5), (100, 101, 0.5), (-10, -5, 2), (0.1, 0.5, 0.2), (1000, 5000, 2000), (3, 12, 5), (3, 17, 5),
+            (1, 50, 20), (90, 100, 5), (2, 10, 2), (10, 50, 20), (5, 45, 20), (12, 13.5, 0.5), (20, 80, 20), (30, 95, 25),
+            (1, 3, 0.5), (1, 4, 1), (1, 5, 2), (1, 7, 2), (100, 400, 100), (100, 600, 200), (25, 100, 25), (15, 80, 20),
+            (40, 47, 2), (-20, 60, 50), (-3, 1, 2), (2, 3, 0.5), (60, 130, 20), (0.3, 0.9, 0.2),
+        ]
+        for (low, high, step) in measured {
+            let ours = _ChartModel.sizeLegendStep(low, high)
+            #expect(abs(ours - step) < step * 1e-9, "\(low) to \(high): \(ours), not \(step)")
+        }
     }
 
     @Test func symbolSizeAndLineStyleScalesResolveAsMeasured() {
@@ -1060,8 +1170,8 @@ import Charts
             }, configuration: configuration)
         }
         func sizes(_ model: _ChartModel) -> [CGFloat] { model.records.filter { $0.kind == .point }.compactMap(\.symbolSize) }
-        // The area runs from 32 at the least value to 1200 at the greatest.
-        #expect(sizes(model()).enumerated().allSatisfy { abs($0.element - [32, 532.57, 1200][$0.offset]) < 0.01 })
+        // Without a range the area runs from 0 at zero to 1200 at the greatest value.
+        #expect(sizes(model()).enumerated().allSatisfy { abs($0.element - [33.33, 533.33, 1200][$0.offset]) < 0.01 })
         #expect(sizes(model { $0.symbolSizeRange = 10...400 }).enumerated().allSatisfy { abs($0.element - [10, 177.14, 400][$0.offset]) < 0.01 })
         #expect(sizes(model { $0.symbolSizeRange = 10...400; $0.symbolSizeDomain = 0...72 }).enumerated().allSatisfy { abs($0.element - [15.42, 96.67, 205][$0.offset]) < 0.01 })
         // Lines: solid, 4 on 4 off, 8 on 4 off, round-capped 2 pt; a mapping's styles as given.
@@ -1304,8 +1414,10 @@ import Charts
         #expect(fills.count == 2)
         // The circle's radius is half the shorter side, centred in the plot: the first sector
         // runs three quarters of the way round from the top, the second the last quarter.
-        #expect(abs(fills[0].minX - 50) < 0.01 && abs(fills[0].maxX - 150) < 0.01 && abs(fills[0].minY) < 0.01 && abs(fills[0].maxY - 100) < 0.01)
-        #expect(abs(fills[1].minX - 50) < 0.01 && abs(fills[1].maxX - 100) < 0.01 && abs(fills[1].maxY - 50) < 0.01)
+        // A Mac moves them both 0.05 pt up and to the left, the second's centre onto a pixel.
+        let nudge = (-29.95 as CGFloat).rounded() + 29.95
+        #expect(abs(fills[0].minX - 50 - nudge) < 0.01 && abs(fills[0].maxX - 150 - nudge) < 0.01 && abs(fills[0].minY - nudge) < 0.01 && abs(fills[0].maxY - 100 - nudge) < 0.01)
+        #expect(abs(fills[1].minX - 50 - nudge) < 0.01 && abs(fills[1].maxX - 100 - nudge) < 0.01 && abs(fills[1].maxY - 50 - nudge) < 0.01)
         let strokes = commands.filter { if case .strokePath = $0 { return true } else { return false } }
         #expect(strokes.isEmpty && drawn(commands).isEmpty)
     }

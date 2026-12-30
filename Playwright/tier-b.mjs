@@ -24,9 +24,6 @@ const pixelTolerance = Number(opt('--pixel-tolerance', browserName === 'firefox'
 const approximate = ['symbol/ink', 'uikit/label/fitting', 'uikit/stack/distribution', 'uikit/label/fonts', 'uikit/textview/looks', 'datepicker/looks', 'ios/representable/hostingsafearea-tabs', 'text/fit', 'uikit/label/wrapping', 'uikit/label/tabular', 'uikit/table/selfsizing', 'uikit/textview/basic', 'uikit/draw/text', 'text/system-fonts', 'button/styles', 'progress/indeterminate', 'splitview/basic', 'splitview/widths', 'splitview/three',
   'symboleffect/basic', 'unavailable/basic', 'unavailable/corners', 'ios/unavailable/basic'];
 const frameCount = () => page.evaluate(() => window.__swiftuiwebDebug.frameCount());
-// ios/symbol/ and ios/label/: the symbol table extrapolates iOS's 28 and 34 pt styles from the macOS sizes (within 1.5 pt),
-// and a label row grows to its icon (Tier A's rule).
-const listBacked = (name) => name.startsWith('ios/label/');
 // ios/list/footer `header`: UIKit's header label measures "Header" a point wider than SwiftUI's Text (Tier A's rule).
 // list/prominence `standardHeader`: Canvas2D measures "Standard" in the semibold subheadline half a point wider than CoreText.
 // ios/gauge/accessory and ios/dark/gauge-accessory `linearMax`: the browser has no rounded system font and sets "100" a point narrower in its fallback.
@@ -38,7 +35,7 @@ const approximateProbes = { 'ios/gauge/accessory': ['linearMax'], 'ios/dark/gaug
 // UILabel's by up to a point each on the CI runner and the errors add up along the row.
 // text/fit: the scale search and the tightening are approximate (Docs/elements/Text.md, "Fitting").
 const frameTolerance = (name, key, expected, id) => name === 'text/fit' ? Math.max(3, Math.abs(expected) * 0.1)
-  : (approximateProbes[name] || []).includes(id) ? 2 : name.startsWith('ios/symbol/') ? 2 : listBacked(name) ? 3
+  : (approximateProbes[name] || []).includes(id) ? 2
   : name === 'uikit/autolayout/baseline' ? 2
   : name.startsWith('text/') && (key === 'width' || key === 'x') ? Math.max(0.5, Math.abs(expected) * 0.03)
   : (name.startsWith('ios/') || name.startsWith('uikit/')) && (key === 'width' || key === 'x') ? 0.5 : name === 'symbol/basic' ? 2 : name.startsWith('symbol/') ? 0.5 : 1e-6;

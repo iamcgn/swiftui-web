@@ -51,8 +51,7 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 - A nominal y axis runs top to bottom. With `AxisMarks(position: .leading)` its labels sit
   inside the band (4 in, 5 down) and the bar takes 70 % of what is left below a 20 pt block.
 - Marks without a series paint Swift Charts' blue (0, 122, 255); series take the system
-  colours in order (blue, green, orange, purple, red, cyan, yellow, pink, brown, indigo, mint,
-  teal). Lines are 2 pt with round caps and joins, points 8 pt circles (symbol area 16π),
+  colours in order (blue, green, orange, purple, red, teal, yellow, then blue again). Lines are 2 pt with round caps and joins, points 8 pt circles (symbol area 16π),
   rules 2 pt with round caps, areas solid. `cornerRadius` rounds the value end only.
 - The legend is a row 8 below the chart: 8 pt swatches, 5 before their text, entries 8 apart.
 - An annotation at `.top` sits 4 above the mark's frame (a rule's centre line, see Annotations below), aligned by
@@ -140,8 +139,8 @@ pixels: a pie, a pie with `angularInset: 3`, a donut (`innerRadius: .ratio(0.6)`
 | `cornerRadius(6)` on a donut with an inset | all four corners of each sector are rounded: a circle of that radius touching the edge and the arc, outside and inside |
 | `cornerRadius(8)` on a pie | the two outer corners are rounded; the tip at the centre stays a point, and neighbours still meet along their edges |
 
-Ours against the picture: 1.18 % of pixels (1.32 % with square corners), the rest being the
-antialiased seams between colours. `cornerRadius` with the circular style draws the same pixels as the default continuous one
+Ours against the picture: 1.18 % of pixels (1.32 % with square corners), and 0.00 % since pies
+stand on a Mac's pixels (`charts/sector-corners`, below). `cornerRadius` with the circular style draws the same pixels as the default continuous one
 (`charts/sector-corners`, below).
 
 ## Sector corners and insets with no room (macOS 27.0.1, `charts/sector-corners`, 2026-12-25)
@@ -157,8 +156,9 @@ and two scratch captures of 60 to 128 pt two-sector pies read for the rule (not 
 | `cornerRadius(12, style: .circular)` against `.continuous` | the same pixels |
 
 Before, ours drew the radius asked for wherever it fitted the sector (petals for a 40 pt radius)
-and any inset in full: 5.27 % of the picture off, now 1.32 %, the rest being the seams between
-colours as in `charts/sectors` (1.16 %).
+and any inset in full: 5.27 % of the picture off, then 1.32 % and `charts/sectors` 1.16 %. That
+rest was not seams between colours but the whole pie standing part of a pixel away, as below:
+now 0.02 % and 0.00 %.
 
 With radii of the sector's own (`charts/sector-radii`, 2026-12-27, six pies of 136 pt, captured
 twice, identical): an outer radius given as a ratio, in points or as an inset is capped by a
@@ -166,8 +166,53 @@ tenth of that sector's own outer radius, sector by sector when they differ, as o
 already. A donut's inner corners are smaller round a small hole: fitted at about three tenths
 of the inner radius (holes of 10 and 20 pt; a tenth, a fifth, 0.35, 0.42 and a half fit worse),
 where ours gave them the outer corners' cap. 0.98 % of the picture off before, 0.97 % after:
-the difference is in a few hundred pixels round the holes, the rest is the seams between
-colours. The rule itself is a fit, not derived.
+the difference is in a few hundred pixels round the holes (0.06 % since the pies stand on a
+Mac's pixels, below). The rule itself is a fit, not derived.
+
+Where a pie stands (macOS 27.0.1, 22 pies of 100 to 200 pt drawn in a window at 2x, 2026-12-30):
+a Mac moves all the sectors of a chart together by less than a pixel. Take each sector's own
+centre, on its middle angle at the golden section (0.618) of the way from its inner radius to its
+outer one; the least x and the least y of them, each less half the plot, land on whole pixels.
+That gives every one of the 22 to 0.01 of a pixel, holes, insets and chart places included.
+`charts/sector-tips` 1.01 to 0.00 %, `sector-radii` 0.97 to 0.06 %, `plots` 0.56 to 0.45 %,
+`annotations` 0.32 to 0.22 %, `annotation-domains` 0.72 to 0.58 %. An iPhone's pies are not moved
+(`ios/charts/sector-corners`). Ours counts pixels from the chart's own corner: a chart that
+itself starts between two pixels is not measured. At other scales the rule is assumed.
+
+A Mac moves other charts too, by up to half a pixel (macOS 27.0.1, window captures at 2x,
+2026-12-30):
+
+| Chart | What lands on a whole pixel |
+|---|---|
+| a level label or title starts less than 40 pt in | the leading edge of the first one across, its width whole pixels; labels, grid and marks all move with it |
+| no such text, but grid lines or ticks | nothing moves |
+| neither, or the marks apart from the axes under a plot style | the corner of the bars' box: its leading edge if less than 10 pt in, its top edge if less than 10 pt down |
+
+A label cut short counts from its band's edge and 1 pt, a leading title and the y labels inside a
+category axis from a whole point: those charts stay where they are. The 40 and the 10 are fits: a
+label 39.58 pt in moves its chart and one 40.25 pt in does not, a bar 9.75 pt in does and one
+10.43 pt in does not.
+
+The first form of this rule, read from 224 charts and the goldens, had exceptions for x titles,
+legends at a side, padded ranges, cut labels and rectangles, each resting on one to four charts. It
+was then checked on 201 charts it was not made from, ours drawn before Apple's each time, two
+agreeing captures of each. Of the first 99 it had 81 right across: legends at a side (0 of 8) and
+padded ranges (1 of 8) are no exceptions, x titles only where they start before the labels,
+rectangles only with category names inside the plot; and four charts under a plot style moved up,
+which it did not know. The rule above came from that and gave 94 of the next 95 right, across and
+down (centred and trailing titles, padding, cells, leading y axes, dates, numbers, lines, points, y
+labels alone, tops under plot styles). The one it misses is bars of a fixed width over numbers
+without axes, by 0.3 of a pixel. The last seven could not be compared: four had bars too low to
+see, and in three, cells with their names at the trailing side, Apple draws flatter cells in a
+wider plot than ours (open).
+
+31 chart pictures come closer and none moves away: `charts/stack-corners` 0.94 to 0.20 %, `plot-styles`
+0.79 to 0.00 %, `axis-styles` 0.78 to 0.39 %, `chart-sizes` 0.70 to 0.30 %, `dodge-spans` 0.69 to 0.24 %,
+`bar-corners` 0.68 to 0.18 %, `dodge-forms` 0.67 to 0.00 %, `title-fonts` 0.53 to 0.09 %, and `number-mixes`
+0.49, `ticks` 0.43, `label-columns` 0.29, `tick-forms` 0.23 and `date-axis` 0.11 to 0.00 %. An iPhone's
+charts show no such shift (`ios/charts/bar-corners`, `ios/charts/stack-corners`, `ios/charts/plots`). Not
+measured: other scales than 2x, a chart that itself starts between two pixels, points or lines
+without axes that start less than 10 pt in.
 
 
 ## Axis titles (macOS 27.0.1, Swift Charts, `charts/titles`, 2026-12-25)
@@ -254,14 +299,15 @@ Six charts of nine points or three lines, captured twice with identical frames a
 
 | Case | Measured |
 |---|---|
-| `symbolSize(by:)`, weights 1 to 36 | the area is linear in the value: 32 at the least value, about 1200 at the greatest (circles 6.4 and 39 pt across), the same in a 288 × 108 and a 160 × 70 chart |
+| `symbolSize(by:)`, weights 1 to 36 | the area is linear in the value from nothing at zero to 1200 at the greatest (39 pt across; 1 of 36 is 33), the same in a 288 × 108 and a 160 × 70 chart |
 | `chartSymbolSizeScale(range: 10...400)` | 10 at the data's least value (1, not 0) and 400 at its greatest |
 | `chartSymbolSizeScale(domain: 0...72, range: 10...400)` | 10 + 390 · value / 72 |
 | `lineStyle(by:)`, three values | a line for each value in the same colour: solid, 4 on 4 off, 8 on 4 off, all 2 pt with round caps |
 | `chartLineStyleScale([...])` | each value's own `StrokeStyle`, as given |
 | Order | the marks paint over the axis labels: a large symbol hides the label behind it |
 
-Ours: 0.01 % of pixels. Not measured: the legends these scales add (none is drawn), the fourth
+Ours: 0.01 % of pixels. The legends of size scales are under
+`charts/symbol-sizes`, below. Not measured: the fourth
 and later default line styles (ours repeat the three), and a size scale's type.
 
 ## Stacks of mixed signs and along x (macOS 27.0.1, `charts/stacking-signs`, 2026-12-25)
@@ -286,9 +332,9 @@ pixels.
 
 | What | Swift Charts |
 |---|---|
-| the legend's rows | 16 pt high, 21.5 pt in all below the plot's block for one row, entries 8 pt apart with 5 pt between swatch and label; entries that do not fit start a new row 8 pt below |
+| the legend's rows | 16 pt high, 21.68 pt in all below the plot's block for one row (read as 21.5 until 2026-12-30, see `charts/legend-crowded`), entries 8 pt apart with 5 pt between swatch and label; entries that do not fit start a new row 8 pt below |
 | `lineStyle(by:)` | an entry per value: a 16 pt stroke of the value's style (2 pt, round caps, the dashes starting at its leading end), in the mark colour or, where `foregroundStyle(by:)` names the same values, in each one's colour |
-| `symbolSize(by:)` | a row of circles for the round values that span the domain in about four steps (10, 20, 30, 40 for weights of 1 to 36), each of its value's area on the size scale, values past the domain's ends included and those of no area left out; the row is as high as its largest circle |
+| `symbolSize(by:)` | a row of circles for the round values that span the domain in about three steps (10, 20, 30, 40 for weights of 1 to 36; the steps are under `charts/symbol-sizes`, below), each of its value's area on the size scale, values past the domain's ends included and those of no area left out; the row is as high as its largest circle |
 | `symbol(by:)` | each value takes the next of seven symbols, circle, cross, triangle, plus, square, asterisk, diamond, then the circle again; the legend shows each value's symbol, in its colour where the colour names the same values |
 | the symbols in an 8 pt box | the square 7.5 pt with soft corners; the triangle and diamond 9 pt wide; the cross, plus and asterisk of bars 2.5 to 3 pt thick with soft ends, the plus and asterisk 9 pt across |
 
@@ -314,7 +360,7 @@ Seven 288 × 90 charts of two series, captured twice with identical frames and p
 
 | What | Swift Charts |
 |---|---|
-| `position: .top` | the row above the plot's block, at the leading end, the same 21.5 pt as below |
+| `position: .top` | the row above the plot's block, at the leading end, the same 21.68 pt as below |
 | `.trailing`, `.leading` | a column of entries from the chart's top, one per 16 pt row with 8 pt between rows, 8 pt from the plot's block, which keeps its full height |
 | `.bottom, alignment: .trailing` | the row at the trailing end |
 | `.bottom, spacing: 20` | the row 20 pt below the block (36 pt in all) |
@@ -692,7 +738,7 @@ ours drew them, each captured twice: `ios/charts/label-anchors` 0.21 %, `band-la
 `continuous-sizes` 0.07 %, `more-mark-forms` 0.03 %, `date-forms` 0.02 %, `int-axis` 0.06 %.
 A one-off comparison of the other chart fixtures on an iPhone (not kept as goldens; those with
 legends need text measurements that are not recorded) found no difference over 0.6 % but
-`charts/legend-wraps` (1.55 %, not looked into).
+`charts/legend-wraps` (1.55 %; the sixth colour, see `charts/legend-crowded` below).
 
 Labels that do not fit (macOS 27.0.1, `charts/label-collisions`, 2026-12-27; eleven
 five-digit x labels on marks 24.6 pt apart): under `.automatic` and `.truncate` each label is
@@ -772,7 +818,37 @@ Seven charts of 288 × 90, captured twice with identical pixels. Before 20.47 % 
 | Colours and `symbolSize(by:)` | one row: the colours' entries, then the sizes' circles; the row is as high as the largest | the sizes in a row of their own |
 
 Legends with line styles of other values are in `charts/legend-mixes`, below. Not measured:
-a side legend's columns when the chart's height is not fixed, iOS.
+a side legend's columns when the chart's height is not fixed.
+
+## Crowded legends, the sixth colour and size scales from zero (macOS 27.0.1 and iOS 27.2, 2026-12-30)
+
+`charts/legend-crowded` and `charts/symbol-sizes` with their `ios/` twins, and `ios/charts/legend-wraps`,
+`legend-mixes`, `legend-scales` and `legend-sides`: two agreeing captures each.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| The sixth series colour | teal: (0, 195, 208), in the dark (0, 210, 224), the same on both systems | cyan |
+| A legend above or below that leaves the plot no room | the axes keep their room and the plot 1 pt; what does not fit runs past the chart's bottom, a legend above staying at the top | the plot vanished, the overflow was shared by top and bottom |
+| `symbolSize(by:)` without a range | the domain takes in zero: nothing at 0, 1200 at the greatest value (10 of 10 to 20 is 600), the same on both systems | 32 at the least value |
+| `chartSymbolSizeScale(range:)` | the domain is the data's own | the same |
+| The sizes in the legend | round values whose steps are 1, 2 or 5 times a power of ten, or 2.5 times one from 25 up; they share their decimal places (20.0, 20.5, 21.0) | about four steps |
+
+Fitted, not derived: which step a legend takes. Three steps over the domain come first, then four,
+two and five, and of two equal ones the step that reaches less far. That gives all 72 domains
+read from Swift Charts' own pictures. Those 72 were read on macOS only; on iOS the same steps are
+checked by the charts of `ios/charts/symbol-sizes` and `ios/charts/legend-scales`.
+
+The gap between the plot and a legend above or below is 5.68 pt on a Mac when none is given
+(charts of 90, 100, 101, 143 and 156 pt without axes, all the same; a given spacing is exact).
+Ours had 5.5. `charts/line`, `legend-mixes`, `legend-scales`, `line-symbols` and `dark/charts` are
+now at 0.00 %, `line-symbol-forms` 0.15 to 0.01 %, `scale-ranges` 0.32 to 0.07 %, `plot-axes` 0.33 to
+0.14 %, `plot-axes-more` 0.62 to 0.19 %.
+
+Of pixels, before and after the rows of the table: `charts/legend-wraps` 0.77 to 0.10 % (0.00 % with the gap), `charts/legend-mixes` 0.42 to 0.40 % (0.00 %),
+`ios/charts/legend-wraps` 1.50 to 0.02 %, `ios/charts/legend-mixes` 0.13 to 0.11 %. New:
+`legend-crowded` 0.00 % (iOS 0.01 %), `symbol-sizes` 0.19 % (iOS 0.15 %), `ios/charts/legend-scales`
+0.06 %, `ios/charts/legend-sides` 0.32 %. Not measured: a crowded legend at a side, size scales with
+negative values.
 
 ## Legends of several scales, and symbols on lines (macOS 27.0.1, `charts/legend-mixes` and `charts/line-symbols`, 2026-12-27)
 
@@ -793,12 +869,9 @@ Two fixtures of four charts each, 288 pt wide, each captured twice with identica
 Ours now: `charts/legend-mixes` 0.47 % of pixels (4.89 % before), `charts/line-symbols` 1.81 %
 (2.49 % before), `charts/legend-wraps` 0.89 to 0.82 %. Tier A exact for both.
 
-What is left in `charts/line-symbols`, measured and not reproduced: in the charts with a legend
-Apple's lines sit up to 0.1 pt higher than ours, more the nearer the value is to zero (a line
-from 20 to 50 by 0.1 pt, one from 40 to 75 by 0.04 pt), as if the plot's bottom edge were
-0.13 pt higher while the grid lines, on whole pixels, agree. The chart without a legend has no
-such offset. Shallow lines turn that into edge pixels along their whole length, most of the
-1.81 %. The square's outline is a quarter of a point narrower in Apple's.
+What was left in `charts/line-symbols` came from the gap between plot and legend, 5.68 pt and not
+5.5 (below): the plot's bottom edge is that much higher. With it the picture is exact (1.29 to
+0.00 %).
 
 Those cases (macOS 27.0.1, `charts/line-symbol-forms`, 2026-12-28, four charts captured
 twice, identical): a plus and an asterisk given to a line are filled, a pentagon is an
@@ -1212,7 +1285,7 @@ they have no frames of their own. Both fixtures captured twice, the captures agr
 | `overlay` | centred, or the spacing inside each edge the alignment names (4 pt in from a bar's top leading corner); ours was flush |
 | A rule's frame | its centre line, whatever its width: a 6 pt rule's annotation at `top` with no spacing ends on the line's middle; ours used the stroke's bounds, 1 pt off for a 2 pt rule |
 | `LineMark` and `AreaMark` | every mark's annotations sit at the series' first point: a line's at the point, an area's against the point's drop to the lower edge (overlay at its middle); ours used the whole path's bounds |
-| `SectorMark`, `overlay` | on the sector's middle angle, 62 % of the way from the inner radius to the outer (36.5 of 58.75 for a pie, 46.5 for half, 53.1 for three quarters, 35.8 between 17 and 47); ours used the middle of the bounding box |
+| `SectorMark`, `overlay` | on the sector's middle angle, 62 % of the way from the inner radius to the outer (0.618 since 2026-12-30: 36.5 of 58.75 for a pie, 46.5 for half, 53.1 for three quarters, 35.8 between 17 and 47); ours used the middle of the bounding box |
 | Order | a mark's annotations are drawn with the mark: a later mark covers them |
 | `fit` / `fit(to:)` | the annotation moves back inside along that axis (a 30 pt one trailing the last bar ends on the edge; one above a bar at the top of a fixed domain lies over the bar) |
 | Left to itself | drawn where it falls, outside the chart too, when the axis is a band or its domain is given; an automatic domain is widened until it fits: bars to 6 in 98 pt with a 6 pt annotation 4 pt above get an axis to 8, with a 24 pt one to 10; a 10 pt annotation over points at 0 and 2 makes the x axis −2 to 4; with the axes hidden the domain is not rounded and the first point sits half the annotation's width in |
@@ -1236,7 +1309,7 @@ The first charts captured on the simulator, each twice with identical pixels.
 |---|---|---|
 | Axis labels and legend text | the Mac's 11 pt, not 12 | 12 pt |
 | The x labels' room | a point more than the Mac's: the plot of `ios/charts/bar` ends at 171 pt where `charts/bar`'s ends at 172 (a 15 pt line and 2 pt where the Mac has 14 and 2) | half a point less than the Mac's |
-| A legend's row | 16.5 pt (16 on a Mac), the entry centred in it, and 5.94 pt between a legend above or below and the plot where the Mac has 5.5 (see the legends below; first read as a 17 pt row) | 16 pt |
+| A legend's row | 16.5 pt (16 on a Mac), the entry centred in it, and 5.94 pt between a legend above or below and the plot where the Mac has 5.68 (see the legends below; first read as a 17 pt row) | 16 pt |
 | The default axis title | 11 pt in a 17 pt strip: the second caption style, whose line is 16.5 pt, counted in whole points | 12 pt, its line and 2 pt |
 | A `title2` title above | 33 pt (its 32.5 pt line); a `caption2` title at the leading side 17 pt | the line and 2 pt |
 | A framed title of 24 pt | 24 pt, as on a Mac | the same |
@@ -1297,7 +1370,7 @@ pixels, `band-labels` 0.69 %, `bar-corners` 0.20 %, `continuous-bars` 0.06 %, `d
 0.01 %, `interpolation` 0.04 %, `plot-axes` 0.19 %, `plots` 0.15 %, `sector-corners` 0.24 %,
 `stack-corners` 0.24 %, `stacking-signs` 0.35 %, `tick-forms` 0.02 %.
 
-Not measured on an iPhone: wrapped legends, annotations, a larger Dynamic Type size; where
+Not measured on an iPhone: annotations, a larger Dynamic Type size; where
 `band-labels` differs.
 
 ## Shadows, sector tips and repeated modifiers (macOS 27.0.1 and iOS 27.2, 2026-12-29)
@@ -1331,5 +1404,5 @@ style (ours: the accent).
 
 The colours of `ios/charts/` (2026-12-29): a mark without a series is the system's tint, (0, 136, 255)
 and in the dark (0, 145, 255); grid lines and ticks are the tertiary label's colour, on both systems
-and in both appearances. The seven series colours are UIColor's own on iOS 27.2, light and dark. Of
-fifteen fixtures and more with areas 5 to 31 levels off, none is left.
+and in both appearances. The seven series colours are UIColor's own on iOS 27.2, light and dark. More
+than fifteen fixtures had areas 5 to 31 levels off; none has now.

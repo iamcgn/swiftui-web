@@ -31,8 +31,9 @@ package enum SystemSymbolMetrics {
     /// measured. Exact at the measured variants; other sizes scale the nearest measured size at
     /// or below linearly, other weights and scales apply the measured ratios of 13 pt (below
     /// 15 pt) or 17 pt, all to the half point.
-    package static func size(named name: String, pointSize: CGFloat, weight: Font.Weight, scale: Image.Scale, legacy: Bool = false, extended: [String: [Double]] = [:]) -> Size? {
-        guard let values = SystemSymbolMetricsTable.values(named: name, legacy: legacy, extended: extended), values.count >= 36 else { return nil }
+    /// `iOS` reads the rows iOS lays out differently first.
+    package static func size(named name: String, pointSize: CGFloat, weight: Font.Weight, scale: Image.Scale, legacy: Bool = false, iOS: Bool = false, extended: [String: [Double]] = [:]) -> Size? {
+        guard let values = SystemSymbolMetricsTable.values(named: name, legacy: legacy, iOS: iOS, extended: extended), values.count >= 36 else { return nil }
         return size(values: values, pointSize: pointSize, weight: weight, scale: scale)
     }
 

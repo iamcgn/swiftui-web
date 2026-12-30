@@ -223,8 +223,8 @@ struct Bitmap {
     /// iOS 27.2's bar over scrolled content.)
     static let stepFramesOnly: Set<String> = ["ios/nav/list-scroll/row1"]
 
-    /// Tier A's rule: list-backed iOS fixtures (UIKit cells) and iOS symbols within 3 pt.
-    static let approximatePrefixes = ["ios/list/", "ios/form/", "ios/nav/", "ios/dark/list", "ios/dark/form", "ios/dark/nav", "ios/symbol/", "ios/label/"]
+    /// Tier A's rule: list-backed iOS fixtures (UIKit cells) within 3 pt.
+    static let approximatePrefixes = ["ios/list/", "ios/form/", "ios/nav/", "ios/dark/list", "ios/dark/form", "ios/dark/nav"]
 
     private func compare(_ ours: [String: CGRect], to golden: [String: NativeGoldenFrames.Rect], label: String) {
         let approximateFixture = Self.approximatePrefixes.contains { label.hasPrefix($0) }

@@ -89,10 +89,34 @@ import SwiftUIWebHeadless
         #expect(SystemSymbolMetrics.size(named: "star", pointSize: 10, weight: .regular, scale: .medium, legacy: true).map { CGSize(width: $0.width, height: $0.height) } == CGSize(width: 13, height: 11.5))
     }
 
+    /// The few symbols iOS lays out differently have rows of their own (`ios/symbol/descents`): a
+    /// star hangs half a point less below the baseline, `wifi` is half a point shorter; the rest
+    /// of the catalog is the Mac's.
+    @Test func iOSReadsItsOwnRowsFirst() throws {
+        func size(_ name: String, _ points: CGFloat, iOS: Bool) throws -> SystemSymbolMetrics.Size {
+            try #require(SystemSymbolMetrics.size(named: name, pointSize: points, weight: .regular, scale: .medium, iOS: iOS))
+        }
+        #expect(try size("star", 17, iOS: false) == .init(width: 22, height: 21, descent: 4))
+        #expect(try size("star", 17, iOS: true) == .init(width: 22, height: 21, descent: 3.5))
+        #expect(try size("wifi", 17, iOS: false) == .init(width: 23, height: 17, descent: 2.5))
+        #expect(try size("wifi", 17, iOS: true) == .init(width: 23, height: 16.5, descent: 2))
+        #expect(try size("circle", 17, iOS: true) == size("circle", 17, iOS: false))
+        #expect(SystemSymbolMetricsTable.iOSSizes.count == 42 && SystemSymbolMetricsTable.iOSSizes.values.allSatisfy { $0.count == SystemSymbolMetricsTable.extendedValueCount })
+        // An iOS `Image` stands on the line by them.
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let r = Runtime(environment: environment)
+        r.textEngine = RecordedTextEngine(entries: [:])
+        r.mount(HStack(alignment: .firstTextBaseline, spacing: 0) { Color.red.frame(width: 4, height: 4)._probe("line"); Image(systemName: "star").font(.system(size: 17))._probe("star") })
+        r.layout(in: CGSize(width: 100, height: 100))
+        let line = try #require(r.probeFrames["line"]), star = try #require(r.probeFrames["star"])
+        #expect(star.maxY - line.maxY == 3.5, "\(star) \(line)")
+    }
+
     /// iOS 27.2 lays symbols out at the OS 27 table's sizes (`ios/symbol/classes`,
     /// `ios/symbol/weights`: twelve symbols at the nine text styles, five weights and two image
     /// scales): every probed size is the table's, with the columns measured at 20, 28 and 34 pt
-    /// and at 17 pt in the weights and scales. The iOS profile still reads the OS 26 table.
+    /// and at 17 pt in the weights and scales.
     @Test func theTableGivesIOSItsSizesAtEveryStyleWeightAndScale() throws {
         let styles: [String: (CGFloat, Font.Weight, Image.Scale)] = [
             "caption2": (11, .regular, .medium), "caption": (12, .regular, .medium), "footnote": (13, .regular, .medium),
