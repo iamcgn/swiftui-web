@@ -1,68 +1,72 @@
 // Date ranges as text on wasm: Foundation's `DateIntervalFormatter` and `Date.IntervalFormatStyle`
 // (`(start..<end).formatted(.interval.day().month(.abbreviated).year())`). Each end is written
-// with the same pattern and the two are joined by an en dash; a year both ends share at the
-// end of their text is written once ("Jan 3 – Feb 9, 2026"), as Foundation's `en` output
-// collapses it, and so is a month both ends share when each reads as a month and a day
-// ("Jan 3 – 9, 2026"). Ends that read the same are written once.
+// with the same pattern and the two are joined by an en dash, collapsed as Foundation's `en`
+// output is: a year both ends share at the end of their text is written once ("Jan 3 – Feb 9,
+// 2026"), a month too ("Jan 3 – 9, 2026"), and on one day the date once before the two times
+// ("Jan 3, 2026, 10:00 – 11:00 AM"). Ends that read the same are written once.
 #if os(WASI)
 
-/// The text of a range: `first` and `last` joined, the shared trailing year written once, and
-/// the shared month too when both ends are in one month of one year (`sameMonth`).
-private func _intervalText(_ first: String, _ last: String, year: String, sameMonth: Bool, sameDay: Bool = false) -> String {
+/// The text of a range: `first` and `last` joined by an en dash, written as Foundation's `en`
+/// output collapses them. Ends on one day write the date once and then the two times, a
+/// meridiem both share written once ("Jan 3, 2026, 10:00 – 11:00 AM"); ends in one month write
+/// the month once ("Jan 3 – 9, 2026"); a year both share at the end is written once.
+private func _intervalText(_ first: String, _ last: String, year: String, sameMonth: Bool, sameDay: Bool) -> String {
     if first == last { return first }
     let dash = "\u{2009}–\u{2009}"
-    // Two times on one day in the same half of it: the AM or PM once ("10:00 – 11:30 AM").
-    if sameDay, let (time, period) = _timeAndPeriod(first), let (_, lastPeriod) = _timeAndPeriod(last), period == lastPeriod {
-        return String(time) + dash + last
+    if sameDay, let split = _splitTimes(first, last) {
+        var start = split.start
+        for meridiem in ["\u{202F}AM", "\u{202F}PM", " AM", " PM"] where start.hasSuffix(meridiem) && split.end.hasSuffix(meridiem) {
+            start = String(start.dropLast(meridiem.count))
+            break
+        }
+        return (split.date.isEmpty ? "" : split.date + ", ") + start + dash + split.end
     }
     var head = first
     for tail in [", " + year, " " + year] where first.hasSuffix(tail) && last.hasSuffix(tail) {
         head = String(first.dropLast(tail.count))
         break
     }
-    // "Jan 3" and "Jan 9, 2026": the month once, then the days ("Jan 3 – 9, 2026"). Only text
-    // that is a month's name and a day is collapsed; a weekday, a time or numbers are not.
-    if sameMonth, let (month, _) = _monthAndDay(head), let (lastMonth, lastRest) = _monthAndDay(last, allowingYear: year), month == lastMonth {
-        return head + dash + lastRest
+    // A month name both ends start with, in text with no time, is written once.
+    if sameMonth, !head.contains(":"), let space = head.firstIndex(of: " "), last.hasPrefix(String(head[...space])) {
+        let month = head[..<space]
+        if month.allSatisfy(\.isLetter) {
+            return head + dash + String(last.dropFirst(month.count + 1))
+        }
     }
     return head + dash + last
 }
 
-/// A month's name and a day ("Jan 3", "September 30"), with the year after a comma when
-/// `allowingYear` names it: the month and the rest from the day on.
-private func _monthAndDay(_ text: String, allowingYear year: String? = nil) -> (month: Substring, rest: Substring)? {
-    guard let space = text.firstIndex(of: " ") else { return nil }
-    let month = text[..<space]
-    guard !month.isEmpty, month.allSatisfy({ $0.isLetter || $0 == "." }) else { return nil }
-    let rest = text[text.index(after: space)...]
-    var day = rest
-    if let year, rest.hasSuffix(", " + year) { day = rest.dropLast(year.count + 2) }
-    guard (1...2).contains(day.count), day.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
-    return (month, rest)
+/// The date both ends share and each end's time, when the texts differ only in their times:
+/// the shared text up to its last " at " or ", " before a digit ("" when only times are written).
+private func _splitTimes(_ first: String, _ last: String) -> (date: String, start: String, end: String)? {
+    let a = Array(first), b = Array(last)
+    var shared = 0
+    while shared < min(a.count, b.count), a[shared] == b[shared] { shared += 1 }
+    for connector in [" at ", ", "].map({ Array($0) }) where shared >= connector.count {
+        // The last place in the shared text where the connector starts.
+        if let at = stride(from: shared - connector.count, through: 0, by: -1).first(where: { Array(a[$0..<$0 + connector.count]) == connector }) {
+            let date = String(a[..<at])
+            let start = String(a[(at + connector.count)...])
+            let end = String(b[(at + connector.count)...])
+            if start.first?.isNumber == true, end.first?.isNumber == true, !start.contains(","), !end.contains(",") {
+                return (date, start, end)
+            }
+        }
+    }
+    if first.first?.isNumber == true, last.first?.isNumber == true, !first.contains(","), !last.contains(","), first.contains(":") {
+        return ("", first, last)
+    }
+    return nil
 }
 
-/// A time and its half of the day ("10:00\u{202F}AM"): the digits and the period.
-private func _timeAndPeriod(_ text: String) -> (time: Substring, period: Substring)? {
-    guard let space = text.firstIndex(of: "\u{202F}") else { return nil }
-    let time = text[..<space], period = text[text.index(after: space)...]
-    guard period == "AM" || period == "PM", !time.isEmpty,
-          time.allSatisfy({ $0 == ":" || ($0.isASCII && $0.isNumber) }), time.contains(":") else { return nil }
-    return (time, period)
-}
-
-/// Whether two dates are on one day in the calendar and zone.
-private func _sameDay(_ a: Date, _ b: Date, calendar: Calendar, timeZone: TimeZone) -> Bool {
+/// Whether two dates share their month (and year) and their day, in `calendar` and `zone`.
+private func _shared(_ a: Date, _ b: Date, calendar: Calendar, zone: TimeZone) -> (month: Bool, day: Bool, year: String) {
     var calendar = calendar
-    calendar.timeZone = timeZone
-    return calendar.dateComponents([.year, .month, .day], from: a) == calendar.dateComponents([.year, .month, .day], from: b)
-}
-
-/// Whether two dates are in one month of one year in the calendar and zone.
-private func _sameMonth(_ a: Date, _ b: Date, calendar: Calendar, timeZone: TimeZone) -> Bool {
-    var calendar = calendar
-    calendar.timeZone = timeZone
-    return calendar.component(.year, from: a) == calendar.component(.year, from: b)
-        && calendar.component(.month, from: a) == calendar.component(.month, from: b)
+    calendar.timeZone = zone
+    let x = calendar.dateComponents([.year, .month, .day], from: a)
+    let y = calendar.dateComponents([.year, .month, .day], from: b)
+    let month = x.year == y.year && x.month == y.month
+    return (month, month && x.day == y.day, String(y.year ?? 0))
 }
 
 /// A formatter that creates string representations of time intervals.
@@ -96,12 +100,9 @@ open class DateIntervalFormatter: Formatter, @unchecked Sendable {
     /// The range from `fromDate` to `toDate` as text.
     open func string(from fromDate: Date, to toDate: Date) -> String {
         let formatter = formatter
-        var yearCalendar: Calendar = calendar
-        yearCalendar.timeZone = timeZone
-        let year = String(yearCalendar.component(.year, from: toDate))
-        return _intervalText(formatter.string(from: fromDate), formatter.string(from: toDate), year: year,
-                             sameMonth: _sameMonth(fromDate, toDate, calendar: calendar, timeZone: timeZone),
-                             sameDay: _sameDay(fromDate, toDate, calendar: calendar, timeZone: timeZone))
+        let shared = _shared(fromDate, toDate, calendar: calendar, zone: timeZone)
+        return _intervalText(formatter.string(from: fromDate), formatter.string(from: toDate), year: shared.year,
+                             sameMonth: shared.month, sameDay: shared.day)
     }
 
     /// The interval as text.
@@ -135,12 +136,9 @@ extension Date {
         }
 
         public func format(_ range: Range<Date>) -> String {
-            var yearCalendar = calendar
-            yearCalendar.timeZone = timeZone
-            let year = String(yearCalendar.component(.year, from: range.upperBound))
-            return _intervalText(base.format(range.lowerBound), base.format(range.upperBound), year: year,
-                                 sameMonth: _sameMonth(range.lowerBound, range.upperBound, calendar: calendar, timeZone: timeZone),
-                                 sameDay: _sameDay(range.lowerBound, range.upperBound, calendar: calendar, timeZone: timeZone))
+            let shared = _shared(range.lowerBound, range.upperBound, calendar: calendar, zone: timeZone)
+            return _intervalText(base.format(range.lowerBound), base.format(range.upperBound), year: shared.year,
+                                 sameMonth: shared.month, sameDay: shared.day)
         }
 
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.base.locale = locale; return copy }

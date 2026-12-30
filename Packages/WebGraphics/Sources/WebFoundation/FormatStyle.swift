@@ -441,6 +441,16 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// inside or after the number, makes it nil, so `USD12`, `12 / 34` and `12.5 kg x 2` are not
     /// numbers (#1058). Foundation's strategies reject `abc` and accept `12.7`.
     public func parse(_ text: String) -> Double? {
+        guard let numeral = parseNumeral(text), var value = Double(numeral.digits), value.isFinite else { return nil }
+        if numeral.negative { value = -value }
+        return numeral.inPercent ? value / 100 : value
+    }
+
+    /// The number in `text` as written, read as `parse(_:)` reads it: its digits with any point
+    /// and exponent but no grouping, whether it is negative, and whether it is in percent (a
+    /// percent style, or a percent sign after it). Integer and decimal parsing build their value
+    /// from the digits, so no digit is lost to a `Double` on the way.
+    package func parseNumeral(_ text: String) -> (digits: String, negative: Bool, inPercent: Bool)? {
         let spaces: Set<Character> = [" ", "\u{00A0}", "\u{202F}", "\t"]
         var rest = Substring(text)
         func skipSpaces() { while let first = rest.first, spaces.contains(first) { rest = rest.dropFirst() } }
@@ -481,10 +491,9 @@ public struct _NumberFormatting: Hashable, Sendable {
         skipSpaces()
         var sawPercent = false
         if rest.first == "%" { sawPercent = true; rest = rest.dropFirst(); skipSpaces() }
-        guard rest.isEmpty, var value = Double(digits), value.isFinite else { return nil }
-        if negative { value = -value }
-        if case .percent = style { return value / 100 }
-        return sawPercent ? value / 100 : value
+        guard rest.isEmpty else { return nil }
+        if case .percent = style { sawPercent = true }
+        return (digits, negative, sawPercent)
     }
 
     // MARK: Digits
@@ -531,6 +540,7 @@ public protocol ParseableFormatStyle: FormatStyle {
 /// The error a parse strategy throws for text it cannot read.
 public struct FormatParseError: Error, Sendable {
     public let text: String
+    package init(text: String) { self.text = text }
 }
 
 /// Configuration for the number format styles.
@@ -727,7 +737,33 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
 public struct IntegerParseStrategy<Format: FormatStyle>: ParseStrategy where Format.FormatInput: BinaryInteger {
     package let core: _NumberFormatting
     public func parse(_ value: String) throws -> Format.FormatInput {
-        guard let number = core.parse(value), let result = Format.FormatInput(exactly: number.rounded(.towardZero)) else { throw FormatParseError(text: value) }
+        guard let numeral = core.parseNumeral(value) else { throw FormatParseError(text: value) }
+        let digits = numeral.digits
+        // Whole digits are read exactly, before any Double could round them (#1449): every
+        // 64-bit value, Int64.min and UInt64.max included; past the type's range throws.
+        if !numeral.inPercent || core.style == .percent, !digits.isEmpty, digits.count <= 20, digits.allSatisfy({ $0.isASCII && $0.isNumber }) {
+            var magnitude: UInt64 = 0
+            for digit in digits {
+                let (times, overflowA) = magnitude.multipliedReportingOverflow(by: 10)
+                let (sum, overflowB) = times.addingReportingOverflow(UInt64(digit.wholeNumberValue!))
+                guard !overflowA, !overflowB else { throw FormatParseError(text: value) }
+                magnitude = sum
+            }
+            if numeral.negative {
+                guard magnitude <= UInt64(Int64.max) + 1, let result = Format.FormatInput(exactly: Int64(bitPattern: 0 &- magnitude)) else {
+                    throw FormatParseError(text: value)
+                }
+                return result
+            }
+            guard let result = Format.FormatInput(exactly: magnitude) else { throw FormatParseError(text: value) }
+            return result
+        }
+        guard var number = Double(digits), number.isFinite else { throw FormatParseError(text: value) }
+        if numeral.negative { number = -number }
+        // An integer percentage is in percent as written ("25%" is 25); a percent sign after a
+        // plain integer's digits takes the hundredth, as the other styles do.
+        if numeral.inPercent, core.style != .percent { number /= 100 }
+        guard let result = Format.FormatInput(exactly: number.rounded(.towardZero)) else { throw FormatParseError(text: value) }
         return result
     }
 }

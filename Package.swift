@@ -81,6 +81,7 @@ let package = Package(
         // Web versions of libraries apps pin (decision 0029), under the libraries' own module names.
         .library(name: "MapLibre", targets: ["MapLibre"]),
         .library(name: "Sentry", targets: ["Sentry"]),
+        .library(name: "SentrySwiftUI", targets: ["SentrySwiftUI"]),
         .library(name: "SDWebImage", targets: ["SDWebImage"]),
         .library(name: "SDWebImageWebPCoder", targets: ["SDWebImageWebPCoder"]),
         .library(name: "SDWebImageSwiftUI", targets: ["SDWebImageSwiftUI"]),
@@ -327,8 +328,10 @@ let package = Package(
                                                  .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Sentry (decision 0029): sentry-cocoa's API, sending events to the DSN with fetch.
-        .target(name: "Sentry", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+        .target(name: "Sentry", dependencies: ["SwiftUI", .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // sentry-cocoa 8's SwiftUI module, whose view tracing Sentry 9 moved into Sentry itself.
+        .target(name: "SentrySwiftUI", dependencies: ["Sentry"], swiftSettings: [.treatAllWarnings(as: .error)]),
         // SDWebImage (decision 0029): its coders, animated images, cache and loader over the
         // browser's image decoders, with its WebP coder and SwiftUI views.
         .target(name: "SDWebImage", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebGraphics", package: "WebGraphics"),
@@ -452,7 +455,7 @@ let package = Package(
         // to load it. Disable overlay lookup for those test builds.
         .testTarget(
             name: "CoreRuntimeTests",
-            dependencies: ["SwiftUI", "MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
+            dependencies: ["SwiftUI", "MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "SentrySwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
             // MemberImportVisibility: on macOS the tests' modules load AppKit, which loads Apple's
             // SwiftUICore, and under Swift 6.4's build system its extension members reached these

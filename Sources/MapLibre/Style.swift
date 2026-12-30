@@ -83,7 +83,8 @@ open class MLNShapeSource: MLNSource, @unchecked Sendable {
     /// The features of the source's shape that `predicate` keeps (all of them without one).
     open func features(matching predicate: NSPredicate?) -> [MLNShape & MLNFeature] {
         let all: [MLNShape & MLNFeature]
-        if let collection = shape as? MLNShapeCollection { all = collection.shapes.compactMap { $0 as? MLNShape & MLNFeature } }
+        if let collection = shape as? MLNShapeCollectionFeature { all = collection.shapes }
+        else if let collection = shape as? MLNShapeCollection { all = collection.shapes.compactMap { $0 as? MLNShape & MLNFeature } }
         else if let feature = shape as? MLNShape & MLNFeature { all = [feature] }
         else { all = [] }
         return all
