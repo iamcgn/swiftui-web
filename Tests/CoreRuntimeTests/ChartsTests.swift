@@ -1084,6 +1084,23 @@ import Charts
     }
 
     /// The steps of the same legends, each a domain and the step read from the picture.
+    /// Bars without axes, as Swift Charts drew them on macOS 27.0.1: the first of four in 100 pt
+    /// starts at 4, not 3.75, and the first of three in 252 pt stays at 12.6.
+    @Test(arguments: [(4, 100.0, 4.0), (3, 252, 12.6), (5, 100, 3)])
+    func theFirstBarStandsOnAMacsPixel(count: Int, width: Double, leading: Double) {
+        let (_, commands) = render(Chart(0..<count, id: \.self) { i in
+            BarMark(x: .value("X", "c\(i)"), y: .value("Y", 1))
+        }.chartXAxis(.hidden).chartYAxis(.hidden), size: CGSize(width: width, height: 100))
+        let bars = commands.compactMap { command -> CGFloat? in
+            switch command {
+            case .fillPath(let path, _, _): return path.boundingRect.minX
+            case .fillRect(let rect, _): return rect.minX
+            default: return nil
+            }
+        }
+        #expect(abs(Double(bars.min() ?? -1) - leading) < 0.01)
+    }
+
     /// Pies of 40, 25, 15, 12 and 8 drawn by Swift Charts on macOS 27.0.1 at 2x: how far, in
     /// pixels, their sectors stand from where their size puts them.
     @Test(arguments: [(136.0, 0.0, 0.02, 0.41), (136, 0.5, -0.33, -0.43), (135, 0, 0.41, -0.19), (135, 0.5, -0.13, -0.21), (136, 0.85, -0.37, 0.18), (100, 0, 0.04, -0.14), (104, 0, 0.48, 0.26), (200, 0, 0.08, -0.28)])

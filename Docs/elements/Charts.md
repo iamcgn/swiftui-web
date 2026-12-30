@@ -179,11 +179,29 @@ That gives every one of the 22 to 0.01 of a pixel, holes, insets and chart place
 (`ios/charts/sector-corners`). Ours counts pixels from the chart's own corner: a chart that
 itself starts between two pixels is not measured. At other scales the rule is assumed.
 
-Bars, points and cells of a Mac chart are moved too, by up to half a pixel, and ours does not
-follow. Without axes, bars over categories move sideways until the first one's leading edge is on a
-pixel, except where that edge is far enough in (25.2 px in a 252 pt chart stays). With axes the same
-bars move by other amounts (8.90 px goes to 8.73, not 9). The marks have a drawing layer of their
-own; its place seems to depend on the layouts before the last one, which is a guess.
+A Mac moves charts of categories across too, by up to half a pixel (macOS 27.0.1, window
+captures at 2x, 2026-12-30: 92 charts of bars with y labels alone, 132 with the axes' parts one by
+one and together, and the goldens):
+
+| Chart | What lands on a whole pixel |
+|---|---|
+| x labels shown | the first label's leading edge, its width whole pixels; labels, grid and marks all move with it |
+| no axes, or the marks apart from them under a plot style | the first bar's leading edge; for cells over two category axes the top edge too |
+| y labels alone | the first bar's leading edge (not reproduced: ours moves only where both axes are hidden) |
+| grid lines or ticks without x labels | nothing moves |
+
+Read from the pictures, without a reason known, and followed as read: nothing moves where the first
+label starts far in (39 pt moves, 42 does not; ours stops at 40) or the first bar does (9.75 pt
+moves, 12.6 does not; ours stops at 10), where the first label is cut short, with an x title, with
+a legend at a side, with a padded range, or for cells with axes. Each of those exceptions rests on
+one to four charts.
+
+20 chart pictures come closer and none moves away: `charts/stack-corners` 0.94 to 0.20 %, `plot-styles`
+0.79 to 0.00 %, `axis-styles` 0.78 to 0.39 %, `chart-sizes` 0.70 to 0.30 %, `bar-corners` 0.68 to 0.18 %,
+`dodge-forms` 0.67 to 0.26 %, `title-fonts` 0.53 to 0.09 %, `number-mixes` 0.49, `ticks` 0.43, `label-columns`
+0.29 and `tick-forms` 0.23 to 0.00 %. Moved by a Mac and not by ours: points, bars over numbers and
+dates, sideways bars. iOS moves none in the fixtures compared (`ios/charts/bar-corners`,
+`ios/charts/stack-corners`).
 
 
 ## Axis titles (macOS 27.0.1, Swift Charts, `charts/titles`, 2026-12-25)

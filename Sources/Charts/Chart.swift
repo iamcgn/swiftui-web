@@ -583,6 +583,9 @@ package struct _ChartPainter {
     var phone = false
     /// How far the x labels are set down for a line shorter than 14 pt, found by `paint()`.
     var labelDrop: CGFloat = 0
+    /// The leading edge of the first x label drawn.
+    private var firstXLabel: CGFloat?
+    private var firstXLabelCut = false
     var context: GraphicsContext
     let size: CGSize
     /// What `paint()` draws: everything, the axes alone (grid, ticks, labels, titles), the
@@ -813,6 +816,8 @@ package struct _ChartPainter {
         // The marks paint over the axes' labels and titles (`charts/symbol-scales`: a large
         // symbol covers the label behind it).
         self.plot = plot
+        let nudge = layer == .marks || (configuration.xAxis.visibility == .hidden && configuration.yAxis.visibility == .hidden) ? markNudge(geometry) : CGSize(width: categoryNudge(geometry), height: 0)
+        context.translateBy(x: nudge.width, y: nudge.height)
         if !model.isPie, layer == .all || layer == .axes { paintGrid(geometry); paintTicks(geometry); paintLabels(geometry) }
         if layer == .all || layer == .marks {
             // Along a scrollable axis the marks end at the plot's edges (measured,
@@ -1056,6 +1061,56 @@ package struct _ChartPainter {
         part.format?(tick.value) ?? tick.label
     }
 
+    /// Draws an x label that is not turned, keeping the first one's leading edge.
+    private mutating func drawXLabel(_ text: GraphicsContext.ResolvedText, cut: Bool = false, at point: CGPoint, anchor: UnitPoint) {
+        if firstXLabel == nil {
+            let scale = max(context.environment.displayScale, 1)
+            let width = (text.measure(in: CGSize(width: 1000, height: 1000)).width * scale - 0.01).rounded(.up) / scale
+            firstXLabel = point.x - anchor.x * width
+            firstXLabelCut = cut
+        }
+        context.draw(text, at: point, anchor: anchor)
+    }
+
+    /// How far a Mac moves a chart of categories across, axes and all, less than a pixel: the
+    /// first x label's leading edge lands on a whole pixel (`charts/bar-corners`,
+    /// `charts/stack-corners`; an iPhone moves none). Measured to stay where they are: charts
+    /// whose first label starts 40 pt or more in or is cut short, with an x title, a legend at
+    /// a side or a padded range, and of rectangles alone.
+    private mutating func categoryNudge(_ geometry: _ChartGeometry) -> CGFloat {
+        guard !phone, layer == .all, !model.isPie, model.x.isNominal, geometry.xLabelsVisible, configuration.xAxisLabel == nil,
+              configuration.legend.position != .leading, configuration.legend.position != .trailing,
+              configuration.xRange == nil, model.records.contains(where: { $0.kind != .rectangle }) else { return 0 }
+        // The labels are painted to find the first one's edge and the painting is thrown away.
+        let recorder = context.recorder
+        let saved = (recorder.list, recorder.extent, recorder.blendsWithOwnLayer)
+        paintLabels(geometry)
+        (recorder.list, recorder.extent, recorder.blendsWithOwnLayer) = saved
+        guard let first = firstXLabel, first < 40, !firstXLabelCut else { return 0 }
+        return toPixel(first)
+    }
+
+    private func toPixel(_ at: CGFloat) -> CGFloat {
+        let scale = max(context.environment.displayScale, 1)
+        return ((at * scale).rounded() - at * scale) / scale
+    }
+
+    /// The same for marks drawn without axes, or apart from them under a plot style: the leading
+    /// edge of the first bar over the categories lands on a whole pixel, and for cells over two
+    /// scales of categories their top edge too (`charts/plots`, `charts/plot-styles`). One that
+    /// starts 10 pt or more in stays where it is.
+    private func markNudge(_ geometry: _ChartGeometry) -> CGSize {
+        guard !phone, model.x.isNominal, configuration.xRange == nil, !model.records.isEmpty,
+              model.records.allSatisfy({ $0.kind == .bar || ($0.kind == .rectangle && $0.x != nil) }) else { return .zero }
+        let recorder = context.recorder
+        let saved = (recorder.list, recorder.extent, recorder.blendsWithOwnLayer)
+        let frames = paintMarks(geometry, annotating: false)
+        (recorder.list, recorder.extent, recorder.blendsWithOwnLayer) = saved
+        guard let x = frames.values.map(\.minX).min(), let y = frames.values.map(\.minY).min() else { return .zero }
+        let cells = model.y.isNominal && model.records.allSatisfy { $0.kind == .rectangle && $0.y != nil }
+        return CGSize(width: x < 10 ? toPixel(x) : 0, height: cells && y < 10 ? toPixel(y) : 0)
+    }
+
     private mutating func paintLabels(_ geometry: _ChartGeometry) {
         let plot = geometry.plot
         if geometry.xLabelsVisible {
@@ -1086,7 +1141,7 @@ package struct _ChartPainter {
                         turned.draw(text, at: .zero, anchor: options.turn > 0 ? .leading : .trailing)
                     } else {
                         // Aligned marks' labels are centred under their marks, the last one too.
-                        context.draw(text, at: CGPoint(x: tickX, y: y), anchor: .top)
+                        drawXLabel(text, at: CGPoint(x: tickX, y: y), anchor: .top)
                     }
                     continue
                 }
@@ -1104,7 +1159,7 @@ package struct _ChartPainter {
                     }
                     let y = options.preset == .inset ? y - 24 : y
                     if options.preset == .aligned {
-                        context.draw(text, at: CGPoint(x: center, y: y), anchor: .top)
+                        drawXLabel(text, at: CGPoint(x: center, y: y), anchor: .top)
                         continue
                     }
                     // A band's label keeps to its band less 2 pt, cut short with an ellipsis
@@ -1115,10 +1170,10 @@ package struct _ChartPainter {
                     let band = count > 1 ? abs(model.x.ticks[i == 0 ? 1 : i].fraction - model.x.ticks[i == 0 ? 0 : i - 1].fraction) * plot.width : plot.width
                     let room = band - 2
                     if room > 0, width > room {
-                        if let short = shortened(labelText(for: tick, part: part), room: room) { context.draw(short, at: CGPoint(x: center, y: y), anchor: .top) }
+                        if let short = shortened(labelText(for: tick, part: part), room: room) { drawXLabel(short, cut: true, at: CGPoint(x: center, y: y), anchor: .top) }
                         continue
                     }
-                    context.draw(text, at: CGPoint(x: center, y: y), anchor: .top)
+                    drawXLabel(text, at: CGPoint(x: center, y: y), anchor: .top)
                 } else {
                     // Leading of the tick, 4 pt after it. A label is dropped when it starts past
                     // the plot's end or runs past the chart's (measured, `charts/date-axis`:
@@ -1128,20 +1183,20 @@ package struct _ChartPainter {
                     // A centred label is in the middle of the span to the next mark; the last
                     // mark's has no span (measured, `charts/label-anchors`).
                     if options.inside {
-                        context.draw(text, at: CGPoint(x: plot.minX + tick.fraction * plot.width - _ChartGeometry.labelGap, y: plot.maxY - 12), anchor: .trailing)
+                        drawXLabel(text, at: CGPoint(x: plot.minX + tick.fraction * plot.width - _ChartGeometry.labelGap, y: plot.maxY - 12), anchor: .trailing)
                         continue
                     }
                     if options.centered {
                         guard i + 1 < count else { continue }
                         let middle = plot.minX + (tick.fraction + model.x.ticks[i + 1].fraction) / 2 * plot.width
-                        context.draw(text, at: CGPoint(x: middle, y: y), anchor: .top)
+                        drawXLabel(text, at: CGPoint(x: middle, y: y), anchor: .top)
                         continue
                     }
                     // On a reversed axis a label sits before its mark, ending 4 pt from it, and
                     // none is dropped (measured, `charts/axis-value-forms`: the last value's
                     // label hangs out of the chart's leading edge).
                     if model.x.flipped {
-                        context.draw(text, at: CGPoint(x: x - 2 * _ChartGeometry.labelGap, y: y), anchor: .topTrailing)
+                        drawXLabel(text, at: CGPoint(x: x - 2 * _ChartGeometry.labelGap, y: y), anchor: .topTrailing)
                         continue
                     }
                     // A label ends a point before the next mark at the latest, cut short with an
@@ -1170,7 +1225,7 @@ package struct _ChartPainter {
                         let room = plot.minX + model.x.ticks[i + 1].fraction * plot.width - x - 1
                         if room > 0, width > room {
                             guard x <= plot.maxX + 0.5 else { continue }
-                            if let short = shortened(labelText(for: tick, part: part), room: room) { context.draw(short, at: CGPoint(x: x, y: y), anchor: .topLeading) }
+                            if let short = shortened(labelText(for: tick, part: part), room: room) { drawXLabel(short, cut: true, at: CGPoint(x: x, y: y), anchor: .topLeading) }
                             continue
                         }
                     }
@@ -1180,7 +1235,7 @@ package struct _ChartPainter {
                     // and stays, hanging out of the chart, when it starts 26.1 pt before it).
                     let given = configuration.xAxis.marks != nil
                     guard x <= plot.maxX + 0.5, given ? x + width / 2 <= plot.maxX + 0.5 : x + width <= size.width + 0.5 else { continue }
-                    context.draw(text, at: CGPoint(x: x, y: y), anchor: .topLeading)
+                    drawXLabel(text, at: CGPoint(x: x, y: y), anchor: .topLeading)
                 }
             }
         }
