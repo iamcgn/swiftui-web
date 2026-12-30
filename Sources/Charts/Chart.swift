@@ -584,12 +584,11 @@ package struct _ChartPainter {
     /// The plot's frame in the chart, found by `paint()`.
     private(set) var plot: CGRect = .zero
 
-    /// A grid line's own colour and width: black at 26 %, half a point wide, as a tick's. On a
+    /// A grid line's and a tick's own colour and width: the tertiary label (black at 26 % on a
+    /// Mac, (60, 60, 67) at 30 % on an iPhone, white at 25 % and (235, 235, 245) at 30 % in the dark), half a point wide, as a tick's. On a
     /// whole point it covers two pixels at 13 % each, which reads as a 1 pt line at 13 %; a third
     /// of a point off it covers one pixel at 22 % and the next at 4 % (`charts/sideways-bands`).
-    static let gridColor = Color.primary.opacity(0.305)
-    /// A tick's own colour: black at 26 % in the light appearance (`charts/tick-forms`).
-    static let tickColor = Color.primary.opacity(0.305)
+    var gridColor: Color { HierarchicalShapeStyle.tertiary.color(foreground: nil, isIOS: phone) }
 
     func label(_ text: String) -> Text { Text(text).font(labelFont).foregroundStyle(Color.secondary) }
 
@@ -938,7 +937,7 @@ package struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: x, y: plot.minY))
                 line.addLine(to: CGPoint(x: x, y: plot.maxY + below))
-                context.stroke(line, with: .color(part.color ?? Self.gridColor), style: gridStroke(dashed: true, custom: part.stroke ?? configuration.xAxis.marks?.first?.stroke))
+                context.stroke(line, with: .color(part.color ?? gridColor), style: gridStroke(dashed: true, custom: part.stroke ?? configuration.xAxis.marks?.first?.stroke))
             }
         }
         if configuration.yAxis.visibility != .hidden {
@@ -956,7 +955,7 @@ package struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: extended && geometry.yAxisLeading ? 0 : plot.minX, y: y))
                 line.addLine(to: CGPoint(x: extended && !geometry.yAxisLeading ? size.width : plot.maxX, y: y))
-                context.stroke(line, with: .color(part.color ?? Self.gridColor), style: gridStroke(dashed: false, custom: part.stroke ?? configuration.yAxis.marks?.first?.stroke))
+                context.stroke(line, with: .color(part.color ?? gridColor), style: gridStroke(dashed: false, custom: part.stroke ?? configuration.yAxis.marks?.first?.stroke))
             }
         }
     }
@@ -1003,7 +1002,7 @@ package struct _ChartPainter {
                 // (`charts/band-label-options`).
                 var style = stroke(part, dashed: true)
                 if part.stroke == nil { style.dashPhase = plot.height.truncatingRemainder(dividingBy: 2 * gridDash) }
-                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: style)
+                context.stroke(line, with: .color(part.color ?? gridColor), style: style)
             }
         }
         if configuration.yAxis.visibility != .hidden, configuration.yAxis.marks?.first != nil {
@@ -1034,7 +1033,7 @@ package struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: start, y: y))
                 line.addLine(to: CGPoint(x: geometry.yAxisLeading ? start - length : start + length, y: y))
-                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: stroke(part, dashed: false))
+                context.stroke(line, with: .color(part.color ?? gridColor), style: stroke(part, dashed: false))
             }
         }
     }

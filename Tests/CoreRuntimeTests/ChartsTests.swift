@@ -78,6 +78,11 @@ import Charts
         #expect(bar(mac).contains("#007AFF"), "\(bar(mac))")
         #expect(bar(light).contains("#0088FF"), "\(bar(light))")
         #expect(bar(phone).contains("#0091FF"), "\(bar(phone))")
+        // The grid is the tertiary label's colour.
+        let grid = { (list: [String]) in list.first { $0.contains("dash=") } ?? "" }
+        #expect(grid(light).contains("#3C3C43"), "\(grid(light))")
+        #expect(grid(phone).contains("#EBEBF5"), "\(grid(phone))")
+        #expect(grid(mac).contains("#FFFFFF"), "\(grid(mac))")
         #expect(mac.contains { $0.contains("dash=[3,3]") }, "\(mac.filter { $0.contains("dash") }.prefix(2))")
         #expect(phone.contains { $0.contains("dash=[2,2]") }, "\(phone.filter { $0.contains("dash") }.prefix(2))")
     }
