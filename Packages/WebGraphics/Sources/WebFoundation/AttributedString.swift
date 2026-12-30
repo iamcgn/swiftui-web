@@ -308,7 +308,9 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
         }
     }
 
-    /// The string a localized string resource names, read as inline Markdown.
+    /// The string a localized string resource names, read as inline Markdown. Disfavoured, so an
+    /// interpolated literal is a localization value (whose values go in after the Markdown).
+    @_disfavoredOverload
     public init(localized resource: LocalizedStringResource, options: LocalizationOptions = LocalizationOptions()) {
         self.init(_localizedMarkdown: String(localized: resource))
     }

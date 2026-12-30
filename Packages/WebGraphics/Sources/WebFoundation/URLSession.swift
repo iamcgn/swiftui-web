@@ -724,11 +724,13 @@ public final class URLCache: @unchecked Sendable {
 /// A body's pieces as they arrive, for `bytes(for:)`: the reader waits for the next piece or
 /// the end.
 final class _ByteFeed: @unchecked Sendable {
+    /// Every piece so far: each iterator reads them from its own place, so the bytes can be
+    /// read more than once (as lines, then as characters).
     private var chunks: [[UInt8]] = []
     private(set) var ended = false
     private(set) var failure: Error?
     private(set) var cancelled = false
-    private var waiter: CheckedContinuation<Void, Never>?
+    private var waiters: [CheckedContinuation<Void, Never>] = []
     var task: _WebURLSession.Task?
 
     func push(_ bytes: [UInt8]) {
@@ -742,17 +744,18 @@ final class _ByteFeed: @unchecked Sendable {
         failure = error
         wake()
     }
-    func take() -> [UInt8]? { chunks.isEmpty ? nil : chunks.removeFirst() }
-    func wait() async { await withCheckedContinuation { waiter = $0 } }
+    /// The piece at `index`, nil while it hasn't arrived.
+    func chunk(at index: Int) -> [UInt8]? { index < chunks.count ? chunks[index] : nil }
+    func wait() async { await withCheckedContinuation { waiters.append($0) } }
     func cancel() {
         cancelled = true
         task?.cancel()
         end(URLError(.cancelled))
     }
     private func wake() {
-        let waiting = waiter
-        waiter = nil
-        waiting?.resume()
+        let waiting = waiters
+        waiters = []
+        for waiter in waiting { waiter.resume() }
     }
 }
 
@@ -1208,10 +1211,11 @@ public final class URLSession: _WebObjectBase, @unchecked Sendable {
             let feed: _ByteFeed
             var chunk: [UInt8] = []
             var index = 0
+            var nextChunk = 0
             public mutating func next() async throws -> UInt8? {
                 while index >= chunk.count {
                     if Task.isCancelled { feed.cancel(); throw URLError(.cancelled) }
-                    if let next = feed.take() { chunk = next; index = 0; continue }
+                    if let next = feed.chunk(at: nextChunk) { chunk = next; index = 0; nextChunk += 1; continue }
                     if feed.ended {
                         if let failure = feed.failure { throw failure }
                         return nil
