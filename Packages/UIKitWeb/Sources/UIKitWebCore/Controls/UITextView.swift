@@ -728,15 +728,16 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         return layoutFont.labelHeight(lines: lines, scale: UIScreen.main.scale) + textContainerInset.top + textContainerInset.bottom
     }
 
-    /// The used width plus the insets (not the padding) by the height for the lines at the
-    /// proposed width (uikit/textview/basic `fitted`: 90.5 × 57 for "Two lines of / text").
+    /// The used width plus the insets and the line fragment padding on both sides, by the height
+    /// for the lines at the proposed width (uikit/textview/basic `fitted`: 100.5 × 57 for "Two
+    /// lines of / text"; iOS 26 left the padding out, 90.5).
     override open func sizeThatFits(_ size: CGSize) -> CGSize {
         let scale = UIScreen.main.scale
         let proposed = size.width > 0 && size.width < CGFloat.greatestFiniteMagnitude ? size.width : bounds.width
         let layout = layout(width: containerWidth(for: proposed))
         let used = (layout?.size.width ?? 0).roundedUp(to: scale)
         let height = layoutFont.labelHeight(lines: lineCount(of: layout), scale: scale)
-        return CGSize(width: used + textContainerInset.left + textContainerInset.right,
+        return CGSize(width: used + 2 * padding + textContainerInset.left + textContainerInset.right,
                       height: height + textContainerInset.top + textContainerInset.bottom)
     }
 
