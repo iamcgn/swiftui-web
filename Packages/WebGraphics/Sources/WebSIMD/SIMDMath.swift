@@ -119,6 +119,25 @@ public func simd_reduce_add<V: SIMD>(_ x: V) -> V.Scalar where V.Scalar: BinaryF
 public func simd_reduce_min<V: SIMD>(_ x: V) -> V.Scalar where V.Scalar: BinaryFloatingPoint { x.min() }
 /// The largest element.
 public func simd_reduce_max<V: SIMD>(_ x: V) -> V.Scalar where V.Scalar: BinaryFloatingPoint { x.max() }
+
+// The integer vectors' forms, as simd's: absolute values and sums wrap at the type's ends, as
+// the C ones do (the absolute value of the most negative lane is itself).
+/// The elementwise absolute value of a signed integer vector.
+public func simd_abs<V: SIMD>(_ x: V) -> V where V.Scalar: FixedWidthInteger & SignedInteger {
+    V(x.indices.map { x[$0] < 0 ? 0 &- x[$0] : x[$0] })
+}
+/// The sum of an integer vector's elements, wrapping on overflow.
+public func simd_reduce_add<V: SIMD>(_ x: V) -> V.Scalar where V.Scalar: FixedWidthInteger { x.wrappedSum() }
+/// The smallest element of an integer vector.
+public func simd_reduce_min<V: SIMD>(_ x: V) -> V.Scalar where V.Scalar: FixedWidthInteger { x.min() }
+/// The largest element of an integer vector.
+public func simd_reduce_max<V: SIMD>(_ x: V) -> V.Scalar where V.Scalar: FixedWidthInteger { x.max() }
+/// Each lane's bits from `x` where `mask` is clear and from `y` where it is set.
+public func simd_bitselect<V: SIMD>(_ x: V, _ y: V, _ mask: V) -> V where V.Scalar: FixedWidthInteger { (x & ~mask) | (y & mask) }
+/// Whether the top bit of any lane is set (a negative lane of a signed vector).
+public func simd_any<V: SIMD>(_ x: V) -> Bool where V.Scalar: FixedWidthInteger { x.indices.contains { x[$0].leadingZeroBitCount == 0 } }
+/// Whether the top bit of every lane is set.
+public func simd_all<V: SIMD>(_ x: V) -> Bool where V.Scalar: FixedWidthInteger { x.indices.allSatisfy { x[$0].leadingZeroBitCount == 0 } }
 /// Elementwise 0 below `edge`, 1 from it.
 public func simd_step<V: SIMD>(_ edge: V, _ x: V) -> V where V.Scalar: BinaryFloatingPoint { elementwise(x) { i, v in simd_step(edge[i], v) } }
 /// An elementwise smooth step from 0 at `edge0` to 1 at `edge1`.
