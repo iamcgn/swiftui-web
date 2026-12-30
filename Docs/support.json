@@ -2675,7 +2675,7 @@
         {
           "api": "CAReplicatorLayer",
           "status": "partial",
-          "notes": "objc-bridging (2026-12-28, modelled, not measured): instanceCount copies of the sublayers, each through instanceTransform once more than the one before (about the layer's anchor), delayed by instanceDelay on running animations, and coloured by instanceColor and the red, green, blue and alpha offsets added per copy; preservesDepth is kept but copies are drawn flat in order",
+          "notes": "objc-bridging (2026-12-28, modelled, not measured): instanceCount copies of the sublayers, each through instanceTransform once more than the one before (about the layer's anchor), delayed by instanceDelay on running animations, and coloured by instanceColor and the red, green, blue and alpha offsets added per copy; with preservesDepth every copy is drawn farthest first by depth, ties in order (2026-12-30, ReplicatorLayerDepthTests), else flat in order",
           "noFixture": "Copies of animated sublayers are timed on the headless clock: ReplicatorLayerTests holds the transforms, delays and colours."
         },
         {
