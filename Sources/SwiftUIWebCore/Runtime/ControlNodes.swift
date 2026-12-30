@@ -155,7 +155,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                 // A search's scope bar (ios/search/active): 15 pt regular in the label colour.
                 font = .system(size: PlatformMetrics.searchScopeFontSize)
             } else if isIOS {
-                // iOS: 13 pt, medium; the selected segment semibold (ios/picker/basic).
+                // iOS: 13 pt regular, the selected segment medium: the faces of UISegmentedControl's
+                // own labels (iOS 27.2, 2026-12-30).
                 font = .system(size: PlatformMetrics.segmentedFontSize,
                                weight: Font.Weight(selected ? PlatformMetrics.segmentedSelectedFontWeight : PlatformMetrics.segmentedFontWeight))
             }
