@@ -5,7 +5,7 @@
 import WebCoreData
 import WebCombine
 
-final class Person: NSManagedObject {
+final class Person: NSManagedObject, @unchecked Sendable {
     @NSManaged var name: String
     @NSManaged var nickname: String?
     @NSManaged var age: Int64
@@ -17,7 +17,7 @@ final class Person: NSManagedObject {
     @NSManaged var pets: NSSet?
 }
 
-final class Pet: NSManagedObject {
+final class Pet: NSManagedObject, @unchecked Sendable {
     @NSManaged var name: String?
     @NSManaged var owner: Person?
     @NSManaged var favouriteOf: Person?
