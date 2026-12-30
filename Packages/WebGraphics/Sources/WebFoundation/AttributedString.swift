@@ -247,8 +247,8 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
         })
     }
 
-    /// What a localized attributed string does beyond its text: with
-    /// `applyReplacementIndexAttribute`, each interpolated value's run carries its index.
+    /// What a localized attributed string does beyond its text (Foundation marks each
+    /// interpolated value with its replacement index when asked; here the option is kept).
     public struct LocalizationOptions: Hashable, Sendable {
         public var applyReplacementIndexAttribute: Bool
         public init() { applyReplacementIndexAttribute = false }
@@ -256,9 +256,8 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
 
     /// A localized string, looked up as `String(localized:)` does, read as inline Markdown the
     /// way Foundation reads a localized attributed string ("**Unsupported**" comes in bold); text
-    /// the Markdown reader can't take comes in plain. Interpolated values are put in after the
-    /// Markdown is read, as Foundation puts them, so a value's own `*` stays a `*`, and each
-    /// takes the attributes around it (and its replacement index when the options ask).
+    /// the Markdown reader can't take comes in plain. Interpolated values are part of the text the
+    /// Markdown reader reads, as on Apple's.
     public init(localized keyAndValue: String.LocalizationValue, options: LocalizationOptions = LocalizationOptions(),
                 table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
         let text = String(localized: keyAndValue, table: table, bundle: bundle, locale: locale, comment: comment)
@@ -272,44 +271,14 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
         self.init(_localized: text, value: defaultValue, options: options)
     }
 
-    /// `text` as a localized attributed string. When it is `value`'s own text (no table changed
-    /// it), the values are cut out, the rest read as Markdown with a private-use stand-in for
-    /// each, and the values put back in their stand-ins' runs.
+    /// `text` as a localized attributed string: read as Markdown with the values in place, as
+    /// Foundation reads it.
     private init(_localized text: String, value: String.LocalizationValue, options: LocalizationOptions) {
-        let characters = Array(text)
-        let marks = 0xE000..<0xE000 + value._arguments.count
-        guard text == value.key, !value._arguments.isEmpty, value._arguments.last!.upperBound <= characters.count,
-              !text.unicodeScalars.contains(where: { marks.contains(Int($0.value)) }) else {
-            self.init(_localizedMarkdown: text)
-            return
-        }
-        var template = ""
-        var cursor = 0
-        for (index, range) in value._arguments.enumerated() where range.lowerBound >= cursor {
-            template += String(characters[cursor..<range.lowerBound])
-            template.unicodeScalars.append(Unicode.Scalar(UInt32(marks.lowerBound + index))!)
-            cursor = range.upperBound
-        }
-        template += String(characters[cursor...])
-        let parsed = AttributedString(_localizedMarkdown: template)
-        self.init()
-        for run in parsed._runs {
-            var plain = ""
-            for scalar in run.string.unicodeScalars {
-                guard marks.contains(Int(scalar.value)) else { plain.unicodeScalars.append(scalar); continue }
-                if !plain.isEmpty { append(AttributedString(plain, attributes: run.attributes)); plain = "" }
-                let index = Int(scalar.value) - marks.lowerBound
-                var attributes = run.attributes
-                if options.applyReplacementIndexAttribute { attributes[AttributeScopes.FoundationAttributes.ReplacementIndexAttribute.self] = index }
-                let range = value._arguments[index]
-                append(AttributedString(String(characters[range]), attributes: attributes))
-            }
-            if !plain.isEmpty { append(AttributedString(plain, attributes: run.attributes)) }
-        }
+        self.init(_localizedMarkdown: text)
     }
 
     /// The string a localized string resource names, read as inline Markdown. Disfavoured, so an
-    /// interpolated literal is a localization value (whose values go in after the Markdown).
+    /// interpolated literal is a localization value, as on Apple's.
     @_disfavoredOverload
     public init(localized resource: LocalizedStringResource, options: LocalizationOptions = LocalizationOptions()) {
         self.init(_localizedMarkdown: String(localized: resource))

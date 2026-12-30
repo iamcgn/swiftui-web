@@ -1,7 +1,7 @@
 // `AttributedString` as Codable on wasm (and `AttributeContainer` coded with a scope, as on Apple's), in the shape Foundation writes:
-// a string alone when nothing is attributed; a run and its attributes (`["text", {"NSLink": …}]`)
-// for one attributed run; otherwise `runs` (each run's text, then the index of its attributes
-// when it has any) beside an `attributeTable` of the distinct attribute sets. Attributes are keyed by name and written by
+// a string alone when nothing is attributed, otherwise each run's text followed by its attributes
+// (`["Hi ", {}, "there", {"NSLanguage": "fr"}]`). Reading also takes the keyed form with `runs`
+// and an `attributeTable`. Attributes are keyed by name and written by
 // their key's `encode(_:to:)`, so only keys that are codable and in the scope travel: plain
 // `Codable` uses Foundation's scope, and `@CodableConfiguration(from: \.myApp)` or
 // `encode(to:configuration:)` a scope of the app's own. A scope's keys are its members (and the
@@ -116,28 +116,12 @@ extension AttributedString: EncodableWithConfiguration, DecodableWithConfigurati
             try container.encode(runs.first?.text ?? "")
             return
         }
-        if runs.count == 1 {
-            var container = encoder.unkeyedContainer()
-            try container.encode(runs[0].text)
-            try runs[0].attributes.encode(to: container.superEncoder(), configuration: configuration)
-            return
-        }
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        var table: [AttributeContainer] = []
-        var runList = container.nestedUnkeyedContainer(forKey: .runs)
+        // Each run's text, then its attributes (an empty set for a run with none).
+        var container = encoder.unkeyedContainer()
         for run in runs {
-            try runList.encode(run.text)
-            // A run with no attributes is its text alone.
-            guard !run.attributes.storage.isEmpty else { continue }
-            if let index = table.firstIndex(of: run.attributes) {
-                try runList.encode(index)
-            } else {
-                table.append(run.attributes)
-                try runList.encode(table.count - 1)
-            }
+            try container.encode(run.text)
+            try run.attributes.encode(to: container.superEncoder(), configuration: configuration)
         }
-        var tableList = container.nestedUnkeyedContainer(forKey: .attributeTable)
-        for attributes in table { try attributes.encode(to: tableList.superEncoder(), configuration: configuration) }
     }
 
     public init(from decoder: any Decoder, configuration: _AttributeCodingKeys) throws {
