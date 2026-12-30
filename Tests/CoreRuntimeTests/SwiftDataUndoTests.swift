@@ -113,7 +113,9 @@ extension SwiftDataHostSuites {
         undo.beginUndoGrouping()
         context.insert(UndoBook(title: "Solaris"))
         undo.endUndoGrouping()
-        #expect(!undo.canUndo)
+        // Foundation keeps the empty group (canUndo is true on macOS); undoing it takes nothing back.
+        if undo.canUndo { undo.undo() }
+        #expect(try titles(context) == ["Solaris"])
     }
 }
 }
