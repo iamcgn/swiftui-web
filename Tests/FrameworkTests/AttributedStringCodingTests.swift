@@ -45,7 +45,7 @@ private struct ProbeNote: Codable {
         #expect(back == french && back.languageIdentifier == "fr")
     }
 
-    @Test func runsShareAnAttributeTable() throws {
+    @Test func runsAlternateWithTheirAttributes() throws {
         var text = AttributedString("Hi ")
         var there = AttributedString("there")
         there.languageIdentifier = "fr"
@@ -55,7 +55,7 @@ private struct ProbeNote: Codable {
         again.languageIdentifier = "fr"
         text.append(again)
         let encoded = try json(text)
-        #expect(encoded == #"{"attributeTable":[{"NSLanguage":"fr"}],"runs":["Hi ","there",0,"!"," encore",0]}"#)
+        #expect(encoded == #"["Hi ",{},"there",{"NSLanguage":"fr"},"!",{}," encore",{"NSLanguage":"fr"}]"#)
         let back = try JSONDecoder().decode(AttributedString.self, from: Data(encoded.utf8))
         #expect(back == text)
         #expect(back.runs.count == 4)
@@ -85,19 +85,15 @@ private struct ProbeNote: Codable {
         #expect(again.link == URL(string: "https://example.com/a") && again.inlinePresentationIntent == .stronglyEmphasized)
     }
 
-    @Test func localizedValuesGoInAfterTheMarkdown() {
+    /// A localized string with values is read as Markdown with the values in place, as
+    /// Foundation reads it (a value's own asterisks emphasize, there too).
+    @Test func localizedValuesAreReadWithTheMarkdown() {
         let name = "*Ada*"
-        var options = AttributedString.LocalizationOptions()
-        options.applyReplacementIndexAttribute = true
-        let text = AttributedString(localized: "**Hello** \(name), you have \(3) notes", options: options)
-        #expect(String(text.characters) == "Hello *Ada*, you have 3 notes")
-        let runs = text.runs.map { (String(text.characters[$0.range]), $0.replacementIndex, $0.inlinePresentationIntent) }
-        #expect(runs.first?.0 == "Hello" && runs.first?.2 == .stronglyEmphasized)
-        #expect(runs.contains { $0.0 == "*Ada*" && $0.1 == 0 })
-        #expect(runs.contains { $0.0 == "3" && $0.1 == 1 })
-        // Without the option the values carry no index.
-        let plain = AttributedString(localized: "Hi \(name)")
-        #expect(String(plain.characters) == "Hi *Ada*" && plain.runs.allSatisfy { $0.replacementIndex == nil })
+        let text = AttributedString(localized: "**Hello** \(name), you have \(3) notes")
+        #expect(String(text.characters) == "Hello Ada, you have 3 notes")
+        let runs = text.runs.map { (String(text.characters[$0.range]), $0.inlinePresentationIntent) }
+        #expect(runs.first?.0 == "Hello" && runs.first?.1 == .stronglyEmphasized)
+        #expect(runs.contains { $0.0 == "Ada" && $0.1 == .emphasized })
     }
 }
 #endif

@@ -225,9 +225,11 @@ extension Locale: CurrencyNaming {}
         formatter.numberStyle = .currency
         formatter.currencyCode = "EUR"
         #expect(formatter.string(from: NSNumber(value: 1234.5)) == "1.234,50\u{00A0}€")
-        formatter.numberStyle = .decimal
-        formatter.decimalSeparator = "·"
-        #expect(formatter.string(from: NSNumber(value: 2.5)) == "2·5")
+        let dotted = NumberFormatter()
+        dotted.locale = Locale(identifier: "de_DE")
+        dotted.numberStyle = .decimal
+        dotted.decimalSeparator = "·"
+        #expect(dotted.string(from: NSNumber(value: 2.5)) == "2·5")
     }
     #endif
 
