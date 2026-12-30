@@ -21,10 +21,14 @@ extension AttributeDynamicLookup {
     subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.CodingProbeAttributes, T>) -> T { self[T.self] }
 }
 
+// corelibs Foundation's AttributedString is Codable but not coded with a configuration, so the
+// scope's form is held to Apple's on macOS only.
+#if os(WASI) || canImport(Darwin)
 /// A model that keeps an app's own attribute through `@CodableConfiguration`.
 private struct ProbeNote: Codable {
     @CodableConfiguration(from: \.codingProbe) var text = AttributedString()
 }
+#endif
 
 @Suite struct AttributedStringCodingTests {
     private func json<T: Encodable>(_ value: T) throws -> String {
@@ -65,11 +69,13 @@ private struct ProbeNote: Codable {
         let back = try JSONDecoder().decode(AttributedString.self, from: JSONEncoder().encode(text))
         #expect(back.languageIdentifier == "en" && back.codingProbe == nil)
 
+        #if os(WASI) || canImport(Darwin)
         // Through the scope, the app's own attribute travels too.
         var note = ProbeNote()
         note.text = text
         let decoded = try JSONDecoder().decode(ProbeNote.self, from: JSONEncoder().encode(note))
         #expect(decoded.text.codingProbe == 7 && decoded.text.languageIdentifier == "en")
+        #endif
     }
 
     @Test func containersAndLinksRoundTrip() throws {
