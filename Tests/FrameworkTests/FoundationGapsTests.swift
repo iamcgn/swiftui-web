@@ -96,9 +96,12 @@ private final class ReleasedCount: @unchecked Sendable {
         struct Limits: Decodable { var high: Double; var low: Double; var unset: Float }
         let limits = try decoder.decode(Limits.self, from: Data("{high: Infinity, low: -Infinity, unset: NaN}".utf8))
         #expect(limits.high == .infinity && limits.low == -.infinity && limits.unset.isNaN)
+        // Linux's Foundation has no `.json5Allowed`.
+        #if os(WASI) || canImport(Darwin)
         let object = try JSONSerialization.jsonObject(with: Data("[+Infinity, NaN]".utf8), options: .json5Allowed) as? [Any]
         #expect((object?.first as? Double) == .infinity)
         #expect((object?.last as? Double)?.isNaN == true)
+        #endif
     }
 
     /// Regular expressions compare and hash as Foundation's NSObjects do, so a struct that keeps
