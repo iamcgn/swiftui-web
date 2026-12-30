@@ -51,6 +51,38 @@ private struct Pinned: View {
 @Suite @MainActor struct LazyTests {
     private let size = CGSize(width: 300, height: 200)
 
+    /// Measured on macOS 27.0.1 and iOS 27.2 (`lazy/fractional`): a lazy stack or grid is a whole
+    /// number of points long along its axis, rounded up; a plain stack keeps the fraction.
+    @Test func lazyContainersAreWholePointsLong() {
+        let runtime = Runtime()
+        runtime.mount(HStack(alignment: .top, spacing: 0) {
+            LazyVStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { _ in Color.blue.frame(width: 20, height: 10.5) }
+            }.frame(width: 20)._probe("stack")
+            LazyVGrid(columns: [GridItem(.fixed(20))], spacing: 0) {
+                ForEach(0..<3, id: \.self) { index in Color.blue.frame(width: 20, height: 10.25)._probe("g\(index)") }
+            }.frame(width: 20)._probe("grid")
+            LazyHStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { _ in Color.blue.frame(width: 10.5, height: 20) }
+            }.frame(height: 20)._probe("row")
+            VStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { _ in Color.blue.frame(width: 20, height: 10.5) }
+            }._probe("plain")
+            LazyVStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { _ in Color.blue.frame(width: 20, height: 10) }
+            }.frame(width: 20)._probe("even")
+        }.frame(width: 300, height: 200, alignment: .topLeading))
+        runtime.layout(in: size)
+        #expect(runtime.probeFrames["stack"]?.height == 32)
+        #expect(runtime.probeFrames["grid"]?.height == 31)
+        #expect(runtime.probeFrames["row"]?.width == 32)
+        #expect(runtime.probeFrames["plain"]?.height == 31.5)
+        #expect(runtime.probeFrames["even"]?.height == 30)
+        // The content stays at the start of the rounded length.
+        #expect(runtime.probeFrames["g0"]?.minY == runtime.probeFrames["grid"]?.minY)
+        #expect(runtime.probeFrames["g2"]?.maxY == (runtime.probeFrames["grid"]?.minY ?? 0) + 30.75)
+    }
+
     @Test func createsRowsAsTheyScrollIntoView() {
         let target = Target()
         let runtime = Runtime()

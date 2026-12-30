@@ -1,0 +1,93 @@
+{
+  "fixture" : "pressure\/line-fonts",
+  "frames" : {
+    "bodyOne" : {
+      "height" : 18.5,
+      "width" : 34.5,
+      "x" : 89.5,
+      "y" : 21
+    },
+    "bodyOneFrame" : {
+      "height" : 38.5,
+      "width" : 34.5,
+      "x" : 89.5,
+      "y" : 21
+    },
+    "bodyTwo" : {
+      "height" : 39,
+      "width" : 34.5,
+      "x" : 134,
+      "y" : 21
+    },
+    "bodyTwoFrame" : {
+      "height" : 38.75,
+      "width" : 34.5,
+      "x" : 134,
+      "y" : 21
+    },
+    "title3Five" : {
+      "height" : 118,
+      "width" : 27.5,
+      "x" : 403,
+      "y" : 21
+    },
+    "title3FiveFrame" : {
+      "height" : 118,
+      "width" : 27.5,
+      "x" : 403,
+      "y" : 21
+    },
+    "title3Four" : {
+      "height" : 94,
+      "width" : 39,
+      "x" : 354,
+      "y" : 21
+    },
+    "title3FourFrame" : {
+      "height" : 117.75,
+      "width" : 39,
+      "x" : 354,
+      "y" : 21
+    },
+    "titleBetween" : {
+      "height" : 65,
+      "width" : 53.5,
+      "x" : 290.5,
+      "y" : 21
+    },
+    "titleBetweenFrame" : {
+      "height" : 65,
+      "width" : 53.5,
+      "x" : 290.5,
+      "y" : 21
+    },
+    "underTitleOne" : {
+      "height" : 33,
+      "width" : 53.5,
+      "x" : 178.5,
+      "y" : 21
+    },
+    "underTitleOneFrame" : {
+      "height" : 47.5,
+      "width" : 53.5,
+      "x" : 178.5,
+      "y" : 21
+    },
+    "underTitleTwo" : {
+      "height" : 48,
+      "width" : 38.5,
+      "x" : 242,
+      "y" : 21
+    },
+    "underTitleTwoFrame" : {
+      "height" : 48,
+      "width" : 38.5,
+      "x" : 242,
+      "y" : 21
+    }
+  },
+  "size" : {
+    "height" : 160,
+    "width" : 520
+  }
+}

@@ -96,12 +96,22 @@ package final class LazyContainerNode<Content: View>: LayoutNode<_LazyContainer<
 
     private var target: ViewNode? { child.layoutChildren.first }
 
+    /// A lazy container is a whole number of points long: three 10.5 pt rows make a lazy stack
+    /// 32 tall where a plain stack is 31.5, and three 10.25 pt rows a lazy grid 31 (measured on
+    /// macOS 27.0.1 and iOS 27.2, `lazy/fractional`). The content stays at the start.
+    private func whole(_ size: CGSize) -> CGSize {
+        func up(_ length: CGFloat) -> CGFloat { length.isFinite ? (length - 1e-6).rounded(.up) : length }
+        return view.axis == .vertical ? CGSize(width: size.width, height: up(size.height)) : CGSize(width: up(size.width), height: size.height)
+    }
+
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
-        target?.sizeThatFits(proposal) ?? .zero
+        whole(target?.sizeThatFits(proposal) ?? .zero)
     }
 
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {
-        target?.dimensions(in: proposal) ?? ViewDimensions(size: .zero)
+        guard let dims = target?.dimensions(in: proposal) else { return ViewDimensions(size: .zero) }
+        let size = whole(dims.size)
+        return size == dims.size ? dims : dims.offset(by: .zero, size: size)
     }
 
     override package var layoutPriority: Double { target?.layoutPriority ?? 0 }

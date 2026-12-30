@@ -1,0 +1,33 @@
+{
+  "fixture" : "ios\/charts\/dodge-more",
+  "frames" : {
+    "areas" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 514,
+      "y" : 10
+    },
+    "fixedBoth" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 346,
+      "y" : 10
+    },
+    "insetSpan" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 178,
+      "y" : 10
+    },
+    "ratioSpan" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 10
+    }
+  },
+  "size" : {
+    "height" : 120,
+    "width" : 692
+  }
+}

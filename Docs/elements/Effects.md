@@ -365,8 +365,14 @@ of that shadow: grey at 0.5 with a 6 pt shadow reads 198 inside the square where
 lets the shadow show through, reads 177. The cut follows the view's coverage before the fade, so
 a circle's or a rounded rectangle's edge keeps no rim. A second shadow around the first is cast
 whole and shows through the view (`twice`). An opaque view is not cut out (it covers its shadow
-anyway). Not measured: a faded group of several views, a faded text or image, and a view whose
-own colours are translucent without an `opacity`.
+anyway). More forms read as ours drew them (`ios/drawing/shadow-faded-more`, 2026-12-29,
+captured twice, identical; 0.00 %): a faded stack of two views and a faded pair of overlapping
+views are cut out of the shadow too (the pair fades each view on its own, so one shows through
+the other where they overlap); a shape filled with a translucent colour
+and a translucent colour view, with no `opacity`, are not cut out (their shadow shows
+through); padding or an offset between the fade and the shadow still cuts; a faded view over an
+opaque background set outside the fade shows that background; a `compositingGroup` between the
+two stops the cut. Not measured: a faded text or image.
 
 ### A mask or a clip under a shadow or a blur on an iPhone
 

@@ -22,7 +22,7 @@ Apple docs: [Text](https://developer.apple.com/documentation/swiftui/text),
 | `View.multilineTextAlignment(_:)`, `TextAlignment` | implemented (painting only; sizes do not change) |
 | `View.truncationMode(_:)`, `Text.TruncationMode` | implemented: head, middle, tail |
 | `View.lineSpacing(_:)` | implemented |
-| `View.allowsTightening`, `minimumScaleFactor` | implemented (2026-10-03, approximate): a line that would be truncated first closes its letter spacing by what it needs up to a 72nd of the font size per character (else truncates with that tightening, holding one more character), then shrinks its fonts to the largest scale down to the minimum at which nothing is truncated, and truncates at the minimum (`text/fit`; Tier A exact through the recorded metrics, pixels within the loosened bound) |
+| `View.allowsTightening`, `minimumScaleFactor` | implemented (2026-10-03, approximate): a line that would be truncated first closes its letter spacing by what it needs up to a 72nd of the font size per character (else truncates with that tightening, holding one more character), then shrinks its fonts to the largest multiple of a quarter point, not under the minimum, at which nothing is truncated (measured, `text/fit-sizes`, below), and truncates at the minimum (`text/fit`; Tier A exact through the recorded metrics, pixels within the loosened bound) |
 | `kerning`, `tracking`, `baselineOffset`, `underline`, `strikethrough`, `Text.Case` | implemented (2026-09-04, `Docs/elements/TextStyle.md`: `textstyle/*`) |
 | Markdown in literals: `**bold**`, `_italic_`, `***both***`, `` `code` ``, `~~struck~~`, `[text](url)`, backslash escapes | implemented (2026-10-03, `text/markdown`): a `LocalizedStringKey` literal is parsed by `_InlineMarkdown` (WebFoundation); bold is the bold weight, italic the trait, code the monospaced design, a link the accent colour and a press target; `Text(verbatim:)` and string values stay literal |
 | `Text(AttributedString)`, `AttributeScopes.SwiftUIAttributes` (`font`, `foregroundColor`, `backgroundColor`, `underlineStyle`, `strikethroughStyle`, `baselineOffset`, `kern`, `tracking`), Foundation's `link` and `inlinePresentationIntent` | implemented (`text/attributed`): each run becomes a part with those modifiers; on wasm `WebFoundation` stands in for `AttributedString` (`init(markdown:)` included); `kern`/`tracking` on a run apply to the whole text; `backgroundColor` is read but not painted |
@@ -66,7 +66,7 @@ rules below through `TextLayouter`, which native tests cover with a synthetic me
 | Paragraph at 100 / 120 / 150 / 200 / 300 (default font) | 6 / 4 / 4 / 3 / 2 lines, 95.5 / 118 / 137 / 196.5 / 274 wide | `text/paragraphs`, `text/wrapped` |
 | Word wider than the proposal | wraps by character: "Supercalifragilistic" (112) in 60 → 2 lines, 56.5 wide; a zero proposal gives one character per line and reports width 0 | `text/paragraphs` (`longWord`), `|0.0|` recordings |
 | Multi-line pitch | per font, recorded as `linePitch` (13 lines of "Hg"): 16 for the default font, 19 for `.body` (single line 18.5), 33 `.title`, **39** `.largeTitle` (single line 38), **27** `.title2` (25.5), 18 `.callout`, 24 for 20 pt; point-size fonts have pitch = line height | `text/wrapped`, `text/paragraphs` (`titleWrap`), `fonts` in text-metrics.json |
-| `lineSpacing(s)` | pitch = `max(linePitch, unroundedLineHeight + s)`, where the unrounded height is the font's own (16 default, 18.333 `.body`, 32.917 `.title`, 37.625 `.largeTitle`, 25 `.title2`, 17.125 `.callout`, 24 for 20 pt): default 4 lines 64 → 76 (`s = 4`) → 94 (`s = 10`); `.body` 75.5 → 85.5 (`s = 4`, pitch 22.333) but unchanged for `s ≤ 0.5`; `.largeTitle` unchanged for `s ≤ 1`; a single line is unchanged | `text/line-spacing`, spacing sweep 2026-09-02 |
+| `lineSpacing(s)` | pitch = `max(linePitch, unroundedLineHeight + s)`, where the unrounded height is the font's own (16 default, 18.3105 `.body`, 32.910 `.title`, 37.621 `.largeTitle`, 25.0215 `.title2`, 17.133 `.callout`, 24 for 20 pt; see "Lines after the first"): default 4 lines 64 → 76 (`s = 4`) → 94 (`s = 10`); `.body` 75.5 → 85.5 (`s = 4`, pitch 22.333) but unchanged for `s ≤ 0.5`; `.largeTitle` unchanged for `s ≤ 1`; a single line is unchanged | `text/line-spacing`, spacing sweep 2026-09-02 |
 | `"\n"` | forces a break; the text is as wide as its widest line ("Left\nRight side" 60.5 × 32) | `text/alignment` (`newline`), `text/paragraphs` (`two*`) |
 | `lineLimit(n)` | at most `n` lines; the last permitted line is truncated with "…" at **character** granularity ("lines inside a narrow fr…" is 147 wide); spaces next to the ellipsis are dropped ("Layout must wrap this…" is 144, not 147.5); a limit above the line count changes nothing | `text/line-limit` |
 | `lineLimit(...n)` | the upper bound only, as `lineLimit(n)` | `text/line-limit` (`upTo2`) |
@@ -86,8 +86,103 @@ rules below through `TextLayouter`, which native tests cover with a synthetic me
 Spacing model (`ViewSpacing`): plain views declare the default category at 8 on all edges and
 zero for `edgeBelowText` (top) / `edgeAboveText` (bottom); text declares `edgeBelowText` (bottom),
 `edgeAboveText` (top) and `textToText` (top only) from its font, and the default category only
-horizontally. Distance = max over categories both neighbours declare, 0 if none. A concatenation
-uses its first part's font for spacing (unverified for mixed fonts).
+horizontally. Distance = max over categories both neighbours declare, 0 if none. A text of
+several fonts, whatever lines they are on, takes its distances to views from the font with
+the lowest first baseline, moved by how much further the deepest descent among its fonts
+reaches than that font's own, and its distance to a text above is the largest of its fonts'.
+Caption with a 13 pt system font: 8.151 + (3.409 − 2.742) = 8.818 below, 4.742 + 0.667 = 5.409
+above, 1.5 to a text above; title with 32 pt: 19.983 below, 11.592 above. SwiftUI's layout was
+asked for the 30 ordered pairs of six fonts on one line and on two lines, and two texts of
+three fonts (macOS 27.0.1): all agree with it; `text/mixed-spacing` holds five (captured
+twice, identical). Ours used the first part's font before. On iOS the same rule holds where
+it was measured, with the iPhone's own descents (iOS 27.2 simulator, two captures): 20 pt with
+body is 13.381 below and 15 pt with a caption 9.942, four pairs agree above, and 32 pt before
+a large title takes the large title's distances, not the first part's. Not measured on iOS:
+the distance to a text above, text styles with each other, designs. No iOS fixture yet (its
+text metrics are another batch's).
+
+Fonts on one line share the baseline of the font with the most above its baseline, and the
+line ends below the font with the most under it: the height is the largest baseline plus the
+largest rest (line height less baseline). Caption (15 tall, baseline 11) beside a 13 pt system
+font (16, 13) is 13 + 4 = 17 tall; a title beside 32 pt is 31 + 8 = 39, taller than either
+line. SwiftUI's layout was asked for all 210 ordered pairs of fifteen fonts (ten text styles,
+13, 20 and 32 pt, a serif title, a monospaced body; macOS 27.0.1): all agree, and twelve
+differ from the taller of the two lines, which ours used. `text/mixed-lines` holds eight pairs
+(captured twice, identical).
+
+On iOS the line is not built from the rounded lines: the baseline is the largest ascent
+rounded to the half point and the height the largest ascent plus the largest descent, rounded
+up to the half point. 40 pt beside a large title is 50 tall with its baseline at 38 (48 and
+41 alone), 34 pt beside a title 42.5 / 32.5, 20 pt beside body 25 / 19, 15 pt beside a caption
+19 / 14.5, 30 pt beside title2 36.5 / 28.5, 24 pt beside title3 30 / 23 (iOS 27.2 simulator,
+two captures, identical). A style's ascent is the ratio `iOSTextStyleFaces` holds; its descent
+is its distance above a neighbour less a whole number of half points (caption 4.229, body
+5.930, title 10.111). An iOS system font at a size the table does not hold has a line of
+1.1934 of its size rounded up to the half point and a baseline of 0.9521 of it rounded to the
+half point (24, 30, 34 and 40 pt measured; the table's fourteen sizes agree). Not measured on
+iOS: pairs other than a system size with a text style, and designs.
+
+### Lines after the first
+
+Each line after the first sits a pitch below the one before, unrounded, and the baselines and
+the total height are rounded up to the half point. The pitch is the font's unrounded line
+(Core Text's ascent plus descent: 18.3105 for `.body`, 25.0215 for `.title2`) plus the larger
+of its leading and the `lineSpacing`; the last line counts by its unrounded height. Three body
+lines with 2 pt spacing: the last baseline is 14 + 2 × 20.31 = 54.62 → 55 and the text
+2 × 20.31 + 18.31 = 58.93 → 59 tall. SwiftUI's layout was asked for eight fonts (six text
+styles, 13 and 20 pt), spacings of 0, 1, 2, 3.5 and 7 pt and two to seven lines (240 cases,
+macOS 27.0.1): all agree; `text/line-stack` holds eight of them (captured twice, identical). Ours took the last line at its rounded height and left baselines
+and totals unrounded before (two body lines with 2 pt spacing were 38.83 tall, 39 in SwiftUI),
+and held the unrounded line to a 24th of a point, which put title2 baselines half a point high
+with spacing. On iOS five cases were measured at the default category (iOS 27.2
+simulator, two captures: body with three and five lines and 2 pt spacing, callout, caption,
+title2) and four agree; title2 with two lines is 67 there and 66.5 here, because the table's
+unrounded title2 line (32.25) is a little short. Not measured: other iOS styles (the Mac's
+serif and monospaced styles are below).
+
+**Designs and weights** (macOS 27.0.1, asked of SwiftUI's layout: eight styles in four designs,
+regular and bold, and four point sizes per design, spacings 0, 2 and 3.5, two, three and five
+lines: 720 cases, 711 agree; 139 differed before):
+
+- A style whose line is whole points because its ascent was rounded up (title3; see "The line
+  of a shrunk text style") ends by that rounded height: two title3 lines with 3.5 pt spacing
+  are 25.17 + 22 = 47.17 → 47.5, not 46.83 → 47.
+- A weight with a taller line keeps the style's pitch: bold title3 lines are 24 apart and the
+  last 23 tall (five lines 119).
+- The serif design at a style's own size has New York's ascent, descent and leading: the
+  baseline is the ascent rounded (large title 28, where the default design's is 29), lines are
+  ascent + descent + leading apart (body 18.51 + 0.49 = 19), line spacing takes the leading's
+  place (body with 2 pt: 20.51), and a negative leading (title, −0.25) comes off the line that
+  spacing adds to (33 + 2 = 35 apart).
+- The serif design at a point size follows the system font's rule with New York's ascent
+  (0.9521 of the size) and descent (0.2412): 24 pt is 29 tall on a baseline of 23, lines 29
+  apart.
+
+`TextLayoutTests` holds them, and `text/design-lines` two title3 cases and two in the rounded
+design (captured twice, identical). Known difference, nine
+cases, each a last baseline half a point higher here than in SwiftUI with the height equal:
+
+| Font, no line spacing | Lines | SwiftUI last baseline | Ours | Height (both) |
+|---|---|---|---|---|
+| serif subheadline, regular | 2 / 3 / 5 | 29.5 / 46.5 / 80.5 | 29 / 46 / 80 | 33.5 / 50.5 / 84.5 |
+| monospaced caption, bold | 2 / 3 / 5 | 27.5 / 43.5 / 75.5 | 27 / 43 / 75 | 31 / 47 / 79 |
+| monospaced footnote, bold | 2 / 3 / 5 | 27.5 / 43.5 / 75.5 | 27 / 43 / 75 | 31 / 47 / 79 |
+
+In these, ascent + descent + leading is a whole number in exact arithmetic (17, 16) and a hair
+above it in Core Text's floating point (17.000000000000004), so SwiftUI rounds every later
+baseline up a half point more than we do; with line spacing the cases agree.
+
+Not measured: title2, callout and caption2 in the serif design, bold other than title3
+with a weight override, the designs on iOS.
+
+Open difference in the browser: Chromium reaches neither New York nor SF Mono on a Mac. The
+names `ui-serif`, `ui-monospace`, `ui-rounded`, 'New York', 'SF Mono' and the system fonts' own
+names all fall through (Playwright's Chromium 129 and Chrome 159, 2026-12-29), so the serif design
+is drawn in Georgia, which has no optical sizes, the monospaced one in Menlo (0.602 of the size
+wide for SF Mono's 0.618) and the rounded one in the system font. The eight-case fixture with
+serif and monospaced text was tried in Chromium and failed: 4.27 % of pixels against the 3 % limit
+and five frames; the serif case of `pressure/line-fonts` failed on its frames too. Those cases were
+left out of the fixtures. 'SF Pro Rounded' resolves only where Apple's font download is installed.
 
 ## Height pressure (measured 2026-09-04, applied 2026-09-05)
 
@@ -100,6 +195,41 @@ stack taller than its window squeezes its text the same way (`pressure/overflow`
 painting; a zero-height proposal (a stack's minimum-size probe) yields one line by trimming the
 natural layout arithmetically, so the recorded engine sees no extra keys, while positive proposals
 lay the kept lines out for real with the ellipsis (keys carry `;lN`).
+
+On a Mac each line counts by its own fonts and the line spacing is in the pitch (macOS 27.0.1,
+asked of SwiftUI's layout at every quarter point of height for seven fonts with spacings of 0,
+2, 3.5 and 7 pt and five texts of several fonts): line k stays from the pitches of the lines
+before it plus its own unrounded line, so five body lines with 2 pt spacing keep two from 38.62
+(20.31 + 18.31), though the two are reported 39 tall, taller than the proposal; a caption under
+a title stays from 33 + 14.78 = 47.78; the whole text stays from its own unrounded height (five
+title3 lines from 118, where four pitches and the Core Text line are 117.67). Ours counted every
+line by the first font's pitch plus the spacing and asked for the rounded height before. A cut
+at a line break keeps the whole line and adds the ellipsis when that fits ("Hxg…", wider than
+the uncut text when the width is free). `pressure/line-fonts` holds seven cases (captured
+twice, identical; 0.01 % pixels). Not measured: the same on iOS (it keeps the rule above), a
+wrapped text of several fonts through the recorded engine (the engine answers with one box, so
+the lines are only known for one font or hard line breaks), `truncationMode` head and middle
+at a line break.
+
+**The line cut with an ellipsis** (macOS 27.0.1, asked of SwiftUI's layout, two runs agree):
+a text style's line cut at a line break counts by Core Text's bare ascent plus descent, without
+the leading or the rounded ascent of a whole line. Bold title3 cut to one line is 22 tall and
+whole 23; two serif body lines with 2 pt between are 39.5 cut and 40 whole. 432 pairs of a whole
+and a cut text (six styles, four designs, regular and bold, spacings 0, 2 and 3.5, one to three
+lines) are held by `TextLayoutTests`; 48 pairs differ. Point-size fonts are the same cut and
+whole (360 pairs). A line cut because it is too wide counts the same way from the second line
+on, but a first line keeps its whole height (bold title3 23, four styles at 26 widths).
+
+The ellipsis after a whole line that ends at a break is kerned with the letter before it: New
+York's "Hxg…" is 34 wide, its parts 34.5. Measuring the two together gives SwiftUI's width for
+280 of 280 words, sizes and designs, measuring them apart for 127. After a line that is too wide
+the ellipsis stands on its own, as before; there our width is SwiftUI's in 719 of 832 cases and
+the others looked at are half a point to a point off (not matched). These rules apply to the Mac
+only. Not measured: iOS, a cut line of several fonts, the ellipsis at the head or in the middle.
+
+The stacking of unrounded lines applies on iOS to text styles only: point-size fonts were not
+measured there, and with the rule the wrapped titles of alerts and dialogs moved away from
+their goldens (`ios/dialog/bottom-leading` 0.52 to 0.69 % of pixels).
 
 Honouring height proposals exposed how stacks share height with texts, measured on the
 `pressure/*` stack fixtures (Docs/elements/Layout.md): a `Spacer` stands aside with its minimum
@@ -123,15 +253,86 @@ texts split evenly (`three-texts`: 32/32/32 in 100 pt); a row squeezes the same 
 | | 80, 60 | 77.5 × 13, 58 × 13 | truncated at the minimum |
 | `minimumScaleFactor(0.5)`, no limit | 80 | 63 × 32 | wraps instead of shrinking (nothing is truncated) |
 | `lineLimit(2)`, `minimumScaleFactor(0.5)` | 60 | 60 × 32 | two lines fit: no shrinking |
-| `.title`, `minimumScaleFactor(0.5)` | 100 | 96 × 17 | truncated at about 0.63, not at the minimum: SwiftUI's search gives up above it (ours truncates at the minimum, 14 tall) |
+| `.title`, `minimumScaleFactor(0.5)` | 100 | 96 × 17 | truncated at the minimum, 11 pt, in a 17 pt line: a shrunk text style's line is taller than a system font's of that size (see below) |
 | `allowsTightening(true)` | 116, 112, 108, 100 | 116, 108.5, 101, 91 (plain truncation: 111, 111, 103.5, 93.5) | never fits the whole text (it would need 0.42 pt per character): each line holds one more character than plain truncation and is 2.5 pt narrower, a tightening of about 0.18 pt (a 72nd of the size) per character |
 | `allowsTightening`, `minimumScaleFactor(0.5)` | 100 | 100 × 13 | shrinking takes over once tightening cannot fit |
 | paragraph, `lineLimit(2)`, `allowsTightening` | 150 | 149.5 × 32 | the truncated last line holds more ("…several li…" for "…this…") |
 
+### The sizes it settles on (macOS 27.0.1, `text/fit-sizes`, 2026-12-28)
+
+A 61-character line (380.5 wide at 13 pt) with `lineLimit(1)`, captured twice, identical. The
+fitted size is the largest multiple of a quarter point at which the line fits, counted in
+points and not as a share of the font's own size, and it does not depend on the minimum as
+long as it is not under it:
+
+| Frame | `minimumScaleFactor` | Font | Result | Size |
+|---|---|---|---|---|
+| 380, 340, 300, 260, 200, 140, 100 | 0.1 | 13 pt | 374.5, 336.5, 297, 256.5, 200, 136.5, 96.5 wide | 12.75, 11.25, 9.75, 8.25, 6.25, 4.25, 3 pt |
+| 300 | 0.1 | 13.1 pt, 20.4 pt | 297 × 12 both | 9.75 pt, as from 13 pt |
+| 300 | 0.75, 0.5 | 13 pt | 297 × 12 | 9.75 pt (0.75 is exactly it) |
+| 300 | 0.9, 0.8 | 13 pt | 296 × 14, 297 × 13 | truncated at the minimum (11.7 and 10.4 pt) |
+
+Each width is CoreText's for the string at that size, and the next quarter point up is wider
+than the frame in every row (seventeen frames from 380 to 60 pt were compared in a one-off
+capture, all exact). The same capture on iOS 27.2 gave the same widths from the 17 pt body
+font (374.5 … 56.5), so the rule is the same there; no iOS golden is kept yet because the iOS
+text measurements for it are not recorded. Ours searched five halvings between the minimum and
+1 before, which made the size depend on the minimum and land up to 3 % under SwiftUI's. Not
+measured: wrapped text with a line limit above 1 and text of several fonts.
+
+A line fits at a size by its unrounded width: "The quick brown fox" is 80.02 pt wide at 8 pt
+and takes 7.75 pt in an 80 pt frame (`text/fit`), where wrapping would count it as 80. The
+line of a system font at a size the table does not hold, shrunk or not, is its ascent and
+descent each rounded on their own: the ascent, 0.9668 of the size, to the whole point is the
+baseline, and the descent, 0.2109 of the size, is rounded up below it up to 21 pt and to the
+nearest above (9.75 pt: 9 + 3 = 12; 21 pt: 20 + 5; 21.25 pt: 21 + 4). SwiftUI's own layout was
+asked for every quarter point from 3 to 30 pt (227 sizes, macOS 27.0.1) and the table's whole
+sizes from 9 to 40 agree; ours took the halfway line between whole sizes before (13 at
+9.75 pt).
+
+`text/fit-sizes` holds the five frames from 380 to 200 pt (captured twice, identical), and
+`FitSizesTests` all eleven rows that fit against Core Text, width and height. The two rows cut at
+their minimum still differ: 295 and 294.5 wide here (0.9 and 0.8), 296 and 297 in SwiftUI, heights
+equal.
+
+Open difference in the browser: Chromium spaces the letters of some fractional sizes up to
+0.0005 em apart from Core Text (6.5, 7.25 and 8 pt among them), and below 6 pt it keeps widening
+the spacing where Core Text keeps 6 pt's. With all thirteen rows the fixture was tried in Chromium
+and failed: 6.51 % of pixels against the 3 % limit, and one width, the 100 pt frame's text at 3 pt,
+92.5 there and 96.5 in SwiftUI. The rows left out for it are the 140 and 100 pt frames, the two cut
+ones, and the four that repeat the 9.75 pt line from other fonts and minimums.
+
+### The line of a shrunk text style
+
+A text style shrunk by `minimumScaleFactor` keeps its own ascent and descent, scaled to the
+fitted size, so its line is taller than a system font's of that size: a title shrunk to 11 pt
+is 17 tall, an 11 pt system font 14. `Font.system(size:)` and the default font keep the plain
+line above.
+
+- **macOS**: the style's Core Text ascent and descent (title at 22 pt: 25.318 and 7.592; the
+  ascent changes a little with the weight, the sum does not) scale with the size. The baseline
+  is the ascent rounded to the whole point. The height is ascent plus descent rounded up to the
+  half point; but up to 21 pt, when the ascent was rounded up, it is the baseline plus the
+  descent rounded up to the whole point. So a title at 21 pt is 31.5 tall and at 20.5 pt 32
+  (ascent 23.59 → 24, descent 7.07 → 8). Asked of SwiftUI's layout at every quarter point from
+  each style's size down to 3 pt: all eleven styles, bold title and body, semibold title3, 757
+  sizes, and the eleven styles in the rounded, serif and monospaced designs with those
+  designs' own ascent and descent, 1545 sizes: all agree, the natural sizes included (bold
+  title3's 23 pt line and the monospaced title3's are this rule).
+- **iOS**: the baseline is the scaled ascent rounded to the half point and the height the
+  scaled line rounded up to the half point, at every size; 32 fitted sizes per style on the
+  27.2 simulator (two captures) agree with one ascent and line ratio per style
+  (`SystemFontMetricsTables.iOSTextStyleFaces`).
+
+`text/fit` reads 0.53 % with it (2.78 % before the fitted sizes and this line). Not measured:
+a shrunk style at another Dynamic Type category (it keeps the plain line), weights other than
+the style's own in the serif and monospaced designs and other than regular on iOS, the designs
+on iOS, and wrapped shrunk text.
+
 Implementation (`TextLayouter.layout`): the plain layout first; when it truncates and tightening
 is allowed, the single-line case tries the exact tightening it needs (if ≤ 1/72 em per
 character), else the maximum tightening is applied and the line truncates; then, with a
-minimum scale below 1, a five-step bisection of the scale between the minimum and 1 keeps the
+minimum scale below 1, the largest quarter-point size not under the minimum keeps the
 largest layout that is not truncated (the fonts of every run scaled, the metrics of the scaled
 sizes), or the layout at the minimum, truncated. The layout carries `scale` and `tightening`
 so the painter draws the scaled fonts with the closed-up letter spacing. The recorded engine
@@ -244,9 +445,8 @@ Apple docs: [dynamicTypeSize(_:)](https://developer.apple.com/documentation/swif
   live date wordings (SwiftUI's "in 2 hours"/"2 hours ago" forms and thresholds are unmeasured),
   `AttributedString` on wasm is a stand-in with runs, containers, ranges and markdown but none
   of Foundation's views and indices.
-- The exact scale search (five bisection steps fit the three measured scales; the title case
-  shows SwiftUI stopping above the minimum where ours reaches it) and the tightening maximum
+- The tightening maximum
   (a 72nd of the size per character fits the four widths within rounding).
 
 - **`textScale`**: see `Docs/elements/TextScale.md`.
-- **Height pressure with mixed fonts**: the kept-line count uses the first part's pitch; a concatenation mixing text styles under pressure is unverified.
+- **Height pressure with mixed fonts on iOS**: the kept-line count uses the first part's pitch there (the Mac's is per line, see "Height pressure").

@@ -1,0 +1,111 @@
+{
+  "fixture" : "lazy\/fractional",
+  "frames" : {
+    "all" : {
+      "height" : 100,
+      "width" : 280,
+      "x" : 20,
+      "y" : 10
+    },
+    "g0" : {
+      "height" : 10.25,
+      "width" : 40,
+      "x" : 110,
+      "y" : 10
+    },
+    "g1" : {
+      "height" : 10.25,
+      "width" : 40,
+      "x" : 110,
+      "y" : 20.25
+    },
+    "g2" : {
+      "height" : 10.25,
+      "width" : 40,
+      "x" : 110,
+      "y" : 30.5
+    },
+    "grid" : {
+      "height" : 31,
+      "width" : 60,
+      "x" : 100,
+      "y" : 10
+    },
+    "gridScroll" : {
+      "height" : 100,
+      "width" : 60,
+      "x" : 100,
+      "y" : 10
+    },
+    "plain" : {
+      "height" : 31.5,
+      "width" : 40,
+      "x" : 260,
+      "y" : 10
+    },
+    "r0" : {
+      "height" : 30,
+      "width" : 10.5,
+      "x" : 180,
+      "y" : 45
+    },
+    "r1" : {
+      "height" : 30,
+      "width" : 10.5,
+      "x" : 190.5,
+      "y" : 45
+    },
+    "r2" : {
+      "height" : 30,
+      "width" : 10.5,
+      "x" : 201,
+      "y" : 45
+    },
+    "row" : {
+      "height" : 100,
+      "width" : 32,
+      "x" : 180,
+      "y" : 10
+    },
+    "rowScroll" : {
+      "height" : 100,
+      "width" : 60,
+      "x" : 180,
+      "y" : 10
+    },
+    "s0" : {
+      "height" : 10.5,
+      "width" : 60,
+      "x" : 20,
+      "y" : 10
+    },
+    "s1" : {
+      "height" : 10.5,
+      "width" : 60,
+      "x" : 20,
+      "y" : 20.5
+    },
+    "s2" : {
+      "height" : 10.5,
+      "width" : 60,
+      "x" : 20,
+      "y" : 31
+    },
+    "stack" : {
+      "height" : 32,
+      "width" : 60,
+      "x" : 20,
+      "y" : 10
+    },
+    "stackScroll" : {
+      "height" : 100,
+      "width" : 60,
+      "x" : 20,
+      "y" : 10
+    }
+  },
+  "size" : {
+    "height" : 120,
+    "width" : 320
+  }
+}

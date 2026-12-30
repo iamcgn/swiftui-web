@@ -1,0 +1,159 @@
+{
+  "fixture" : "text\/mixed-spacing",
+  "frames" : {
+    "bodyCaption" : {
+      "height" : 18.5,
+      "width" : 46.5,
+      "x" : 306.5,
+      "y" : 86.237907798312804
+    },
+    "bodyCaptionBody" : {
+      "height" : 18.5,
+      "width" : 24,
+      "x" : 306.5,
+      "y" : 132.11284651473244
+    },
+    "bodyCaptionLow" : {
+      "height" : 18.5,
+      "width" : 46.5,
+      "x" : 306.5,
+      "y" : 152.11284651473244
+    },
+    "bodyCaptionMid" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 306.5,
+      "y" : 115.8887867045628
+    },
+    "bodyCaptionTop" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 306.5,
+      "y" : 70.013847988143169
+    },
+    "captionSys13" : {
+      "height" : 17,
+      "width" : 46,
+      "x" : 16.5,
+      "y" : 85.422833217342472
+    },
+    "captionSys13Body" : {
+      "height" : 18.5,
+      "width" : 24,
+      "x" : 16.5,
+      "y" : 127.46456966296142
+    },
+    "captionSys13Low" : {
+      "height" : 17,
+      "width" : 46,
+      "x" : 16.5,
+      "y" : 147.46456966296142
+    },
+    "captionSys13Mid" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 16.5,
+      "y" : 111.24050985279177
+    },
+    "captionSys13Top" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 16.5,
+      "y" : 70.013847988143169
+    },
+    "sys32LargeTitle" : {
+      "height" : 40,
+      "width" : 108.5,
+      "x" : 186,
+      "y" : 92.692657594915175
+    },
+    "sys32LargeTitleBody" : {
+      "height" : 18.5,
+      "width" : 24,
+      "x" : 186,
+      "y" : 169.98615201185683
+    },
+    "sys32LargeTitleLow" : {
+      "height" : 40,
+      "width" : 108.5,
+      "x" : 186,
+      "y" : 189.98615201185683
+    },
+    "sys32LargeTitleMid" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 186,
+      "y" : 153.76209220168718
+    },
+    "sys32LargeTitleTop" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 186,
+      "y" : 70.013847988143169
+    },
+    "titleSys32" : {
+      "height" : 39,
+      "width" : 99.5,
+      "x" : 74.5,
+      "y" : 91.605891486954732
+    },
+    "titleSys32Body" : {
+      "height" : 18.5,
+      "width" : 24,
+      "x" : 74.5,
+      "y" : 166.81261979593594
+    },
+    "titleSys32Low" : {
+      "height" : 39,
+      "width" : 99.5,
+      "x" : 74.5,
+      "y" : 185.81261979593594
+    },
+    "titleSys32Mid" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 74.5,
+      "y" : 150.5885599857663
+    },
+    "titleSys32Top" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 74.5,
+      "y" : 70.013847988143169
+    },
+    "two" : {
+      "height" : 48,
+      "width" : 38.5,
+      "x" : 365,
+      "y" : 91.105891486954732
+    },
+    "twoBody" : {
+      "height" : 18.5,
+      "width" : 24,
+      "x" : 365,
+      "y" : 176.23913098462438
+    },
+    "twoLow" : {
+      "height" : 32,
+      "width" : 24,
+      "x" : 365,
+      "y" : 196.23913098462438
+    },
+    "twoMid" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 365,
+      "y" : 160.01507117445473
+    },
+    "twoTop" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 365,
+      "y" : 70.013847988143169
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 420
+  }
+}

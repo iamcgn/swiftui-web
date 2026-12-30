@@ -152,5 +152,8 @@ frames exact, 0.84 % of pixels before, 0.00 % now). On an iPhone a view with a `
 is at least as long across the inset's edge as the inset view is under the proposal: a text
 in a 100 pt column with a colour as its bottom inset is 100 wide, the text centred and the
 bar spanning the column. On a Mac the element keeps the text's width and the bar is as wide
-as the text. Not measured: the same for leading and trailing insets with a tall inset view
-(modelled alike), and an inset view with an ideal size of its own.
+as the text. The sides and inset views of a fixed size read as modelled
+(`ios/layout/safe-area-sides`, 2026-12-29, captured twice, identical; frames exact, 0.00 %): a
+20 pt tall view with a leading inset that takes the height offered is as tall as the offer, one
+with a 60 pt tall trailing inset is 60 tall, and a 40 pt wide view under a top inset 20 or 70
+wide is 40 or 70 wide.

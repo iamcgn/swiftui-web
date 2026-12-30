@@ -38,17 +38,19 @@ public struct TextLayouter {
     /// character: a 72nd (0.18 pt at 13 pt; `text/fit` holds one more character than plain
     /// truncation and comes out 2.5 pt narrower).
     public static let maximumTightening: CGFloat = 1 / 72
-    /// Halvings of the scale search (`minimumScaleFactor`): five put the fitted width a little
-    /// under the available width, as SwiftUI's own search does (`text/fit`).
-    public static let scaleSearchSteps = 5
+    /// The step of the sizes `minimumScaleFactor` tries: SwiftUI takes the largest multiple of
+    /// a quarter point at which the text fits, whatever the font's own size (measured on macOS
+    /// 27.0.1 and iOS 27.2, `FitSizesTests`: the same 9.75 pt in 300 pt from 13, 13.1, 17 and
+    /// 20.4 pt).
+    public static let fittedSizeStep: CGFloat = 0.25
 
     /// The layout, tightened or shrunk to fit when the options allow it (Docs/elements/Text.md,
     /// "Fitting"). `allowsTightening`: a single line that would be truncated closes its letter
     /// spacing by just what it needs when that is within `maximumTightening` (a 72nd of the font
     /// size per character), else the text is truncated with the maximum tightening (so the line
     /// holds a little more). `minimumScaleFactor`:
-    /// a line that still does not fit shrinks its fonts to the largest scale (a five-step search
-    /// down to the minimum) at which nothing is truncated, and truncates at the minimum when even
+    /// a line that still does not fit shrinks its fonts to the largest quarter-point size, not
+    /// under the minimum, at which nothing is truncated, and truncates at the minimum when even
     /// that does not fit.
     public func layout(_ runs: [StyledRun], options: TextLayoutOptions, width maxWidth: CGFloat?) -> TextLayout {
         guard options.minimumScaleFactor < 1 || options.allowsTightening, let maxWidth, !runs.isEmpty else {
@@ -89,13 +91,28 @@ public struct TextLayouter {
             layout.scale = scale
             return layout
         }
-        var low = options.minimumScaleFactor, high: CGFloat = 1
-        var best = scaled(low)
-        if best.isTruncated { return best }
-        for _ in 0..<Self.scaleSearchSteps {
-            let mid = (low + high) / 2
-            let candidate = scaled(mid)
-            if candidate.isTruncated { high = mid } else { low = mid; best = candidate }
+        // A single line fits at a size by its unrounded width: 80.02 pt does not fit 80, where
+        // wrapping would take it as 80 (`text/fit`: 7.75 pt in 80, as 8 pt is 80.02 wide).
+        let spacing = Self.letterSpacing(options)
+        func fitsUnrounded(_ scale: CGFloat) -> Bool {
+            guard options.lineLimit == 1, options.textScale != .secondary, !runs.contains(where: { $0.string.contains("\n") }) else { return true }
+            let width = runs.reduce(CGFloat(0)) { $0 + measure($1.string, $1.font.scaled(by: scale)) + spacing * CGFloat($1.string.count) }
+            return width <= maxWidth + 1e-6
+        }
+        // The largest quarter-point size that fits, not under the minimum; the minimum itself
+        // when only that fits, and truncated at the minimum when nothing does.
+        let size = runs[0].font.size
+        let atMinimum = scaled(options.minimumScaleFactor)
+        guard !atMinimum.isTruncated, size > 0 else { return atMinimum }
+        let step = Self.fittedSizeStep
+        var low = Int((size * options.minimumScaleFactor / step).rounded(.up))       // the smallest step to try
+        var high = Int(((size - 1e-9) / step).rounded(.down))                        // the largest under the font's size
+        var best = atMinimum
+        while low <= high {
+            let mid = (low + high + 1) / 2
+            let scale = CGFloat(mid) * step / size
+            let candidate = scaled(scale)
+            if candidate.isTruncated || !fitsUnrounded(scale) { high = mid - 1 } else { best = candidate; low = mid + 1 }
         }
         return best
     }
@@ -162,7 +179,7 @@ public struct TextLayouter {
             return end
         }
 
-        struct Piece { var lo: Int; var hi: Int; var width: CGFloat; var inkWidth: CGFloat; var fragments: [TextLayout.Fragment]; var runsShown: [Int]; var truncated = false }
+        struct Piece { var lo: Int; var hi: Int; var width: CGFloat; var inkWidth: CGFloat; var fragments: [TextLayout.Fragment]; var runsShown: [Int]; var truncated = false; var cutAtBreak = false }
         func plainPiece(_ lo: Int, _ hi: Int, limit: CGFloat?) -> Piece {
             let ink = inkEnd(lo, hi)
             // A hard-broken or final line reports its ink; a wrapped line includes its trailing space.
@@ -181,9 +198,18 @@ public struct TextLayouter {
         }
 
         /// The rest of the text from `lo`, truncated to fit `limit` with an ellipsis.
-        func truncatedPiece(_ lo: Int, limit: CGFloat) -> Piece {
-            let end = chars.count
+        func truncatedPiece(_ lo: Int, limit: CGFloat, upTo: Int? = nil) -> Piece {
+            let end = upTo ?? chars.count
             func ellipsisWidth(_ run: Int) -> CGFloat { measure(Self.ellipsis, fonts[run]) }
+            /// The ellipsis after the whole of a line that ends at a line break: set together with
+            /// the letter before it and kerned (New York's "Hxg…" is 34 wide, where the parts are
+            /// 24.52 + 9.52 → 34.5; 280 words, sizes and designs asked of SwiftUI's layout, macOS
+            /// 27.0.1, all agree). A line cut because it is too wide has the ellipsis on its own
+            /// (`pressure/heights`). Not measured on an iPhone, which keeps the parts.
+            func joinedEllipsisWidth() -> CGFloat? {
+                guard upTo != nil, let last = segments(lo, inkEnd(lo, end)).last, fonts[last.run].profile != "iOS", inlineWidths[last.run] == nil else { return nil }
+                return measure(last.text + Self.ellipsis, fonts[last.run]) - measure(last.text, fonts[last.run])
+            }
             var fragments: [TextLayout.Fragment] = []
             var x: CGFloat = 0
             func append(_ text: String, _ run: Int) {
@@ -207,9 +233,13 @@ public struct TextLayouter {
                     if half(prefixWidth(k) + ellipsisWidth(run)) <= limit { keep = k; k += 1 } else { break }
                 }
                 keep = inkEnd(lo, keep)
-                let run = keep > lo ? runOf[keep - 1] : runOf[min(lo, end - 1)]
+                var ellipsis: CGFloat?
+                if let joined = joinedEllipsisWidth(), half(prefixWidth(end) + joined) <= limit { keep = inkEnd(lo, end); ellipsis = joined }
+                let run = keep > lo ? runOf[keep - 1] : runOf[max(min(lo, end - 1), 0)]
                 appendSegments(lo, keep)
-                append(Self.ellipsis, run)
+                let w = ellipsis ?? ellipsisWidth(run)
+                fragments.append(.init(text: Self.ellipsis, run: run, x: x, width: w))
+                x += w
             case .head:
                 var keep = end
                 var k = end - 1
@@ -249,7 +279,7 @@ public struct TextLayouter {
             }
             let width = min(half(x), limit)
             let shown = Array(Set(fragments.map(\.run))).sorted()
-            return Piece(lo: lo, hi: end, width: width, inkWidth: width, fragments: fragments, runsShown: shown, truncated: true)
+            return Piece(lo: lo, hi: end, width: width, inkWidth: width, fragments: fragments, runsShown: shown, truncated: true, cutAtBreak: upTo != nil)
         }
 
         // Break the text into pieces (lines before vertical placement).
@@ -285,6 +315,14 @@ public struct TextLayouter {
                     end = chars.count
                 }
                 let isLastPermitted = limitCount.map { pieces.count == $0 - 1 } ?? false
+                // The last permitted line ending at a line break: the whole line and an ellipsis
+                // when that fits, whatever follows (five "Hxg" lines cut to one are "Hxg…", 34.5
+                // wide where a line is 24; `pressure/line-fonts`), else the line cut to fit.
+                if isLastPermitted, end < chars.count, chars[end - 1] == "\n", options.truncationMode == .tail {
+                    pieces.append(truncatedPiece(lo, limit: maxWidth ?? .greatestFiniteMagnitude, upTo: end - 1))
+                    lo = chars.count
+                    break
+                }
                 if isLastPermitted, end < chars.count, let maxWidth {
                     pieces.append(truncatedPiece(lo, limit: maxWidth))
                     lo = chars.count
@@ -352,9 +390,39 @@ public struct TextLayouter {
             let lineFonts = piece.runsShown.map { fonts.indices.contains($0) ? fonts[$0] : firstFont }
             let lineMetrics = lineFonts.map(metrics)
             let inlineHeight = piece.runsShown.compactMap { runs.indices.contains($0) ? runs[$0].inlineHeight : nil }.max() ?? 0
-            var lineHeight = max(lineMetrics.map(\.lineHeight).max() ?? 0, inlineHeight)
-            let scaledStyle = lineFonts.contains { $0.sizeCategory != nil }
-            var unroundedHeight = scaledStyle ? max(lineMetrics.map { $0.unroundedLineHeight > 0 ? $0.unroundedLineHeight : $0.lineHeight }.max() ?? 0, inlineHeight) : lineHeight
+            // Fonts sharing a line share the baseline of the one with the most above it, and the
+            // line ends below the one with the most under it: caption beside a 13 pt system font
+            // is 13 + 4 = 17 tall, where the taller of the two lines is 16 (`text/mixed-lines`;
+            // asked of SwiftUI for 210 pairs of fonts, macOS 27.0.1, all agree).
+            let above = lineMetrics.map(\.baseline).max() ?? 0
+            let below = lineMetrics.map { $0.lineHeight - $0.baseline }.max() ?? 0
+            var lineHeight = max(above + below, inlineHeight)
+            // On an iPhone the largest ascent and the largest descent add before the rounding up
+            // to the half point (40 pt beside a large title: 38.09 + 11.90 → 50, where the rounded
+            // parts give 50.5; six pairs on the iOS 27.2 simulator, two captures).
+            if Set(lineFonts).count > 1, !lineMetrics.contains(where: { $0.exactAscent <= 0 }) {
+                let exact = (lineMetrics.map(\.exactAscent).max() ?? 0) + (lineMetrics.map(\.exactDescent).max() ?? 0)
+                lineHeight = max(halfUp(exact), inlineHeight)
+            }
+            // Every line after the first sits a pitch below the one before, unrounded; baselines
+            // and the total are rounded up to the half point, and the last line counts by its
+            // unrounded height (three body lines with 2 pt spacing: 14 + 2 × 20.31 = 54.62 → 55
+            // for the last baseline, 2 × 20.31 + 18.31 = 58.93 → 59 tall; asked of SwiftUI for
+            // eight fonts, five spacings and two to seven lines, macOS 27.0.1).
+            // An iPhone's text styles do the same (`ios/text/dynamic-*` and five cases at the
+            // default category); its point-size fonts are unmeasured and keep the rounded line,
+            // which an alert's and a dialog's wrapped title follow.
+            let scaledStyle = !lineFonts.contains { $0.profile == "iOS" && $0.textStyle == nil && $0.shrunkStyle == nil }
+            let ownHeight = lineMetrics.map { $0.lastLineHeight > 0 ? $0.lastLineHeight : $0.unroundedLineHeight > 0 ? $0.unroundedLineHeight : $0.lineHeight }.max() ?? 0
+            var unroundedHeight = max(!scaledStyle || lineHeight > halfUp(ownHeight) ? lineHeight : ownHeight, inlineHeight)
+            // A line cut with an ellipsis counts by its bare ascent and descent, without the
+            // leading or the rounded ascent of the whole line (bold title3 cut to one line is 22
+            // tall and uncut 23; two serif body lines with 2 pt spacing 39.5 and 40). A first line
+            // cut because it is too wide, not at a line break, keeps the whole line's height.
+            if piece.cutAtBreak || (piece.truncated && index > 0), inlineHeight == 0, Set(lineFonts).count == 1, let cut = lineMetrics.first?.cutLineHeight, cut > 0 {
+                lineHeight = halfUp(cut)
+                unroundedHeight = cut
+            }
             var baseline = lineMetrics.map(\.baseline).max() ?? 0
             var pitch = lineMetrics.map { $0.pitch(lineSpacing: options.lineSpacing) }.max() ?? 0
             if options.lineHeightMultiple > 0 {

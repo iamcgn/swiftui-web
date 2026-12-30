@@ -103,6 +103,40 @@ public enum TextPressureFixtures {
         VStack(spacing: 0) { Text(paragraph).frame(width: 150, alignment: .leading).probe("text") }.probe("stack")
     })
 
-    public static let all: [Fixture] = [heights, overflow, stackFits, stackTight, stackSpacerFits, stackSpacerTight, twoTexts, rowTight,
+    /// Which lines stay under a height, by each line's own fonts and the line spacing: line k
+    /// stays from the pitches before it plus its own unrounded line (two body lines with 2 pt
+    /// spacing from 38.62, a caption under a title from 47.78, all five title3 lines from 118).
+    /// (name, parts as (lines, style, design), line spacing, frame height)
+    public static let lineFontCases: [(String, [(Int, String, String)], CGFloat, CGFloat)] = [
+        ("bodyOne", [(5, "body", "default")], 2, 38.5), ("bodyTwo", [(5, "body", "default")], 2, 38.75),
+        ("underTitleOne", [(1, "title", "default"), (4, "caption", "default")], 0, 47.5), ("underTitleTwo", [(1, "title", "default"), (4, "caption", "default")], 0, 48),
+        ("titleBetween", [(2, "caption", "default"), (1, "title", "default"), (2, "caption", "default")], 0, 65),
+        ("title3Four", [(5, "title3", "default")], 0, 117.75), ("title3Five", [(5, "title3", "default")], 0, 118),
+    ]
+    /// The strings of a case's parts: every line "Hxg", a line break after each but the last.
+    public static func lineFontStrings(_ parts: [(Int, String, String)]) -> [String] {
+        parts.enumerated().map { index, part in
+            Array(repeating: "Hxg", count: part.0).joined(separator: "\n") + (index < parts.count - 1 ? "\n" : "")
+        }
+    }
+    @MainActor static func lineFontText(_ parts: [(Int, String, String)]) -> Text {
+        var text: Text?
+        for (part, string) in zip(parts, lineFontStrings(parts)) {
+            let style: Font.TextStyle = part.1 == "title" ? .title : part.1 == "title3" ? .title3 : part.1 == "caption" ? .caption : .body
+            let piece = Text(string).font(.system(style, design: part.2 == "serif" ? .serif : .default))
+            text = text.map { $0 + piece } ?? piece
+        }
+        return text ?? Text("")
+    }
+    public static let lineFonts = Fixture("pressure/line-fonts", size: CGSize(width: 520, height: 160), content: {
+        HStack(alignment: .top, spacing: 10) {
+            ForEach(Array(lineFontCases.enumerated()), id: \.offset) { _, item in
+                lineFontText(item.1).lineSpacing(item.2).fixedSize(horizontal: true, vertical: false).probe(item.0)
+                    .frame(height: item.3, alignment: .top).background(Color.yellow.opacity(0.3)).probe(item.0 + "Frame")
+            }
+        }
+    })
+
+    public static let all: [Fixture] = [heights, lineFonts, overflow, stackFits, stackTight, stackSpacerFits, stackSpacerTight, twoTexts, rowTight,
                                         twoTextsSwapped, threeTexts, spacerMin0, spacerMin30, spacerRoomy, alone25, alone45]
 }

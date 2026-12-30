@@ -673,8 +673,20 @@ extended or inset marks and turned labels Swift Charts draws the plot a quarter 
 in the chart and the x labels a quarter more; that is reproduced as measured and not
 explained (it is the same on whole and on half points; a band axis does not do it). The
 options are followed on continuous axes with the y axis at either side, and on band axes as
-below. Not measured: presets and turned labels on date axes, `multiLabelAlignment`,
-iOS.
+below. Not measured: presets and turned labels on date axes, `multiLabelAlignment`.
+
+On an iPhone (iOS 27.2, `ios/charts/label-options`, 2026-12-28, captured twice, identical;
+2.36 % of pixels before, 0.96 % now): under `.extended` and `.inset` the y labels stay centred
+on their lines, the top one is drawn too, and extended marks' lines end at the plot instead of
+running on under the labels; the plot is not lowered by a quarter point under presets or
+turned labels. The rest is as on a Mac. What is left of the 0.96 % is the turned labels'
+glyphs (their boxes are within half a point). Nine more chart fixtures read on an iPhone as
+ours drew them, each captured twice: `ios/charts/label-anchors` 0.21 %, `band-label-options`
+0.37 %, `label-collisions` 0.13 %, `dodge-more` 0.33 %, `dodge-spans` 0.15 %,
+`continuous-sizes` 0.07 %, `more-mark-forms` 0.03 %, `date-forms` 0.02 %, `int-axis` 0.06 %.
+A one-off comparison of the other chart fixtures on an iPhone (not kept as goldens; those with
+legends need text measurements that are not recorded) found no difference over 0.6 % but
+`charts/legend-wraps` (1.55 %, not looked into).
 
 Labels that do not fit (macOS 27.0.1, `charts/label-collisions`, 2026-12-27; eleven
 five-digit x labels on marks 24.6 pt apart): under `.automatic` and `.truncate` each label is
