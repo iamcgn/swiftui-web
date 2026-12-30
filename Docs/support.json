@@ -3114,7 +3114,7 @@
         {
           "api": "PersonNameComponents / PersonNameComponents.FormatStyle (.name(style:)) / PersonNameComponentsFormatter (string(from:), localizedString(from:style:options:), personNameComponents(from:))",
           "status": "partial",
-          "notes": "On wasm a name is written in the English order in four lengths: medium 'Jane Appleseed', long 'Dr. Jane Q. Appleseed Jr.', short the nickname or given name, abbreviated 'JA'; the formatter's phonetic form uses the phonetic representation. A name reads back with a leading title as the prefix, a trailing Jr., Sr., numeral or degree as the suffix, the first word the given name, the last the family name and the rest the middle, and 'Appleseed, Jane' family name first. Other locales' orders and scripts are not carried (2026-12-29).",
+          "notes": "On wasm a name is written in the English order in four lengths: medium 'Jane Appleseed', long 'Dr. Jane Q. Appleseed Jr.', short the nickname or given name, abbreviated 'JA'; the formatter's phonetic form uses the phonetic representation. A name reads back with a leading title as the prefix, a trailing Jr., Sr., numeral or degree as the suffix, the first word the given name, the last the family name and the rest the middle, and 'Appleseed, Jane' family name first. A name in Chinese, Japanese or Korean script is written family name first with no space in the medium and long styles ('山田太郎'), held to Foundation on macOS (2026-12-30); other scripts' orders are not carried (2026-12-29).",
           "noFixture": "Foundation API with nothing on screen; WasmFoundationTests holds the answers on wasm."
         },
         {

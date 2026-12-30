@@ -39,12 +39,30 @@ public struct PersonNameComponents: Hashable, Codable, Sendable, CustomStringCon
 
     public func _formatted(_ style: _Style) -> String {
         func join(_ parts: [String?]) -> String { parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
+        // A Chinese, Japanese or Korean name is written family name first, with no space
+        // ("山田太郎", "홍길동"), as Foundation writes a name in those scripts.
+        if style == .medium || style == .long, isEasternName, let familyName, let givenName {
+            return familyName + givenName
+        }
         switch style {
         case .short: return join([nickname ?? givenName ?? familyName])
         case .medium: return join([givenName, familyName])
         case .long: return join([namePrefix, givenName, middleName, familyName, nameSuffix])
         case .abbreviated: return [givenName, familyName].compactMap { $0?.first.map(String.init) }.joined()
         }
+    }
+
+    /// Whether the given and family names are both in Han, kana or Hangul.
+    private var isEasternName: Bool {
+        guard let givenName, let familyName, !givenName.isEmpty, !familyName.isEmpty else { return false }
+        func eastern(_ scalar: Unicode.Scalar) -> Bool {
+            switch scalar.value {
+            case 0x3040...0x30FF, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0x1100...0x11FF, 0x3130...0x318F,
+                 0xAC00...0xD7AF, 0x20000...0x2FA1F, 0x31F0...0x31FF, 0xFF66...0xFF9F: return true
+            default: return false
+            }
+        }
+        return (givenName + familyName).unicodeScalars.allSatisfy(eastern)
     }
 
     public var description: String { _formatted(.long) }

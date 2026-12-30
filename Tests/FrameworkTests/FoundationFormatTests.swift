@@ -214,6 +214,18 @@ extension Locale: CurrencyNaming {}
     }
 
     #if os(WASI) || canImport(Darwin)
+    /// A name in Chinese, Japanese or Korean script is written family name first, with no space.
+    @Test func easternNamesPutTheFamilyNameFirst() {
+        let japanese = PersonNameComponents(givenName: "太郎", familyName: "山田")
+        #expect(PersonNameComponentsFormatter.localizedString(from: japanese, style: .medium) == "山田太郎")
+        let korean = PersonNameComponents(givenName: "길동", familyName: "홍")
+        #expect(PersonNameComponentsFormatter.localizedString(from: korean, style: .medium) == "홍길동")
+        let latin = PersonNameComponents(givenName: "Jane", familyName: "Appleseed")
+        #expect(PersonNameComponentsFormatter.localizedString(from: latin, style: .medium) == "Jane Appleseed")
+    }
+    #endif
+
+    #if os(WASI) || canImport(Darwin)
     /// Likely subtags fill in a language's script and region, and the minimal form drops them.
     @Test func likelyScriptsAndRegions() {
         #expect(Locale.Language(identifier: "en").maximalIdentifier == "en-Latn-US")
