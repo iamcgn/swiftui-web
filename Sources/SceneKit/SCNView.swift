@@ -332,6 +332,38 @@ struct _FrameLight {
     var color: (r: Double, g: Double, b: Double)
     var position: SCNVector3
     var direction: SCNVector3
+    /// Where an omni or spot light starts to fade, where it has gone, and the curve between
+    /// (1 linear, 2 quadratic); it does not fade when the end is not past the start.
+    var attenuation: (start: Double, end: Double, falloff: Double) = (0, 0, 2)
+    /// A spot light's cone: the cosines of half its inner and outer angles. Light is full
+    /// inside the inner cone, gone outside the outer one and fades between, linearly in the
+    /// cosine of the angle off its axis. Nil for any other light.
+    var cone: (inner: Double, outer: Double)? = nil
+
+    /// How much of the light reaches `point`, `distance` away along the unit vector `toLight`
+    /// from the point to the light: its attenuation, times its cone for a spot light.
+    func reach(distance: Double, toLight: SCNVector3) -> Double {
+        var amount = 1.0
+        if attenuation.end > attenuation.start {
+            let left = min(1, max(0, (attenuation.end - distance) / (attenuation.end - attenuation.start)))
+            amount = left > 0 ? _pow(left, attenuation.falloff) : 0
+        }
+        if let cone {
+            let along = -Double(toLight.dot(direction))
+            if cone.inner > cone.outer {
+                amount *= min(1, max(0, (along - cone.outer) / (cone.inner - cone.outer)))
+            } else if along < cone.outer {
+                amount = 0
+            }
+        }
+        return amount
+    }
+
+    /// The five numbers the mesh payload carries after the direction: the attenuation's start,
+    /// end and falloff, then the cone's inner and outer cosines (-2 for no cone).
+    var reachValues: [Double] {
+        [attenuation.start, attenuation.end, attenuation.falloff, cone?.inner ?? -2, cone?.outer ?? -2]
+    }
 }
 
 /// A view for displaying 3D SceneKit content.
@@ -641,8 +673,17 @@ open class SCNView: UIView, SCNSceneRenderer {
                 let k = Double(light.intensity) / 1000
                 var direction = world.transformDirection(SCNVector3(0, 0, -1))
                 if direction.length > 0 { direction = direction * (1 / direction.length) }
-                lights.append(_FrameLight(type: light.type, color: (rgb.r * k, rgb.g * k, rgb.b * k),
-                                          position: SCNVector3(world.m41, world.m42, world.m43), direction: direction))
+                var frameLight = _FrameLight(type: light.type, color: (rgb.r * k, rgb.g * k, rgb.b * k),
+                                             position: SCNVector3(world.m41, world.m42, world.m43), direction: direction)
+                if light.type == .omni || light.type == .spot {
+                    frameLight.attenuation = (Double(light.attenuationStartDistance), Double(light.attenuationEndDistance),
+                                              Double(light.attenuationFalloffExponent))
+                }
+                if light.type == .spot {
+                    func halfCosine(_ degrees: CGFloat) -> Double { _cos(Double(min(max(degrees, 0), 180)) * .pi / 360) }
+                    frameLight.cone = (halfCosine(light.spotInnerAngle), halfCosine(light.spotOuterAngle))
+                }
+                lights.append(frameLight)
             }
             for child in node.childNodes { visit(child, world) }
         }
@@ -673,7 +714,7 @@ open class SCNView: UIView, SCNSceneRenderer {
                     var toLight = light.position - point
                     let length = toLight.length
                     if length > 1e-6 { toLight = toLight * (1 / length) }
-                    amount = Double(max(0, normal.dot(toLight)))
+                    amount = Double(max(0, normal.dot(toLight))) * light.reach(distance: Double(length), toLight: toLight)
                 }
                 lr += light.color.r * amount; lg += light.color.g * amount; lb += light.color.b * amount
             }
