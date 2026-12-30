@@ -349,6 +349,12 @@ extension Bundle {
         return Array(data)
     }
 
+    static func _clearLocalizedTables() {
+        pluralTables = [:]
+        catalogs = [:]
+        _LocalizedText.registered = [:]
+    }
+
     static func _pluralTable(_ path: String) -> [String: _LocalizedText]? {
         if let table = pluralTables[path] { return table }
         guard let bytes = _bytes(path) else { return nil }

@@ -123,7 +123,14 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
 
     /// The package resources the build copied beside the assets, as paths under them
     /// (`config.json`, `en.lproj/Localizable.strings`); the host installs the manifest's list.
-    nonisolated(unsafe) public static var _hostResources: Set<String>?
+    /// Setting the list again (a host reinstalling it, a test) drops what was read under the old one.
+    nonisolated(unsafe) public static var _hostResources: Set<String>? {
+        didSet {
+            resourceCache = [:]
+            tables = [:]
+            _clearLocalizedTables()
+        }
+    }
     /// Reads a listed resource's bytes, given its address relative to the page (the browser host
     /// asks for it at once, as a file read is synchronous). Nil when it can't be read.
     nonisolated(unsafe) public static var _hostReadResource: ((String) -> [UInt8]?)?
