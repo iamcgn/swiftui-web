@@ -29,10 +29,45 @@ private final class Box: @unchecked Sendable {
     }
 }
 
+#if os(WASI)
+/// A debounced work item made in a main-actor method keeps that isolation, as with Dispatch's own
+/// (whose block isn't `@Sendable`): compiling this is the check. OscarWeather's map coordinator
+/// ends a gesture this way.
+@MainActor private final class WorkItemCoordinator {
+    var isInteracting = true
+    var ended = 0
+    func endInteraction() { ended += 1 }
+    func debouncedEnd() -> DispatchWorkItem {
+        DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if self.isInteracting {
+                self.isInteracting = false
+                self.endInteraction()
+            }
+        }
+    }
+}
+#endif
+
 @Suite struct DispatchTests {
     @Test @MainActor func mainQueueWorkMayUseMainActorState() {
         #expect(MainQueueCoordinator().isInteracting)
     }
+
+    #if os(WASI)
+    @Test @MainActor func aWorkItemMadeOnTheMainActorChangesItsState() {
+        let coordinator = WorkItemCoordinator()
+        let item = coordinator.debouncedEnd()
+        item.perform()
+        item.perform()
+        #expect(!coordinator.isInteracting)
+        #expect(coordinator.ended == 1)
+        let cancelled = WorkItemCoordinator().debouncedEnd()
+        cancelled.cancel()
+        cancelled.perform()
+        #expect(cancelled.isCancelled)
+    }
+    #endif
 
     @Test func semaphoresAndGroupsAnswerTimedWaits() {
         let semaphore = DispatchSemaphore(value: 1)

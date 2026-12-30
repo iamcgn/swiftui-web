@@ -135,6 +135,23 @@ private func lines(_ request: URLRequest) -> [[String: Any]] {
         #expect(crumb.data == nil)
     }
 
+    /// Dime turns screenshots off per event and OscarWeather filters spans; both callbacks are only
+    /// stored, since the web takes no screenshots and records no spans.
+    @Test func screenshotAndSpanCallbacksAreStored() {
+        let options = Options()
+        options.beforeCaptureScreenshot = { _ in false }
+        options.beforeCaptureViewHierarchy = { event in event.level == .fatal }
+        options.beforeSendSpan = { span in span.operation == "ui.load" ? nil : span }
+        #expect(options.beforeCaptureScreenshot?(Event(level: .error)) == false)
+        #expect(options.beforeCaptureViewHierarchy?(Event(level: .fatal)) == true)
+        let span = KeptSpan(operation: "http.client")
+        #expect(options.beforeSendSpan?(span) === span)
+        #expect(options.beforeSendSpan?(KeptSpan(operation: "ui.load")) == nil)
+        #expect(SpanId(value: "0123456789ABCDEF").sentrySpanIdString == "0123456789abcdef")
+        #expect(SpanId(value: "nope") == SpanId.empty)
+        #expect(SpanId().sentrySpanIdString.count == 16)
+    }
+
     @Test func breadcrumbsAreFilteredAndCapped() throws {
         let transport = started { options in
             options.maxBreadcrumbs = 2
@@ -172,4 +189,29 @@ private func lines(_ request: URLRequest) -> [[String: Any]] {
         #expect(result == KERN_SUCCESS)
         #expect(info.phys_footprint > 0)
     }
+}
+
+/// A span an app's callback receives: only what the protocol asks for.
+private final class KeptSpan: Sentry.Span {
+    let traceId = SentryId()
+    let spanId = SpanId()
+    let parentSpanId: SpanId? = nil
+    var operation: String
+    var origin = "manual"
+    var spanDescription: String?
+    var status: SentrySpanStatus = .undefined
+    var startTimestamp: Date? = Date()
+    var timestamp: Date?
+    private(set) var isFinished = false
+    private(set) var data: [String: Any] = [:]
+    private(set) var tags: [String: String] = [:]
+    init(operation: String) { self.operation = operation }
+    func setData(value: Any?, key: String) { data[key] = value }
+    func removeData(key: String) { data[key] = nil }
+    func setTag(value: String, key: String) { tags[key] = value }
+    func removeTag(key: String) { tags[key] = nil }
+    func startChild(operation: String, description: String?) -> any Sentry.Span { KeptSpan(operation: operation) }
+    func finish() { finish(status: .ok) }
+    func finish(status: SentrySpanStatus) { self.status = status; timestamp = Date(); isFinished = true }
+    func serialize() -> [String: Any] { ["op": operation, "span_id": spanId.sentrySpanIdString] }
 }

@@ -113,12 +113,15 @@ public struct DispatchWallTime: Sendable {
 private let _pageStart = Date()
 private func _monotonicNow() -> Double { Date().timeIntervalSince(_pageStart) }
 
+/// Its block is not `@Sendable`, as Dispatch's own isn't: a block made in a main-actor method keeps
+/// that isolation, so it can read the actor's state (a coordinator's debounced
+/// `DispatchWorkItem { self.isMapInteractionActive = false }`, OscarWeather). Items run on the page's one thread.
 public final class DispatchWorkItem: @unchecked Sendable {
-    let block: @Sendable () -> Void
+    let block: () -> Void
     public private(set) var isCancelled = false
     private var finished = false
     private var notifications: [(DispatchQueue, @Sendable () -> Void)] = []
-    public init(qos: DispatchQoS = .unspecified, flags: DispatchWorkItemFlags = [], block: @escaping @Sendable () -> Void) { self.block = block }
+    public init(qos: DispatchQoS = .unspecified, flags: DispatchWorkItemFlags = [], block: @escaping () -> Void) { self.block = block }
     public func cancel() { isCancelled = true }
     public func perform() {
         if !isCancelled { block() }
