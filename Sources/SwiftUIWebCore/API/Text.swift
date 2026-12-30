@@ -9,16 +9,34 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
     /// styling, draws the image and keeps a timer counting (IceCubes' poll "\(date, style:
     /// .timer)"); nil when everything interpolated is a plain value.
     package var parts: [Text]?
+    /// The key the tables are searched for, as SwiftUI forms it: the literal with each value a
+    /// format specifier (`"%lld items"`, `"Hello, %@"`), and the values that fill it. Nil for a
+    /// key with nothing interpolated, which is looked up as itself.
+    package var _format: String?
+    package var _arguments: [_LocalizedArgument] = []
+    /// The table and bundle a `Text` looks the key up in (nil: `Localizable` in the main bundle).
+    package var _table: String?
+    package var _bundlePath: String?
 
     public init(_ value: String) { key = value }
     public init(stringLiteral value: String) { key = value }
     public init(stringInterpolation: StringInterpolation) {
         key = stringInterpolation.output
         parts = stringInterpolation.finishedParts
+        _format = stringInterpolation.format
+        _arguments = stringInterpolation.arguments
+    }
+
+    /// The text to show: the tables' entry for the key with the values filled in (plural forms
+    /// chosen by them), else the key as written, its values in the current locale's format.
+    package var _localized: String {
+        _LocalizedLookup.string(format: _format ?? key, arguments: _arguments, rendered: key, table: _table, bundlePath: _bundlePath)
     }
 
     public struct StringInterpolation: StringInterpolationProtocol, Sendable {
         package var output = ""
+        package var format = ""
+        package var arguments: [_LocalizedArgument] = []
         /// The texts so far, and the literal run not yet added to them.
         private var parts: [Text] = []
         private var run = ""
@@ -26,10 +44,36 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
 
         public init(literalCapacity: Int, interpolationCount: Int) { output.reserveCapacity(literalCapacity) }
 
-        private mutating func appendPlain(_ string: String) {
+        private mutating func appendShown(_ string: String) {
             output += string
             run += string
         }
+
+        /// A value as SwiftUI's key holds it: a specifier in the format, filled in the locale's
+        /// conventions where it shows (`"\(2023)"` reads "2,023" in English, as on iOS).
+        private mutating func appendValue(_ specifier: String, _ argument: _LocalizedArgument) {
+            format += specifier
+            arguments.append(argument)
+            appendShown(_LocalizedLookup.fill(specifier, [argument]))
+        }
+
+        private mutating func appendPlain(_ string: String) { appendValue("%@", .object(string)) }
+
+        public mutating func appendInterpolation(_ value: Int) { appendValue("%lld", .signed(Int64(value))) }
+        public mutating func appendInterpolation(_ value: Int8) { appendValue("%d", .signed(Int64(value))) }
+        public mutating func appendInterpolation(_ value: Int16) { appendValue("%d", .signed(Int64(value))) }
+        public mutating func appendInterpolation(_ value: Int32) { appendValue("%d", .signed(Int64(value))) }
+        public mutating func appendInterpolation(_ value: Int64) { appendValue("%lld", .signed(value)) }
+        public mutating func appendInterpolation(_ value: UInt) { appendValue("%llu", .unsigned(UInt64(value))) }
+        public mutating func appendInterpolation(_ value: UInt8) { appendValue("%u", .unsigned(UInt64(value))) }
+        public mutating func appendInterpolation(_ value: UInt16) { appendValue("%u", .unsigned(UInt64(value))) }
+        public mutating func appendInterpolation(_ value: UInt32) { appendValue("%u", .unsigned(UInt64(value))) }
+        public mutating func appendInterpolation(_ value: UInt64) { appendValue("%llu", .unsigned(value)) }
+        public mutating func appendInterpolation(_ value: Double) { appendValue("%lf", .double(value)) }
+        public mutating func appendInterpolation(_ value: Float) { appendValue("%f", .double(Double(value))) }
+        #if !os(WASI) || canImport(ObjectiveC)   // the stock wasm SDK's CGFloat is Double
+        public mutating func appendInterpolation(_ value: CGFloat) { appendValue("%lf", .double(Double(value))) }
+        #endif
 
         /// The texts, when any interpolation was a text.
         fileprivate var finishedParts: [Text]? {
@@ -37,7 +81,10 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
             return run.isEmpty ? parts : parts + [Text(LocalizedStringKey(run))]
         }
 
-        public mutating func appendLiteral(_ literal: String) { appendPlain(literal) }
+        public mutating func appendLiteral(_ literal: String) {
+            format += literal.replacingOccurrences(of: "%", with: "%%")
+            appendShown(literal)
+        }
         public mutating func appendInterpolation(_ string: String) { appendPlain(string) }
         public mutating func appendInterpolation<S: StringProtocol>(_ string: S) { appendPlain(String(string)) }
         public mutating func appendInterpolation<T: CustomStringConvertible>(_ value: T) { appendPlain(value.description) }
@@ -45,6 +92,8 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
         /// A text, kept with its own styling.
         public mutating func appendInterpolation(_ text: Text) {
             output += text.resolvedString
+            format += "%@"
+            arguments.append(.object(text.resolvedString))
             if !run.isEmpty { parts.append(Text(LocalizedStringKey(run))) }
             run = ""
             parts.append(text)
@@ -69,7 +118,7 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
         }
         /// A number written with a printf specifier: `"\(value, specifier: "%.1f")"`.
         public mutating func appendInterpolation<T: CVarArg>(_ value: T, specifier: String) {
-            appendPlain(String(format: specifier, value))
+            appendValue(specifier, _LocalizedArgument(value))
         }
         /// A value written by a format style: `"\(date, format: .dateTime.year())"`.
         public mutating func appendInterpolation<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String {
@@ -212,12 +261,16 @@ public struct Text: Equatable, Sendable {
         storage = .verbatim(String(content))
     }
 
-    /// Creates a text view that displays localized content identified by a key (looked up in no
-    /// table yet: the key shows, its markdown interpreted).
+    /// Creates a text view that displays localized content identified by a key: the entry the
+    /// table (`Localizable` unless named) has for it in the bundle (the main one unless given),
+    /// plural forms chosen by the values; else the key. Its markdown is interpreted.
     public init(_ key: LocalizedStringKey, tableName: String? = nil, bundle: Bundle? = nil, comment: StaticString? = nil) {
         if let parts = key.parts {
             storage = .concatenated(parts)
         } else {
+            var key = key
+            key._table = tableName
+            key._bundlePath = bundle.flatMap { $0 === Bundle.main ? nil : $0.bundlePath }
             storage = .localized(key)
         }
     }
@@ -244,11 +297,11 @@ public struct Text: Equatable, Sendable {
         #endif
     }
 
-    /// The displayed string (localization is identity until Phase 3; markdown markup removed).
+    /// The displayed string (a localized key as its table gives it; markdown markup removed).
     package var resolvedString: String {
         switch storage {
         case .verbatim(let s): return s
-        case .localized(let key): return _InlineMarkdown.parse(key.key).map(\.text).joined()
+        case .localized(let key): return _InlineMarkdown.parse(key._localized).map(\.text).joined()
         case .concatenated(let parts): return parts.map(\.resolvedString).joined()
         case .image: return ""
         case .date(let date, let style): return _DateText.string(for: date, style: style, context: .current)
@@ -288,7 +341,7 @@ public struct Text: Equatable, Sendable {
         switch storage {
         case .verbatim(let s): return [Part(string: s, modifiers: effective)]
         case .localized(let key):
-            return _InlineMarkdown.parse(key.key).map { run in
+            return _InlineMarkdown.parse(key._localized).map { run in
                 var modifiers = effective
                 if run.bold { modifiers.bold = true }
                 if run.italic { modifiers.italic = true }

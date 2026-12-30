@@ -1,0 +1,43 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ has %lld crew" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : { "state" : "translated", "value" : "%1$@ has %2$#@crew@" },
+          "substitutions" : {
+            "crew" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg astronaut" } },
+                  "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg astronauts" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld boosters landed" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld booster landed" } },
+              "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld boosters landed" } }
+            }
+          }
+        }
+      }
+    },
+    "launch.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Launch day" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

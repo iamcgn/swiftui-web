@@ -170,16 +170,13 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
         return data
     }
 
-    /// Localized strings: the key's entry in the bundle's string table (`<table>.strings`, else
-    /// `Localizable.strings`) for the first of its preferred languages that has one, then the
-    /// development language's and the table beside the languages; else `value`, else the key.
+    /// Localized strings: the key's entry in the bundle's string table (`<table>.stringsdict` or
+    /// `.strings`, else `Localizable`'s) for the first of its preferred languages that has one,
+    /// then the development language's and the table beside the languages, then the table's
+    /// string catalog (`.xcstrings`); else `value`, else the key. An entry with plural forms
+    /// returns its format, which `String(format:)` and `localizedStringWithFormat` fill by them.
     public func localizedString(forKey key: String, value: String?, table: String?) -> String {
-        let name = (table?.isEmpty ?? true) ? "Localizable" : table!
-        var languages = preferredLocalizations
-        if let development = developmentLocalization, !languages.contains(development) { languages.append(development) }
-        for folder in languages.map({ $0 + ".lproj/" }) + ["Base.lproj/", ""] {
-            if let found = Bundle._table(folder + name + ".strings")?[key] { return found }
-        }
+        if let entry = _localizedEntry(forKey: key, table: table) { return entry.lookedUp }
         if let value, !value.isEmpty { return value }
         return key
     }
