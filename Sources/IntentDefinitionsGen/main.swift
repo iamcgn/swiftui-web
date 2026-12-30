@@ -25,6 +25,9 @@ struct Parameter {
     /// Whether the handling protocol gets a `resolve…` method (every parameter, unless the
     /// definition turns resolution off).
     var resolvable: Bool = true
+    /// The parameter's own reasons a value can't be used (codes, in order), which give it a
+    /// resolution result class of its own.
+    var unsupportedReasons: [String] = []
 }
 
 struct Intent {
@@ -73,7 +76,9 @@ func readParameter(_ p: [String: Any], prefix: String) -> Parameter? {
                      kind: p["\(prefix)Type"] as? String ?? "",
                      enumType: p["\(prefix)EnumType"] as? String,
                      objectType: p["\(prefix)ObjectType"] as? String,
-                     resolvable: p["\(prefix)SupportsResolution"] as? Bool ?? true)
+                     resolvable: p["\(prefix)SupportsResolution"] as? Bool ?? true,
+                     unsupportedReasons: (p["\(prefix)UnsupportedReasons"] as? [[String: Any]] ?? [])
+                        .compactMap { $0["\(prefix)UnsupportedReasonCode"] as? String }.filter { !$0.isEmpty })
 }
 
 func read(_ path: String, into definitions: inout Definitions) throws {
@@ -191,6 +196,21 @@ func generate(_ d: Definitions) -> String {
         out += "}\n\n"
         // The handling protocol, with the option providers of the parameters whose options
         // the app lists (the Objective-C protocol's optional methods have defaults here).
+        // A parameter with reasons of its own: the reasons' enum, numbered from 1, and a
+        // resolution result that can give one ("OrderSoupSoupResolutionResult").
+        for p in i.parameters where p.resolvable && !p.unsupportedReasons.isEmpty {
+            let base = resolutionType(p, enums: enumNames, types: typeNames)
+            let prefix = "\(i.name)\(capitalized(p.name))"
+            out += "nonisolated public enum \(prefix)UnsupportedReason: Int, Sendable {\n"
+            for (n, reason) in p.unsupportedReasons.enumerated() { out += "    case `\(lowercasedFirst(reason))` = \(n + 1)\n" }
+            out += "}\n\n"
+            let label = lowercasedFirst(base.hasPrefix("IN") ? String(base.dropFirst(2)) : base)
+            out += "nonisolated public class \(prefix)ResolutionResult: \(base), @unchecked Sendable {\n"
+            out += "    public class func unsupported(forReason reason: \(prefix)UnsupportedReason) -> Self { self.init()._resolve(.unsupported(reason: reason.rawValue)) }\n"
+            out += "    public convenience init(\(label): \(base)) {\n"
+            out += "        self.init()\n        _ = _resolve(\(label)._kind, value: \(label)._value, values: \(label)._values)\n    }\n"
+            out += "}\n\n"
+        }
         out += "nonisolated public protocol \(intent)Handling: AnyObject {\n"
         var defaults = ""
         for p in i.parameters where p.dynamicOptions {
@@ -205,7 +225,7 @@ func generate(_ d: Definitions) -> String {
         // matter unless the app says otherwise, and the async form calls the completion form,
         // so an app may write either.
         for p in i.parameters where p.resolvable {
-            let single = resolutionType(p, enums: enumNames, types: typeNames)
+            let single = p.unsupportedReasons.isEmpty ? resolutionType(p, enums: enumNames, types: typeNames) : "\(i.name)\(capitalized(p.name))ResolutionResult"
             let result = p.multiple ? "[\(single)]" : single
             let method = "resolve\(capitalized(p.name))"
             out += "    func \(method)(for intent: \(intent), with completion: @escaping (\(result)) -> Void)\n"

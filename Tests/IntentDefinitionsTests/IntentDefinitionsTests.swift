@@ -35,7 +35,11 @@ private final class BudgetHandler: INExtension, BudgetConfigurationIntentHandlin
 /// A handler that resolves the parameters, as an app checks a widget's configuration: a budget
 /// it asks about, a period it needs, and categories it takes one by one.
 private final class ResolvingHandler: BudgetConfigurationIntentHandling {
-    func resolveBudget(for intent: BudgetConfigurationIntent, with completion: @escaping (BudgetResolutionResult) -> Void) {
+    func resolveBudget(for intent: BudgetConfigurationIntent, with completion: @escaping (BudgetConfigurationBudgetResolutionResult) -> Void) {
+        if intent.budget?.identifier == "old" {
+            completion(.unsupported(forReason: .archived))
+            return
+        }
         guard let budget = intent.budget else {
             completion(.disambiguation(with: [Budget(identifier: "food", display: "Food"), Budget(identifier: "rent", display: "Rent")]))
             return
@@ -109,6 +113,13 @@ private final class ResolvingHandler: BudgetConfigurationIntentHandling {
         var categories: [INStringResolutionResult] = []
         handler.resolveCategories(for: intent) { categories = $0 }
         #expect(categories.map(\._kind) == [.success, .unsupported(reason: 0)] && categories.first?._value as? String == "Groceries")
+
+        // A budget the app has archived: the definition's own reason, numbered from 1.
+        intent.budget = Budget(identifier: "old", display: "Old")
+        let archived = await handler.resolveBudget(for: intent)
+        #expect(archived._kind == .unsupported(reason: 1) && BudgetConfigurationBudgetUnsupportedReason.overdrawn.rawValue == 2)
+        let wrapped = BudgetConfigurationBudgetResolutionResult(budgetResolutionResult: .success(with: Budget(identifier: "x", display: "X")))
+        #expect(wrapped._kind == .success && (wrapped._value as? Budget)?.identifier == "x")
 
         // A parameter the app doesn't resolve doesn't matter, in either form.
         var showsIncome: INBooleanResolutionResult?
