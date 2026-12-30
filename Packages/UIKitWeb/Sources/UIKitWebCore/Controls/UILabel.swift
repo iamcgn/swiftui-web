@@ -63,11 +63,18 @@ open class UILabel: UIView {
     private var storedAttributedText: NSAttributedString?
     private var settingAttributedText = false
 
-    /// One run of the text with its font and colour (the label's for plain text).
+    /// One run of the text with its font and colour (the label's for plain text), underlined or
+    /// struck through where its attributes ask (`.underlineStyle` / `.strikethroughStyle` other
+    /// than 0), in `.underlineColor` / `.strikethroughColor` or the run's colour.
     struct Run {
         var text: String
         var font: UIFont
         var color: UIColor?
+        var underline: Decoration? = nil
+        var strikethrough: Decoration? = nil
+
+        /// A line under or through the run: its own colour, or nil for the text's.
+        struct Decoration { var color: UIColor? }
     }
 
     /// The text's runs: the attributed string's, else one in the label's font.
@@ -79,10 +86,18 @@ open class UILabel: UIView {
         let utf16 = Array(attributed.string.utf16)
         attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length), options: []) { attributes, range, _ in
             let piece = String(decoding: utf16[range.location..<min(utf16.count, range.location + range.length)], as: UTF16.self)
-            result.append(Run(text: piece, font: attributes[.font] as? UIFont ?? drawnFont, color: attributes[.foregroundColor] as? UIColor))
+            func decoration(_ style: NSAttributedString.Key, _ colorKey: NSAttributedString.Key) -> Run.Decoration? {
+                TextAttributeValue.isOn(attributes[style]) ? Run.Decoration(color: attributes[colorKey] as? UIColor) : nil
+            }
+            result.append(Run(text: piece, font: attributes[.font] as? UIFont ?? drawnFont, color: attributes[.foregroundColor] as? UIColor,
+                              underline: decoration(.underlineStyle, .underlineColor),
+                              strikethrough: decoration(.strikethroughStyle, .strikethroughColor)))
         }
         return result
     }
+
+    /// The letter spacing after every character: the attributed text's agreed `.kern`.
+    var kern: CGFloat { storedAttributedText?.agreedKern ?? 0 }
 
     /// The font whose line box is tallest among the runs (the label's height follows it).
     var tallestFont: UIFont { runs.map(\.font).max { $0.lineHeight < $1.lineHeight } ?? drawnFont }
@@ -175,7 +190,7 @@ open class UILabel: UIView {
         var scale: CGFloat = 1
         var tightens = false
         if fitting, let wrap, numberOfLines == 1, adjustsFontSizeToFitWidth || allowsDefaultTighteningForTruncation {
-            let unscaled = engine.layout(runs.map { StyledRun($0.text, font: $0.font.resolved) }, options: TextLayoutOptions(lineLimit: 1, truncationMode: .tail), width: nil)
+            let unscaled = engine.layout(runs.map { StyledRun($0.text, font: $0.font.resolved) }, options: TextLayoutOptions(lineLimit: 1, truncationMode: .tail, kerning: kern), width: nil)
             if unscaled.size.width > wrap {
                 if adjustsFontSizeToFitWidth, minimumScaleFactor > 0, minimumScaleFactor < 1 {
                     scale = max(minimumScaleFactor, wrap / unscaled.size.width)
@@ -187,7 +202,7 @@ open class UILabel: UIView {
                 }
             }
         }
-        let options = TextLayoutOptions(lineLimit: limit, truncationMode: truncation, allowsTightening: tightens)
+        let options = TextLayoutOptions(lineLimit: limit, truncationMode: truncation, kerning: kern, allowsTightening: tightens)
         if fitting { fittedScale = scale }
         let styled = runs.map { StyledRun($0.text, font: (scale == 1 ? $0.font : $0.font.withSize($0.font.pointSize * scale)).resolved) }
         // Scaled to fit exactly, the line needs no width (nothing to truncate; a width a hair
@@ -288,6 +303,7 @@ open class UILabel: UIView {
         let top = (bounds.height - textHeight) / 2
         let labelColor = (isEnabled ? drawnTextColor : .tertiaryLabel).rgba(for: style)
         let alignment = textAlignment
+        let kern = self.kern
         for (index, line) in lines.enumerated() {
             let baseline = context.origin.y + top + pitch * CGFloat(index) + font.ascender
             let inset: CGFloat
@@ -300,7 +316,20 @@ open class UILabel: UIView {
                 let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : Run(text: "", font: drawnFont, color: nil)
                 let runFont = scale == 1 ? run.font : run.font.withSize(run.font.pointSize * scale)
                 let color = isEnabled ? (run.color?.rgba(for: style) ?? labelColor) : labelColor
-                list.append(.drawText(fragment.text, DisplayFont(runFont.resolved), origin: CGPoint(x: context.origin.x + inset + fragment.x, y: baseline), color))
+                let x = context.origin.x + inset + fragment.x
+                list.append(.drawText(fragment.text, DisplayFont(runFont.resolved, letterSpacing: kern), origin: CGPoint(x: x, y: baseline), color))
+                // The lines string drawing draws (Drawing/StringDrawing.swift), in the run's
+                // decoration colour or its text colour.
+                if let underline = run.underline {
+                    let line = TextDecorationGeometry.underline(for: runFont.resolved, baseline: baseline)
+                    let lineColor = isEnabled ? (underline.color?.rgba(for: style) ?? color) : color
+                    list.append(.fillRect(CGRect(x: x, y: line.top, width: fragment.width, height: line.height), lineColor))
+                }
+                if let strikethrough = run.strikethrough {
+                    let line = TextDecorationGeometry.strikethrough(for: runFont.resolved, baseline: baseline)
+                    let lineColor = isEnabled ? (strikethrough.color?.rgba(for: style) ?? color) : color
+                    list.append(.fillRect(CGRect(x: x, y: line.top, width: fragment.width, height: line.height), lineColor))
+                }
             }
         }
     }

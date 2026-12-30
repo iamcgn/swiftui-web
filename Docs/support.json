@@ -2230,7 +2230,7 @@
         {
           "api": "UILabel",
           "status": "full",
-          "notes": "Sized to fit at the system and text-style fonts, wrapping and truncation, tabular figures, attributed text with per-range fonts and colours, continuous scaling to fit with a minimum factor, tightening before truncation; the ink positions of text-style lines verified against the simulator (Docs/elements/UIKit/UILabel.md)",
+          "notes": "Sized to fit at the system and text-style fonts, wrapping and truncation, tabular figures, attributed text with per-range fonts and colours, underlines and strikethroughs drawn as string drawing draws them and the letter spacing (.kern) its runs agree on (2026-12-30, TextAttributeLinesTests), continuous scaling to fit with a minimum factor, tightening before truncation; the ink positions of text-style lines verified against the simulator (Docs/elements/UIKit/UILabel.md)",
           "fixtures": [
             "uikit/label/basic",
             "uikit/label/fitting",
@@ -2279,7 +2279,7 @@
         {
           "api": "NSAttributedString / NSString drawing (draw(at:), draw(in:), draw(with:options:), size(withAttributes:), boundingRect)",
           "status": "full",
-          "notes": "Per-range fonts and colours, underlines and strikethroughs in their own colours drawn as UIKit's string drawing does (unsnapped lines, a 1 pt minimum), the paragraph alignment, NSMutableAttributedString edits; measured through the text engine. objc-bridging (2026-11-23): draw(with:options:attributes:context:) wraps in the rectangle with usesLineFragmentOrigin and otherwise draws unwrapped from a baseline at its origin (SwiftUIExperiments' globe); open: the bold faces' line metrics (a half-point at 24 pt bold)",
+          "notes": "Per-range fonts and colours, underlines and strikethroughs in their own colours drawn as UIKit's string drawing does (unsnapped lines, a 1 pt minimum), the paragraph alignment, NSMutableAttributedString edits; measured through the text engine. Letter spacing (.kern) after every character, an attributed string's when its runs agree on one value (2026-12-30, TextAttributeLinesTests); open: runs with different kern values. objc-bridging (2026-11-23): draw(with:options:attributes:context:) wraps in the rectangle with usesLineFragmentOrigin and otherwise draws unwrapped from a baseline at its origin (SwiftUIExperiments' globe); open: the bold faces' line metrics (a half-point at 24 pt bold)",
           "fixtures": [
             "uikit/draw/text",
             "uikit/draw/rest"
@@ -2661,7 +2661,7 @@
         {
           "api": "CAGradientLayer / CATextLayer",
           "status": "full",
-          "notes": "Axial, radial (the end point's offsets as the ellipse's radii) and conic (starting toward the end point) gradients with colours and locations in unit coordinates; text layers draw Helvetica by default from the top edge, wrapped, aligned and truncated; an attributed string's runs in their own fonts and foreground colours (a UIColor or CGColor; a run without one takes the layer's), sharing the tallest font's line (2026-12-28, TextLayerAttributedTests); underlined and struck-through runs draw string drawing's lines, in their own .underlineColor / .strikethroughColor or the text's colour (2026-12-30); open: other attributes (kerning, paragraph styles), allowsFontSubpixelQuantization",
+          "notes": "Axial, radial (the end point's offsets as the ellipse's radii) and conic (starting toward the end point) gradients with colours and locations in unit coordinates; text layers draw Helvetica by default from the top edge, wrapped, aligned and truncated; an attributed string's runs in their own fonts and foreground colours (a UIColor or CGColor; a run without one takes the layer's), sharing the tallest font's line (2026-12-28, TextLayerAttributedTests); underlined and struck-through runs draw string drawing's lines, in their own .underlineColor / .strikethroughColor or the text's colour, and the letter spacing (.kern) the runs agree on (2026-12-30); open: other attributes (paragraph styles), allowsFontSubpixelQuantization",
           "fixtures": [
             "uikit/layer/content"
           ]

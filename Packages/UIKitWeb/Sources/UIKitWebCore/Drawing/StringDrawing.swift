@@ -115,6 +115,55 @@ extension NSAttributedString {
     var uniformAttributes: [Key: Any] { length > 0 ? attributes(at: 0, effectiveRange: nil) : [:] }
 }
 
+/// Text attributes read as UIKit's text reads them: a decoration is on when its style is a
+/// number other than 0 or a non-empty `NSUnderlineStyle`; `.kern` is a number of points.
+enum TextAttributeValue {
+    static func isOn(_ value: Any?) -> Bool {
+        if let style = value as? NSUnderlineStyle { return !style.isEmpty }
+        return number(value).map { $0 != 0 } ?? false
+    }
+
+    static func number(_ value: Any?) -> CGFloat? {
+        switch value {
+        case let value as CGFloat: return value
+        case let value as Double: return CGFloat(value)
+        case let value as Float: return CGFloat(value)
+        case let value as Int: return CGFloat(value)
+        default: return nil
+        }
+    }
+}
+
+extension NSAttributedString {
+    /// The letter spacing (`.kern`) the string's runs agree on: the one value its runs set, runs
+    /// without one taking it too (apps often leave the last character out of a kerned range);
+    /// 0 when runs set different values, which the layout cannot space run by run yet.
+    var agreedKern: CGFloat {
+        var values = Set<CGFloat>()
+        enumerateAttributes(in: NSRange(location: 0, length: length), options: []) { attributes, _, _ in
+            if let kern = TextAttributeValue.number(attributes[.kern]), kern != 0 { values.insert(kern) }
+        }
+        return values.count == 1 ? values.first ?? 0 : 0
+    }
+}
+
+/// Where UIKit's text draws its lines for a font, from the baseline (uikit/draw/text): the
+/// underline at least a point thick, its top a whole number of points under the baseline (the
+/// table's centre less half the thickness, rounded: 2 pt at 15 and 17 pt), antialiased, not
+/// snapped; the strikethrough centred on half the x-height above the baseline.
+enum TextDecorationGeometry {
+    static func underline(for font: ResolvedFont, baseline: CGFloat) -> (top: CGFloat, height: CGFloat) {
+        let metrics = SystemFontMetricsTables.textDecorationMetrics(for: font)
+        let thickness = max(1, metrics.thickness)
+        return (baseline + (metrics.underlineOffset - thickness / 2).rounded(), thickness)
+    }
+
+    static func strikethrough(for font: ResolvedFont, baseline: CGFloat) -> (top: CGFloat, height: CGFloat) {
+        let metrics = SystemFontMetricsTables.textDecorationMetrics(for: font)
+        return (baseline - metrics.xHeight / 2 - metrics.thickness / 2, metrics.thickness)
+    }
+}
+
 extension NSAttributedString.Key {
     public static let font = NSAttributedString.Key("NSFont")
     public static let foregroundColor = NSAttributedString.Key("NSColor")
@@ -200,6 +249,8 @@ struct StringDrawingStyle {
     var color: UIColor = .black
     var alignment: NSTextAlignment = .natural
     var lineBreakMode: NSLineBreakMode = .byWordWrapping
+    /// The letter spacing after every character (`.kern`; an attributed string's agreed value).
+    var kern: CGFloat = 0
     /// The ranges of an attributed string; empty for a plain string (one run in `font`).
     var runs: [Run] = []
 
@@ -207,6 +258,7 @@ struct StringDrawingStyle {
         guard let attributes else { return }
         if let font = attributes[.font] as? UIFont { self.font = font }
         if let color = attributes[.foregroundColor] as? UIColor { self.color = color }
+        kern = TextAttributeValue.number(attributes[.kern]) ?? 0
         if let paragraph = attributes[.paragraphStyle] as? NSParagraphStyle {
             alignment = paragraph.alignment
             lineBreakMode = paragraph.lineBreakMode
@@ -220,14 +272,16 @@ struct StringDrawingStyle {
             let piece = String(decoding: utf16[range.location..<min(utf16.count, range.location + range.length)], as: UTF16.self)
             let color = attributes[.foregroundColor] as? UIColor ?? .black
             func line(_ style: NSAttributedString.Key, _ colorKey: NSAttributedString.Key) -> UIColor? {
-                let value = attributes[style]
-                let on = (value as? Int).map { $0 != 0 } ?? (value as? NSUnderlineStyle).map { !$0.isEmpty } ?? false
-                return on ? (attributes[colorKey] as? UIColor ?? color) : nil
+                TextAttributeValue.isOn(attributes[style]) ? (attributes[colorKey] as? UIColor ?? color) : nil
             }
             runs.append(Run(text: piece, font: attributes[.font] as? UIFont ?? .systemFont(ofSize: 12), color: color,
                             underline: line(.underlineStyle, .underlineColor), strikethrough: line(.strikethroughStyle, .strikethroughColor)))
         }
+        kern = attributed.agreedKern
     }
+
+    /// The layout options the style asks for: its letter spacing.
+    var layoutOptions: TextLayoutOptions { TextLayoutOptions(kerning: kern) }
 
     /// The runs to lay out: the attributed ranges, or the whole string in one.
     func styledRuns(for string: String) -> [Run] {
@@ -350,7 +404,7 @@ extension UIGraphicsRecordingContext {
     @preconcurrency @MainActor static func measure(_ string: String, style: StringDrawingStyle, width: CGFloat?) -> CGSize {
         guard !string.isEmpty else { return .zero }
         let runs = style.styledRuns(for: string)
-        let layout = UIKitScene.shared.textEngine.layout(runs.map { StyledRun($0.text, font: $0.font.resolved) }, options: TextLayoutOptions(), width: width)
+        let layout = UIKitScene.shared.textEngine.layout(runs.map { StyledRun($0.text, font: $0.font.resolved) }, options: style.layoutOptions, width: width)
         let lines = max(1, layout.lines.count)
         let font = runs.map(\.font).max { $0.lineHeight < $1.lineHeight } ?? style.font
         let pitch = font.lineHeight + font.leading
@@ -364,11 +418,11 @@ extension UIGraphicsRecordingContext {
         guard !string.isEmpty else { return }
         let runs = style.styledRuns(for: string)
         let font = runs.map(\.font).max { $0.lineHeight < $1.lineHeight } ?? style.font
-        let layout = UIKitScene.shared.textEngine.layout(runs.map { StyledRun($0.text, font: $0.font.resolved) }, options: TextLayoutOptions(), width: width)
+        let layout = UIKitScene.shared.textEngine.layout(runs.map { StyledRun($0.text, font: $0.font.resolved) }, options: style.layoutOptions, width: width)
         let pitch = font.lineHeight + font.leading
         let appearance = UITraitCollection.current.userInterfaceStyle
         let colors = runs.map { $0.color.rgba(for: appearance).multiplyingAlpha(by: Double(currentAlpha)) }
-        let fonts = runs.map { DisplayFont($0.font.resolved) }
+        let fonts = runs.map { DisplayFont($0.font.resolved, letterSpacing: style.kern) }
         var commands: [DisplayCommand] = []
         var extent = CGRect(origin: origin, size: .zero)
         for (index, line) in layout.lines.enumerated() {
@@ -386,19 +440,13 @@ extension UIGraphicsRecordingContext {
                 let x = origin.x + inset + fragment.x
                 commands.append(.drawText(fragment.text, fonts[run], origin: CGPoint(x: x, y: baseline), colors[run]))
                 extent = extent.union(CGRect(x: x, y: baseline - runs[run].font.ascender, width: fragment.width, height: runs[run].font.lineHeight))
-                let decorations = SystemFontMetricsTables.textDecorationMetrics(for: runs[run].font.resolved)
                 if let underline = runs[run].underline {
-                    // UIKit's string drawing draws the underline at least a point thick, its top
-                    // a whole number of points under the baseline (the table's centre less half
-                    // the thickness, rounded: 2 pt at 15 and 17 pt), antialiased, not snapped.
-                    let thickness = max(1, decorations.thickness)
-                    let top = baseline + (decorations.underlineOffset - thickness / 2).rounded()
-                    commands.append(.fillRect(CGRect(x: x, y: top, width: fragment.width, height: thickness), underline.rgba(for: appearance).multiplyingAlpha(by: Double(currentAlpha))))
+                    let line = TextDecorationGeometry.underline(for: runs[run].font.resolved, baseline: baseline)
+                    commands.append(.fillRect(CGRect(x: x, y: line.top, width: fragment.width, height: line.height), underline.rgba(for: appearance).multiplyingAlpha(by: Double(currentAlpha))))
                 }
                 if let strikethrough = runs[run].strikethrough {
-                    // The strikethrough centres on half the x-height above the baseline.
-                    let top = baseline - decorations.xHeight / 2 - decorations.thickness / 2
-                    commands.append(.fillRect(CGRect(x: x, y: top, width: fragment.width, height: decorations.thickness), strikethrough.rgba(for: appearance).multiplyingAlpha(by: Double(currentAlpha))))
+                    let line = TextDecorationGeometry.strikethrough(for: runs[run].font.resolved, baseline: baseline)
+                    commands.append(.fillRect(CGRect(x: x, y: line.top, width: fragment.width, height: line.height), strikethrough.rgba(for: appearance).multiplyingAlpha(by: Double(currentAlpha))))
                 }
             }
         }
