@@ -349,8 +349,23 @@ specificity; pseudo-classes, attribute selectors and at-rules are skipped), then
 attribute. Sizes are CSS pixels at three quarters of a point, so the base is Times 12, as UIKit's
 importer gives. Blocks end their line, `br` breaks one, list items take a tab, a bullet or their
 number and a tab, white space collapses outside `pre`, and `head`, `script` and `display:none`
-are not text. `documentAttributes` receives the type, the encoding and the title. RTF and RTFD
-throw.
+are not text. `documentAttributes` receives the type, the encoding and the title. RTFD throws.
+
+RTF (2026-12-30, modelled on the RTF 1.9 specification and Cocoa's writer, not measured):
+`DocumentType.rtf`, or a document that starts `{\rtf`. Groups keep the formatting they inherit
+and control words change it; destinations not shown (style sheets, pictures, headers, list
+tables, any `\*` group not known) are skipped. Fonts come from the font table by name, a
+PostScript name's `-Bold`, `-Italic` and `-Oblique` giving the face, and text with no font is
+Helvetica 12; colours come from the colour table, whose first, automatic entry sets no colour.
+`\b`, `\i`, `\ul`, `\strike`, `\fs` (half-points), `\cf`, `\cb` and `\highlight`, `\up` and `\dn`
+format characters, and `\plain` resets them; `\par` ends a paragraph and `\pard` resets its
+`\ql`/`\qc`/`\qr`/`\qj` alignment, `\li`, `\ri` and `\fi` indents (the first line's from the
+left indent), `\sb` and `\sa` spacing and `\sl` line spacing (at least, exactly when negative, or
+a multiple with `\slmult1`), all in twips. `\tab`, `\line` (a line separator), `\~`, `\-`, `\_`
+and the named quotes, dashes and bullet are characters; `\uN` reads a UTF-16 unit, surrogate
+pairs included, and drops its `\uc` fallbacks; `\'hh` is a Windows-1252 byte. A HYPERLINK
+field's result is a link, and the `\info` group's `\title` is the title. Not read: tables, list
+numbering, pictures, styles, `\super` and `\sub`, character spacing and page setup.
 
 Paragraphs (2026-12-30, modelled on CSS and UIKit's documented attributes, not measured) take an
 `NSParagraphStyle` built on the default attributes' one: `text-align` (or `<center>`, or an

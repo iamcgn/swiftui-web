@@ -9,8 +9,8 @@
 // white space collapses except in `pre`. Highlightr and HighlightSwift turn highlight.js's
 // `<span class="hljs-…">` markup into coloured code this way. Paragraphs take an
 // NSParagraphStyle from `text-align` (and `<center>` or an `align` attribute), `text-indent`,
-// `line-height` and `direction` (or `dir`). Not done: RTF and RTFD (they throw), tables laid
-// out as tables, images, margins and padding, and writing documents back out.
+// `line-height` and `direction` (or `dir`). RTF is read by RTFImport.swift. Not done: RTFD (it
+// throws), tables laid out as tables, images, margins and padding, and writing documents back out.
 #if os(WASI)
 import WebFoundation
 #else
@@ -64,7 +64,7 @@ extension NSAttributedString {
     public typealias _DocumentAttributesOut = UnsafeMutablePointer<[NSAttributedString.DocumentAttributeKey: Any]?>?
     #endif
 
-    /// The text of a plain-text or HTML document with its styles; `documentAttributes`, when
+    /// The text of a plain-text, HTML or RTF document with its styles; `documentAttributes`, when
     /// given, receives the format and encoding read (and an HTML document's title).
     public convenience init(data: Data, options: [DocumentReadingOptionKey: Any] = [:],
                             documentAttributes dict: _DocumentAttributesOut) throws {
@@ -83,6 +83,10 @@ extension NSAttributedString {
             built = NSAttributedString(string: text, attributes: attributes)
         case .html:
             var importer = HTMLImport(defaults: defaults)
+            built = importer.read(text)
+            if let title = importer.title { properties[.title] = title }
+        case .rtf:
+            var importer = RTFImport(defaults: defaults)
             built = importer.read(text)
             if let title = importer.title { properties[.title] = title }
         default:
