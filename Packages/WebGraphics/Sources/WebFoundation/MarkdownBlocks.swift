@@ -4,7 +4,8 @@
 // separator between them, as Foundation's does ("# Hi\n\nThere" is "HiThere" with a header
 // intent on "Hi" and a paragraph intent on "There"). A paragraph's line breaks read as spaces.
 // The inline-only syntax collapses runs of white space to one space; the whitespace-preserving
-// one keeps the text as written. Tables are not read (their lines are paragraphs).
+// one keeps the text as written. A table's cells are blocks in their row (the header row,
+// then rows numbered from 1) inside the table, which carries its columns' alignments.
 #if os(WASI)
 
 /// A block's place in a document: its kind and its enclosing blocks, innermost first.
@@ -151,6 +152,30 @@ enum _MarkdownBlocks {
                 blocks.append(Block(text: text, intent: PresentationIntent(.header(level: level), identity: next(), parent: quote)))
                 continue
             }
+            if trimmed.contains("|"), index < lines.count, let alignments = tableAlignments(lines[index]) {
+                let header = tableCells(trimmed)
+                if header.count == alignments.count {
+                    flushParagraph()
+                    list = nil
+                    index += 1
+                    let table = PresentationIntent(.table(columns: alignments.map { PresentationIntent.TableColumn(alignment: $0) }), identity: next(), parent: quote)
+                    func addRow(_ cells: [String], _ row: PresentationIntent) {
+                        for (column, cell) in cells.prefix(alignments.count).enumerated() where !cell.isEmpty {
+                            blocks.append(Block(text: cell, intent: PresentationIntent(.tableCell(columnIndex: column), identity: next(), parent: row)))
+                        }
+                    }
+                    addRow(header, PresentationIntent(.tableHeaderRow, identity: next(), parent: table))
+                    var rowIndex = 1
+                    while index < lines.count {
+                        let rowLine = lines[index].trimmingCharacters(in: .whitespaces)
+                        guard !rowLine.isEmpty, rowLine.contains("|") else { break }
+                        index += 1
+                        addRow(tableCells(rowLine), PresentationIntent(.tableRow(rowIndex: rowIndex), identity: next(), parent: table))
+                        rowIndex += 1
+                    }
+                    continue
+                }
+            }
             if isThematicBreak(trimmed) {
                 flushParagraph()
                 list = nil
@@ -185,6 +210,42 @@ enum _MarkdownBlocks {
         }
         flushParagraph()
         return blocks
+    }
+
+    /// A table row's cells, trimmed, with the outer pipes dropped and `\|` kept as a pipe.
+    private static func tableCells(_ line: String) -> [String] {
+        var row = Substring(line.trimmingCharacters(in: .whitespaces))
+        if row.hasPrefix("|") { row = row.dropFirst() }
+        if row.hasSuffix("|"), !row.hasSuffix("\\|") { row = row.dropLast() }
+        var cells: [String] = []
+        var cell = ""
+        var escaped = false
+        for character in row {
+            // Only an escaped pipe loses its backslash; other escapes are the inline reader's.
+            if escaped { if character != "|" { cell.append("\\") }; cell.append(character); escaped = false; continue }
+            if character == "\\" { escaped = true; continue }
+            if character == "|" { cells.append(cell.trimmingCharacters(in: .whitespaces)); cell = ""; continue }
+            cell.append(character)
+        }
+        cells.append(cell.trimmingCharacters(in: .whitespaces))
+        return cells
+    }
+
+    /// The column alignments a table's delimiter row gives (`:--` left, `:-:` center, `--:`
+    /// right, `---` left), or nil when the line isn't one.
+    private static func tableAlignments(_ line: String) -> [PresentationIntent.TableColumn.Alignment]? {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard trimmed.contains("-"), trimmed.allSatisfy({ "|:- \t".contains($0) }) else { return nil }
+        var alignments: [PresentationIntent.TableColumn.Alignment] = []
+        for cell in tableCells(trimmed) {
+            guard cell.contains("-"), cell.allSatisfy({ $0 == "-" || $0 == ":" }), !cell.dropFirst().dropLast().contains(":") else { return nil }
+            switch (cell.hasPrefix(":"), cell.hasSuffix(":")) {
+            case (true, true): alignments.append(.center)
+            case (false, true): alignments.append(.right)
+            default: alignments.append(.left)
+            }
+        }
+        return alignments
     }
 
     private static func headerLevel(_ line: String) -> Int? {

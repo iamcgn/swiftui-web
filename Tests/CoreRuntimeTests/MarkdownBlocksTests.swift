@@ -35,6 +35,17 @@ private func kinds(_ text: AttributedString) -> [[PresentationIntent.Kind]] {
         #expect(kinds(code) == [[.codeBlock(languageHint: "swift")]])
     }
 
+    @Test func tablesSetTheirCellsInRows() throws {
+        let text = try AttributedString(markdown: "| Name | Count |\n|:-----|------:|\n| **Figs** | 3 |\n| Kiwis | 12 |")
+        #expect(String(text.characters) == "NameCountFigs3Kiwis12")
+        let table = PresentationIntent.Kind.table(columns: [.init(alignment: .left), .init(alignment: .right)])
+        let cells = kinds(text).filter { !$0.isEmpty }
+        #expect(cells.first == [.tableCell(columnIndex: 0), .tableHeaderRow, table])
+        #expect(cells.contains([.tableCell(columnIndex: 1), .tableRow(rowIndex: 1), table]))
+        #expect(cells.last == [.tableCell(columnIndex: 1), .tableRow(rowIndex: 2), table])
+        #expect(text.runs.contains { $0.inlinePresentationIntent == .stronglyEmphasized })
+    }
+
     @Test func theWhitespacePreservingSyntaxKeepsLines() throws {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         let text = try AttributedString(markdown: "**a**\nb", options: options)
