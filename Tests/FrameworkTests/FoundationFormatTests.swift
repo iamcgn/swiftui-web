@@ -378,6 +378,15 @@ extension Locale: CurrencyNaming {}
         #expect(parts == ["1:value", "hour:unit", "5:value", "minutes:unit"])
     }
 
+    /// NumberFormatter's scientific style: a mantissa and an exponent.
+    @Test func numberFormatterScientific() {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .scientific
+        #expect(formatter.string(from: 1234.5) == "1.2345E3")
+        #expect(formatter.string(from: 100) == "1E2")
+        #expect(formatter.string(from: 0.00012) == "1.2E-4")
+    }
+
     /// With fractional units, what the smallest allowed unit can't hold is its fraction.
     @Test func fractionalDurationUnits() {
         let formatter = DateComponentsFormatter()

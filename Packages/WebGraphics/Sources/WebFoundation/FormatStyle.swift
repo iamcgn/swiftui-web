@@ -885,7 +885,11 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
     private var core: _NumberFormatting {
         var core: _NumberFormatting
         switch numberStyle {
-        case .none, .scientific, .spellOut:
+        case .scientific:
+            // A mantissa and exponent with every digit the value needs ("1.2345E3", "1E2").
+            core = _NumberFormatting(style: .decimal)
+            core.notation = .scientific
+        case .none, .spellOut:
             core = _NumberFormatting(style: .decimal)
             core.usesGrouping = usesGroupingSeparator
             core.maximumFractionDigits = maximumFractionDigits
