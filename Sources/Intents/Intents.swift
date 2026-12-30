@@ -320,3 +320,95 @@ open class INExtension: NSObject {
     /// The object that handles the intent (the extension itself unless overridden).
     open func handler(for intent: INIntent) -> Any? { self }
 }
+
+// MARK: - Resolution results
+
+/// What a handler's `resolve…` method decides about a parameter's value before Siri or the
+/// widget gallery confirms and handles the intent. The class methods make each kind of result;
+/// the subclasses add the ones that carry values of their type.
+open class INIntentResolutionResult: NSObject, @unchecked Sendable {
+    /// The kind of result, and the reason code of an unsupported one.
+    public enum _Kind: Equatable, Sendable {
+        case success, disambiguation, confirmationRequired, needsValue, notRequired
+        case unsupported(reason: Int)
+    }
+
+    public private(set) var _kind: _Kind = .notRequired
+    /// The resolved value, or the value to confirm.
+    public private(set) var _value: Any?
+    /// The values to choose between.
+    public private(set) var _values: [Any] = []
+
+    public required override init() { super.init() }
+
+    /// Sets what the result says; the generated subclasses' class methods use it.
+    public func _resolve(_ kind: _Kind, value: Any? = nil, values: [Any] = []) -> Self {
+        _kind = kind
+        _value = value
+        _values = values
+        return self
+    }
+
+    /// The parameter has no value yet and the user should give one.
+    open class func needsValue() -> Self { self.init()._resolve(.needsValue) }
+    /// The parameter does not matter for this intent.
+    open class func notRequired() -> Self { self.init()._resolve(.notRequired) }
+    /// The value cannot be used.
+    open class func unsupported() -> Self { self.init()._resolve(.unsupported(reason: 0)) }
+    /// The value cannot be used, for a reason the definition numbers.
+    open class func unsupported(withReason reason: Int) -> Self { self.init()._resolve(.unsupported(reason: reason)) }
+}
+
+/// A Boolean parameter's resolution.
+open class INBooleanResolutionResult: INIntentResolutionResult, @unchecked Sendable {
+    open class func success(with resolvedValue: Bool) -> Self { self.init()._resolve(.success, value: resolvedValue) }
+    open class func confirmationRequired(with valueToConfirm: NSNumber?) -> Self { self.init()._resolve(.confirmationRequired, value: valueToConfirm?.boolValue) }
+}
+
+/// A whole-number parameter's resolution.
+open class INIntegerResolutionResult: INIntentResolutionResult, @unchecked Sendable {
+    open class func success(with resolvedValue: Int) -> Self { self.init()._resolve(.success, value: resolvedValue) }
+    open class func confirmationRequired(with valueToConfirm: NSNumber?) -> Self { self.init()._resolve(.confirmationRequired, value: valueToConfirm?.intValue) }
+}
+
+/// A decimal parameter's resolution.
+open class INDoubleResolutionResult: INIntentResolutionResult, @unchecked Sendable {
+    open class func success(with resolvedValue: Double) -> Self { self.init()._resolve(.success, value: resolvedValue) }
+    open class func confirmationRequired(with valueToConfirm: NSNumber?) -> Self { self.init()._resolve(.confirmationRequired, value: valueToConfirm?.doubleValue) }
+}
+
+/// A string parameter's resolution.
+open class INStringResolutionResult: INIntentResolutionResult, @unchecked Sendable {
+    open class func success(with resolvedString: String) -> Self { self.init()._resolve(.success, value: resolvedString) }
+    open class func disambiguation(with stringsToDisambiguate: [String]) -> Self { self.init()._resolve(.disambiguation, values: stringsToDisambiguate) }
+    open class func confirmationRequired(with stringToConfirm: String?) -> Self { self.init()._resolve(.confirmationRequired, value: stringToConfirm) }
+}
+
+/// A date components parameter's resolution.
+open class INDateComponentsResolutionResult: INIntentResolutionResult, @unchecked Sendable {
+    open class func success(with resolvedDateComponents: DateComponents) -> Self { self.init()._resolve(.success, value: resolvedDateComponents) }
+    open class func disambiguation(with dateComponentsToDisambiguate: [DateComponents]) -> Self { self.init()._resolve(.disambiguation, values: dateComponentsToDisambiguate) }
+    open class func confirmationRequired(with dateComponentsToConfirm: DateComponents?) -> Self { self.init()._resolve(.confirmationRequired, value: dateComponentsToConfirm) }
+}
+
+/// A URL parameter's resolution.
+open class INURLResolutionResult: INIntentResolutionResult, @unchecked Sendable {
+    open class func success(with resolvedURL: URL) -> Self { self.init()._resolve(.success, value: resolvedURL) }
+    open class func disambiguation(with urlsToDisambiguate: [URL]) -> Self { self.init()._resolve(.disambiguation, values: urlsToDisambiguate) }
+    open class func confirmationRequired(with urlToConfirm: URL?) -> Self { self.init()._resolve(.confirmationRequired, value: urlToConfirm) }
+}
+
+/// A speakable string parameter's resolution.
+open class INSpeakableStringResolutionResult: INIntentResolutionResult, @unchecked Sendable {
+    open class func success(with resolvedString: INSpeakableString) -> Self { self.init()._resolve(.success, value: resolvedString) }
+    open class func disambiguation(with stringsToDisambiguate: [INSpeakableString]) -> Self { self.init()._resolve(.disambiguation, values: stringsToDisambiguate) }
+    open class func confirmationRequired(with stringToConfirm: INSpeakableString?) -> Self { self.init()._resolve(.confirmationRequired, value: stringToConfirm) }
+}
+
+/// A custom type's parameter's resolution: Xcode generates a subclass for each type, with
+/// class methods that take that type.
+open class INObjectResolutionResult: INIntentResolutionResult, @unchecked Sendable {
+    open class func success(with resolvedObject: INObject) -> Self { self.init()._resolve(.success, value: resolvedObject) }
+    open class func disambiguation(with objectsToDisambiguate: [INObject]) -> Self { self.init()._resolve(.disambiguation, values: objectsToDisambiguate) }
+    open class func confirmationRequired(with objectToConfirm: INObject?) -> Self { self.init()._resolve(.confirmationRequired, value: objectToConfirm) }
+}

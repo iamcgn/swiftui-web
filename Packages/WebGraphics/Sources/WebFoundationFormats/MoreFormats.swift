@@ -21,7 +21,8 @@ public struct StringStyle: FormatStyle, Hashable, Sendable {
     public func format(_ value: String) -> String { value }
 }
 
-/// A type that formats lists of items with a separator and conjunction ("a, b, and c").
+/// A type that formats lists of items with a separator and conjunction ("a, b, and c"), in the
+/// locale's language where its list patterns are carried (ListPatterns.swift).
 public struct ListFormatStyle<Style: FormatStyle, Base: Sequence>: FormatStyle where Style.FormatInput == Base.Element, Style.FormatOutput == String {
     /// Whether the list joins its items with "and" or "or".
     public enum ListType: Int, Codable, Hashable, Sendable { case and, or }
@@ -36,22 +37,7 @@ public struct ListFormatStyle<Style: FormatStyle, Base: Sequence>: FormatStyle w
     public init(memberStyle: Style) { self.memberStyle = memberStyle }
 
     public func format(_ value: Base) -> String {
-        let items = value.map { memberStyle.format($0) }
-        let word: String
-        switch (listType, width) {
-        case (.or, _): word = "or"
-        case (.and, .standard): word = "and"
-        case (.and, .short): word = "&"
-        case (.and, .narrow): word = ""
-        }
-        switch items.count {
-        case 0: return ""
-        case 1: return items[0]
-        case 2: return word.isEmpty ? "\(items[0]), \(items[1])" : "\(items[0]) \(word) \(items[1])"
-        default:
-            let head = items.dropLast().joined(separator: ", ")
-            return word.isEmpty ? "\(head), \(items[items.count - 1])" : "\(head), \(word) \(items[items.count - 1])"
-        }
+        _ListPatterns.join(value.map { memberStyle.format($0) }, or: listType == .or, width: width.rawValue, localeIdentifier: locale.identifier)
     }
 
     public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
@@ -447,6 +433,70 @@ extension NSCalendar {
     public func isDateInWeekend(_ date: Date) -> Bool { _webValue.isDateInWeekend(date) }
     public func isDate(_ date1: Date, equalTo date2: Date, toUnitGranularity unit: Unit) -> Bool {
         _webValue.isDate(date1, equalTo: date2, toGranularity: Self.component(of: unit))
+    }
+    public func isDateInYesterday(_ date: Date) -> Bool { _webValue.isDateInYesterday(date) }
+    public func isDateInTomorrow(_ date: Date) -> Bool { _webValue.isDateInTomorrow(date) }
+    /// How two dates compare at the unit's granularity (the same day: orderedSame).
+    public func compare(_ date1: Date, to date2: Date, toUnitGranularity unit: Unit) -> ComparisonResult {
+        _webValue.compare(date1, to: date2, toGranularity: Self.component(of: unit))
+    }
+
+    // Matching dates: NSCalendar's options carry what Calendar takes as its matching policy,
+    // repeated-time policy and direction.
+    private static func policies(_ options: Options) -> (Calendar.MatchingPolicy, Calendar.RepeatedTimePolicy, Calendar.SearchDirection) {
+        let matching: Calendar.MatchingPolicy
+        if options.contains(.matchStrictly) { matching = .strict }
+        else if options.contains(.matchPreviousTimePreservingSmallerUnits) { matching = .previousTimePreservingSmallerComponents }
+        else if options.contains(.matchNextTimePreservingSmallerUnits) { matching = .nextTimePreservingSmallerComponents }
+        else { matching = .nextTime }
+        return (matching, options.contains(.matchLast) ? .last : .first, options.contains(.searchBackwards) ? .backward : .forward)
+    }
+
+    /// Whether the date has every value the components set.
+    public func date(_ date: Date, matchesComponents components: DateComponents) -> Bool {
+        _webValue.date(date, matchesComponents: components)
+    }
+    /// The first date after (or, with `.searchBackwards`, before) `date` that matches the components.
+    public func nextDate(after date: Date, matching comps: DateComponents, options: Options = []) -> Date? {
+        let (matching, repeated, direction) = Self.policies(options)
+        return _webValue.nextDate(after: date, matching: comps, matchingPolicy: matching, repeatedTimePolicy: repeated, direction: direction)
+    }
+    /// The first date after `date` whose value for the unit is `value`.
+    public func nextDate(after date: Date, matching unit: Unit, value: Int, options: Options = []) -> Date? {
+        var comps = DateComponents()
+        comps.setValue(value, for: Self.component(of: unit))
+        return nextDate(after: date, matching: comps, options: options)
+    }
+    /// The first date after `date` at the hour, minute and second.
+    public func nextDate(after date: Date, matchingHour hourValue: Int, minute minuteValue: Int, second secondValue: Int, options: Options = []) -> Date? {
+        nextDate(after: date, matching: DateComponents(hour: hourValue, minute: minuteValue, second: secondValue), options: options)
+    }
+    /// Calls `block` with each date after `start` that matches the components, until it sets
+    /// its stop flag; a nil date ends the search.
+    public func enumerateDates(startingAfter start: Date, matching comps: DateComponents, options: Options = [],
+                               using block: (Date?, Bool, UnsafeMutablePointer<ObjCBool>) -> Void) {
+        let (matching, repeated, direction) = Self.policies(options)
+        _webValue.enumerateDates(startingAfter: start, matching: comps, matchingPolicy: matching, repeatedTimePolicy: repeated,
+                                 direction: direction) { date, exact, stop in
+            var flag = ObjCBool(false)
+            block(date, exact, &flag)
+            if flag.boolValue { stop = true }
+        }
+    }
+    /// The date with the hour, minute and second set, in the same day.
+    public func date(bySettingHour h: Int, minute m: Int, second s: Int, of date: Date, options: Options = []) -> Date? {
+        _webValue.date(bySettingHour: h, minute: m, second: s, of: date, matchingPolicy: Self.policies(options).0,
+                       repeatedTimePolicy: Self.policies(options).1, direction: Self.policies(options).2)
+    }
+    /// The date with one unit's value set (the next such date, as Calendar's `date(bySetting:value:of:)`).
+    public func date(bySettingUnit unit: Unit, value v: Int, of date: Date, options opts: Options = []) -> Date? {
+        _webValue.date(bySetting: Self.component(of: unit), value: v, of: date)
+    }
+    /// The date of the era, year, month, day and time given.
+    public func date(era eraValue: Int, year yearValue: Int, month monthValue: Int, day dayValue: Int, hour hourValue: Int,
+                     minute minuteValue: Int, second secondValue: Int, nanosecond nanosecondValue: Int) -> Date? {
+        _webValue.date(from: DateComponents(era: eraValue, year: yearValue, month: monthValue, day: dayValue, hour: hourValue,
+                                            minute: minuteValue, second: secondValue, nanosecond: nanosecondValue))
     }
 }
 

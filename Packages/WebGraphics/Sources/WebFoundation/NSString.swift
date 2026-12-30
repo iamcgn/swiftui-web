@@ -158,7 +158,8 @@ extension StringProtocol {
     /// The range of the first occurrence of `aString` (Foundation's `StringProtocol.range(of:)`),
     /// nil when absent: within `searchRange` when given, the last occurrence with `.backwards`,
     /// only at the start (the end, backwards) with `.anchored`, ignoring case with
-    /// `.caseInsensitive`. The range is in this string's own indices, so a substring's range
+    /// `.caseInsensitive`, and diacritics and width with `.diacriticInsensitive` and
+    /// `.widthInsensitive`. The range is in this string's own indices, so a substring's range
     /// indexes its base string, as Foundation's does. The locale is not consulted.
     ///
     /// Shorter overloads come first: a module that sees Foundation's as well (a test target on
@@ -184,8 +185,28 @@ extension StringProtocol {
         let needle = insensitive ? String(aString).lowercased() : String(aString)
         guard !needle.isEmpty else { return nil }
         let bounds = searchRange ?? startIndex..<endIndex
+        // Diacritic- and width-insensitive searches compare the scalars each character folds to,
+        // as `compare(_:options:)` does: "é" matches "e" and "ｶ" matches "カ".
+        let folding = mask.intersection([.diacriticInsensitive, .widthInsensitive, .caseInsensitive])
+        let folds = mask.contains(.diacriticInsensitive) || mask.contains(.widthInsensitive)
+        let needleKeys = folds ? _StringCompare.keys(String(aString), options: folding) : []
+        if folds && needleKeys.isEmpty { return nil }
+        /// Where a match starting at `start` ends, comparing a character's folded scalars at a time.
+        func foldedEnd(ofMatchAt start: Index) -> Index? {
+            var position = start
+            var rest = needleKeys[...]
+            while !rest.isEmpty {
+                guard position < bounds.upperBound else { return nil }
+                let keys = _StringCompare.keys(String(self[position]), options: folding)
+                guard rest.starts(with: keys) else { return nil }
+                rest = rest.dropFirst(keys.count)
+                position = index(after: position)
+            }
+            return position
+        }
         /// Where a match starting at `start` ends, comparing a character at a time.
         func end(ofMatchAt start: Index) -> Index? {
+            if folds { return foldedEnd(ofMatchAt: start) }
             var position = start
             var rest = needle[...]
             while !rest.isEmpty {

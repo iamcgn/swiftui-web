@@ -172,6 +172,27 @@ extension Locale: CurrencyNaming {}
     #endif
 
     #if os(WASI) || canImport(Darwin)
+    /// NSCalendar finds the dates that match components, as Foundation's does.
+    @Test func nsCalendarMatching() {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = TimeZone(identifier: "GMT")!
+        let calendar = gregorian as NSCalendar
+        let tuesday = Date(timeIntervalSince1970: 1_798_538_400)   // 2026-12-29 10:00 GMT
+        let monday = DateComponents(hour: 9, minute: 30, weekday: 2)
+        #expect(calendar.nextDate(after: tuesday, matching: monday, options: .matchNextTime) == Date(timeIntervalSince1970: 1_799_055_000))
+        #expect(calendar.nextDate(after: tuesday, matchingHour: 9, minute: 30, second: 0, options: .matchNextTime) == Date(timeIntervalSince1970: 1_798_623_000))
+        #expect(calendar.date(Date(timeIntervalSince1970: 1_799_055_000), matchesComponents: monday))
+        var found: [Date] = []
+        calendar.enumerateDates(startingAfter: tuesday, matching: DateComponents(hour: 12), options: .matchNextTime) { date, _, stop in
+            if let date { found.append(date) }
+            if found.count == 3 { stop.pointee = true }
+        }
+        #expect(found == [1_798_545_600, 1_798_632_000, 1_798_718_400].map { Date(timeIntervalSince1970: $0) })
+        #expect(calendar.compare(tuesday, to: tuesday.addingTimeInterval(3600), toUnitGranularity: .day) == .orderedSame)
+    }
+    #endif
+
+    #if os(WASI) || canImport(Darwin)
     @Test func dateComponents() {
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = [.hour, .minute, .second]
