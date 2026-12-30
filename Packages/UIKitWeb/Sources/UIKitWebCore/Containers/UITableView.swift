@@ -1162,7 +1162,8 @@ open class UITableViewHeaderFooterView: UIView {
             label.font = .systemFont(ofSize: 13)
             label.textColor = .secondaryLabel
             let size = label.sizeThatFits(CGSize(width: contentView.bounds.width - 32, height: .greatestFiniteMagnitude))
-            label.frame = CGRect(x: 16, y: 4.5, width: size.width, height: size.height)
+            // One line is centred in 21 pt (uikit/table/grouped).
+            label.frame = CGRect(x: 16, y: 4.5, width: size.width, height: max(21, size.height))
         }
         // Right-to-left: the title at the trailing (right) edge.
         if effectiveUserInterfaceLayoutDirection == .rightToLeft {
@@ -1637,6 +1638,10 @@ open class UITableViewCell: UIView {
 
     override func drawContent(into list: inout DisplayList, context: PaintContext, style userStyle: UIUserInterfaceStyle) {
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
+        // A grouped row's card: its layer has no colour, since only the section's ends are round.
+        if tableStyle != .plain, let color = backgroundColor?.rgba(for: userStyle), color.alpha > 0 {
+            list.append(tableStyle == .insetGrouped ? .fillPath(cardPath(rect), color) : .fillRect(rect, color))
+        }
         // The selection: a grey fill over the row (the default selection style).
         if isSelected || isHighlighted, selectionStyle != .none {
             let fill = UIColor.systemGray4.rgba(for: userStyle)
@@ -1694,13 +1699,19 @@ open class UITableViewCell: UIView {
         default:
             break
         }
-        // The separator: 1 pt at the bottom, from the content's leading inset (16) to the row's
-        // right (the plain style keeps 16 on the right too); a grouped section's last row has none.
+        // A grouped (not inset) section has a line across at both ends (iOS 27.2).
+        if tableStyle == .grouped, !UIKitScene.shared._usesIOS26Metrics {
+            let line = UIColor.separator.rgba(for: userStyle)
+            if isFirstInSection { list.append(.fillRect(context.absoluteRect(CGRect(x: 0, y: 0, width: bounds.width, height: 1)), line)) }
+            if isLastInSection { list.append(.fillRect(context.absoluteRect(CGRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1)), line)) }
+        }
+        // The separator: 1 pt at the bottom, from the content's leading inset (16) to 16 before
+        // the right; a grouped section's last row has none.
         if !(tableStyle != .plain && isLastInSection) {
             let separatorColor = UIColor.separator.rgba(for: userStyle)
             // The separator starts where the content's text does (56 after a list content symbol).
             var left = max(separatorInset.left, (configuredContent?.view as? UIListContentView)?.textLeading ?? 0)
-            var right: CGFloat = tableStyle == .plain ? 16 : (accessorySize.width > 0 ? 16 : 0)
+            var right: CGFloat = tableStyle == .plain || accessorySize.width > 0 || !UIKitScene.shared._usesIOS26Metrics ? 16 : 0
             left += cardMargin
             if right > 0 { right += cardMargin }
             if rightToLeft { swap(&left, &right) }
