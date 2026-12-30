@@ -561,7 +561,7 @@ extension URLSession {
                         task.cancel()
                         return
                     }
-                    for data in delivery.pending { _tellData(dataDelegate, task, data) }
+                    if let dataDelegate = _asData(_delegate) { for data in delivery.pending { _tellData(dataDelegate, task, data) } }
                     delivery.pending = []
                     delivery.finish?()
                     delivery.finish = nil
