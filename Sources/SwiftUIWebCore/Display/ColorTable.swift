@@ -135,8 +135,14 @@ extension Color {
         case .system(let system):
             base = environment.platformProfile.resolve(system, scheme: environment.colorScheme)
         case .named(let name):
-            // A missing colour set draws nothing (an assumption, see Docs/elements/Image.md).
-            base = environment.assetCatalog.color(named: name, scheme: environment.colorScheme, idiom: environment.assetIdiom) ?? .clear
+            if let reference = environment.assetCatalog.colorReference(named: name, scheme: environment.colorScheme, idiom: environment.assetIdiom),
+               let system = Color.SystemColor(catalogReference: reference) {
+                // A colour set that names a system colour is that colour, here and now (#1063).
+                base = Color(storage: .system(system)).resolve(in: environment)
+            } else {
+                // A missing colour set draws nothing (an assumption, see Docs/elements/Image.md).
+                base = environment.assetCatalog.color(named: name, scheme: environment.colorScheme, idiom: environment.assetIdiom) ?? .clear
+            }
         case .dynamic(let light, let dark):
             base = environment.colorScheme == .dark ? dark : light
         case .mixed(let first, let second, let fraction, let perceptual):

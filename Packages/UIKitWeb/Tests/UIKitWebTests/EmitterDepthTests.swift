@@ -35,6 +35,37 @@ import UIKit
             #expect(abs(p.velocityZ - 10 * age) < 1e-6)
             #expect(abs(p.position.x - 100) < 1e-9 && abs(p.position.y - 100) < 1e-9)
         }
+        // A second frame keeps them on the same curve: the oldest, at 1.95 s, is at
+        // 30 + 5 × 1.95² = 49.0125, not 54.0125 (issue 1376).
+        layer.step(1)
+        for p in layer.particles {
+            let age = CGFloat(p.age)
+            #expect(abs(p.z - (30 + 5 * age * age)) < 1e-6, "\(p.z) at \(age)")
+            #expect(abs(p.velocityZ - 10 * age) < 1e-6)
+        }
+    }
+
+    @Test func theSameTimeInShorterFramesEndsInTheSamePlace() {
+        func run(_ frames: [Double]) -> [(CGPoint, CGFloat)] {
+            let layer = emitter { layer, cell in
+                layer.seed = 5
+                cell.velocity = 20
+                cell.xAcceleration = 4
+                cell.yAcceleration = -6
+                cell.zAcceleration = 10
+            }
+            // The same births in the first half second, then none, so only the moving differs.
+            layer.step(0.5)
+            layer.birthRate = 0
+            for frame in frames { layer.step(frame) }
+            return layer.particles.map { ($0.position, $0.z) }
+        }
+        let whole = run([1.5])
+        let split = run([0.25, 0.25, 1])
+        #expect(whole.count == split.count && !whole.isEmpty)
+        for (a, b) in zip(whole, split) {
+            #expect(abs(a.0.x - b.0.x) < 1e-6 && abs(a.0.y - b.0.y) < 1e-6 && abs(a.1 - b.1) < 1e-6)
+        }
     }
 
     /// A range of π/6 about the plane's x axis sends every particle within 30° of it, some of
