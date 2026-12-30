@@ -172,7 +172,9 @@ The model's transform is split into those parts first, as Core Animation splits 
 so the part named replaces the model's own: a layer already moved 100 along z and animated from
 100 to 200 stands at 150 half way, not 250, and a turn with no `fromValue` goes on from the
 model's turn. A model with perspective, shear or a mirror image keeps what can't be split as a
-matrix after the parts. A `byValue` is a change read against nothing, so `position.x` by 50 keeps
+matrix. A perspective matrix comes after the parts; a shear, mirror or right-angle turn about y
+comes between the turns and the translation, so the model rebuilds as it was and a translation
+set on it lands where it says (2026-12-29). A `byValue` is a change read against nothing, so `position.x` by 50 keeps
 the model's y. A spinner's `transform.rotation.z` from 0 to 2π
 stands at a quarter turn a quarter of the way in, and a flip about y from 0 to π is turned 45°
 (in depth, drawn through a projection under perspective) a quarter of the way.
