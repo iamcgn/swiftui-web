@@ -2475,7 +2475,7 @@
         {
           "api": "UIPageViewController",
           "status": "partial",
-          "notes": "The scroll style's three paging slots with the data source's neighbours loaded as a drag begins, settling on the next page with the delegate's callbacks, setViewControllers, the page indicator from presentationCount and presentationIndex (a tap pages), the page-curl style as a scroll, a programmatic setViewControllers telling the delegate nothing (as in UIKit, 2026-12-22); animated setViewControllers and page control taps slide the page in from the side the direction names, viewControllers reading the new page at once and the completion (or, for a tap, didFinishAnimating) coming when it lands (2026-12-25); an animated setViewControllers on a page-curl controller turns the page about its spine (2026-12-26): forward, the old page folds to the spine over the new one, in reverse the new one unfolds over the old, drawn flat over half a second; open: the paper's curl and shadow, a finger curling the page, two-page spreads",
+          "notes": "The scroll style's three paging slots with the data source's neighbours loaded as a drag begins, settling on the next page with the delegate's callbacks, setViewControllers, the page indicator from presentationCount and presentationIndex (a tap pages), the page-curl style as a scroll, a programmatic setViewControllers telling the delegate nothing (as in UIKit, 2026-12-22); animated setViewControllers and page control taps slide the page in from the side the direction names, viewControllers reading the new page at once and the completion (or, for a tap, didFinishAnimating) coming when it lands (2026-12-25); an animated setViewControllers on a page-curl controller turns the page about its spine (2026-12-26): forward, the old page folds to the spine over the new one, in reverse the new one unfolds over the old, drawn flat over half a second; two-page spreads with a spine in the middle (2026-12-30, PageSpreadTests): both pages side by side, a drag moving a whole spread, a turn folding the leaving page to the spine and unfolding the arriving one; open: the paper's curl and shadow, a finger curling the page",
           "fixtures": [
             "uikit/page/scroll",
             "uikit/page/curl"
@@ -2683,7 +2683,7 @@
         {
           "api": "CAReplicatorLayer",
           "status": "partial",
-          "notes": "objc-bridging (2026-12-28, modelled, not measured): instanceCount copies of the sublayers, each through instanceTransform once more than the one before (about the layer's anchor), delayed by instanceDelay on running animations, and coloured by instanceColor and the red, green, blue and alpha offsets added per copy; preservesDepth is kept but copies are drawn flat in order",
+          "notes": "objc-bridging (2026-12-28, modelled, not measured): instanceCount copies of the sublayers, each through instanceTransform once more than the one before (about the layer's anchor), delayed by instanceDelay on running animations, and coloured by instanceColor and the red, green, blue and alpha offsets added per copy; with preservesDepth every copy is drawn farthest first by depth, ties in order (2026-12-30, ReplicatorLayerDepthTests), else flat in order",
           "noFixture": "Copies of animated sublayers are timed on the headless clock: ReplicatorLayerTests holds the transforms, delays and colours."
         },
         {
