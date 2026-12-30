@@ -1465,8 +1465,10 @@ def describe_app(entry, root: Path, work: Path = None):
             else:
                 notes.append("app target: its project runs the OpenAPIGenerator plugin, but no pin names swift-openapi-generator")
                 openapi = []
+        main_module = app_module_name(name if app_target else "", {t["module"] for t in targets}) \
+            or "Sweep" + re.sub(r"\W", "", entry["name"])
         targets.append({
-            "module": "Sweep" + re.sub(r"\W", "", entry["name"]), "source_root": ".", "files": app_files,
+            "module": main_module, "source_root": ".", "files": app_files,
             "deps": sorted({t["module"] for t in targets if not t["executable"] and not t.get("macro")}), "third_party": [],
             "mode": xcode_language_mode(root), "settings": xcode_settings(root, conditions, regex, concurrency),
             "resources": [], "models": models, "intents": intents,
@@ -1483,7 +1485,8 @@ def describe_app(entry, root: Path, work: Path = None):
             main["symbol_extensions"] = bool(main["catalogs"]) and main["symbol_extensions"]
         used = {t["module"] for t in targets}
         for sub_name, sub_base, files, sub_conditions, sub_regex, sub_concurrency in sub_apps:
-            module = "Sweep" + re.sub(r"\W", "", entry["name"]) + "_" + (re.sub(r"\W", "", sub_name) or "App")
+            module = app_module_name(sub_name, used) \
+                or "Sweep" + re.sub(r"\W", "", entry["name"]) + "_" + (re.sub(r"\W", "", sub_name) or "App")
             while module in used:
                 module += "_"
             used.add(module)
@@ -1680,6 +1683,19 @@ def xcode_concurrency_settings(root: Path, concurrency=None):
     if approachable and approachable.most_common(1)[0][0] == "YES":
         out += [f'.enableUpcomingFeature("{f}")' for f in APPROACHABLE_CONCURRENCY]
     return out
+
+
+def app_module_name(target_name: str, taken) -> str | None:
+    """The Swift module an Xcode app target builds as, which its own code may name (`Mlem.fullSizeUrl`):
+    the target's name with each character a module name can't hold made `_`, as Xcode's default
+    PRODUCT_MODULE_NAME is. None, so the caller keeps its `Sweep…` name, when there's no target name
+    or the name is another module's (a package's, the SDK's, Apple's), which one module can't share."""
+    module = re.sub(r"\W", "_", target_name)
+    if module and module[0].isdigit():
+        module = "_" + module
+    if not module or module in taken or module in OURS | PORTS | STDLIB | SYNTAX | APPLE | NOT_ON_WASM | SDK_ONLY:
+        return None
+    return module
 
 
 def xcode_language_mode(root: Path):
