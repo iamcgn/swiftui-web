@@ -6,7 +6,7 @@ import Foundation
 
 /// A value interpolated into a `LocalizedStringKey`, as the format specifier that stands for it
 /// reads it.
-package enum _LocalizedArgument: Equatable, Sendable {
+public enum _LocalizedArgument: Equatable, Sendable {
     case signed(Int64)
     case unsigned(UInt64)
     case double(Double)

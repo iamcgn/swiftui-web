@@ -53,7 +53,7 @@ package indirect enum _LocalizedText {
     func format(_ arguments: [Any], locale: Locale?) -> String {
         switch self {
         case .plural(let forms):
-            let number = arguments.lazy.compactMap(_PluralRules.number).first ?? 0
+            let number = arguments.lazy.compactMap(_PluralRules.number).first ?? _PluralNumber(0)
             let category = _PluralRules.category(of: number, language: locale?.languageCode ?? "en")
             let chosen = (number.value == 0 ? forms["zero"] : nil) ?? forms[category] ?? forms["other"] ?? forms.values.first
             return chosen?.format(arguments, locale: locale) ?? ""
