@@ -48,7 +48,8 @@ iOS 26 (`scripts/gen-goldens-sim.sh uikit --dump uikit/table/` lists UIKit's cel
 - Inset grouped: the ground is (242, 242, 247); cards 16 in (288 wide in 320) with 26 pt corners
   on a section's first and last rows; the first header is 55.5 tall (title 17 pt semibold at
   (32, 27)), later headers 38 (title at 9.5); a footer is a 13 pt secondary label 4.5 down,
-  21 tall for one line (30 in all).
+  21 tall for one line (30 in all). Ours paints the cards since 2026-12-29 (below, "Faults the
+  pixel tier could not see"); until then the rows stood on the grey ground.
 - Selection fills the row with `systemGray4` (209, 209, 214).
 
 ## Recycling
@@ -225,6 +226,14 @@ scene (see below).
 | `rtl` | recaptured: its first iOS 27.2 golden was taken outside a scene |
 | `pinned` | left on iOS 26: captured on its own it is identical to the golden, captured in a run of every fixture it differs by 3.6 % with identical frames, the same in both runs; not explained yet |
 
+**Faults the pixel tier could not see** (2026-12-29, iOS 27.2, `UITableView`s of 44, 80 and 100 pt
+rows on an iPhone SE simulator). Grouped rows painted no card: white on (242, 242, 247), and
+(28, 28, 30) on black, differ by less than the tier's threshold of 32. `EditingTests` holds the card
+now. A separator in a grouped section ran to the row's end instead of 16 before it, a list content's
+text was not centred in a row of a fixed height, a plain grouped section had no line across at its
+ends, and a one-line footer stood 2.5 pt high in its 21 pt. `uikit/table/grouped` 0.82 to 0.56 %,
+`uikit/table/rest` 2.00 to 1.55 %, `uikit/dark/table` 1.18 to 0.86 %, no other picture changed.
+
 **The harness and the scene.** `UIKitGoldenGen` used to put its window outside any scene. On
 iOS 26.0 and 27.0 that changes nothing. On iOS 27.2 such a window loses its layout margins: an
 inset grouped table draws edge to edge without cards, grouped headers start at x 0 and row
@@ -233,7 +242,6 @@ simulator draws the tables as iOS 26 did, which is what an app's windows get. Ph
 fixtures are attached now; the wide iPad split fixtures are not, because inside the scene a
 split view follows the scene's size and `uikit/split/triple` differed between two captures.
 
-Not measured on iOS 27.2: an inset grouped row without an accessory that is not last in its
-section (where its separator ends), the editing and reordering controls inside a card, and the
+Not measured on iOS 27.2: the editing and reordering controls inside a card, and the
 dark appearance of the 20 pt margin (`uikit/dark/table` stays on iOS 26).
 
