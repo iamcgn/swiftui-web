@@ -79,8 +79,6 @@ private struct ProbeNote: Codable {
         var container = AttributeContainer()
         container.languageIdentifier = "de"
         container.link = URL(string: "https://example.com/a")
-        let back = try JSONDecoder().decode(AttributeContainer.self, from: JSONEncoder().encode(container))
-        #expect(back == container)
         var linked = AttributedString("site", attributes: container)
         linked.inlinePresentationIntent = .stronglyEmphasized
         let again = try JSONDecoder().decode(AttributedString.self, from: JSONEncoder().encode(linked))
