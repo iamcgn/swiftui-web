@@ -541,9 +541,13 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         // 31 pt frame below, in the tertiary fill colour; the selected pill sits 2 inside it.
         let overflow = PlatformMetrics.segmentedBottomOverflow
         let drawn = CGRect(x: control.minX, y: control.minY, width: control.width, height: control.height + overflow)
+        // Disabled, iOS shows the capsule and the pill at half opacity together: the pill reads
+        // 255 over white and (45, 45, 48) over black (ios/controls/disabled-more and its dark twin).
+        let fades = PlatformMetrics.segmentedTint != nil && !enabled
+        if fades { list.append(.beginGroup(opacity: 0.5)) }
         if let tint = PlatformMetrics.segmentedTint {
             let alpha = environment._isDark ? PlatformMetrics.segmentedTintAlphaDark : PlatformMetrics.segmentedFill
-            list.append(.fillRRect(drawn, cornerRadius: drawn.height / 2, tint.multiplyingAlpha(by: enabled ? alpha : alpha / 2)))
+            list.append(.fillRRect(drawn, cornerRadius: drawn.height / 2, tint.multiplyingAlpha(by: alpha)))
         } else {
             // A disabled control keeps its track (button/disabled-more: 20/255 either way).
             list.append(.fillRRect(control, cornerRadius: PlatformMetrics.segmentedCornerRadius, black(PlatformMetrics.segmentedFill)))
@@ -553,11 +557,12 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             var cell = context.absoluteRect(visual(options[selectedIndex].frame)).insetBy(dx: inset.width, dy: inset.height)
             cell.size.height += overflow
             let fill = PlatformMetrics.segmentedSelectedIsWhite
-                ? (environment._isDark ? PlatformMetrics.segmentedSelectedDark : RGBA(r: 255, g: 255, b: 255)).multiplyingAlpha(by: enabled ? 1 : 0.6)
+                ? (environment._isDark ? PlatformMetrics.segmentedSelectedDark : RGBA(r: 255, g: 255, b: 255))
                 : black(Self.over(PlatformMetrics.segmentedFill,
                                   toShow: enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedDisabledSelectedFill))
             list.append(.fillRRect(cell, cornerRadius: overflow > 0 ? cell.height / 2 : min(PlatformMetrics.segmentedCornerRadius, cell.height / 2), fill))
         }
+        if fades { list.append(.endGroup) }
         // Keyboard focus: an accent ring around the selected segment (approximate: the goldens
         // come from an unfocused window).
         if let selectedIndex, runtime.focusedIdentifier == identifier, runtime.focusVisible {

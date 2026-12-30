@@ -511,7 +511,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // 441 … at 2x from its top; iOS 26 drew 8 pt corners) and the text sits 0.75 under the centred line.
     package var datePillCornerRadius: CGFloat = 20                // at most half the pill's height
     package var datePillTextDrop: CGFloat = 0.75
-    package var datePillAlpha = 16.0 / 255                        // (239) over white
+    package var datePillFill = RGBA(r: 118, g: 118, b: 128, a: 0.12)      // tertiarySystemFill: (238, 238, 239) over white
+    package var datePillFillDark = RGBA(r: 118, g: 118, b: 128, a: 0.24)  // (28, 28, 31) over black (ios/dark/datepicker-graphical)
     package var datePillGap: CGFloat = 4                          // iOS 27.2: 237.5 … 241.5 between the date's and the time's pill (5 on iOS 26)
     package var datePillLeadingExtra: CGFloat = 0.5               // iOS 27.2: a pill is half a point wider than its text and paddings, before the text (124 and 97.5)
     package var datePillHeight: CGFloat = 38.5                    // a date alone
@@ -1053,7 +1054,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabBadgeTop: CGFloat = 2                          // and 2 below the pill's top, whatever the symbol
     package var tabBadgePillOverhang: CGFloat = 4.25              // it ends at most 4.25 after its pill ("New" on the envelope of five)
     package var tabBadgeBarInset: CGFloat = 1                     // and a point before the bar's end ("New" on the last of five)
-    package var tabBadgeFill = RGBA(red: 1, green: 59.0 / 255, blue: 48.0 / 255, alpha: 1)
+    package var tabBadgeFill = RGBA(r: 255, g: 56, b: 60)       // systemRed (ios/tabs/badges-all)
 
     // The page tab view style's indicator (ios/tabs/page, 2026-10-04): 7 pt dots 18 apart on a
     // row 21.5 above the bottom, the current one white, the others white at 45 % (invisible

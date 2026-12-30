@@ -364,7 +364,8 @@ extension PlatformMetrics {
     package static var datePillDatePadding: CGFloat { current.datePillDatePadding }
     package static var datePillCornerRadius: CGFloat { current.datePillCornerRadius }
     package static var datePillTextDrop: CGFloat { current.datePillTextDrop }
-    package static var datePillAlpha: Double { current.datePillAlpha }
+    package static var datePillFill: RGBA { current.datePillFill }
+    package static var datePillFillDark: RGBA { current.datePillFillDark }
     package static var datePillGap: CGFloat { current.datePillGap }
     package static var datePillLeadingExtra: CGFloat { current.datePillLeadingExtra }
     package static var datePillHeight: CGFloat { current.datePillHeight }

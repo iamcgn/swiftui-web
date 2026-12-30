@@ -38,6 +38,11 @@ keys on the focused bar select. The box behind everything starts 10 pt down: bla
 | Content | centred under the bar: "First" 27 × 16 at (166.5, 134) in 360 × 260, "Alpha" at (162.75, 134) in a 240 × 160 frame at (60, 50) | `first`, `alpha` |
 | Hidden tabs | AppKit keeps a hidden tab's view alive without updating it and reports its stale frame (163.5, 107); Tier A/B/C ignore that probe (`ignoredProbes`) | step `second` |
 
+## The badge's red on iOS (27.2, 2026-12-29)
+
+systemRed, (255, 56, 60) (`ios/tabs/badges`, `ios/tabs/badges-all`); ours was the older
+(255, 59, 48). `IOSSmallLooksTests` holds it.
+
 ## Verification (2026-09-04)
 
 Tier A: both fixtures exact (the `second` step included, the hidden tab's probe ignored). Tier B:

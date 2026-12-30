@@ -324,7 +324,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
             let color = (environment.foregroundColor ?? .primary).resolve(in: environment)
             for (text, rect) in pillRects {
                 let pill = context.absoluteRect(rect)
-                if enabled { list.append(.fillRRect(pill, cornerRadius: min(pill.height / 2, PlatformMetrics.datePillCornerRadius), black(PlatformMetrics.datePillAlpha))) }
+                if enabled { list.append(.fillRRect(pill, cornerRadius: min(pill.height / 2, PlatformMetrics.datePillCornerRadius), dark ? PlatformMetrics.datePillFillDark : PlatformMetrics.datePillFill)) }
                 // The text is a label of its line's height taken up to the pixel grid (20.5 for
                 // the 17 pt font's 20.29) and centred in the pill on that grid, as UIKit places
                 // it: 9 down in the date's 38.5 pt pill and 10, not 9.75, in the time's 40 pt
