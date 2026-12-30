@@ -31,11 +31,11 @@ struct _Keccak: Sendable {
         Self.permute(&state)
     }
 
-    /// Pads with the SHA-3 domain bits and squeezes out `count` bytes.
-    func squeeze(_ count: Int) -> [UInt8] {
+    /// Pads with the domain bits (SHA-3's 0x06, or SHAKE's 0x1F) and squeezes out `count` bytes.
+    func squeeze(_ count: Int, domain: UInt8 = 0x06) -> [UInt8] {
         var sponge = self
         var last = sponge.pending
-        last.append(0x06)
+        last.append(domain)
         while last.count < rate { last.append(0) }
         last[rate - 1] |= 0x80
         sponge.absorbBlock(last[...])

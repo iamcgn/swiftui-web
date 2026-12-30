@@ -4,7 +4,7 @@
 //
 // What the tests prove: an insert, an update and a delete each come back as their own
 // transaction, in order, with the changed model's identifier; an update names the properties it
-// changed by the model's key paths; a delete's tombstone keeps the attribute values; a predicate
+// changed by the model's key paths; a delete's tombstone keeps the values of attributes marked `.preserveValueOnDeletion`; a predicate
 // on the token fetches only the later transactions; and `deleteHistory` removes what it selects.
 import Testing
 import SwiftUI
@@ -16,7 +16,7 @@ import SwiftUIWebHeadless
 
 @Model
 final class HistoryNote {
-    var title: String
+    @Attribute(.preserveValueOnDeletion) var title: String
     var count: Int
     init(title: String, count: Int) {
         self.title = title
@@ -62,7 +62,8 @@ extension SwiftDataHostSuites {
               let delete = anyDelete as? DefaultHistoryDelete<HistoryNote> else { Issue.record("no delete"); return }
         #expect(delete.changedPersistentIdentifier == identifier)
         #expect(delete.tombstone[\HistoryNote.title] as? String == "Groceries")
-        #expect(delete.tombstone[\HistoryNote.count] as? Int == 2)
+        // Only attributes marked to keep their value on deletion are in the tombstone.
+        #expect(delete.tombstone[\HistoryNote.count] == nil)
     }
 
     @Test func aTokenPredicateFetchesLaterTransactionsAndDeleteTrims() throws {
