@@ -911,6 +911,40 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// Function plots that are steep at the ends of their domain, and ones without a domain:
+    /// alone, beside points, beside another function and over a fixed axis
+    /// (`charts/function-ends`).
+    public static let functionEnds = Fixture("charts/function-ends", size: CGSize(width: 520, height: 330)) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 20) {
+                Chart { LinePlot(x: "x", y: "y", domain: 0...4) { exp($0) } }.chartXAxis(.hidden).chartYAxis(.hidden).frame(width: 146, height: 88).probe("rising")
+                Chart { AreaPlot(x: "x", y: "y", domain: -3...1) { $0 * $0 * $0 } }.chartXAxis(.hidden).chartYAxis(.hidden).frame(width: 146, height: 88).probe("falling")
+                Chart { AreaPlot(x: "x", yStart: "low", yEnd: "high", domain: 0...3) { (yStart: -$0 * $0, yEnd: exp($0)) } }
+                    .chartXAxis(.hidden).chartYAxis(.hidden).frame(width: 146, height: 88).probe("band")
+            }
+            HStack(alignment: .top, spacing: 20) {
+                Chart { LinePlot(x: "x", y: "y", t: "t", domain: 0...3) { (x: $0 * $0, y: 9 - exp($0)) } }.chartXAxis(.hidden).chartYAxis(.hidden).frame(width: 146, height: 88).probe("curve")
+                Chart { LinePlot(x: "x", y: "y") { $0 * $0 } }.frame(width: 146, height: 88).probe("alone")
+                Chart { LinePlot(x: "x", y: "y") { $0 / 2 }; FunctionPoints(xs: [3, 47]) }.frame(width: 146, height: 88).probe("besidePoints")
+            }
+            HStack(alignment: .top, spacing: 20) {
+                Chart { LinePlot(x: "x", y: "y") { $0 / 2 }; FunctionPoints(xs: [2, 9]) }.chartXAxis(.hidden).chartYAxis(.hidden).frame(width: 146, height: 88).probe("besideBare")
+                Chart { LinePlot(x: "x", y: "y") { 6 - $0 }; LinePlot(x: "x", y: "y", domain: 1...6) { $0 } }.frame(width: 146, height: 88).probe("besideFunction")
+                Chart { AreaPlot(x: "x", y: "y") { $0 * $0 } }.chartXScale(domain: 0...4).frame(width: 146, height: 88).probe("fixedAxis")
+            }
+        }
+        .padding(18)
+        .probe("stack")
+    }
+    public static let iOSFunctionEnds = Fixture("ios/charts/function-ends", size: functionEnds.size) { functionEnds.content() }.platform(.iOS)
+
+    struct FunctionPoints: ChartContent {
+        let xs: [Double]
+        var body: some ChartContent {
+            ForEach(xs, id: \.self) { PointMark(x: .value("x", $0), y: .value("y", $0 / 3)) }
+        }
+    }
+
     /// Legends that leave the plot no room (`charts/legend-crowded`): six long names below and
     /// above charts 80 and 50 pt high, and below one without an x axis.
     public static let legendCrowded = Fixture("charts/legend-crowded", size: CGSize(width: 320, height: 520)) {
@@ -3092,7 +3126,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, iOSMarkEffects, markShadows, iOSMarkShadows, sectorTips, iOSSectorTips, repeatedModifiers, iOSRepeatedModifiers, chartForeground, iOSChartForeground, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSLabelOptions, iOSLabelAnchors, iOSBandLabelOptions, iOSLabelCollisions, iOSDodgeMore, iOSDodgeSpans, iOSContinuousSizes, iOSMoreMarkForms, iOSDateForms, iOSIntAxis, iOSLegendWraps, iOSLegendMixes, iOSLegendScales, iOSLegendSides, legendCrowded, iOSLegendCrowded, symbolSizes, iOSSymbolSizes, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [functionEnds, iOSFunctionEnds, dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, iOSMarkEffects, markShadows, iOSMarkShadows, sectorTips, iOSSectorTips, repeatedModifiers, iOSRepeatedModifiers, chartForeground, iOSChartForeground, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSLabelOptions, iOSLabelAnchors, iOSBandLabelOptions, iOSLabelCollisions, iOSDodgeMore, iOSDodgeSpans, iOSContinuousSizes, iOSMoreMarkForms, iOSDateForms, iOSIntAxis, iOSLegendWraps, iOSLegendMixes, iOSLegendScales, iOSLegendSides, legendCrowded, iOSLegendCrowded, symbolSizes, iOSSymbolSizes, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

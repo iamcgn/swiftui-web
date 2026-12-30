@@ -1252,9 +1252,30 @@ line). Captured twice, the captures agree. Pixels 6.31 % before, 0.56 % now (lim
 | `position(by:)` on bars | the bar's 70 % of the band is divided among the values and each bar takes 70 % of its share: two bars in a 58.67 pt band are 14.4 pt wide and 6.2 pt apart (12 to 26.5 and 32.5 to 47 at 2x); ours filled the shares, 20.5 pt each and touching |
 | `opacity` by key path, `symbolSize` by key path, `foregroundStyle(by:)` | as the marks' modifiers (no change needed) |
 
-Left over, per chart: rectangles 2.7 %, the parametric line 2.6 %, sectors 2.4 %, stacked bars
-1.5 %, the area under a curve 1.3 % (the band-axis offset of about 0.2 pt noted above, and
-antialiasing along curves); the others under 0.4 %. Not measured: the same on iOS.
+On iPhone the same twelve charts are `ios/charts/plots`.
+
+Which marks stack (macOS 27.0.1 and iOS 27.2, scratch charts, two runs each, 2026-12-30):
+marks share a place when their values are equal, however close others are. Bars of 3 at 1 and
+at 1 + 1e-15 reach 3, two at 1 reach 6. Ours compared the values as they are written, to two
+decimals, and piled 1.004 on 1. The areas of functions never stack, with a series or beside
+area marks: each fills from zero, the later over the earlier. Ours stacked them.
+
+Function plots at the ends of their domain, and without one (macOS 27.0.1 and iOS 27.2,
+`charts/function-ends` and `ios/charts/function-ends`, 2026-12-30, nine charts, each captured
+twice, the captures agree):
+
+| Rule | Value |
+|---|---|
+| The automatic scale | is read from 0.0128183 to 0.9960251 of the domain, not from its ends, so a curve that is steep there runs past the plot: eˣ over 0 to 4 sets the scale at 3.984. The two fractions are read off the domains Swift Charts answers, not explained. A parametric plot's x follows too |
+| No domain, beside marks with numbers | the function runs over the finished x axis: 0 to 60 beside points at 3 and 47, −25 to 50 beside −13 and 47, 0 to 6 beside a function over 1 to 6; with the axes hidden 0 to 9 beside 2 and 9 |
+| No domain, a fixed x scale | over that scale |
+| No domain, alone | −10 to 10 |
+
+`charts/function-ends` 0.40 % and `ios/charts/function-ends` 0.02 % of pixels;
+`charts/plots` 0.25 to 0.19 %, `ios/charts/plots` 0.15 to 0.06 %. Open: some functions alone
+get a range of their own (sin −3π to 3π without axes, exp(−x²) −2 to 2) where ours keep −10 to
+10; a constant function's y scale follows x (0 to 3 for a function of 7 over 0 to 3) where ours
+reads the constant.
 
 With their axes and legends (macOS 27.0.1, `charts/plot-axes`, 2026-12-27, six charts
 captured twice, identical): `PointPlot`, `LinePlot`, `BarPlot` and `AreaPlot` over a

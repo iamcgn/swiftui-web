@@ -656,6 +656,7 @@ package struct _ChartPainter {
         if model.isPie {
             return _ChartGeometry(plot: CGRect(origin: .zero, size: size), labelHeight: labelHeight, xLabelsVisible: false, yLabelsVisible: false, yAxisLeading: false, yLabelsInside: false)
         }
+        model.sampleFunctionsOverAxis(configuration, width: size.width - 24)
         let xVisible = configuration.xAxis.visibility != .hidden
         let yVisible = configuration.yAxis.visibility != .hidden
         let yPosition = configuration.yAxis.marks?.first?.position ?? .automatic
