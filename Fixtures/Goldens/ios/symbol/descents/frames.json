@@ -1,0 +1,381 @@
+{
+  "fixture" : "ios\/symbol\/descents",
+  "frames" : {
+    "above-battery.100" : {
+      "height" : 6,
+      "width" : 10,
+      "x" : 144.25,
+      "y" : 163.5
+    },
+    "above-circle" : {
+      "height" : 6,
+      "width" : 10,
+      "x" : 205,
+      "y" : 163.5
+    },
+    "above-star.fill" : {
+      "height" : 6,
+      "width" : 10,
+      "x" : 24.75,
+      "y" : 163.5
+    },
+    "above-wifi" : {
+      "height" : 6,
+      "width" : 10,
+      "x" : 81,
+      "y" : 163.5
+    },
+    "below-battery.100" : {
+      "height" : 6,
+      "width" : 10,
+      "x" : 144.25,
+      "y" : 197
+    },
+    "below-circle" : {
+      "height" : 6,
+      "width" : 10,
+      "x" : 205,
+      "y" : 220.5
+    },
+    "below-star.fill" : {
+      "height" : 6,
+      "width" : 10,
+      "x" : 24.75,
+      "y" : 220
+    },
+    "below-wifi" : {
+      "height" : 6,
+      "width" : 10,
+      "x" : 81,
+      "y" : 205.5
+    },
+    "between-battery.100" : {
+      "height" : 28.5,
+      "width" : 57.5,
+      "x" : 120.5,
+      "y" : 168.5
+    },
+    "between-circle" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 190,
+      "y" : 174.5
+    },
+    "between-star.fill" : {
+      "height" : 41.5,
+      "width" : 43.5,
+      "x" : 8,
+      "y" : 173.5
+    },
+    "between-wifi" : {
+      "height" : 33,
+      "width" : 45,
+      "x" : 63.5,
+      "y" : 170.5
+    },
+    "body-battery.100" : {
+      "height" : 14.5,
+      "width" : 29,
+      "x" : 95,
+      "y" : 35
+    },
+    "body-chevron.left.2" : {
+      "height" : 17.5,
+      "width" : 20,
+      "x" : 180.5,
+      "y" : 33.5
+    },
+    "body-circle" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 231.5,
+      "y" : 32.5
+    },
+    "body-eyes" : {
+      "height" : 18.5,
+      "width" : 22.5,
+      "x" : 154,
+      "y" : 33
+    },
+    "body-line" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 8,
+      "y" : 44.5
+    },
+    "body-printer.filled.and.paper" : {
+      "height" : 21,
+      "width" : 23,
+      "x" : 204.5,
+      "y" : 32
+    },
+    "body-star" : {
+      "height" : 21,
+      "width" : 22,
+      "x" : 16,
+      "y" : 31
+    },
+    "body-star.leadinghalf.filled" : {
+      "height" : 21,
+      "width" : 22,
+      "x" : 42,
+      "y" : 31
+    },
+    "body-star.slash" : {
+      "height" : 21.5,
+      "width" : 22,
+      "x" : 128,
+      "y" : 31.5
+    },
+    "body-wifi" : {
+      "height" : 16.5,
+      "width" : 23,
+      "x" : 68,
+      "y" : 34
+    },
+    "footnote-battery.100" : {
+      "height" : 11,
+      "width" : 22,
+      "x" : 78.5,
+      "y" : 11
+    },
+    "footnote-chevron.left.2" : {
+      "height" : 13.5,
+      "width" : 15.5,
+      "x" : 146,
+      "y" : 10
+    },
+    "footnote-circle" : {
+      "height" : 15,
+      "width" : 15,
+      "x" : 187.5,
+      "y" : 9.5
+    },
+    "footnote-eyes" : {
+      "height" : 14,
+      "width" : 17,
+      "x" : 125,
+      "y" : 9.5
+    },
+    "footnote-line" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 8,
+      "y" : 17.5
+    },
+    "footnote-printer.filled.and.paper" : {
+      "height" : 16,
+      "width" : 18,
+      "x" : 165.5,
+      "y" : 9
+    },
+    "footnote-star" : {
+      "height" : 16,
+      "width" : 16.5,
+      "x" : 16,
+      "y" : 8
+    },
+    "footnote-star.leadinghalf.filled" : {
+      "height" : 16,
+      "width" : 16.5,
+      "x" : 36.5,
+      "y" : 8
+    },
+    "footnote-star.slash" : {
+      "height" : 16.5,
+      "width" : 16.5,
+      "x" : 104.5,
+      "y" : 8
+    },
+    "footnote-wifi" : {
+      "height" : 12.5,
+      "width" : 17.5,
+      "x" : 57,
+      "y" : 10.5
+    },
+    "large-battery.100" : {
+      "height" : 18.5,
+      "width" : 36.5,
+      "x" : 112.5,
+      "y" : 92.5
+    },
+    "large-chevron.left.2" : {
+      "height" : 22.5,
+      "width" : 25.5,
+      "x" : 218,
+      "y" : 90.5
+    },
+    "large-circle" : {
+      "height" : 26,
+      "width" : 26,
+      "x" : 281,
+      "y" : 89
+    },
+    "large-eyes" : {
+      "height" : 23.5,
+      "width" : 29,
+      "x" : 185,
+      "y" : 90
+    },
+    "large-line" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 8,
+      "y" : 104
+    },
+    "large-printer.filled.and.paper" : {
+      "height" : 27,
+      "width" : 29.5,
+      "x" : 247.5,
+      "y" : 88.5
+    },
+    "large-star" : {
+      "height" : 27,
+      "width" : 28,
+      "x" : 16,
+      "y" : 87.5
+    },
+    "large-star.leadinghalf.filled" : {
+      "height" : 27,
+      "width" : 28,
+      "x" : 48,
+      "y" : 87.5
+    },
+    "large-star.slash" : {
+      "height" : 27.5,
+      "width" : 28,
+      "x" : 153,
+      "y" : 87.5
+    },
+    "large-wifi" : {
+      "height" : 21.5,
+      "width" : 28.5,
+      "x" : 80,
+      "y" : 91
+    },
+    "semibold-battery.100" : {
+      "height" : 15,
+      "width" : 30,
+      "x" : 95.5,
+      "y" : 63
+    },
+    "semibold-chevron.left.2" : {
+      "height" : 18,
+      "width" : 20.5,
+      "x" : 183.5,
+      "y" : 61.5
+    },
+    "semibold-circle" : {
+      "height" : 20.5,
+      "width" : 20.5,
+      "x" : 235.5,
+      "y" : 60
+    },
+    "semibold-eyes" : {
+      "height" : 19,
+      "width" : 23.5,
+      "x" : 156,
+      "y" : 61
+    },
+    "semibold-line" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 8,
+      "y" : 72.5
+    },
+    "semibold-printer.filled.and.paper" : {
+      "height" : 22,
+      "width" : 23.5,
+      "x" : 208,
+      "y" : 59.5
+    },
+    "semibold-star" : {
+      "height" : 21.5,
+      "width" : 22.5,
+      "x" : 16,
+      "y" : 59
+    },
+    "semibold-star.leadinghalf.filled" : {
+      "height" : 21.5,
+      "width" : 22.5,
+      "x" : 42.5,
+      "y" : 59
+    },
+    "semibold-star.slash" : {
+      "height" : 22,
+      "width" : 22.5,
+      "x" : 129.5,
+      "y" : 59
+    },
+    "semibold-wifi" : {
+      "height" : 17,
+      "width" : 22.5,
+      "x" : 69,
+      "y" : 62
+    },
+    "title-battery.100" : {
+      "height" : 24,
+      "width" : 47.5,
+      "x" : 137,
+      "y" : 128
+    },
+    "title-chevron.left.2" : {
+      "height" : 29,
+      "width" : 32.5,
+      "x" : 269.5,
+      "y" : 125.5
+    },
+    "title-circle" : {
+      "height" : 33,
+      "width" : 33,
+      "x" : 347.5,
+      "y" : 123.5
+    },
+    "title-eyes" : {
+      "height" : 30,
+      "width" : 37,
+      "x" : 228.5,
+      "y" : 125
+    },
+    "title-line" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 8,
+      "y" : 146
+    },
+    "title-printer.filled.and.paper" : {
+      "height" : 34.5,
+      "width" : 37.5,
+      "x" : 306,
+      "y" : 123
+    },
+    "title-star" : {
+      "height" : 34.5,
+      "width" : 36,
+      "x" : 16,
+      "y" : 121.5
+    },
+    "title-star.leadinghalf.filled" : {
+      "height" : 34.5,
+      "width" : 36,
+      "x" : 56,
+      "y" : 121.5
+    },
+    "title-star.slash" : {
+      "height" : 35.5,
+      "width" : 36,
+      "x" : 188.5,
+      "y" : 121.5
+    },
+    "title-wifi" : {
+      "height" : 27.5,
+      "width" : 37,
+      "x" : 96,
+      "y" : 126
+    }
+  },
+  "size" : {
+    "height" : 400,
+    "width" : 420
+  }
+}

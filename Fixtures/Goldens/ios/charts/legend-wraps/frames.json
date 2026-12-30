@@ -1,0 +1,51 @@
+{
+  "fixture" : "ios\/charts\/legend-wraps",
+  "frames" : {
+    "bottomWrap" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 29
+    },
+    "colourAndSize" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 641
+    },
+    "longNames" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 233
+    },
+    "sideLong" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 437
+    },
+    "sideMany" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 335
+    },
+    "topWrap" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 131
+    },
+    "twoScales" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 539
+    }
+  },
+  "size" : {
+    "height" : 760,
+    "width" : 320
+  }
+}

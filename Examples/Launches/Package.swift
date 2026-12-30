@@ -5,6 +5,8 @@ import PackageDescription
 
 let package = Package(
     name: "Launches",
+    // The resource check's table is English (`Resources/en.lproj`).
+    defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     dependencies: [
         .package(name: "SwiftUIWeb", path: "../.."),
@@ -30,6 +32,8 @@ let package = Package(
                 .product(name: "FoundationNetworking", package: "Shadows", condition: .when(platforms: [.wasi])),
                 .product(name: "FoundationXML", package: "Shadows", condition: .when(platforms: [.wasi])),
             ],
+            // A package target's resources (ResourceCheck.swift): a JSON file, a strings table, a PNG.
+            resources: [.process("Resources")],
             // Swift 5 mode, as the apps of decision 0021 build (a nonisolated model captured by a dispatch closure).
             swiftSettings: [.swiftLanguageMode(.v5)],
             // wasm-ld's default 64 KB shadow stack overflows on deep view trees; give the app 4 MB.

@@ -88,7 +88,33 @@ public enum IOSSymbolFixtures {
         .padding(8)
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [symbols, labels, labelRows, classes, weights]
+    /// The symbols iOS lays out differently from macOS, on a baseline marked by a small box whose
+    /// bottom is its baseline, and over one another beside boxes (`ios/symbol/descents`): a star
+    /// hangs half a point less below the line, `wifi` is half a point shorter. The symbols are
+    /// clear, since ours are drawn from another icon set; the frames are what counts.
+    public static let descents = Fixture("ios/symbol/descents", size: CGSize(width: 420, height: 400)) {
+        VStack(alignment: .leading, spacing: 6) {
+            IOSSymbolBaselineRow(tag: "footnote", font: .footnote)
+            IOSSymbolBaselineRow(tag: "body", font: .body)
+            IOSSymbolBaselineRow(tag: "semibold", font: .body.weight(.semibold))
+            IOSSymbolBaselineRow(tag: "large", font: .body, scale: .large)
+            IOSSymbolBaselineRow(tag: "title", font: .title)
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(["star.fill", "wifi", "battery.100", "circle"], id: \.self) { name in
+                    VStack {
+                        Color.red.frame(width: 10, height: 6).probe("above-\(name)")
+                        Image(systemName: name).foregroundStyle(.clear).probe("between-\(name)")
+                        Color.red.frame(width: 10, height: 6).probe("below-\(name)")
+                    }
+                }
+            }
+            .font(.largeTitle)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(8)
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [symbols, labels, labelRows, classes, weights, descents]
 }
 
 /// Two rows of six symbols in one font and image scale, each centred in a cell of a fixed
@@ -117,5 +143,23 @@ struct IOSSymbolRows: View {
                     .frame(width: 50, height: cell)
             }
         }
+    }
+}
+
+/// Symbols on one baseline in one font and image scale, after a box that stands on it; the probes
+/// are "<tag>-<symbol>" and "<tag>-line".
+struct IOSSymbolBaselineRow: View {
+    var tag: String
+    var font: Font
+    var scale: Image.Scale = .medium
+    static let names = ["star", "star.leadinghalf.filled", "wifi", "battery.100", "star.slash", "eyes", "chevron.left.2", "printer.filled.and.paper", "circle"]
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Color.red.frame(width: 4, height: 4).probe("\(tag)-line")
+            ForEach(Self.names, id: \.self) { name in Image(systemName: name).foregroundStyle(.clear).probe("\(tag)-\(name)") }
+        }
+        .font(font)
+        .imageScale(scale)
     }
 }

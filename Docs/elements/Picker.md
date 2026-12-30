@@ -49,6 +49,13 @@ row calls the setter; a press on the pop-up presents a `_MenuList` of the titles
 | In a row | centred with a text and a button: pop-up 92.5 wide next to "Row" and "OK" | `row`, `rowPicker`, `rowButton` |
 | Selection change | the pop-up title, the selected segment and the radio dot follow the model | `picker/steps` steps |
 
+## The disabled segmented control on iOS (27.2, 2026-12-29)
+
+The capsule and the selected pill are the enabled ones at half opacity together: the pill reads 255
+over white and (45, 45, 48) over black (`ios/controls/disabled-more`, `ios/dark/disabled-more`). We
+faded the two apart, the pill by a fitted 0.6, and drew 252 and (53, 53, 56). Under the pixel
+tier's threshold, so `IOSSmallLooksTests` holds it.
+
 ## Verification (2026-09-02)
 
 Tier A: 3 fixtures exact (`picker/steps` steps included). Tier B, frames exact: Chromium

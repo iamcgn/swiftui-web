@@ -15006,6 +15006,12 @@
       "lastBaseline" : 21.5,
       "width" : 0
     },
+    "system:11:400:default||-5" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 12.5
+    },
     "system:11:400:default||0" : {
       "firstBaseline" : 10.5,
       "height" : 13.5,
@@ -15132,11 +15138,29 @@
       "lastBaseline" : 10.5,
       "width" : 14
     },
+    "system:11:400:default||20.0" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 23.5
+    },
+    "system:11:400:default||20.5" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 23.5
+    },
     "system:11:400:default||21" : {
       "firstBaseline" : 10.5,
       "height" : 13.5,
       "lastBaseline" : 10.5,
       "width" : 12
+    },
+    "system:11:400:default||21.0" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 21.5
     },
     "system:11:400:default||22" : {
       "firstBaseline" : 10.5,
@@ -15203,6 +15227,18 @@
       "height" : 13.5,
       "lastBaseline" : 10.5,
       "width" : 14.5
+    },
+    "system:11:400:default||50" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 14
+    },
+    "system:11:400:default||75" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 13.5
     },
     "system:11:400:default||100" : {
       "firstBaseline" : 10.5,
@@ -15510,6 +15546,12 @@
       "lastBaseline" : 10.5,
       "width" : 14.5
     },
+    "system:11:400:default||Sales by kind" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 69.5
+    },
     "system:11:400:default||second" : {
       "firstBaseline" : 10.5,
       "height" : 13.5,
@@ -15587,6 +15629,12 @@
       "height" : 13.5,
       "lastBaseline" : 10.5,
       "width" : 43
+    },
+    "system:11:400:default|0.0|-5" : {
+      "firstBaseline" : 10.5,
+      "height" : 26.5,
+      "lastBaseline" : 24,
+      "width" : 0
     },
     "system:11:400:default|0.0|0" : {
       "firstBaseline" : 10.5,
@@ -15714,10 +15762,28 @@
       "lastBaseline" : 24,
       "width" : 0
     },
+    "system:11:400:default|0.0|20.0" : {
+      "firstBaseline" : 10.5,
+      "height" : 53,
+      "lastBaseline" : 50,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|20.5" : {
+      "firstBaseline" : 10.5,
+      "height" : 53,
+      "lastBaseline" : 50,
+      "width" : 0
+    },
     "system:11:400:default|0.0|21" : {
       "firstBaseline" : 10.5,
       "height" : 26.5,
       "lastBaseline" : 24,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|21.0" : {
+      "firstBaseline" : 10.5,
+      "height" : 53,
+      "lastBaseline" : 50,
       "width" : 0
     },
     "system:11:400:default|0.0|22" : {
@@ -15781,6 +15847,18 @@
       "width" : 0
     },
     "system:11:400:default|0.0|40" : {
+      "firstBaseline" : 10.5,
+      "height" : 26.5,
+      "lastBaseline" : 24,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|50" : {
+      "firstBaseline" : 10.5,
+      "height" : 26.5,
+      "lastBaseline" : 24,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|75" : {
       "firstBaseline" : 10.5,
       "height" : 26.5,
       "lastBaseline" : 24,
@@ -16090,6 +16168,12 @@
       "firstBaseline" : 10.5,
       "height" : 26.5,
       "lastBaseline" : 24,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|Sales by kind" : {
+      "firstBaseline" : 10.5,
+      "height" : 144.5,
+      "lastBaseline" : 142,
       "width" : 0
     },
     "system:11:400:default|0.0|second" : {

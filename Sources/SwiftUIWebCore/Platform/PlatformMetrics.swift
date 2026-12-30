@@ -145,8 +145,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textFieldLinePadding: CGFloat?                        // iOS: a one-line bezelled field's own horizontal padding
     package var textFieldLineCornerRadius: CGFloat?                   // iOS: and its corner radius
     package var textFieldBorderWidth: CGFloat = 1                 // drawn outside the frame
-    package var textFieldBorderAlpha = 23.0 / 255
-    package var textFieldDisabledFillAlpha = 192.0 / 255
+    package var textFieldBorderAlpha = 38.0 / 255                 // textfield/basic (macOS 27.0.1): black, enabled and disabled
+    package var textFieldBezelRadius: CGFloat = 5.75              // continuous, fitted with the border's to textfield/basic's corner (0.9 of 255 a pixel)
+    package var textFieldBezelBorderRadius: CGFloat = 7
+    package var textFieldBorderAlphaDark = 23.0 / 255             // dark/disabled-inputs: white
+    package var textFieldDisabledFillAlpha: Double = 1            // macOS 27.0.1: as enabled (26: 192/255)
+    package var textFieldFill = RGBA(r: 255, g: 255, b: 255, a: 249.0 / 255)        // textfield/basic
+    package var textFieldFillDark = RGBA(r: 23, g: 23, b: 23, a: 249.0 / 255)       // dark/disabled-inputs
     package var textFieldPlainTextAlpha: Double? = 249.0 / 255        // macOS 27.0.1 (textfield/styles `plain`): black at 249/255; nil where the label colour stands
     package var textFieldPlainPlaceholderAlpha: Double? = 191.0 / 255 // `plainEmpty`: black at 191/255
     package var textFieldPlainDisabledTextAlpha = 112.0 / 249         // button/disabled-inputs `plainField`: black at 112/255
@@ -204,7 +209,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listSelectionAlpha = 35.0 / 255
     package var listPinnedHeaderHeight: CGFloat = 27
     package var listPinnedHeaderTextTop: CGFloat = 6                    // list/prominence: the pinned title's line starts 6 down
-    package var listAlternateRowFill: RGBA = RGBA(r: 244, g: 245, b: 245)   // list/alternating: every other row, no separators
+    package var listAlternateRowFill: RGBA = RGBA(r: 244, g: 245, b: 245)   // NSColor.alternatingContentBackgroundColors[1], macOS 27.0.1
+    package var listAlternateRowFillDark: RGBA = RGBA(r: 255, g: 255, b: 255, a: 12.0 / 255)   // and in dark: white at 0.047
     package var listOutlineIndent: CGFloat = 9                          // list/outline: rows move in for the chevron column
     package var listOutlineLevelIndent: CGFloat = 13                    // and 13 more per level
     package var listOutlineChevronCentre: CGFloat = 18.5                // the chevron's centre from the list's leading edge, 1 pt grey (127)
@@ -257,6 +263,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
         .extraLarge: PopUpGeometry(height: 36, fontSize: 13, textInset: 18, chevronGap: 29.25, chevronWidth: 7.75, chevronTrailing: 14.5,
                                    chevronRise: 3.5, upFeet: 2.375, downFeet: 1.875, stroke: 1.75, cornerRadius: nil, baseline: 22.75)
     ]
+    // Pop-ups in a grouped form (macOS 27.0.1, 2026-12-29): the chevrons' round button, its fills
+    // the pop-up's, and the quieter ink of a tinted one and of a menu without an indicator.
+    package var roundPopUpSizes: [ControlSize: CGSize] = [.mini: CGSize(width: 12, height: 16), .small: CGSize(width: 16, height: 20),
+                                                          .regular: CGSize(width: 20, height: 20), .large: CGSize(width: 24, height: 24)]
+    package var roundPopUpTrailing: CGFloat = 3.5
+    package var roundPopUpQuietAlpha = 138.0 / 255
+    package var roundPopUpQuietAlphaDark = 149.0 / 255
     // Picker: segmented control
     package var segmentPadding: CGFloat = 24                             // segment = widest option + 24 (macOS 26.2: 21)
     package var segmentImagePadding: CGFloat = 10                        // symbol-only options: widest + 10 (picker/palette, macOS 27.0.1: 26.5 pt segments)
@@ -383,6 +396,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // macOS 27 (form/grouped-controls): a grouped slider's track is 55 % of the row (165 of
     // 300); a segmented control's title baseline is 17 down its 24, which a grouped row puts on
     // the label's (the control rises 3 above a 21 pt row)
+    package var formGroupedValueGap: CGFloat = 10                   // a LabeledContent row's two gaps between label and value, 20 in all
+    package var formGroupedValueSpacing: CGFloat = 8                // and between them when the value goes under the label
     package var formGroupedSliderFraction: CGFloat = 0.55
     package var formGroupedPrompt: RGBA? = RGBA(r: 0, g: 0, b: 0, a: 0.75)   // an empty grouped field's prompt (light; dark unmeasured)
     package var formGroupedPromptDark: RGBA? = RGBA(r: 255, g: 255, b: 255, a: 0.8)   // dark/form-grouped: 211 over the card's 37
@@ -505,7 +520,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // 441 … at 2x from its top; iOS 26 drew 8 pt corners) and the text sits 0.75 under the centred line.
     package var datePillCornerRadius: CGFloat = 20                // at most half the pill's height
     package var datePillTextDrop: CGFloat = 0.75
-    package var datePillAlpha = 16.0 / 255                        // (239) over white
+    package var datePillFill = RGBA(r: 118, g: 118, b: 128, a: 0.12)      // tertiarySystemFill: (238, 238, 239) over white
+    package var datePillFillDark = RGBA(r: 118, g: 118, b: 128, a: 0.24)  // (28, 28, 31) over black (ios/dark/datepicker-graphical)
     package var datePillGap: CGFloat = 4                          // iOS 27.2: 237.5 … 241.5 between the date's and the time's pill (5 on iOS 26)
     package var datePillLeadingExtra: CGFloat = 0.5               // iOS 27.2: a pill is half a point wider than its text and paddings, before the text (124 and 97.5)
     package var datePillHeight: CGFloat = 38.5                    // a date alone
@@ -538,7 +554,6 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var swipePillIconMinWidth: CGFloat = 60              // an icon's pill lower than that
     package var swipePillCornerRadius: CGFloat = 16              // with a plain title among them (else capsules)
     package var swipePillPadding: CGFloat = 12                   // each side of the label
-    package var swipePillCapsuleExtra: CGFloat = 6               // more in all for icons with titles that share a width
     package var swipePillSharedMaxWidth: CGFloat = 100           // the widest pill that sets the others' width
     package var swipePillStackedMinHeight: CGFloat = 30          // titles go under the icons from here (30 or 31)
     package var swipePillTitleSpacing: CGFloat = 4
@@ -721,7 +736,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var gaugeRingLabelOffset: CGFloat = 18.385               // the end labels' centre under the ring's
     package var gaugeRingLabelHeight: CGFloat? = nil                 // the end labels' frame; nil: the text's line
     package var gaugeRingValueHeight: CGFloat? = nil                 // the centre value's frame; nil: the text's line
-    package var gaugeRingLabelWeight: Font.Weight = .regular         // open: macOS 27.0.1 draws it heavier (gauge/accessory: "A" has 21 % more ink, as 11 pt medium); dark/chrome's label has no medium metrics recorded yet
+    package var gaugeRingLabelWeight: Font.Weight = .medium          // both systems (gauge/accessory, gauge/ring-values)
     package var gaugeTrackColor: RGBA? = nil                         // nil: the ink at gaugeTrackAlpha
     package var gaugeFillsWithAccent = false                         // else green, or the tint
     package var gaugeAccessoryCapacityBarHeight: CGFloat = 8
@@ -1040,15 +1055,15 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // The iOS tab bar's badges (ios/tabs/badges, 2026-10-04): a 20 pt red capsule whose left
     // edge sits 7.5 right of the symbol's centre and whose top 4.5 above the symbol, at least
     // 19.5 wide, its 13 pt text centred.
-    package var tabBadgeFontSize: CGFloat = 13
+    package var tabBadgeFontSize: CGFloat = 12                   // medium: caps 8.5 tall (ios/tabs/badges)
     package var tabBadgeHeight: CGFloat = 21.5                    // iOS 27.2 (ios/tabs/badges-all); 20 on iOS 26.0
     package var tabBadgeMinimumWidth: CGFloat = 21.5
-    package var tabBadgePadding: CGFloat = 3.5                    // "New" at 13 pt is 27 wide in a 34 capsule
+    package var tabBadgePadding: CGFloat = 4                    // "New" is 26 wide in a 34 capsule
     package var tabBadgeOverlap: CGFloat = 5.5                    // the capsule starts 5.5 before the symbol's frame ends (1.5 to 3 before its ink)
     package var tabBadgeTop: CGFloat = 2                          // and 2 below the pill's top, whatever the symbol
     package var tabBadgePillOverhang: CGFloat = 4.25              // it ends at most 4.25 after its pill ("New" on the envelope of five)
     package var tabBadgeBarInset: CGFloat = 1                     // and a point before the bar's end ("New" on the last of five)
-    package var tabBadgeFill = RGBA(red: 1, green: 59.0 / 255, blue: 48.0 / 255, alpha: 1)
+    package var tabBadgeFill = RGBA(r: 255, g: 56, b: 60)       // systemRed (ios/tabs/badges-all)
 
     // The page tab view style's indicator (ios/tabs/page, 2026-10-04): 7 pt dots 18 apart on a
     // row 21.5 above the bottom, the current one white, the others white at 45 % (invisible

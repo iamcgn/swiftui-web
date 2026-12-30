@@ -86,6 +86,31 @@ package final class FormLabeledRowNode: LayoutNode<_FormLabeledRow> {
             return Plan(labelSize: labelSize, contentSize: contentSize, contentProposal: contentProposal,
                         labelOrigin: .zero, contentOrigin: CGPoint(x: width - contentSize.width, y: contentY),
                         size: CGSize(width: width, height: height))
+        case .groupedValue:
+            // Read from 38 rows in forms 300 and 440 pt wide inside (Docs/elements/Form.md). A value
+            // that wants more than 55 % of the row gets all the label leaves; a flexible one
+            // 55 %, up to a gap less beside a wide label.
+            let gap = PlatformMetrics.formGroupedValueGap, share = PlatformMetrics.formGroupedSliderFraction
+            let ideal = contentTarget?.sizeThatFits(.unspecified) ?? .zero
+            let natural = labelTarget == nil ? ideal.width : labelSize.width + 2 * gap + ideal.width
+            let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? natural
+            guard natural <= width else {
+                let whole = ProposedViewSize(width: width, height: nil)
+                let label = labelTarget?.sizeThatFits(whole) ?? .zero, value = contentTarget?.sizeThatFits(whole) ?? .zero
+                let top = labelTarget == nil ? 0 : label.height + PlatformMetrics.formGroupedValueSpacing
+                return Plan(labelSize: label, contentSize: value, contentProposal: whole, labelOrigin: .zero,
+                            contentOrigin: CGPoint(x: width - value.width, y: top), size: CGSize(width: width, height: top + value.height))
+            }
+            let room = labelTarget == nil ? width : width - labelSize.width - 2 * gap
+            let valueProposal = ProposedViewSize(width: labelTarget == nil || ideal.width > width * share ? room : max(width * share - gap, min(width * share, room)), height: nil)
+            let value = contentTarget?.sizeThatFits(valueProposal) ?? .zero
+            let labelProposal = ProposedViewSize(width: max(width - value.width - 2 * gap, width * (1 - share)), height: nil)
+            let label = labelTarget?.sizeThatFits(labelProposal) ?? .zero
+            let labelBaseline = labelTarget?.dimensions(in: labelProposal)[VerticalAlignment.firstTextBaseline] ?? label.height
+            let valueBaseline = contentTarget?.dimensions(in: valueProposal)[VerticalAlignment.firstTextBaseline] ?? value.height
+            let y = labelTarget == nil ? 0 : labelBaseline - valueBaseline
+            return Plan(labelSize: label, contentSize: value, contentProposal: valueProposal, labelOrigin: .zero,
+                        contentOrigin: CGPoint(x: width - value.width, y: y), size: CGSize(width: width, height: max(label.height, y + value.height)))
         case .groupedSlider:
             let width = proposal.width ?? labelWidth + contentSize.width
             guard labelTarget != nil else {
@@ -116,7 +141,7 @@ package final class FormLabeledRowNode: LayoutNode<_FormLabeledRow> {
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {
         let plan = plan(proposal)
         var dims = ViewDimensions(size: plan.size)
-        dims.explicit[HorizontalAlignment._formControlColumn.key] = view.mode == .grouped || view.mode == .groupedFull || view.mode == .groupedBaseline || view.mode == .groupedSlider ? 0 : plan.contentOrigin.x
+        dims.explicit[HorizontalAlignment._formControlColumn.key] = view.mode == .grouped || view.mode == .groupedFull || view.mode == .groupedBaseline || view.mode == .groupedValue || view.mode == .groupedSlider ? 0 : plan.contentOrigin.x
         if let baseline = labelTarget?.dimensions(in: .unspecified)[explicit: VerticalAlignment.firstTextBaseline] ?? labelTarget.map({ _ in plan.labelSize.height }) {
             dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.labelOrigin.y + baseline
         }

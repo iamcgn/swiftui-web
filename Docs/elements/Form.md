@@ -46,7 +46,7 @@ control trailing, as tall as their label.
 | Section headers and footers (columns) | plain default-font text in the control column, spaced like text | `optionsHeader` (43.5, 176.88), `optionsFooter` |
 | A form without labels | its content's size: a lone toggle is 70 wide, centred by a `frame(width: 200)` | `narrowToggle` (145, 288.75) |
 | Grouped card | fills its frame; a card inset 20 from every edge (20…340 in 360), black 8/255 with 10 pt corners (approximate); rows 300 wide at x = 30, 10 pt above and below the label's 18.5, 1 pt separators at 20/255 between rows (x 30…330); card height 78 for two rows | `grouped`, `groupedField` (30, 37, 300 × 18.5), `groupedToggle` (30, 76.5), pixels |
-| Grouped text field | borderless, sized to its text and right-aligned at 330 ("Hello" at 297) | pixels of `form/styles` |
+| Grouped text field | borderless, its text right-aligned at 330 ("Hello" at 297); it fills the row after its label (2026-12-29, below) | pixels of `form/styles` |
 | Grouped toggle | a small 36 × 16 switch (approximate) with its trailing edge at 330, centred on the 18.5 row (overflowing it) | pixels of `form/styles` |
 | Model changes | the toggle follows the model; an inserted text row re-lays the form out (48.5 → 72.65 tall) | `form/steps` steps |
 
@@ -147,6 +147,64 @@ the empty field's prompt is white at about 0.8 (211 over the card's 37, where th
 
 Tier A exact (`form/grouped-controls`, `label/corners`, `form/grouped`, `dark/chrome`,
 `labeledcontent/form`); Tier C `form/grouped-controls` 0.24 %, `label/corners` 0.23 %.
+
+## An empty text field in a form (macOS 27.0.1, 2026-12-29)
+
+Ten fields in a columns and in a grouped form, drawn by a window that is never shown, light and
+dark; two runs (the grouped picture differed between the runs in dark only, so dark is not used).
+
+| Field | Shows when empty |
+|---|---|
+| title only, in a form of either style | nothing: the title is the row's label |
+| the same with `labelsHidden()`, an empty title, a `SecureField`, a vertical field, a `Label` as label | nothing |
+| with an explicit prompt | the prompt |
+| outside a form | the prompt, else the label's text |
+
+A grouped field fills the row from its label to the trailing edge (269.5 of 300 for "Title"), its
+text at the trailing edge; with the label hidden the text starts at the leading edge. The title
+stays the accessible name of a field without a prompt.
+
+Tier C: `form/steps` 0.18 → 0.00 %, its step 0.21 → 0.03 %, `labeledcontent/form` 0.18 → 0.00 %.
+`FormTests.anEmptyFieldShowsOnlyItsPrompt` holds it.
+
+Outside a form a `Label` as the label gives its title as the placeholder. A vertical grouped
+field is still sized to its text.
+
+## Pop-ups and menus in a grouped form (macOS 27.0.1, 2026-12-29)
+
+Thirty-seven pickers and menus drawn twice by a window that is never shown, light and dark, all
+identical.
+
+| What | Apple |
+|---|---|
+| A pop-up picker in a row (also with `.menu`, in a `LabeledContent`, a stack, a `GroupBox` or a `DisclosureGroup`) | the bare title and a round button with the chevrons; the title at the button, as wide as the selected option (no selection: the button alone) |
+| The button | 20 × 20, large 24 × 24, small 16 × 20, mini 12 × 16; it ends 3.5 before the control's edge; ink at 20/255, disabled 10/255 |
+| With the label hidden | the picker leads in the row |
+| Under a tint | no colour: title and chevrons in a quieter ink (138/255 light, 149/255 dark, read from pixels) |
+| A menu | the same with one chevron; without an indicator the quieter title alone; with a primary action the grey split button as elsewhere |
+| In a section's header or footer, and outside a form | the grey pop-up button |
+
+`FormTests.groupedPopUpsHaveARoundButton` holds it: the greys are 10 to 20 apart, under the
+pixel tier's threshold of 32, so no golden's figure moved. Not measured: an open menu's button,
+right to left, a menu's control sizes (ours keeps its regular metrics) and `extraLarge`.
+
+## `LabeledContent` rows in a grouped form (macOS 27.0.1, 2026-12-29)
+
+Thirty-eight rows in forms 360 and 500 wide (300 and 440 inside the cards), frames read twice from
+a window that is never shown, identical. For a row W wide:
+
+| Case | Apple |
+|---|---|
+| Label and value fit in W with 20 between them, at their natural widths | one line, the value at the trailing edge on the label's baseline |
+| They do not (26 + 273.5 in 300; 28 + 262) | the value 8 under the label, still at the trailing edge, both offered W |
+| A value naturally wider than 0.55 W | all that the label and the 20 leave (392 for an ideal of 290 in 440) |
+| A flexible value (a colour, a field, a slider) | 0.55 W: 165 and 242; beside a wide label what is left, but at least 0.55 W - 10: 155 and 232 |
+| A long label beside a flexible value | wraps within 0.45 W |
+| A `TextField` as the value | keeps its own label at the value's start, then the field |
+| `Toggle`, `Picker`, `Stepper`, `Slider` as the value | themselves with their labels, not form rows |
+
+`FormTests.aLabeledValueTakesItsShareOfTheRow` holds the figures. The rule is worked out from these
+rows; Apple's own layout is not known. Rows with a label of several views were not measured.
 
 ## Verification (2026-09-02; 2026-10-04 for the grouped constants)
 

@@ -1,0 +1,33 @@
+{
+  "fixture" : "ios\/charts\/legend-crowded",
+  "frames" : {
+    "above80" : {
+      "height" : 80,
+      "width" : 288,
+      "x" : 16,
+      "y" : 155.5
+    },
+    "below50" : {
+      "height" : 50,
+      "width" : 288,
+      "x" : 16,
+      "y" : 393.5
+    },
+    "below80" : {
+      "height" : 80,
+      "width" : 288,
+      "x" : 16,
+      "y" : 31.5
+    },
+    "noAxis70" : {
+      "height" : 70,
+      "width" : 288,
+      "x" : 16,
+      "y" : 279.5
+    }
+  },
+  "size" : {
+    "height" : 520,
+    "width" : 320
+  }
+}

@@ -42,26 +42,46 @@ extension String {
     /// with the values in place (see the note at the top of this file).
     public struct LocalizationValue: Hashable, Sendable, Codable, ExpressibleByStringInterpolation, CustomDebugStringConvertible {
         package var key: String
+        /// Where each interpolated value sits in `key`, in characters (a localized attributed
+        /// string marks them with their replacement index).
+        package var _arguments: [Range<Int>] = []
+
+        private enum CodingKeys: String, CodingKey { case key }
 
         public init(_ value: String) { key = value }
         public init(stringLiteral value: String) { key = value }
-        public init(stringInterpolation: StringInterpolation) { key = stringInterpolation.output }
+        public init(stringInterpolation: StringInterpolation) {
+            key = stringInterpolation.output
+            _arguments = stringInterpolation.arguments
+        }
+        public static func == (lhs: Self, rhs: Self) -> Bool { lhs.key == rhs.key }
+        public func hash(into hasher: inout Hasher) { hasher.combine(key) }
 
         public var debugDescription: String { key }
 
         public struct StringInterpolation: StringInterpolationProtocol, Sendable {
             package var output = ""
+            package var arguments: [Range<Int>] = []
+            private var length = 0
             public init(literalCapacity: Int, interpolationCount: Int) { output.reserveCapacity(literalCapacity) }
-            public mutating func appendLiteral(_ literal: String) { output += literal }
-            public mutating func appendInterpolation(_ string: String) { output += string }
-            public mutating func appendInterpolation<T>(_ value: T) { output += String(describing: value) }
+            public mutating func appendLiteral(_ literal: String) {
+                output += literal
+                length += literal.count
+            }
+            private mutating func argument(_ text: String) {
+                output += text
+                arguments.append(length..<length + text.count)
+                length += text.count
+            }
+            public mutating func appendInterpolation(_ string: String) { argument(string) }
+            public mutating func appendInterpolation<T>(_ value: T) { argument(String(describing: value)) }
             /// A value written with a printf specifier: `"\(count, specifier: "%02d")"`.
             public mutating func appendInterpolation<T>(_ value: T, specifier: String) {
-                output += _PrintfFormat.format(specifier, [value])
+                argument(_PrintfFormat.format(specifier, [value]))
             }
             /// A value written by a format style: `"\(date, format: .dateTime.year())"`.
             public mutating func appendInterpolation<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String {
-                output += format.format(input)
+                argument(format.format(input))
             }
         }
     }

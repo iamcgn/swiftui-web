@@ -26,13 +26,25 @@ import SwiftUIWebHeadless
         return runtime
     }
 
+    /// A `Label` as the label: its title is the placeholder (macOS 27.0.1).
+    @Test func aLabelGivesItsTitleAsThePlaceholder() {
+        let r = runtime(TextField(text: .constant("")) { Label("Hello", systemImage: "star") })
+        #expect(r.semanticsTree().first { $0.role == .textField }?.textInput?.placeholder == "Hello")
+    }
+
+    /// The boxes and colours of the first two filled paths: a field's border and fill.
+    private func bezel(_ runtime: Runtime) -> [(CGRect, RGBA)] {
+        runtime.render(scale: 2).commands.prefix(2).compactMap { if case .fillPath(let path, let color, _) = $0 { (path.boundingRect, color) } else { nil } }
+    }
+
     @Test func roundedFieldGeometryAndPainting() {
         let r = runtime(TextField("Placeholder", text: .constant("Hello"))._probe("field"))
         #expect(r.probeFrames["field"] == CGRect(x: 0, y: 38, width: 200, height: 24))
         let commands = r.render(scale: 2).commands.map(\.description)
-        #expect(commands == [
-            "fillRRect(-1, 37, 202, 26) r=6 #000000@\(23.0 / 255)",
-            "fillRRect(0, 38, 200, 24) r=5 #FFFFFF",
+        // The bezel: a continuous border one point outside the frame, and the fill (textfield/basic).
+        #expect(bezel(r).map(\.0) == [CGRect(x: -1, y: 37, width: 202, height: 26), CGRect(x: 0, y: 38, width: 200, height: 24)])
+        #expect(bezel(r).map(\.1) == [RGBA(r: 0, g: 0, b: 0, a: 38.0 / 255), RGBA(r: 255, g: 255, b: 255, a: 249.0 / 255)])
+        #expect(Array(commands.dropFirst(2)) == [
             "save", "clipRect(6, 42, 188, 16)",
             "drawText(\"Hello\" system 13 w400 at 6,55 #000000@0.85)",
             "restore",
@@ -58,14 +70,14 @@ import SwiftUIWebHeadless
         #expect(square.probeFrames["field"]?.height == 24)
         // Secure: one 5.5 pt bullet per character at an 8 pt pitch, none for the placeholder.
         let secure = runtime(SecureField("Password", text: .constant("Hello")))
-        let bullets = secure.render(scale: 2).commands.filter { if case .fillPath = $0 { return true } else { return false } }
+        let bullets = secure.render(scale: 2).commands.dropFirst(2).filter { if case .fillPath = $0 { return true } else { return false } }
         #expect(bullets.count == 5)
         if case .fillPath(let first, _, _) = bullets[0] { #expect(first.boundingRect == CGRect(x: 7.5, y: 47.25, width: 5.5, height: 5.5)) }
         if case .fillPath(let second, _, _) = bullets[1] { #expect(second.boundingRect.minX == 15.5) }
-        // Disabled: a translucent fill and dimmed text; no focus on press.
+        // Disabled: the same bezel and dimmed text; no focus on press.
         let disabled = runtime(TextField("Placeholder", text: .constant("Hello")).disabled(true))
         let list = disabled.render(scale: 2).commands.map(\.description)
-        #expect(list[1] == "fillRRect(0, 38, 200, 24) r=5 #FFFFFF@\(192.0 / 255)")
+        #expect(bezel(disabled).map(\.1) == bezel(square).map(\.1) && bezel(disabled).count == 2)
         #expect(list[4].hasSuffix("#000000@0.255)"))
         disabled.pointerDown(at: CGPoint(x: 50, y: 50)); disabled.pointerUp(at: CGPoint(x: 50, y: 50))
         #expect(disabled.focusedTextFieldIdentifier == nil)

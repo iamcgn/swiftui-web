@@ -5,6 +5,10 @@
 // grouping in threes, up to six fraction digits with trailing zeros dropped (half-even
 // rounding), two for a currency, en_US symbols.
 
+#if !os(WASI)
+import Foundation
+#endif
+
 /// Formats and parses numbers the way Foundation's en_US styles do.
 public struct _NumberFormatting: Hashable, Sendable {
     public enum Style: Hashable, Sendable { case decimal, percent, currency(String) }
@@ -23,6 +27,8 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// at least the minimum, at most the maximum (nil: no limit). Nil: fraction digits apply.
     public var minimumSignificantDigits: Int?
     public var maximumSignificantDigits: Int?
+    /// A negative value that an increment rounded to zero keeps its sign ("-0"), as ICU writes it.
+    private var showsNegativeZero = false
     /// When a sign is shown (`sign(strategy:)`): a minus only (automatic), none, or a plus too,
     /// on zero as well unless `includingZero` is false.
     /// An amount in accounting form puts a negative one in parentheses ("($1.50)"), and with
@@ -33,8 +39,60 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// ("1.2K"), or as a mantissa and power of ten ("1.234E3").
     public enum Notation: Hashable, Sendable { case automatic, compactName, scientific }
     public var notation: Notation = .automatic
+    /// The locale's separators (`localized(_:)`): the decimal one and the one between groups.
+    public var decimalSeparator = "."
+    public var groupingSeparator = ","
+    /// The size of the groups after the first three ("12,34,567" in India, where it is 2).
+    public var secondaryGroupingSize = 3
+    /// The fewest digits before the first separator: Spanish and Polish write "1234" and
+    /// "12.345", grouping from five digits on, as Italian does, where it is 2.
+    public var minimumGroupingDigits = 1
+    /// What follows a percentage's digits ("%", "\u{00A0}%" in German).
+    public var percentSuffix = "%"
+    /// The minus sign: "-", or U+2212 in Swedish, Norwegian, Finnish and a few others.
+    public var minusSign = "-"
+    /// Where a currency's symbol goes: before the digits ("$1.50"), before them after a space
+    /// ("€ 1,50" in Dutch), or after them after a space ("1,50 €" in German).
+    public enum CurrencyPlacement: Hashable, Sendable { case before, beforeSpaced, after }
+    public var currencyPlacement = CurrencyPlacement.before
 
     public init(style: Style = .decimal) { self.style = style }
+
+    /// The style in `locale`'s conventions, from CLDR: its decimal and grouping separators, its
+    /// grouping sizes, its minus sign, the space before a percent sign and where a currency's
+    /// symbol goes. The symbols themselves are the English ones ("$", "€"), and the compact and
+    /// scientific notations keep the English form.
+    public func localized(_ locale: Locale) -> _NumberFormatting {
+        var copy = self
+        #if os(WASI)
+        let language = locale.languageCode?.lowercased() ?? "en"
+        let region = locale.regionCode?.uppercased()
+        #else
+        let language = locale.language.languageCode?.identifier.lowercased() ?? "en"
+        let region = locale.region?.identifier.uppercased()
+        #endif
+        let separators = Locale._separators(language, region)
+        copy.decimalSeparator = separators.decimal
+        copy.groupingSeparator = separators.grouping
+        let indic: Set<String> = ["hi", "bn", "te", "ta", "mr", "gu", "kn", "ml", "pa", "or", "as"]
+        copy.secondaryGroupingSize = region == "IN" || indic.contains(language) ? 2 : 3
+        copy.minimumGroupingDigits = language == "pl" || language == "it" || (language == "es" && (region == nil || region == "ES")) || (language == "pt" && region == "PT") ? 2 : 1
+        let typographicMinus: Set<String> = ["sv", "nb", "nn", "no", "fi", "et", "lt", "sl", "eu", "fo", "se"]
+        copy.minusSign = typographicMinus.contains(language) ? "\u{2212}" : "-"
+        let symbolAfter: Set<String> = ["de", "fr", "es", "it", "sv", "fi", "da", "pl", "cs", "sk", "ru", "uk", "el", "ro", "hu", "bg", "hr", "sl", "et", "lv", "lt"]
+        if language == "nl" || (language == "de" && (region == "AT" || region == "CH")) || (language == "pt" && region != "PT") {
+            copy.currencyPlacement = .beforeSpaced
+        } else if symbolAfter.contains(language) || (language == "pt" && region == "PT") {
+            copy.currencyPlacement = .after
+        } else {
+            copy.currencyPlacement = .before
+        }
+        switch language {
+        case "de", "es", "fr": copy.percentSuffix = "\u{00A0}%"
+        default: copy.percentSuffix = "%"
+        }
+        return copy
+    }
 
     private var fractionRange: ClosedRange<Int> {
         switch style {
@@ -88,6 +146,11 @@ public struct _NumberFormatting: Hashable, Sendable {
             let shown = steps * increment
             var plain = self
             plain.roundingIncrement = nil
+            plain.showsNegativeZero = value < 0
+            // An increment is ICU's precision, so it takes the place of significant digits
+            // (Foundation's skeleton puts the increment after them, and the last one counts).
+            plain.minimumSignificantDigits = nil
+            plain.maximumSignificantDigits = nil
             // The rule was applied to the increment; the digits that are left round to nearest.
             plain.roundingRule = .toNearestOrEven
             // ICU shows as many fraction digits as the increment has, so 7 in quarters is "7.00".
@@ -100,7 +163,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         // ICU rounds the shortest decimal representation (2.675 → "2.68"), not the binary value.
         var (digits, exponent) = Self.decimalDigits(abs(value))
         if case .percent = style { exponent += 2 }
-        return formatFraction(digits: digits, exponent: exponent, negative: value < 0)
+        return formatFraction(digits: digits, exponent: exponent, negative: value < 0 || (showsNegativeZero && value == 0))
     }
 
     /// Decimal digits `0.d₁d₂… × 10^exponent` (already in percent for a percentage) at the
@@ -124,8 +187,8 @@ public struct _NumberFormatting: Hashable, Sendable {
         while fraction.count < range.lowerBound { fraction.append(0) }
         while integer.count > 1, integer.first == 0 { integer.removeFirst() }
         var integerPart = integer.isEmpty ? "0" : integer.map { String($0) }.joined()
-        if usesGrouping { integerPart = Self.grouped(integerPart) }
-        let negative = isNegative && (integer.contains { $0 != 0 } || fraction.contains { $0 != 0 })
+        if usesGrouping { integerPart = grouped(integerPart) }
+        let negative = isNegative && (showsNegativeZero || integer.contains { $0 != 0 } || fraction.contains { $0 != 0 })
         return assemble(integer: integerPart, fraction: fraction.map { String($0) }.joined(), negative: negative)
     }
 
@@ -138,6 +201,18 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// Decimal digits `0.d₁d₂… × 10^exponent` in the style's notation, worked on the digits so an
     /// integer past 2^53 keeps every one (issue 558).
     private func formatNotation(digits: [UInt8], exponent: Int, negative: Bool) -> String {
+        // The notations keep their English form in every locale.
+        if decimalSeparator != "." || groupingSeparator != "," || percentSuffix != "%" || minusSign != "-"
+            || secondaryGroupingSize != 3 || minimumGroupingDigits != 1 {
+            var english = self
+            english.decimalSeparator = "."
+            english.groupingSeparator = ","
+            english.percentSuffix = "%"
+            english.minusSign = "-"
+            english.secondaryGroupingSize = 3
+            english.minimumGroupingDigits = 1
+            return english.formatNotation(digits: digits, exponent: exponent, negative: negative)
+        }
         switch notation {
         case .automatic: return formatPlain(digits: digits, exponent: exponent, negative: negative)
         case .compactName: return formatCompact(digits: digits, exponent: exponent, negative: negative)
@@ -284,7 +359,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         var shown = digits.isEmpty ? 1 : (exponent > 0 ? integer.count + fraction.count : fraction.count + exponent)
         while shown < minimum { fraction.append(0); shown += 1 }
         var integerPart = integer.isEmpty ? "0" : integer.map { String($0) }.joined()
-        if usesGrouping { integerPart = Self.grouped(integerPart) }
+        if usesGrouping { integerPart = grouped(integerPart) }
         return assemble(integer: integerPart, fraction: fraction.map { String($0) }.joined(), negative: negative && !digits.isEmpty)
     }
 
@@ -406,7 +481,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         }
         let magnitude = value.magnitude
         var integerPart = String(magnitude)
-        if usesGrouping { integerPart = Self.grouped(integerPart) }
+        if usesGrouping { integerPart = grouped(integerPart) }
         let range = fractionRange
         let fraction = String(repeating: "0", count: range.lowerBound)
         return assemble(integer: integerPart, fraction: fraction, negative: value < 0)
@@ -414,24 +489,33 @@ public struct _NumberFormatting: Hashable, Sendable {
 
     private func assemble(integer: String, fraction: String, negative: Bool) -> String {
         var body = integer
-        if !fraction.isEmpty { body += "." + fraction }
+        if !fraction.isEmpty { body += decimalSeparator + fraction }
         let sign: String
         // Zero is what is shown: every digit of it a 0 ("0.00" after rounding).
         var zero = true
-        for character in body where character != "0" && character != "." && character != "," { zero = false; break }
+        for character in body where character.isNumber && character != "0" { zero = false; break }
         switch signDisplay {
-        case .automatic: sign = negative ? "-" : ""
+        case .automatic: sign = negative ? minusSign : ""
         case .never: sign = ""
         case .always(let includingZero):
-            sign = negative ? "-" : (zero && !includingZero ? "" : "+")
+            sign = negative ? minusSign : (zero && !includingZero ? "" : "+")
         case .accounting(let always, let includingZero):
             if negative, case .currency(let code) = style { return "(" + Self.currencySymbol(code) + body + ")" }
-            sign = negative ? "-" : (always && !(zero && !includingZero) ? "+" : "")
+            sign = negative ? minusSign : (always && !(zero && !includingZero) ? "+" : "")
         }
         switch style {
         case .decimal: return sign + body
-        case .percent: return sign + body + "%"
-        case .currency(let code): return sign + Self.currencySymbol(code) + body
+        case .percent: return sign + body + percentSuffix
+        case .currency(let code):
+            // The English symbols end in a space where they are a code ("CHF "); here the
+            // placement gives the space.
+            var symbol = Self.currencySymbol(code)
+            if currencyPlacement != .before { while symbol.last == "\u{00A0}" || symbol.last == " " { symbol.removeLast() } }
+            switch currencyPlacement {
+            case .before: return sign + symbol + body
+            case .beforeSpaced: return symbol + "\u{00A0}" + sign + body
+            case .after: return sign + body + "\u{00A0}" + symbol
+            }
         }
     }
 
@@ -453,6 +537,22 @@ public struct _NumberFormatting: Hashable, Sendable {
     package func parseNumeral(_ text: String) -> (digits: String, negative: Bool, inPercent: Bool)? {
         let spaces: Set<Character> = [" ", "\u{00A0}", "\u{202F}", "\t"]
         var rest = Substring(text)
+        // A locale's separators read as the English ones: a space between groups in any of its
+        // forms, its decimal separator as the point.
+        if decimalSeparator != "." || groupingSeparator != "," {
+            let groupsWithSpace = groupingSeparator.allSatisfy { spaces.contains($0) }
+            var english = ""
+            let characters = Array(text)
+            for (index, character) in characters.enumerated() {
+                // A separator stands between digits; a space elsewhere is a space.
+                let betweenDigits = english.last?.isNumber == true && index + 1 < characters.count && characters[index + 1].isNumber
+                if String(character) == decimalSeparator { english.append(".") }
+                else if betweenDigits, String(character) == groupingSeparator || (groupsWithSpace && spaces.contains(character)) { english.append(",") }
+                else if character == "." || character == "," { return nil }
+                else { english.append(character) }
+            }
+            rest = Substring(english)
+        }
         func skipSpaces() { while let first = rest.first, spaces.contains(first) { rest = rest.dropFirst() } }
         func isDigit(_ character: Character?) -> Bool { character.map { $0.isASCII && $0.isNumber } ?? false }
         skipSpaces()
@@ -489,6 +589,16 @@ public struct _NumberFormatting: Hashable, Sendable {
             rest = after.dropFirst(exponentDigits.count)
         }
         skipSpaces()
+        // A symbol after the amount, where the locale writes it there ("1.234,50 €").
+        if case .currency(let code) = style {
+            var symbol = Self.currencySymbol(code)
+            while symbol.last == "\u{00A0}" || symbol.last == " " { symbol.removeLast() }
+            for candidate in [symbol, code.uppercased()] where !candidate.isEmpty && rest.hasPrefix(candidate) {
+                rest = rest.dropFirst(candidate.count)
+                skipSpaces()
+                break
+            }
+        }
         var sawPercent = false
         if rest.first == "%" { sawPercent = true; rest = rest.dropFirst(); skipSpaces() }
         guard rest.isEmpty else { return nil }
@@ -498,14 +608,19 @@ public struct _NumberFormatting: Hashable, Sendable {
 
     // MARK: Digits
 
-    private static func grouped(_ digits: String) -> String {
-        guard digits.count > 3 else { return digits }
-        var result = ""
-        for (index, character) in digits.enumerated() {
-            if index > 0, (digits.count - index) % 3 == 0 { result.append(",") }
-            result.append(character)
+    /// The integer digits with the locale's separator between groups: three digits last, then
+    /// groups of the secondary size, once there are enough digits to group.
+    private func grouped(_ digits: String) -> String {
+        guard digits.count > 3, digits.count - 3 >= minimumGroupingDigits else { return digits }
+        let characters = Array(digits)
+        var groups: [String] = [String(characters.suffix(3))]
+        var end = characters.count - 3
+        while end > 0 {
+            let start = max(0, end - secondaryGroupingSize)
+            groups.insert(String(characters[start..<end]), at: 0)
+            end = start
         }
-        return result
+        return groups.joined(separator: groupingSeparator)
     }
 }
 
@@ -657,7 +772,9 @@ public enum CurrencyFormatStyleConfiguration {
 public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
     public var core = _NumberFormatting()
     public init() {}
-    public init(locale: Locale) {}
+    public init(locale: Locale) { core = core.localized(locale) }
+    /// The style in the locale's conventions: its separators and grouping.
+    public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
     public func format(_ value: Value) -> String { core.format(value) }
     public var parseStrategy: IntegerParseStrategy<Self> { IntegerParseStrategy(core: core) }
     public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
@@ -670,6 +787,9 @@ public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
     public struct Percent: ParseableFormatStyle {
         public var core = _NumberFormatting(style: .percent)
         public init() {}
+        public init(locale: Locale) { core = core.localized(locale) }
+        /// The style in the locale's conventions: its separators, grouping and percent sign.
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
         public func format(_ value: Value) -> String { core.format(value) }
         public var parseStrategy: IntegerParseStrategy<Self> { IntegerParseStrategy(core: core) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
@@ -683,6 +803,9 @@ public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
     public struct Currency: ParseableFormatStyle {
         public var core: _NumberFormatting
         public init(code: String) { core = _NumberFormatting(style: .currency(code)) }
+        public init(code: String, locale: Locale) { core = _NumberFormatting(style: .currency(code)).localized(locale) }
+        /// The style in the locale's conventions: its separators and where the symbol goes.
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
         public func format(_ value: Value) -> String { core.format(value) }
         public var parseStrategy: IntegerParseStrategy<Self> { IntegerParseStrategy(core: core) }
         public func sign(strategy: CurrencyFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core.signDisplay = strategy.display; return copy }
@@ -697,7 +820,9 @@ public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
 public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFormatStyle {
     public var core = _NumberFormatting()
     public init() {}
-    public init(locale: Locale) {}
+    public init(locale: Locale) { core = core.localized(locale) }
+    /// The style in the locale's conventions: its separators and grouping.
+    public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
     public func format(_ value: Value) -> String { core.format(Double(value)) }
     public var parseStrategy: FloatingPointParseStrategy<Self> { FloatingPointParseStrategy(core: core) }
     public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
@@ -710,6 +835,9 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
     public struct Percent: ParseableFormatStyle {
         public var core = _NumberFormatting(style: .percent)
         public init() {}
+        public init(locale: Locale) { core = core.localized(locale) }
+        /// The style in the locale's conventions: its separators, grouping and percent sign.
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
         public func format(_ value: Value) -> String { core.format(Double(value)) }
         public var parseStrategy: FloatingPointParseStrategy<Self> { FloatingPointParseStrategy(core: core) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
@@ -723,6 +851,9 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
     public struct Currency: ParseableFormatStyle {
         public var core: _NumberFormatting
         public init(code: String) { core = _NumberFormatting(style: .currency(code)) }
+        public init(code: String, locale: Locale) { core = _NumberFormatting(style: .currency(code)).localized(locale) }
+        /// The style in the locale's conventions: its separators and where the symbol goes.
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
         public func format(_ value: Value) -> String { core.format(Double(value)) }
         public var parseStrategy: FloatingPointParseStrategy<Self> { FloatingPointParseStrategy(core: core) }
         public func sign(strategy: CurrencyFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core.signDisplay = strategy.display; return copy }
@@ -878,14 +1009,30 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
     open var positiveSuffix: String! = ""
     /// Text after a negative number.
     open var negativeSuffix: String! = ""
-    /// The locale the formatter is for. Kept, not applied: numbers format as en_US
-    /// (decision 0017).
+    /// The locale the formatter is for: its separators, grouping, minus and percent signs and
+    /// where a currency's symbol goes (`_NumberFormatting.localized(_:)`).
     open lazy var locale: Locale = .current
+    private var _decimalSeparator: String?
+    private var _groupingSeparator: String?
+    /// The separator before the fraction: the locale's ("," for de_DE) unless one is set.
+    open var decimalSeparator: String! {
+        get { _decimalSeparator ?? _NumberFormatting().localized(locale).decimalSeparator }
+        set { _decimalSeparator = newValue }
+    }
+    /// The separator between groups of digits: the locale's ("." for de_DE) unless one is set.
+    open var groupingSeparator: String! {
+        get { _groupingSeparator ?? _NumberFormatting().localized(locale).groupingSeparator }
+        set { _groupingSeparator = newValue }
+    }
 
     private var core: _NumberFormatting {
         var core: _NumberFormatting
         switch numberStyle {
-        case .none, .scientific, .spellOut:
+        case .scientific:
+            // A mantissa and exponent with every digit the value needs ("1.2345E3", "1E2").
+            core = _NumberFormatting(style: .decimal)
+            core.notation = .scientific
+        case .none, .spellOut:
             core = _NumberFormatting(style: .decimal)
             core.usesGrouping = usesGroupingSeparator
             core.maximumFractionDigits = maximumFractionDigits
@@ -903,6 +1050,9 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
             if maximumFractionDigits > 0 { core.maximumFractionDigits = maximumFractionDigits }
         }
         core.minimumFractionDigits = minimumFractionDigits
+        core = core.localized(locale)
+        if let _decimalSeparator { core.decimalSeparator = _decimalSeparator }
+        if let _groupingSeparator { core.groupingSeparator = _groupingSeparator }
         return core
     }
 
@@ -936,14 +1086,16 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
     private func decorate(_ text: String, negative: Bool) -> String {
         var out = text
         if minimumIntegerDigits > 1, let first = out.firstIndex(where: \.isNumber) {
-            let integer = out[first...].prefix { $0.isNumber || $0 == "," }
+            let grouping = groupingSeparator ?? ","
+            let integer = out[first...].prefix { $0.isNumber || String($0) == grouping }
             let digits = integer.filter(\.isNumber).count
             if digits < minimumIntegerDigits {
                 out.insert(contentsOf: String(repeating: "0", count: minimumIntegerDigits - digits), at: first)
             }
         }
-        if alwaysShowsDecimalSeparator, !out.contains("."), let last = out.lastIndex(where: \.isNumber) {
-            out.insert(".", at: out.index(after: last))
+        let decimal = decimalSeparator ?? "."
+        if alwaysShowsDecimalSeparator, !out.contains(decimal), let last = out.lastIndex(where: \.isNumber) {
+            out.insert(contentsOf: decimal, at: out.index(after: last))
         }
         return out + ((negative ? negativeSuffix : positiveSuffix) ?? "")
     }

@@ -2,11 +2,23 @@
 // `.json5Allowed`): a rewrite of the text into strict JSON before the ordinary reader sees it.
 // It takes comments, trailing commas, unquoted keys, single-quoted strings, escaped line
 // breaks in strings, hexadecimal numbers, a leading `+` or `.`, a trailing `.`, `Infinity` and
-// `NaN` (as the strings a non-conforming-float strategy reads). With `assumesTopLevelDictionary`
+// `NaN` (as marked strings that read back as numbers, `_JSON5.float`). With `assumesTopLevelDictionary`
 // the text may leave out the outer braces.
 #if os(WASI)
 
 public enum _JSON5 {
+    /// The number a marked string stands for: JSON has no `Infinity` or `NaN`, so the rewrite
+    /// writes them as strings that start with U+0001, read back as numbers by the decoder and
+    /// by JSONSerialization, as Foundation's JSON5 reader reads them.
+    package static func float(_ text: String) -> Double? {
+        switch text {
+        case "\u{1}Infinity": return .infinity
+        case "\u{1}-Infinity": return -.infinity
+        case "\u{1}NaN": return .nan
+        default: return nil
+        }
+    }
+
     /// Strict JSON for `text`; nil when it isn't JSON5.
     public static func json(_ text: [UInt8], assumesTopLevelDictionary: Bool = false) -> [UInt8]? {
         var reader = Reader(input: text)
@@ -99,6 +111,7 @@ public enum _JSON5 {
             while k < input.count, isSpace(input[k]) { k += 1 }
             let isKey = k < input.count && input[k] == UInt8(ascii: ":")
             if !isKey, ["true", "false", "null"].contains(name) { out += Array(name.utf8); return }
+            if !isKey, name == "Infinity" || name == "NaN" { out += Array(("\"\\u0001" + name + "\"").utf8); return }
             out += Array(("\"" + name + "\"").utf8)
         }
 
@@ -113,7 +126,7 @@ public enum _JSON5 {
                 while k < input.count, isIdentifierStart(input[k]) { k += 1 }
                 let name = String(decoding: input[j..<k], as: UTF8.self)
                 guard name == "Infinity" || name == "NaN" else { return false }
-                out += Array(("\"" + (negative && name == "Infinity" ? "-" : "") + name + "\"").utf8)
+                out += Array(("\"\\u0001" + (negative && name == "Infinity" ? "-" : "") + name + "\"").utf8)
                 i = k
                 return true
             }

@@ -156,7 +156,11 @@ Here a source rectangle other than the unit square is drawn tile by tile: the im
 clip of the tile's cell, stretched so the part of the source inside the image fills the cell
 (at most 4096 tiles; a shading that would take more draws nothing). Tier A exact; Tier C 0.87 %:
 with a source that starts halfway down, SwiftUI's tiles sit one device pixel (0.5 pt) higher
-than ours (yellow 17.5 where ours is 18), and the half-scale tiles differ by resampling. Tier B
+than ours (yellow 17.5 where ours is 18), and the half-scale tiles differ by resampling. A wider
+sweep (2026-12-30, ten source rectangles at four scales, canvas and `ImagePaint` alike) found the
+same shift of a pixel, across too, at some sources from 0.5 on and at none before (0.5 of a half
+yes, 0.5 of a quarter no, 0.75 of a quarter yes at scales 1 and 0.75 but not 0.5): no rule was
+found, so it is not followed. Tier B
 in Chromium 0.71 % with the Canvas2D painter and 0.73 % with the WebGL painter.
 
 ## Layer clips (macOS 27.0.1, `canvas/clip-layer`, 2026-12-23)

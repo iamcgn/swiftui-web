@@ -14,6 +14,30 @@ import UIKit
         return scene
     }
 
+    /// Too pale for the pixel tier's threshold: Apple's (209, 233, 255) and (0, 36, 64).
+    @Test func aTintedButtonsFillIsStrongerInTheDark() {
+        for (style, alpha) in [(UIUserInterfaceStyle.light, 46.0 / 255), (.dark, 64.0 / 255)] {
+            let scene = scene()
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+            window.overrideUserInterfaceStyle = style
+            let button = UIButton(configuration: .tinted())
+            button.frame = CGRect(x: 20, y: 20, width: 80, height: 40)
+            let root = UIViewController()
+            window.rootViewController = root
+            root.view.addSubview(button)
+            window.makeKeyAndVisible()
+            scene.layout(in: CGSize(width: 320, height: 400))
+            let fills: [RGBA] = scene.render(scale: 2).commands.compactMap {
+                switch $0 {
+                case .fillPath(_, let color, _): color
+                case .fillRRect(_, _, let color): color
+                default: nil
+                }
+            }
+            #expect(fills.contains(UIColor.systemBlue.rgba(for: style).multiplyingAlpha(by: alpha)), "\(fills)")
+        }
+    }
+
     @Test func customAndSystemButtonsSizeToTheirTitles() {
         _ = scene()
         let custom = UIButton(type: .custom)

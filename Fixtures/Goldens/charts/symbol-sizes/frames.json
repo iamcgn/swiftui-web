@@ -1,0 +1,57 @@
+{
+  "fixture" : "charts\/symbol-sizes",
+  "frames" : {
+    "domain" : {
+      "height" : 86,
+      "width" : 288,
+      "x" : 316,
+      "y" : 298
+    },
+    "hundred" : {
+      "height" : 86,
+      "width" : 288,
+      "x" : 316,
+      "y" : 16
+    },
+    "negative" : {
+      "height" : 86,
+      "width" : 288,
+      "x" : 16,
+      "y" : 204
+    },
+    "one" : {
+      "height" : 86,
+      "width" : 288,
+      "x" : 16,
+      "y" : 298
+    },
+    "range" : {
+      "height" : 86,
+      "width" : 288,
+      "x" : 316,
+      "y" : 110
+    },
+    "rangePastZero" : {
+      "height" : 86,
+      "width" : 288,
+      "x" : 316,
+      "y" : 204
+    },
+    "roundZero" : {
+      "height" : 86,
+      "width" : 288,
+      "x" : 16,
+      "y" : 110
+    },
+    "tens" : {
+      "height" : 86,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    }
+  },
+  "size" : {
+    "height" : 400,
+    "width" : 620
+  }
+}

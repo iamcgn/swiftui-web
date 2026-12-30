@@ -368,11 +368,19 @@ private func _convertedNumber(_ value: Double) -> String {
 
 private func _parts<UnitType: Dimension>(_ measurement: Measurement<UnitType>, width: _MeasurementWidth,
                                          usage: MeasurementFormatUnitUsage<UnitType>.Kind, locale: Locale,
-                                         numberFormatStyle: FloatingPointFormatStyle<Double>?) -> _MeasurementParts {
+                                         numberFormatStyle: FloatingPointFormatStyle<Double>?, hidesScaleName: Bool = false) -> _MeasurementParts {
     let (shown, converted) = _shown(measurement, usage: usage, locale: locale)
-    let number: String
+    var number: String
     if let numberFormatStyle {
         number = numberFormatStyle.format(shown.value)
+        // A compact number's scale: written out in the wide width ("1.5 thousand meters"), or
+        // left off when the style hides it.
+        if numberFormatStyle.core.notation == .compactName, let last = number.last,
+           let scale = ["K": "thousand", "M": "million", "B": "billion", "T": "trillion"][String(last)],
+           number.dropLast().last?.isNumber == true {
+            number.removeLast()
+            if !hidesScaleName, width == .wide { number += " " + scale } else if !hidesScaleName { number += String(last) }
+        }
     } else if converted {
         number = _convertedNumber(shown.value)
     } else {
@@ -409,7 +417,7 @@ extension Measurement where UnitType: Dimension {
         public var locale: Locale
         public var usage: MeasurementFormatUnitUsage<UnitType>?
         public var numberFormatStyle: FloatingPointFormatStyle<Double>?
-        /// Whether a scale name is left off ("billion"); kept, since no scale names are shown.
+        /// Whether a compact number's scale ("thousand", "K") is left off.
         public var hidesScaleName = false
 
         public init(width: UnitWidth, locale: Locale = .autoupdatingCurrent, usage: MeasurementFormatUnitUsage<UnitType> = .general,
@@ -421,7 +429,8 @@ extension Measurement where UnitType: Dimension {
         }
 
         public func format(_ measurement: Measurement<UnitType>) -> String {
-            _parts(measurement, width: width.kind, usage: (usage ?? .general).kind, locale: locale, numberFormatStyle: numberFormatStyle).string
+            _parts(measurement, width: width.kind, usage: (usage ?? .general).kind, locale: locale, numberFormatStyle: numberFormatStyle,
+                   hidesScaleName: hidesScaleName).string
         }
 
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
@@ -459,7 +468,7 @@ extension Measurement where UnitType: Dimension {
         public var base: FormatStyle
         public func format(_ measurement: Measurement<UnitType>) -> AttributedString {
             let parts = _parts(measurement, width: base.width.kind, usage: (base.usage ?? .general).kind, locale: base.locale,
-                               numberFormatStyle: base.numberFormatStyle)
+                               numberFormatStyle: base.numberFormatStyle, hidesScaleName: base.hidesScaleName)
             var value = AttributeContainer()
             value[AttributeScopes.FoundationAttributes.MeasurementAttribute.self] = .value
             var unit = AttributeContainer()

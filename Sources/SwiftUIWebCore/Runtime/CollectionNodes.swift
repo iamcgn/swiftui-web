@@ -351,6 +351,7 @@ package final class SectionNode<Parent: View, Content: View, Footer: View>:
         styled.font = footer ? styling.footerFont ?? styling.font : styling.font
         styled.foregroundColor = footer ? styling.footerForeground ?? styling.foreground : styling.foreground
         styled._sectionStyling = nil
+        styled._roundPopUps = false
         return styled
     }
 

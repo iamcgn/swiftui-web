@@ -50,6 +50,41 @@ let foundationIsCurrent: Bool = {
         }
     }
 
+    /// Patterns in German, French, Spanish, Italian, Portuguese and Dutch: the language's month
+    /// and weekday names, as Foundation's DateFormatter writes them, and read back.
+    @Test func localeNamesMatchFoundation() {
+        for language in ["de", "fr", "es", "it", "pt", "nl"] {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: language)
+            formatter.timeZone = Self.zone
+            formatter.calendar = Self.calendar
+            let symbols = _DateSymbols.forLanguage(language)
+            for month in 0..<12 {
+                let date = Date(timeIntervalSince1970: 1_767_225_600 + Double(month) * 31 * 86400 + 3 * 3600)
+                for pattern in ["EEEE d MMMM y", "MMMM", "LLLL", "EEEE", "MMM", "EEE"] {
+                    formatter.dateFormat = pattern
+                    #expect(_DatePattern.format(pattern, Self.input(date), symbols: symbols) == formatter.string(from: date), "\(language) \(pattern) \(month)")
+                }
+                for dateStyle in 0...4 {
+                    for timeStyle in 0...2 {
+                        formatter.dateStyle = DateFormatter.Style(rawValue: UInt(dateStyle))!
+                        formatter.timeStyle = DateFormatter.Style(rawValue: UInt(timeStyle))!
+                        formatter.dateFormat = nil
+                        let pattern = _DatePattern.formatterPattern(dateStyle: dateStyle, timeStyle: timeStyle, language: language)
+                        // Spanish joins a long date and a time with "a las" in Apple's ICU and
+                        // with a comma in the one on Linux; the code follows Apple's.
+                        #if !canImport(Darwin)
+                        if language == "es", dateStyle == 3, timeStyle > 0 { continue }
+                        #endif
+                        #expect(_DatePattern.format(pattern, Self.input(date), symbols: symbols) == formatter.string(from: date), "\(language) styles \(dateStyle) \(timeStyle): \(pattern)")
+                    }
+                }
+                let read = _DatePattern.parse(_DatePattern.format("d MMMM y", Self.input(date), symbols: symbols), pattern: "d MMMM y", symbols: symbols)
+                #expect(read?.month == Self.calendar.component(.month, from: date), "\(language) read back \(month)")
+            }
+        }
+    }
+
     @Test func dateAndTimeStylesMatchFoundation() {
         let dates: [(Int?, Date.FormatStyle.DateStyle?)] = [(nil, nil), (0, .omitted), (1, .numeric), (2, .abbreviated), (3, .long), (4, .complete)]
         let times: [(Int?, Date.FormatStyle.TimeStyle?)] = [(nil, nil), (0, .omitted), (1, .shortened), (2, .standard), (3, .complete)]

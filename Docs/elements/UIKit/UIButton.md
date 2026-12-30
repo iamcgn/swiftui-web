@@ -59,3 +59,10 @@ Open: `UIButton.Configuration`'s `attributedTitle` and `attributedSubtitle`,
 `titleTextAttributesTransformer`, pointer interactions on buttons beyond the hand cursor. Menus
 (`menu`, `showsMenuAsPrimaryAction`, `changesSelectionAsPrimaryAction`) landed 2026-10-04:
 `Docs/elements/UIKit/Menus.md`.
+
+## The tinted fill (2026-12-29)
+
+The tint at 46/255, 64/255 in the dark appearance: (209, 233, 255) and (0, 36, 64) for the blue
+(`uikit/button/basic`, `uikit/dark/buttons`; both goldens are still iOS 26.0's, and #1246 measured
+0.03 % between them and iOS 27.2). Ours was 0.15 in both. The pixel tier cannot see it, so
+`ButtonLooksTests` holds it.

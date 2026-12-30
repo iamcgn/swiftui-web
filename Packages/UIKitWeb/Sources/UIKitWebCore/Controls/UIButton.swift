@@ -550,7 +550,8 @@ open class UIButton: UIControl, UIAccessibilityContentSizeCategoryImageAdjusting
         switch configuration.style {
         case .plain: fill = nil
         case .gray: fill = UIColor.secondarySystemFill.rgba(for: style)
-        case .tinted: fill = tint.multiplyingAlpha(by: 0.15)
+        // 46/255 and 64/255 on black: (209, 233, 255) and (0, 36, 64) for the blue (uikit/button/basic, uikit/dark/buttons).
+        case .tinted: fill = tint.multiplyingAlpha(by: style == .dark ? 64.0 / 255 : 46.0 / 255)
         case .filled: fill = tint
         }
         guard var fill else { return }

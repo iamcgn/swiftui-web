@@ -5,14 +5,21 @@
 extension Locale {
     /// The character the locale writes between a number's whole part and its fraction ("." for
     /// en_US, "," for de_DE and fr_FR), as CLDR has it: by language, with the regions that write
-    /// numbers otherwise. Formatting here still writes en_US numbers; this answers the locale,
-    /// for apps that read it (OldOS's calculator).
+    /// numbers otherwise. The number styles format with it too
+    /// (`_NumberFormatting.localized(_:)`), and apps read it (OldOS's calculator).
     public var decimalSeparator: String? { Locale._separators(languageCode, regionCode).decimal }
 
     /// The character the locale writes between groups of a number's whole part ("," for en_US,
     /// "." for de_DE, a narrow no-break space for fr_FR), as CLDR has it.
     public var groupingSeparator: String? { Locale._separators(languageCode, regionCode).grouping }
+}
+#else
+import Foundation
+#endif
 
+// The table itself builds everywhere, so the number core's `localized(_:)` is held to
+// Foundation's output on macOS and Linux with the same separators it uses on wasm.
+extension Locale {
     static func _separators(_ language: String?, _ region: String?) -> (decimal: String, grouping: String) {
         let language = language?.lowercased() ?? "en"
         let regional = language + "-" + (region?.uppercased() ?? "")
@@ -28,7 +35,7 @@ extension Locale {
     }
 
     private static let _separatorPairs: [(decimal: String, grouping: String)] = [
-        (".", "\u{2019}"), (",", "\u{00A0}"), (",", "\u{202F}"), (",", "."), (".", ","),
+        (".", "'"), (",", "\u{00A0}"), (",", "\u{202F}"), (",", "."), (".", ","),
     ]
 
     /// The locales writing each of `_separatorPairs`, as "language-REGION" or "language".
@@ -50,4 +57,3 @@ extension Locale {
         return word.elementsEqual(key.utf8)
     }
 }
-#endif

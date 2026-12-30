@@ -102,9 +102,9 @@ final class _URLSessionObjCDelegateCalls: _URLSessionDelegateCalls {
     func data(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionDataTask, _ data: Data) {
         (delegate as? any URLSessionDataDelegate)?.urlSession?(session, dataTask: task, didReceive: data)
     }
-    func wrote(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionDownloadTask, _ count: Int64) {
+    func wrote(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionDownloadTask, _ count: Int64, total: Int64, expected: Int64) {
         (delegate as? any URLSessionDownloadDelegate)?.urlSession?(session, downloadTask: task, didWriteData: count,
-                                                                   totalBytesWritten: count, totalBytesExpectedToWrite: count)
+                                                                   totalBytesWritten: total, totalBytesExpectedToWrite: expected)
     }
     func finished(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionDownloadTask, _ file: URL) {
         (delegate as? any URLSessionDownloadDelegate)?.urlSession(session, downloadTask: task, didFinishDownloadingTo: file)

@@ -58,14 +58,14 @@ struct _MacForm<Content: View>: View {
     var body: some View {
         switch kind {
         case .columns:
-            _FormColumnsLayout { content.environment(\._formStyle, .columns) }
+            _FormColumnsLayout { content.environment(\._formStyle, .columns).environment(\._roundPopUps, false) }
         case .grouped:
             // The table view behind a grouped form keeps its rows on the half-point grid of the
             // window (label/corners: a form at y 106.04 has its first row at 136).
             // Its ground is the window colour (white; 30 in the dark appearance: dark/chrome),
             // gone under `scrollContentBackground(.hidden)` (form/grouped-background).
             ScrollView(.vertical) {
-                _FormGroupedContent(content: AnyView(content.environment(\._formStyle, .grouped)))
+                _FormGroupedContent(content: AnyView(content.environment(\._formStyle, .grouped).environment(\._roundPopUps, true)))
                     .padding(PlatformMetrics.formGroupedInset)
             }
             .environment(\._scrollContentSnapsToPixels, true)
@@ -74,9 +74,27 @@ struct _MacForm<Content: View>: View {
     }
 }
 
+package struct FieldFormStyleKey: EnvironmentKey { package static let defaultValue: _FormStyleKind? = nil }
+
+package struct RoundPopUpsKey: EnvironmentKey { package static let defaultValue = false }
+
 package struct ScrollContentSnapsKey: EnvironmentKey { package static let defaultValue = false }
 
 extension EnvironmentValues {
+    /// The form style a text field in a `LabeledContent` row still sees: it keeps a label of its
+    /// own there, where the other controls are themselves (macOS 27.0.1).
+    package var _fieldFormStyle: _FormStyleKind? {
+        get { self[FieldFormStyleKey.self] }
+        set { self[FieldFormStyleKey.self] = newValue }
+    }
+
+    /// Whether pop-up and pull-down buttons draw as a bare title with a round chevron button: in
+    /// a macOS grouped form's rows, not its section headers and footers (macOS 27.0.1).
+    package var _roundPopUps: Bool {
+        get { self[RoundPopUpsKey.self] }
+        set { self[RoundPopUpsKey.self] = newValue }
+    }
+
     /// Whether a scroll view places its content on the window's half-point grid (grouped forms).
     package var _scrollContentSnapsToPixels: Bool {
         get { self[ScrollContentSnapsKey.self] }
@@ -290,6 +308,9 @@ public enum _FormRowMode: Sendable {
     /// down, a stepper rises 4.5): `LabeledContent` and `Stepper` rows (`label/corners`,
     /// `form/grouped`, macOS 27).
     case groupedBaseline
+    /// A macOS grouped form's `LabeledContent` row (macOS 27.0.1): on one line as `groupedBaseline`
+    /// while both fit with 20 pt between them, else the value 8 pt under the label.
+    case groupedValue
     /// The macOS form slider row: a 16 pt label 7 pt down, the track 1 pt down, 23 pt tall.
     case sliderColumns
     /// A grouped form row: the label at the leading edge, the control at the trailing edge.

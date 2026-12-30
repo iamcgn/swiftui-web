@@ -101,4 +101,34 @@ import Testing
         guard case .failure(.unreachable(let reason))? = box.outcomes.first else { Issue.record("no host must be unreachable"); return }
         #expect(reason == "no network host")
     }
+
+    final class _Events: @unchecked Sendable { var heard: [String] = [] }
+
+    /// A streaming host's head and pieces reach the task's progress as they arrive, and the
+    /// completion gets the whole body; a host that reads bodies whole tells the progress once.
+    @Test func progressHearsTheBodyAsItArrives() {
+        let events = _Events()
+        let progress = _WebHTTPProgress(head: { _, status, _ in events.heard.append("head \(status)") },
+                                        chunk: { events.heard.append("piece " + String(decoding: $0, as: UTF8.self)) })
+        _WebHTTPHost.stream = { request, stream in
+            stream.head(request.url, 200, [:])
+            stream.chunk(Array("ab".utf8))
+            stream.chunk(Array("cd".utf8))
+            stream.end(nil)
+            return nil
+        }
+        let session = _WebURLSession()
+        let box = _OutcomeBox()
+        session.send(url: "https://api.example/s", method: nil, headers: nil, timeout: nil, gatheringBody: { $0(nil) }, progress: progress) { box.outcomes.append($0) }
+        _WebHTTPHost.stream = nil
+        #expect(events.heard == ["head 200", "piece ab", "piece cd"])
+        guard case .response(let response)? = box.outcomes.first else { Issue.record("no response"); return }
+        #expect(String(decoding: response.body, as: UTF8.self) == "abcd")
+
+        events.heard = []
+        let host = FakeHost(); host.install(); defer { _WebHTTPHost.send = nil }
+        host.script = [{ _ in .success(_WebHTTPResponse(url: "https://api.example/w", status: 404, headers: [:], body: Array("gone".utf8))) }]
+        session.send(url: "https://api.example/w", method: nil, headers: nil, timeout: nil, gatheringBody: { $0(nil) }, progress: progress) { _ in }
+        #expect(events.heard == ["head 404", "piece gone"])
+    }
 }

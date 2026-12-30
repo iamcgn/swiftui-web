@@ -181,7 +181,7 @@ extension _LabeledContentRow: View {
             // checkbox, a pop-up) as itself rather than a form row of its own (measured
             // 2026-10-11, `label/corners`, macOS 27).
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: configuration.label)),
-                            content: AnyView(configuration.content.foregroundStyle(.secondary).environment(\._formStyle, nil)), mode: .groupedBaseline)
+                            content: AnyView(configuration.content.foregroundStyle(.secondary).environment(\._formStyle, nil).environment(\._fieldFormStyle, .grouped)), mode: .groupedValue)
         } else if labelsHidden {
             configuration.content
         } else {
