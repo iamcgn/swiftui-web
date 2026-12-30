@@ -221,7 +221,7 @@ extension Locale: CurrencyNaming {}
         formatter.numberStyle = .decimal
         #expect(formatter.string(from: NSNumber(value: 1234.5)) == "1.234,5")
         #expect(formatter.decimalSeparator == "," && formatter.groupingSeparator == ".")
-        #expect(formatter.number(from: "1.234,5")?.doubleValue == 1234.5)
+        #expect(formatter.number(from: "1.234,5").map { "\($0)" } == "1234.5")
         formatter.numberStyle = .currency
         formatter.currencyCode = "EUR"
         #expect(formatter.string(from: NSNumber(value: 1234.5)) == "1.234,50\u{00A0}€")
