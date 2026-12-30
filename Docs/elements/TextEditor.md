@@ -14,7 +14,7 @@ Apple docs: [TextEditor](https://developer.apple.com/documentation/swiftui/texte
 | `font`, `foregroundColor`, `lineSpacing`, `disabled` | honoured (a disabled editor keeps its black text, as on macOS) |
 | Editing | the host's multi-line input: a transparent `<textarea>` over the text in the browser (typing, IME, caret, selection are the browser's), typing at the end of the text natively (Return inserts a newline) |
 | `TextEditor(text:selection:)`, `TextSelection` (`range`, `insertionPoint`, `ranges`, `indices`, `isInsertion`) | implemented 2026-10-11: the host's selection (UTF-16 offsets) sets the binding; a binding change reaches the host's element once (`TextInputInfo.selection`) |
-| `findNavigator(isPresented:)`, `findDisabled`, `replaceDisabled` | implemented 2026-10-11: a 32 pt bar at the editor's top (measured layout, approximate control looks), matches highlighted, previous/next, Done, a Replace row; `findDisabled` keeps it away, `replaceDisabled` hides the checkbox |
+| `findNavigator(isPresented:)`, `findDisabled`, `replaceDisabled` | implemented 2026-10-11: a 32 pt bar at the editor's top (measured), matches highlighted, previous/next, Done, a Replace row; `findDisabled` keeps it away, `replaceDisabled` hides the checkbox |
 | Scrolling of long content | implemented 2026-10-11: the wheel over an unfocused editor scrolls its lines (`_Scrollable`), the host's textarea scrolls while focused and the painted text follows (`textField(_:scrolledTo:)`), and a wheel scroll moves the textarea |
 | `lineLimit` on editors | accepted, no effect (measured: four lines show under `lineLimit(2)`) |
 | `writingToolsBehavior` | missing |
@@ -55,7 +55,7 @@ background and its removal, colours and line spacing, focus and the host's input
 
 | Property | Value | Probe |
 |---|---|---|
-| `findNavigator(isPresented: true)` on a 300 × 100 editor | a bar across the top: 17 pt controls from y 8 (a search field 8.5 → 126 with a magnifier and "Find", previous/next 135 → 171.5, "Done" 180 → 221.5, a "Replace" checkbox from 230), the band's bottom a soft shadow (26.5 → 31.5), the text starting at 32; the editor's frame unchanged | `find` (pixels) |
+| `findNavigator(isPresented: true)` on a 300 × 100 editor | a bar across the top: 17 pt controls from y 8 (a search field 8.5 → 126 with a magnifier and "Find", previous/next 135 → 171.5, "Done" 180 → 221.5, a "Replace" checkbox from 230), the band's bottom a soft shadow (26.5 → 31.5), the text starting at 32; the editor's frame unchanged | `find` (pixels). Re-read 2026-12-29 from the same golden (macOS 27.0.1), which replaces the figures above: 11 pt text; a capsule search field 8 → 118, 20 tall, inside a 1 pt border of black at 20/255, magnifier and menu chevron before "Find" at 32.5; previous/next 126 → 168.5 and "Done" 176.5 → 224, grey (20/255) with no edge, 5 pt corners (fitted); the checkbox at 232; the band ends in a soft shadow, 28.5 → 34.5. The Replace row, dark and right to left are not measured |
 | `lineLimit(2)` on a four-line editor | all four lines show | `limited` |
 | twenty lines in a 60 pt frame | the first five show, clipped at the frame; no indicator at rest | `long` |
 

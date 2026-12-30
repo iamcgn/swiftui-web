@@ -46,7 +46,7 @@ control trailing, as tall as their label.
 | Section headers and footers (columns) | plain default-font text in the control column, spaced like text | `optionsHeader` (43.5, 176.88), `optionsFooter` |
 | A form without labels | its content's size: a lone toggle is 70 wide, centred by a `frame(width: 200)` | `narrowToggle` (145, 288.75) |
 | Grouped card | fills its frame; a card inset 20 from every edge (20…340 in 360), black 8/255 with 10 pt corners (approximate); rows 300 wide at x = 30, 10 pt above and below the label's 18.5, 1 pt separators at 20/255 between rows (x 30…330); card height 78 for two rows | `grouped`, `groupedField` (30, 37, 300 × 18.5), `groupedToggle` (30, 76.5), pixels |
-| Grouped text field | borderless, sized to its text and right-aligned at 330 ("Hello" at 297) | pixels of `form/styles` |
+| Grouped text field | borderless, its text right-aligned at 330 ("Hello" at 297); it fills the row after its label (2026-12-29, below) | pixels of `form/styles` |
 | Grouped toggle | a small 36 × 16 switch (approximate) with its trailing edge at 330, centred on the 18.5 row (overflowing it) | pixels of `form/styles` |
 | Model changes | the toggle follows the model; an inserted text row re-lays the form out (48.5 → 72.65 tall) | `form/steps` steps |
 
@@ -147,6 +147,30 @@ the empty field's prompt is white at about 0.8 (211 over the card's 37, where th
 
 Tier A exact (`form/grouped-controls`, `label/corners`, `form/grouped`, `dark/chrome`,
 `labeledcontent/form`); Tier C `form/grouped-controls` 0.24 %, `label/corners` 0.23 %.
+
+## An empty text field in a form (macOS 27.0.1, 2026-12-29)
+
+Ten fields in a columns and in a grouped form, drawn by a window that is never shown, light and
+dark; two runs (the grouped picture differed between the runs in dark only, so dark is not used).
+
+| Field | Shows when empty |
+|---|---|
+| title only, in a form of either style | nothing: the title is the row's label |
+| the same with `labelsHidden()`, an empty title, a `SecureField`, a vertical field, a `Label` as label | nothing |
+| with an explicit prompt | the prompt |
+| outside a form | the prompt, else the label's text |
+
+A grouped field fills the row from its label to the trailing edge (269.5 of 300 for "Title"), its
+text at the trailing edge; with the label hidden the text starts at the leading edge. The title
+stays the accessible name of a field without a prompt.
+
+Tier C: `form/steps` 0.18 → 0.00 %, its step 0.21 → 0.03 %, `labeledcontent/form` 0.18 → 0.00 %.
+`FormTests.anEmptyFieldShowsOnlyItsPrompt` holds it.
+
+Open: a field inside a `LabeledContent` row of a form keeps its own label on macOS ("Row", then
+"Inner", then the field); ours drops it and shows the title as a placeholder. Outside a form a
+`Label` as the label gives its title as the placeholder; ours gives none. A vertical grouped
+field is still sized to its text.
 
 ## Verification (2026-09-02; 2026-10-04 for the grouped constants)
 

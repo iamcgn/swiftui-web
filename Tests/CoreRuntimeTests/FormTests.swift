@@ -85,6 +85,29 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["toggle"] == CGRect(x: 80 + (200 - 70) / 2, y: 100 + (100 - 18.5) / 2, width: 70, height: 18.5))
     }
 
+    /// The title is a form row's label, so an empty field draws its prompt or nothing
+    /// (macOS 27.0.1); the title stays its accessible name.
+    @Test func anEmptyFieldShowsOnlyItsPrompt() throws {
+        func field<S: FormStyle>(_ style: S, prompt: Text?, hidden: Bool = false) throws -> (drawn: [(String, CGFloat)], node: SemanticsNode) {
+            let field = TextField("Name", text: .constant(""), prompt: prompt)
+            let r = runtime(Form { if hidden { field.labelsHidden() } else { field } }.formStyle(style))
+            let drawn = r.render(scale: 2).commands.compactMap { if case .drawText(let text, _, let origin, _) = $0 { (text, origin.x) } else { nil } }
+            return (drawn, try #require(r.semanticsTree().first { $0.role == .textField }))
+        }
+        for hidden in [false, true] {
+            let label = hidden ? [] : ["Name"]
+            #expect(try field(.columns, prompt: nil, hidden: hidden).drawn.map(\.0) == label)
+            #expect(try field(.grouped, prompt: nil, hidden: hidden).drawn.map(\.0) == label)
+            #expect(try field(.columns, prompt: Text("Name"), hidden: hidden).drawn.map(\.0) == label + ["Name"])
+        }
+        // A grouped field fills the row after its label, so an empty one can be clicked; its
+        // prompt trails, and leads without the label.
+        let empty = try field(.grouped, prompt: nil).node, bare = try field(.grouped, prompt: Text("Name"), hidden: true)
+        #expect(empty.label == "Name" && empty.frame.maxX == 330 && empty.frame.width > 200)
+        #expect(bare.drawn.map(\.1) == [30])
+        #expect(try field(.grouped, prompt: Text("Name")).drawn[1].1 > 250)
+    }
+
     @Test func groupedCardsAndRows() {
         let r = runtime(Form {
             TextField("Name", text: .constant("Hello"))._probe("field")

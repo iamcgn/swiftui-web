@@ -94,7 +94,12 @@ extension PlatformMetrics {
     package static var textFieldLineCornerRadius: CGFloat? { current.textFieldLineCornerRadius }
     package static var textFieldBorderWidth: CGFloat { current.textFieldBorderWidth }
     package static var textFieldBorderAlpha: Double { current.textFieldBorderAlpha }
+    package static var textFieldBezelRadius: CGFloat { current.textFieldBezelRadius }
+    package static var textFieldBezelBorderRadius: CGFloat { current.textFieldBezelBorderRadius }
+    package static var textFieldBorderAlphaDark: Double { current.textFieldBorderAlphaDark }
     package static var textFieldDisabledFillAlpha: Double { current.textFieldDisabledFillAlpha }
+    package static var textFieldFill: RGBA { current.textFieldFill }
+    package static var textFieldFillDark: RGBA { current.textFieldFillDark }
     package static var textFieldPlainTextAlpha: Double? { current.textFieldPlainTextAlpha }
     package static var textFieldPlainPlaceholderAlpha: Double? { current.textFieldPlainPlaceholderAlpha }
     package static var textFieldPlainDisabledTextAlpha: Double { current.textFieldPlainDisabledTextAlpha }
@@ -144,6 +149,7 @@ extension PlatformMetrics {
     package static var listPinnedHeaderHeight: CGFloat { current.listPinnedHeaderHeight }
     package static var listPinnedHeaderTextTop: CGFloat { current.listPinnedHeaderTextTop }
     package static var listAlternateRowFill: RGBA { current.listAlternateRowFill }
+    package static var listAlternateRowFillDark: RGBA { current.listAlternateRowFillDark }
     package static var listOutlineIndent: CGFloat { current.listOutlineIndent }
     package static var listOutlineLevelIndent: CGFloat { current.listOutlineLevelIndent }
     package static var listOutlineChevronCentre: CGFloat { current.listOutlineChevronCentre }

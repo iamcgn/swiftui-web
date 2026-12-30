@@ -145,8 +145,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textFieldLinePadding: CGFloat?                        // iOS: a one-line bezelled field's own horizontal padding
     package var textFieldLineCornerRadius: CGFloat?                   // iOS: and its corner radius
     package var textFieldBorderWidth: CGFloat = 1                 // drawn outside the frame
-    package var textFieldBorderAlpha = 23.0 / 255
-    package var textFieldDisabledFillAlpha = 192.0 / 255
+    package var textFieldBorderAlpha = 38.0 / 255                 // textfield/basic (macOS 27.0.1): black, enabled and disabled
+    package var textFieldBezelRadius: CGFloat = 5.75              // continuous, fitted with the border's to textfield/basic's corner (0.9 of 255 a pixel)
+    package var textFieldBezelBorderRadius: CGFloat = 7
+    package var textFieldBorderAlphaDark = 23.0 / 255             // dark/disabled-inputs: white
+    package var textFieldDisabledFillAlpha: Double = 1            // macOS 27.0.1: as enabled (26: 192/255)
+    package var textFieldFill = RGBA(r: 255, g: 255, b: 255, a: 249.0 / 255)        // textfield/basic
+    package var textFieldFillDark = RGBA(r: 23, g: 23, b: 23, a: 249.0 / 255)       // dark/disabled-inputs
     package var textFieldPlainTextAlpha: Double? = 249.0 / 255        // macOS 27.0.1 (textfield/styles `plain`): black at 249/255; nil where the label colour stands
     package var textFieldPlainPlaceholderAlpha: Double? = 191.0 / 255 // `plainEmpty`: black at 191/255
     package var textFieldPlainDisabledTextAlpha = 112.0 / 249         // button/disabled-inputs `plainField`: black at 112/255
@@ -204,7 +209,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listSelectionAlpha = 35.0 / 255
     package var listPinnedHeaderHeight: CGFloat = 27
     package var listPinnedHeaderTextTop: CGFloat = 6                    // list/prominence: the pinned title's line starts 6 down
-    package var listAlternateRowFill: RGBA = RGBA(r: 244, g: 245, b: 245)   // list/alternating: every other row, no separators
+    package var listAlternateRowFill: RGBA = RGBA(r: 244, g: 245, b: 245)   // NSColor.alternatingContentBackgroundColors[1], macOS 27.0.1
+    package var listAlternateRowFillDark: RGBA = RGBA(r: 255, g: 255, b: 255, a: 12.0 / 255)   // and in dark: white at 0.047
     package var listOutlineIndent: CGFloat = 9                          // list/outline: rows move in for the chevron column
     package var listOutlineLevelIndent: CGFloat = 13                    // and 13 more per level
     package var listOutlineChevronCentre: CGFloat = 18.5                // the chevron's centre from the list's leading edge, 1 pt grey (127)
