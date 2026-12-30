@@ -262,4 +262,30 @@ private extension NLLanguageRecognizer {
             .map { $0.0?.rawValue ?? "-" }
         #expect(scripts == ["Latn", "Cyrl", "Hani", "Hani"])
     }
+
+    @Test func gazetteersLabelWordsForAScheme() throws {
+        let wines = try NLGazetteer(dictionary: ["Red": ["Merlot", "Malbec"], "White": ["Riesling"]], language: .english)
+        #expect(wines.label(for: "merlot") == "Red" && wines.label(for: " RIESLING ") == "White" && wines.label(for: "Cola") == nil)
+        let copy = try NLGazetteer(data: wines.data)
+        #expect(copy.label(for: "Malbec") == "Red" && copy.language == .english)
+        let text = "I had a Malbec and a Riesling."
+        let tagger = NLTagger(tagSchemes: [.lexicalClass])
+        tagger.string = text
+        tagger.setGazetteers([wines], for: .lexicalClass)
+        let tags = tagger.tags(in: text.startIndex..<text.endIndex, unit: .word, scheme: .lexicalClass, options: [.omitWhitespace, .omitPunctuation])
+            .map { "\(text[$0.1]):\($0.0?.rawValue ?? "-")" }
+        #expect(tags.contains("Malbec:Red") && tags.contains("Riesling:White") && tags.contains("had:Verb"))
+        #expect(tagger.gazetteers(for: .lexicalClass).count == 1)
+    }
+
+    @Test func customEmbeddingsMeasureDistances() throws {
+        #expect(NLEmbedding.wordEmbedding(for: .english) == nil)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("embedding-\(UUID().uuidString).json")
+        try NLEmbedding.write(["cat": [1, 0], "kitten": [0.9, 0.1], "car": [0, 1]], language: .english, revision: 1, to: url)
+        let embedding = try NLEmbedding(contentsOf: url)
+        #expect(embedding.dimension == 2 && embedding.vocabularySize == 3 && embedding.contains("cat"))
+        #expect(embedding.distance(between: "cat", and: "kitten") < embedding.distance(between: "cat", and: "car"))
+        #expect(embedding.neighbors(for: "cat", maximumCount: 1).map(\.0) == ["kitten"])
+        try? FileManager.default.removeItem(at: url)
+    }
 }

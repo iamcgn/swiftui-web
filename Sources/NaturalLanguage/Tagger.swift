@@ -87,6 +87,16 @@ open class NLTagger {
 
     public init(tagSchemes: [NLTagScheme]) { self.tagSchemes = tagSchemes }
 
+    private var gazetteersByScheme: [NLTagScheme: [NLGazetteer]] = [:]
+
+    /// Labels from `gazetteers` for words of `tagScheme`, ahead of the scheme's own tags.
+    open func setGazetteers(_ gazetteers: [NLGazetteer], for tagScheme: NLTagScheme) {
+        gazetteersByScheme[tagScheme] = gazetteers
+    }
+
+    /// The gazetteers set for `tagScheme`.
+    open func gazetteers(for tagScheme: NLTagScheme) -> [NLGazetteer] { gazetteersByScheme[tagScheme] ?? [] }
+
     /// The schemes a tagger answers for `unit` here: the token type for words, and the language
     /// for every unit.
     open class func availableTagSchemes(for unit: NLTokenUnit, language: NLLanguage) -> [NLTagScheme] {
@@ -188,6 +198,10 @@ open class NLTagger {
     private func tag(for segment: Segment, scheme: NLTagScheme, unit: NLTokenUnit) -> NLTag? {
         guard tagSchemes.contains(scheme), let string else { return nil }
         let text = string[segment.range]
+        if segment.type == .word, let gazetteers = gazetteersByScheme[scheme],
+           let label = gazetteers.lazy.compactMap({ $0.label(for: String(text)) }).first {
+            return NLTag(label)
+        }
         switch scheme {
         case .tokenType:
             return segment.type
