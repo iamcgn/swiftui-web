@@ -2661,7 +2661,7 @@
         {
           "api": "CAGradientLayer / CATextLayer",
           "status": "full",
-          "notes": "Axial, radial (the end point's offsets as the ellipse's radii) and conic (starting toward the end point) gradients with colours and locations in unit coordinates; text layers draw Helvetica by default from the top edge, wrapped, aligned and truncated; an attributed string's runs in their own fonts and foreground colours (a UIColor or CGColor; a run without one takes the layer's), sharing the tallest font's line (2026-12-28, TextLayerAttributedTests); open: other attributes (underline, kerning, paragraph styles), allowsFontSubpixelQuantization",
+          "notes": "Axial, radial (the end point's offsets as the ellipse's radii) and conic (starting toward the end point) gradients with colours and locations in unit coordinates; text layers draw Helvetica by default from the top edge, wrapped, aligned and truncated; an attributed string's runs in their own fonts and foreground colours (a UIColor or CGColor; a run without one takes the layer's), sharing the tallest font's line (2026-12-28, TextLayerAttributedTests); underlined and struck-through runs draw string drawing's lines, in their own .underlineColor / .strikethroughColor or the text's colour (2026-12-30); open: other attributes (kerning, paragraph styles), allowsFontSubpixelQuantization",
           "fixtures": [
             "uikit/layer/content"
           ]

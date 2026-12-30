@@ -1146,11 +1146,19 @@ open class CATextLayer: CALayer {
         return UIFont(name: "Helvetica", size: fontSize) ?? .systemFont(ofSize: fontSize)
     }
 
-    /// A piece of the string in one font and colour (nil: the layer's foreground colour).
+    /// A piece of the string in one font and colour (nil: the layer's foreground colour),
+    /// underlined or struck through where its attributes ask (`.underlineStyle` or
+    /// `.strikethroughStyle` other than 0), in `.underlineColor` / `.strikethroughColor` or the
+    /// text's colour.
     struct TextRun {
         var text: String
         var font: UIFont
         var color: RGBA?
+        var underline: Decoration? = nil
+        var strikethrough: Decoration? = nil
+
+        /// A line under or through the run: its own colour, or nil for the text's.
+        struct Decoration: Equatable { var color: RGBA? }
     }
 
     /// The string's runs: an attributed string's fonts and foreground colours (a `UIFont` and a
@@ -1166,7 +1174,14 @@ open class CATextLayer: CALayer {
         attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length), options: []) { attributes, range, _ in
             let piece = String(decoding: utf16[range.location..<min(utf16.count, range.location + range.length)], as: UTF16.self)
             let color = attributes[.foregroundColor].flatMap { LayerKeyPath.color($0) }
-            result.append(TextRun(text: piece, font: attributes[.font] as? UIFont ?? font, color: color))
+            func decoration(_ style: NSAttributedString.Key, _ colorKey: NSAttributedString.Key) -> TextRun.Decoration? {
+                let value = attributes[style]
+                let on = (value as? Int).map { $0 != 0 } ?? (value as? NSUnderlineStyle).map { !$0.isEmpty } ?? false
+                return on ? TextRun.Decoration(color: attributes[colorKey].flatMap { LayerKeyPath.color($0) }) : nil
+            }
+            result.append(TextRun(text: piece, font: attributes[.font] as? UIFont ?? font, color: color,
+                                  underline: decoration(.underlineStyle, .underlineColor),
+                                  strikethrough: decoration(.strikethroughStyle, .strikethroughColor)))
         }
         return result
     }
@@ -1194,6 +1209,20 @@ open class CATextLayer: CALayer {
                 let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : runs[0]
                 guard let color = run.color ?? layerColor else { continue }
                 list.append(.drawText(fragment.text, DisplayFont(run.font.resolved), origin: CGPoint(x: x + fragment.x, y: y), color))
+                guard run.underline != nil || run.strikethrough != nil else { continue }
+                // The lines string drawing draws (Drawing/StringDrawing.swift): the underline at
+                // least a point thick, its top a whole number of points under the baseline; the
+                // strikethrough centred on half the x-height above it.
+                let decorations = SystemFontMetricsTables.textDecorationMetrics(for: run.font.resolved)
+                if let underline = run.underline {
+                    let thickness = max(1, decorations.thickness)
+                    let top = y + (decorations.underlineOffset - thickness / 2).rounded()
+                    list.append(.fillRect(CGRect(x: x + fragment.x, y: top, width: fragment.width, height: thickness), underline.color ?? color))
+                }
+                if let strikethrough = run.strikethrough {
+                    let top = y - decorations.xHeight / 2 - decorations.thickness / 2
+                    list.append(.fillRect(CGRect(x: x + fragment.x, y: top, width: fragment.width, height: decorations.thickness), strikethrough.color ?? color))
+                }
             }
             y += tallest.lineHeight
         }
