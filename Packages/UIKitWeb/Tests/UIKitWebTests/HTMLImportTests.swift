@@ -86,6 +86,31 @@ import UIKit
 
     // The initializer itself, where AppKit's document types don't share its names.
     #if !canImport(AppKit)
+    /// Paragraphs take a paragraph style from `text-align`, `<center>` and `align`,
+    /// `text-indent`, `line-height` and `direction` or `dir`, inherited by the blocks inside,
+    /// and the line break that ends a paragraph has its style.
+    @Test func paragraphsTakeTheirLayout() {
+        let text = Self.read("""
+        <p style="text-align: center">Middle <b>bold</b></p><p>Plain</p>
+        <div align="right">Right</div><center>Centred</center>
+        <p style="text-indent: 16px; line-height: 1.5">Indented</p>
+        <p style="line-height: 24px" dir="rtl">Fixed</p>
+        <div style="text-align: justify"><p>Inherited</p></div>
+        """)
+        func paragraph(_ word: String) -> NSParagraphStyle? { Self.attributes(text, at: word)[.paragraphStyle] as? NSParagraphStyle }
+        #expect(paragraph("Middle")?.alignment == .center && paragraph("bold")?.alignment == .center)
+        let string = text.string
+        let afterBold = string.utf16.distance(from: string.utf16.startIndex, to: string.range(of: "bold")!.upperBound)
+        #expect(Array(string.utf16)[afterBold] == 0x0A)
+        #expect((text.attribute(.paragraphStyle, at: afterBold, effectiveRange: nil) as? NSParagraphStyle)?.alignment == .center)
+        #expect(paragraph("Plain") == nil)
+        #expect(paragraph("Right")?.alignment == .right && paragraph("Centred")?.alignment == .center)
+        #expect(paragraph("Indented")?.firstLineHeadIndent == 12 && paragraph("Indented")?.lineHeightMultiple == 1.5)
+        #expect(paragraph("Fixed")?.minimumLineHeight == 18 && paragraph("Fixed")?.maximumLineHeight == 18)
+        #expect(paragraph("Fixed")?.baseWritingDirection == .rightToLeft)
+        #expect(paragraph("Inherited")?.alignment == .justified)
+    }
+
     @Test func plainTextAndOtherFormats() throws {
         let plain = try NSAttributedString(data: Data("<b>not html</b>".utf8), options: [.documentType: NSAttributedString.DocumentType.plain], documentAttributes: nil)
         #expect(plain.string == "<b>not html</b>")

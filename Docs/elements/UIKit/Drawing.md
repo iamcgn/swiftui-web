@@ -330,6 +330,14 @@ number and a tab, white space collapses outside `pre`, and `head`, `script` and 
 are not text. `documentAttributes` receives the type, the encoding and the title. RTF and RTFD
 throw.
 
+Paragraphs (2026-12-30, modelled on CSS and UIKit's documented attributes, not measured) take an
+`NSParagraphStyle` built on the default attributes' one: `text-align` (or `<center>`, or an
+`align` attribute on a block or cell) gives the alignment, `text-indent` the first line's indent,
+`line-height` a multiple when it is a number or percentage and a fixed height (minimum and
+maximum) when it is a length, and `direction` or `dir` the writing direction. They inherit into
+the blocks inside, as in CSS, and each paragraph, its closing line break included, takes the
+style of its first character. Margins and padding don't indent the text.
+
 `AttributeScopes.UIKitAttributes` (`\.uiKit`) names UIKit's keys for `AttributedString`: font,
 foreground and background colour, underline and strikethrough styles and colours, kern and
 baseline offset, each under its `NSAttributedString.Key` name, so `AttributedString(text,

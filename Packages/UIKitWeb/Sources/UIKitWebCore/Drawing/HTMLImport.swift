@@ -7,8 +7,10 @@
 // CSS pixels at three quarters of a point (the default 16px is Times 12, as UIKit's importer
 // gives); blocks end their line, `br` breaks one, list items get a bullet or their number, and
 // white space collapses except in `pre`. Highlightr and HighlightSwift turn highlight.js's
-// `<span class="hljs-…">` markup into coloured code this way. Not done: RTF and RTFD (they
-// throw), tables laid out as tables, images, and writing documents back out.
+// `<span class="hljs-…">` markup into coloured code this way. Paragraphs take an
+// NSParagraphStyle from `text-align` (and `<center>` or an `align` attribute), `text-indent`,
+// `line-height` and `direction` (or `dir`). Not done: RTF and RTFD (they throw), tables laid
+// out as tables, images, margins and padding, and writing documents back out.
 #if os(WASI)
 import WebFoundation
 #else
@@ -131,6 +133,18 @@ struct HTMLImport {
         var link: URL?
         var preformatted = false
         var hidden = false
+        // The paragraph's layout, inherited as CSS inherits these: the alignment, the first
+        // line's indent, the line height (a multiple, or a fixed height in points) and the
+        // writing direction. Nil or zero leaves the default.
+        var alignment: NSTextAlignment?
+        var firstLineIndent: CGFloat = 0
+        var lineHeightMultiple: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var writingDirection: NSWritingDirection?
+
+        var hasParagraphStyle: Bool {
+            alignment != nil || firstLineIndent != 0 || lineHeightMultiple != 0 || lineHeight != 0 || writingDirection != nil
+        }
     }
 
     /// One CSS rule: a selector (compound selectors, right to left) and its declarations.
@@ -177,7 +191,7 @@ struct HTMLImport {
 
     static let blocks: Set<String> = ["p", "div", "pre", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "section",
                                       "article", "header", "footer", "nav", "aside", "main", "figure", "figcaption", "table", "tr",
-                                      "dl", "dt", "dd", "hr", "address", "body", "html", "form", "fieldset", "details", "summary"]
+                                      "dl", "dt", "dd", "hr", "address", "body", "html", "form", "fieldset", "details", "summary", "center"]
     static let voids: Set<String> = ["br", "hr", "img", "meta", "link", "input", "area", "base", "col", "embed", "source", "track", "wbr", "param"]
 
     mutating func read(_ html: String) -> NSAttributedString {
@@ -232,6 +246,7 @@ struct HTMLImport {
             if selfClosing || Self.voids.contains(name) { close(name, void: true) }
         }
         flush(&self)
+        evenParagraphStyles()
         return NSAttributedString(attributedString: output)
     }
 
@@ -274,8 +289,13 @@ struct HTMLImport {
             if let color = attributes["color"].flatMap(Self.color) { style.color = color }
         case "head":
             style.hidden = true
+        case "center":
+            style.alignment = .center
         default: break
         }
+        // The older `align` attribute on a block or a cell.
+        if let align = attributes["align"].flatMap(Self.alignment), isBlock || tag == "td" || tag == "th" { style.alignment = align }
+        if let direction = attributes["dir"]?.lowercased() { style.writingDirection = direction == "rtl" ? .rightToLeft : direction == "ltr" ? .leftToRight : style.writingDirection }
         let id = attributes["id"]
         let classes = attributes["class"].map { $0.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == "\n" }).map(String.init) } ?? []
         var element = Element(tag: tag, id: id, classes: classes, style: style, isBlock: isBlock, listCounter: tag == "ol" ? 0 : nil)
@@ -380,7 +400,49 @@ struct HTMLImport {
         if style.underline { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
         if style.strikethrough { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
         if let link = style.link { attributes[.link] = link }
+        if style.hasParagraphStyle {
+            let paragraph = ((defaults[.paragraphStyle] as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle) ?? NSMutableParagraphStyle()
+            if let alignment = style.alignment { paragraph.alignment = alignment }
+            if style.firstLineIndent != 0 { paragraph.firstLineHeadIndent = style.firstLineIndent }
+            if style.lineHeightMultiple != 0 { paragraph.lineHeightMultiple = style.lineHeightMultiple }
+            if style.lineHeight != 0 {
+                paragraph.minimumLineHeight = style.lineHeight
+                paragraph.maximumLineHeight = style.lineHeight
+            }
+            if let direction = style.writingDirection { paragraph.baseWritingDirection = direction }
+            attributes[.paragraphStyle] = paragraph
+        }
         return attributes
+    }
+
+    /// A CSS `text-align` value, or an HTML `align` attribute.
+    static func alignment(_ value: String) -> NSTextAlignment? {
+        switch value.lowercased() {
+        case "left": return .left
+        case "right", "end": return .right
+        case "center", "middle", "-webkit-center": return .center
+        case "justify": return .justified
+        case "start": return .natural
+        default: return nil
+        }
+    }
+
+    /// Gives each paragraph one paragraph style, its first character's: the line break that
+    /// ends a block is written after the block has closed, in its parent's style.
+    private func evenParagraphStyles() {
+        let text = output.string as NSString
+        var start = 0
+        while start < text.length {
+            let paragraph = text.paragraphRange(for: NSRange(location: start, length: 0))
+            let end = paragraph.location + paragraph.length
+            let range = NSRange(location: start, length: end - start)
+            if let style = output.attribute(.paragraphStyle, at: start, effectiveRange: nil) {
+                output.addAttribute(.paragraphStyle, value: style, range: range)
+            } else {
+                output.removeAttribute(.paragraphStyle, range: range)
+            }
+            start = max(end, start + 1)
+        }
     }
 
     private static func weightValue(_ css: Int) -> CGFloat {
@@ -530,6 +592,25 @@ struct HTMLImport {
                 if lowered == "none" { style.hidden = true }
             case "white-space":
                 style.preformatted = lowered.hasPrefix("pre")
+            case "text-align":
+                if lowered == "inherit" { style.alignment = parent.alignment } else if let alignment = Self.alignment(lowered) { style.alignment = alignment }
+            case "text-indent":
+                if let indent = Self.size(lowered, parent: style.size) { style.firstLineIndent = indent }
+            case "line-height":
+                // A plain number or a percentage is a multiple of the font's line; a length a
+                // fixed height; `normal` the font's own.
+                style.lineHeightMultiple = 0
+                style.lineHeight = 0
+                if lowered == "normal" {
+                } else if let multiple = Double(lowered) {
+                    style.lineHeightMultiple = CGFloat(multiple)
+                } else if lowered.hasSuffix("%"), let percent = Double(lowered.dropLast()) {
+                    style.lineHeightMultiple = CGFloat(percent / 100)
+                } else if let height = Self.size(lowered, parent: style.size) {
+                    style.lineHeight = height
+                }
+            case "direction":
+                if lowered == "rtl" { style.writingDirection = .rightToLeft } else if lowered == "ltr" { style.writingDirection = .leftToRight }
             default: break
             }
         }
