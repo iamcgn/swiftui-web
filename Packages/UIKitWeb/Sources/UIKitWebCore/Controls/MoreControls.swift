@@ -657,12 +657,17 @@ open class UIPageControl: UIControl {
     private var pageImages: [Int: UIImage] = [:]
     private var currentPageImages: [Int: UIImage] = [:]
 
-    /// The image a page's indicator shows: the one set for that page, else the preferred one.
-    open func indicatorImage(forPage page: Int) -> UIImage? { pageImages[page] ?? preferredIndicatorImage }
+    /// The image set for a page's indicator, nil where none is set (the preferred image is what
+    /// shows there, but it isn't returned here, as on iOS; issue 1078).
+    open func indicatorImage(forPage page: Int) -> UIImage? { pageImages[page] }
     open func setIndicatorImage(_ image: UIImage?, forPage page: Int) { pageImages[page] = image; setNeedsDisplay() }
-    /// The image a page's indicator shows while it is the current page.
-    open func currentPageIndicatorImage(forPage page: Int) -> UIImage? {
-        currentPageImages[page] ?? preferredCurrentPageIndicatorImage ?? indicatorImage(forPage: page)
+    /// The image set for a page's indicator while it is the current page, nil where none is set.
+    open func currentPageIndicatorImage(forPage page: Int) -> UIImage? { currentPageImages[page] }
+    /// What a page's indicator shows: the image set for it while current, else the preferred
+    /// current image, else (current or not) the image set for the page, else the preferred one.
+    private func shownIndicatorImage(forPage page: Int, current: Bool) -> UIImage? {
+        let regular = pageImages[page] ?? preferredIndicatorImage
+        return current ? currentPageImages[page] ?? preferredCurrentPageIndicatorImage ?? regular : regular
     }
     open func setCurrentPageIndicatorImage(_ image: UIImage?, forPage page: Int) { currentPageImages[page] = image; setNeedsDisplay() }
     open var backgroundStyle = 0
@@ -732,7 +737,7 @@ open class UIPageControl: UIControl {
             let isCurrent = page == currentPage
             let colour = isCurrent ? active : inactive
             let frame = CGRect(x: 14 + Self.pitch * CGFloat(page), y: 8, width: Self.dot, height: Self.dot)
-            if let image = isCurrent ? currentPageIndicatorImage(forPage: page) : indicatorImage(forPage: page) {
+            if let image = shownIndicatorImage(forPage: page, current: isCurrent) {
                 // An indicator image is a template in the dot's colour, fitted to the 16 pt cell
                 // around the dot's centre at its own aspect.
                 let side = min(16, max(Self.dot, max(image.size.width, image.size.height)))

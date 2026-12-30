@@ -50,8 +50,13 @@ package class SafeAreaNode<Content: View, Modifier: ViewModifier>: UnaryLayoutMo
         }
         let reduced = Self.reduce(proposal, by: insets)
         let size = target.sizeThatFits(reduced)
-        return CGSize(width: size.width + insets.leading + insets.trailing, height: size.height + insets.top + insets.bottom)
+        let across = insetExtent(for: proposal)
+        return CGSize(width: max(size.width + insets.leading + insets.trailing, across.width),
+                      height: max(size.height + insets.top + insets.bottom, across.height))
     }
+
+    /// The least size the inset view asks for across its edge (nothing by default).
+    package func insetExtent(for proposal: ProposedViewSize) -> CGSize { .zero }
 
     override package func dimensions(of target: ViewNode, in proposal: ProposedViewSize) -> ViewDimensions {
         let insets = insets(for: proposal)
@@ -60,8 +65,12 @@ package class SafeAreaNode<Content: View, Modifier: ViewModifier>: UnaryLayoutMo
             return target.dimensions(in: proposal)
         }
         let dims = target.dimensions(in: Self.reduce(proposal, by: insets))
-        let size = CGSize(width: dims.width + insets.leading + insets.trailing, height: dims.height + insets.top + insets.bottom)
-        return dims.offset(by: CGPoint(x: insets.leading, y: insets.top), size: size)
+        let across = insetExtent(for: proposal)
+        let size = CGSize(width: max(dims.width + insets.leading + insets.trailing, across.width),
+                          height: max(dims.height + insets.top + insets.bottom, across.height))
+        // The target is centred in the region the insets leave (as `placeTarget` places it).
+        let extra = CGSize(width: size.width - (dims.width + insets.leading + insets.trailing), height: size.height - (dims.height + insets.top + insets.bottom))
+        return dims.offset(by: CGPoint(x: insets.leading + extra.width / 2, y: insets.top + extra.height / 2), size: size)
     }
 
     override package func placeTarget(_ target: ViewNode, in bounds: CGRect, proposal: ProposedViewSize, by placer: ViewNode) {
@@ -142,6 +151,19 @@ package final class SafeAreaInsetNode<Content: View, Inset: View>: SafeAreaNode<
         let node = insetNode(for: targets.first ?? self)
         let sizes = node.layoutChildren.map { $0.sizeThatFits(insetProposal(proposal)) }
         return sizes.map { isVertical ? $0.height : $0.width }.max() ?? 0
+    }
+
+    /// On an iPhone the modified view is at least as long across the edge as its inset view
+    /// is under the proposal: a colour as the bottom inset of a text in a 100 pt column makes
+    /// the element 100 wide, and the bar spans it (iOS 27.2, `ios/layout/safe-area-elements`).
+    /// On a Mac the element keeps the text's width and the bar is as wide as the text.
+    override package func insetExtent(for proposal: ProposedViewSize) -> CGSize {
+        guard environment.platformProfile.isIOS else { return .zero }
+        let node = insetNode(for: targets.first ?? self)
+        let sizes = node.layoutChildren.map { $0.sizeThatFits(insetProposal(proposal)) }
+        let across = sizes.map { isVertical ? $0.width : $0.height }.max() ?? 0
+        guard across.isFinite else { return .zero }
+        return isVertical ? CGSize(width: across, height: 0) : CGSize(width: 0, height: across)
     }
 
     override package func insets(for proposal: ProposedViewSize) -> EdgeInsets {

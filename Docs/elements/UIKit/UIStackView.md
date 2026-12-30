@@ -44,7 +44,10 @@ compression resistance, the first among equals (126, 151 and 39.5 in 288 become 
 equal huggers. A hidden arranged view takes no room and loses the spacing after it, the custom
 spacing after the view before it stays (24 between "Before" and "After" with the hidden one
 between); UIKit leaves the hidden view zero-length at the midpoint of that gap (at the
-content's end when it is last), full across. Open: baseline alignments in vertical stacks
+content's end when it is last), full across. `isBaselineRelativeArrangement` (2026-12-29,
+modelled, not measured): in a vertical stack the spacing runs from a view's last baseline to the
+next view's first, a view without text counting from its edges, so the gap between edges can be
+negative; a horizontal stack ignores it. Open: baseline alignments in vertical stacks
 (UIKit ignores them), `UIStackView.sizeThatFits` (UIKit's is `UIView`'s: the bounds).
 
 `systemLayoutSizeFitting` (2026-09-18): a stack's fitting size is its arranged content's

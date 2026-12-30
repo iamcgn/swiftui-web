@@ -23,7 +23,9 @@ open class UIStackView: UIView {
     open var distribution: Distribution = .fill { didSet { setNeedsLayout() } }
     open var alignment: Alignment = .fill { didSet { setNeedsLayout() } }
     open var spacing: CGFloat = 0 { didSet { invalidateIntrinsicContentSize(); setNeedsLayout() } }
-    open var isBaselineRelativeArrangement = false
+    /// In a vertical stack, the spacing runs from a view's last baseline to the first baseline of
+    /// the view below it (a view without text: its bottom and top edges).
+    open var isBaselineRelativeArrangement = false { didSet { invalidateIntrinsicContentSize(); setNeedsLayout() } }
     open var isLayoutMarginsRelativeArrangement = false { didSet { invalidateIntrinsicContentSize(); setNeedsLayout() } }
     public private(set) var arrangedSubviews: [UIView] = []
     private var customSpacing: [ObjectIdentifier: CGFloat] = [:]
@@ -100,8 +102,20 @@ open class UIStackView: UIView {
     private func along(_ size: CGSize) -> CGFloat { horizontal ? size.width : size.height }
     private func across(_ size: CGSize) -> CGFloat { horizontal ? size.height : size.width }
 
-    private func totalSpacing(_ views: [UIView]) -> CGFloat {
-        views.dropLast().reduce(0) { $0 + customSpacing(after: $1) }
+    /// The gap after each view (0 after the last): its spacing, measured from baseline to
+    /// baseline in a vertical stack with `isBaselineRelativeArrangement`, so the gap between the
+    /// views' edges is the spacing less the upper view's descent below its last baseline and the
+    /// lower view's ascent above its first (it can be negative, and the views overlap).
+    private func arrangedGaps(_ views: [UIView], sizes: [CGSize]) -> [CGFloat] {
+        var gaps = views.dropLast().map { customSpacing(after: $0) }
+        if !horizontal, isBaselineRelativeArrangement {
+            for index in gaps.indices {
+                let below = sizes[index].height - views[index].textBaselines(in: sizes[index]).last
+                let above = views[index + 1].textBaselines(in: sizes[index + 1]).first
+                gaps[index] -= below + above
+            }
+        }
+        return gaps + [0]
     }
 
     /// Baseline alignments (horizontal stacks): each view's first or last baseline from its top,
@@ -135,9 +149,10 @@ open class UIStackView: UIView {
         guard !views.isEmpty else { return CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric) }
         let sizes = views.map { natural($0, across: nil) }
         let mainTotal: CGFloat
+        let spacingTotal = arrangedGaps(views, sizes: sizes).reduce(0, +)
         switch distribution {
-        case .fillEqually: mainTotal = (sizes.map(along).max() ?? 0) * CGFloat(views.count) + totalSpacing(views)
-        default: mainTotal = sizes.map(along).reduce(0, +) + totalSpacing(views)
+        case .fillEqually: mainTotal = (sizes.map(along).max() ?? 0) * CGFloat(views.count) + spacingTotal
+        default: mainTotal = sizes.map(along).reduce(0, +) + spacingTotal
         }
         var crossMax = sizes.map(across).max() ?? 0
         if alignsBaselines {
@@ -169,10 +184,10 @@ open class UIStackView: UIView {
         let content = bounds.inset(by: margins)
         let available = along(content.size)
         let crossAvailable = across(content.size)
-        let spacingTotal = totalSpacing(views)
         var mains: [CGFloat]
-        var gaps = views.dropLast().map { customSpacing(after: $0) } + [0]
         let naturals = views.map { natural($0, across: alignment == .fill ? crossAvailable : nil) }
+        var gaps = arrangedGaps(views, sizes: naturals)
+        let spacingTotal = gaps.reduce(0, +)
         switch distribution {
         case .fillEqually:
             let each = max(0, (available - spacingTotal) / CGFloat(views.count))

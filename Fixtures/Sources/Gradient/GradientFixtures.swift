@@ -302,7 +302,44 @@ public enum GradientFixtures {
         .probe("stack")
     }).rasterized()
 
-    public static let all: [Fixture] = [basic, text, corners, hierarchy, hierarchyDark, colorGradient, colorSpace, colorGradientKinds, forms, angularSweeps]
+    /// Mesh gradients taken apart (`gradient/mesh-forms`). Row 0, even 3 × 3 grids with smooth
+    /// colours: columns black, white, black; black, black, white; four columns black, black,
+    /// white, white; and a white centre in black. Row 1, the centre moved to (0.8, 0.3) with a
+    /// colour ramp (red by the column, green by the row) bilinear and smooth, the top edge's
+    /// middle point moved to 0.3 likewise, and the first row's black, white, black unsmoothed.
+    /// Row 2, over the moved centre with smooth colours: columns black, white, black; black,
+    /// black, white; a white centre; a white last corner.
+    public static let meshForms = Fixture("gradient/mesh-forms", size: CGSize(width: 460, height: 340)) {
+        let even: [SIMD2<Float>] = [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.5, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]]
+        let bent: [SIMD2<Float>] = [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.8, 0.3], [1, 0.5], [0, 1], [0.5, 1], [1, 1]]
+        let edged: [SIMD2<Float>] = [[0, 0], [0.3, 0], [1, 0], [0, 0.5], [0.5, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]]
+        let black = Color(red: 0, green: 0, blue: 0), white = Color(red: 1, green: 1, blue: 1)
+        let ramp: [Color] = (0..<9).map { Color(red: Double($0 % 3) / 2, green: Double($0 / 3) / 2, blue: 0) }
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                MeshGradient(width: 3, height: 3, points: even, colors: [black, white, black, black, white, black, black, white, black]).frame(width: 100, height: 100).probe("peak")
+                MeshGradient(width: 3, height: 3, points: even, colors: [black, black, white, black, black, white, black, black, white]).frame(width: 100, height: 100).probe("step")
+                MeshGradient(width: 4, height: 2, points: [[0, 0], [1.0 / 3, 0], [2.0 / 3, 0], [1, 0], [0, 1], [1.0 / 3, 1], [2.0 / 3, 1], [1, 1]],
+                             colors: [black, black, white, white, black, black, white, white]).frame(width: 100, height: 100).probe("four")
+                MeshGradient(width: 3, height: 3, points: even, colors: [black, black, black, black, white, black, black, black, black]).frame(width: 100, height: 100).probe("centre")
+            }
+            HStack(spacing: 10) {
+                MeshGradient(width: 3, height: 3, points: bent, colors: ramp, smoothsColors: false).frame(width: 100, height: 100).probe("bentFlat")
+                MeshGradient(width: 3, height: 3, points: bent, colors: ramp).frame(width: 100, height: 100).probe("bentSmooth")
+                MeshGradient(width: 3, height: 3, points: edged, colors: ramp, smoothsColors: false).frame(width: 100, height: 100).probe("edgedFlat")
+                MeshGradient(width: 3, height: 3, points: even, colors: [black, white, black, black, white, black, black, white, black], smoothsColors: false).frame(width: 100, height: 100).probe("peakFlat")
+            }
+            HStack(spacing: 10) {
+                MeshGradient(width: 3, height: 3, points: bent, colors: [black, white, black, black, white, black, black, white, black]).frame(width: 100, height: 100).probe("bentPeak")
+                MeshGradient(width: 3, height: 3, points: bent, colors: [black, black, white, black, black, white, black, black, white]).frame(width: 100, height: 100).probe("bentStep")
+                MeshGradient(width: 3, height: 3, points: bent, colors: [black, black, black, black, white, black, black, black, black]).frame(width: 100, height: 100).probe("bentCentre")
+                MeshGradient(width: 3, height: 3, points: bent, colors: [black, black, black, black, black, black, black, black, white]).frame(width: 100, height: 100).probe("bentCorner")
+            }
+        }
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [basic, text, corners, hierarchy, hierarchyDark, colorGradient, colorSpace, colorGradientKinds, forms, angularSweeps, meshForms]
 }
 
 /// One tile of `gradient/forms`.

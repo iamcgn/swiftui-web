@@ -34,6 +34,18 @@ import WebFoundation
         }
     }
 
+    @Test func aStackCanStartWithAPath() {
+        let box = _PathBox()
+        box.path = [1, 2]
+        let r = runtime(NavigationStack(path: Binding(get: { box.path }, set: { box.path = $0 })) {
+            Text("Root").navigationDestination(for: Int.self) { Text("Number \($0)") }
+        })
+        #expect(texts(r) == ["Number 2"])
+        #expect(r.navigateBack() && box.path == [1])
+        r.layout(in: CGSize(width: 320, height: 200))
+        #expect(texts(r) == ["Number 1"])
+    }
+
     @Test func valueLinksPushThroughThePathBinding() {
         let box = _PathBox()
         let r = runtime(NavigationStack(path: Binding(get: { box.path }, set: { box.path = $0 })) {

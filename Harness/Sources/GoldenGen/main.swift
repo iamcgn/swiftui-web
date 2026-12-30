@@ -146,6 +146,8 @@ func nsFont(_ font: FixtureFont) -> NSFont {
     case .custom(let name, let size, _, _):
         FixtureAssets.registerFonts()
         result = NSFont(name: name, size: size) ?? NSFont.systemFont(ofSize: size)
+    case .systemTabular(let size, let weight):
+        result = NSFont.monospacedDigitSystemFont(ofSize: size, weight: weights[weight]!)
     }
     if let design, let systemDesign = designs[design], let descriptor = result.fontDescriptor.withDesign(systemDesign),
        let designed = NSFont(descriptor: descriptor, size: result.pointSize) {

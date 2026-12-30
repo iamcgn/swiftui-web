@@ -1,8 +1,8 @@
 // A shape layer's path and a layer's shadow radius, offset and colour animate
 // (Layers/LayerAnimation.swift, Layers/CAAnimation.swift): paths with the same elements move
 // point by point, others show the start until the end; explicit animations take paths as the
-// substrate's Path, a UIBezierPath or a CGPath, and the changes animate implicitly on a
-// standalone layer. Modelled on Core Animation's documented behaviour, not measured.
+// substrate's Path, a UIBezierPath or a CGPath, and the shadow changes animate implicitly on
+// a standalone layer (a path changes at once unless an action animates it). Modelled on Core Animation's documented behaviour, not measured.
 import Testing
 import UIKit
 @testable import UIKitWebCore
@@ -73,7 +73,8 @@ import UIKit
         #expect(filled)
     }
 
-    @Test func aPathChangeAnimatesImplicitly() {
+    @Test func aPathChangeShowsAtOnce() {
+        // Core Animation gives path-valued properties no implicit animation.
         let shape = CAShapeLayer()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -82,8 +83,22 @@ import UIKit
         let scene = host(shape)
         shape.path = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 60, height: 20)).cgPath
         _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(shownPath(shape)?.boundingRect.width == 60)
+        #expect(shape.action(forKey: "path") == nil)
+    }
+
+    @Test func aPathActionStillAnimatesTheChange() {
+        let shape = CAShapeLayer()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        shape.path = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 20, height: 20)).cgPath
+        CATransaction.commit()
+        let scene = host(shape)
+        shape.actions = ["path": linear("path")]
+        shape.path = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 60, height: 20)).cgPath
+        _ = scene.advanceFrame(elapsed: 0.5)
         let width = shownPath(shape)?.boundingRect.width ?? 0
-        #expect(width > 20 && width < 60, "\(width)")
+        #expect(abs(width - 40) < 0.5, "\(width)")
     }
 
     @Test func shadowRadiusOffsetAndColourAnimate() {

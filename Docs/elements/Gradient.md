@@ -61,8 +61,8 @@ Measured on `NSHostingView` renders and pinned by `gradient/corners`:
 | Property | Value |
 |---|---|
 | `EllipticalGradient` radii | `endRadiusFraction` 0.5 touches all four edges of a 200 × 100 box (rx = 100, ry = 50); `startRadiusFraction` 0.25 holds the first colour to x 50…150; the blend is perceptual like the other gradients (the midpoint matches the linear gradient's) |
-| `MeshGradient` colours | blended in device sRGB by default: a 2 × 2 red / blue / yellow / green mesh is (153, 128, 75) at the diagonal's midpoint, (127, 97, 157) along the top edge; `.perceptual` blends in Oklab |
-| `MeshGradient` shape | a 3 × 3 mesh with its centre point at (0.8, 0.3) bends the colour boundaries smoothly (bicubic Hermite patches with Catmull-Rom tangents from the neighbouring points, zero twist; colours bicubic when `smoothsColors`, bilinear otherwise): Tier C 0.83 %, Tier B 0.84 % against SwiftUI's render |
+| `MeshGradient` colours | blended in device sRGB by default; `.perceptual` blends in Oklab. A cell whose sides are straight and evenly walked (every cell of an even grid, a 2 × 2 mesh) is two flat triangles cut from its first corner to its last: a red / blue / yellow / green mesh is (153, 128, 75) at its centre, the mean of red and green, and black, white, black over an even 3 × 3 grid is a straight ramp whether `smoothsColors` is set or not. That is a Mac's renderer (macOS 27.0.1); an iPhone's (iOS 27.2, `ios/drawing/mesh-forms`, `ios/drawing/gradient-corners`) divides an even cell like any other: the 2 × 2 mesh is bilinear, (141, 150, 101) at its centre, and the smooth ramp eases |
+| `MeshGradient` shape | measured 2026-12-28 on macOS 27.0.1 and iOS 27.2 (`gradient/mesh-forms`, `ios/drawing/mesh-forms`, each captured twice, identical; the two systems draw the same pixels in cells that are not even). A cell is a Coons patch over its four sides, each a cubic: at the end of a line of points the side leaves along the segment, and at a point inside a line it leaves in the direction halfway between the two segments' with that side's segment as its length, so a straight line of points is walked evenly (a top edge with its middle point at 0.3 is linear on both sides) and a moved centre bends the cells around it. Smooth colours are the same patch over colour curves whose slope at a vertex is nothing at a line's ends and where the colour turns back, and otherwise the mean of the two differences held to three times the smaller (black, black, white eases from the middle; a ramp is 0.378 of the way to its middle colour halfway there); unsmoothed colours are bilinear in the cell. Ours was a bicubic surface with Catmull-Rom tangents for points and colours: `gradient/corners` 0.85 % before, 0.31 % now with its mesh within 2 levels (the rest is the elliptical and framed gradients, below); `gradient/mesh-forms` 0.00 % |
 | `gradient.opacity(0.5)` | every stop at alpha 0.5 |
 | `gradient.secondary` / `.tertiary` / `.quaternary` / `.quinary` | alpha 0.5 / 0.25 / 0.18 / 0.18; `.secondary.opacity(0.5)` is 0.25 |
 | `gradient.in(CGRect(x: 50, y: 0, width: 100, height: 20))` in a 200 wide view | the first colour to x 50, the last from x 150: the rect is the gradient's frame, in the view's coordinates |
@@ -170,6 +170,16 @@ the painters are unchanged. Not measured on an iPhone: a `Canvas` conic shading 
 shape to stretch with; unchanged), an angular gradient on text.
 
 ## Not yet covered
+
+A known difference, measured and not explained (macOS 27.0.1, 2026-12-28, a 200 pt red to blue
+bar captured twice): the Mac's blend agrees with the Oklab mix used here at the ends and at the
+midpoint (171, 121, 168) but leaves it in between, by up to 12 levels of green in the first half
+(88 against 100 a quarter of the way) and up to 22 of red in the second (101 against 118 at
+three quarters); linear, radial, elliptical, framed and type-erased gradients all do the same,
+and three colours do it between each pair. iOS 27.2 follows the Oklab mix to 1 to 3 levels
+(`ios/drawing/gradient-corners`). Neither a straight sRGB or linear-light run between Oklab
+knots nor CIELAB reproduces the Mac's curve. No fixture fails by it (`gradient/corners` reads
+0.31 % with it).
 
 Animating a mesh's points or colours, Bézier control points on mesh vertices (positions only),
 mesh gradients in text (a linear fallback), elliptical gradients on Canvas2D strokes and text

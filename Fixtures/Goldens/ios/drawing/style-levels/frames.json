@@ -1,0 +1,15 @@
+{
+  "fixture" : "ios\/drawing\/style-levels",
+  "frames" : {
+    "halves" : {
+      "height" : 140,
+      "width" : 400,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 140,
+    "width" : 400
+  }
+}

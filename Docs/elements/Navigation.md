@@ -61,6 +61,7 @@ the row is pressed; elsewhere it is a `Button` (default style) whose action push
 | Link in a list row | the plain label: "Apple" 35 × 16 at (16, 14), a `Label` 39.5 × 24 with the list's icon slot and tint; no disclosure chevron on macOS | `row1`, `row2`, `row3` |
 | Title, subtitle | nothing in the content (window chrome): "Content" stays centred | `content` |
 | Push | the pushed view is centred in the fixture (`Number 1` 58 × 16 at (131, 74), stack 68.5 × 52) and the root keeps its frame beneath it (`Root` at (145.75, 74)) | `nav/steps` steps `push1`, `push2` |
+| Starting path | a stack that starts with a path shows its top screen from the first frame, on macOS and iOS (fixed 2026-12-29: ours showed the root until something changed). Covered screens do not match and are left out of the fixtures' probes: at the start Apple has laid out the covered `Number 1` of a two-screen path on macOS (58 × 16 at (131, 92)) and ours has not, and on iOS Apple's never-shown root list is still 0 × 0 without rows where ours is 320 × 363.5 at (0, 116.5) with both rows | `nav/start-path`, `ios/nav/start-path` |
 | Pop | popping to a shorter path shows that entry; an empty path shows the root | steps `pop`, `popAll` |
 
 ## A link with no stack above it (2026-12-23)

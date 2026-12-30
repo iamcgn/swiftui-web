@@ -270,6 +270,13 @@ extension CALayer {
         case .locations: return .numbers((self as? CAGradientLayer)?.stops.map(\.location) ?? [])
         case .startPoint: return .point((self as? CAGradientLayer)?.startPoint ?? CGPoint(x: 0.5, y: 0))
         case .endPoint: return .point((self as? CAGradientLayer)?.endPoint ?? CGPoint(x: 0.5, y: 1))
+        case .lineDashPhase: return .scalar(Double((self as? CAShapeLayer)?.lineDashPhase ?? 0))
+        case .lineDashPattern: return .numbers(((self as? CAShapeLayer)?.lineDashPattern ?? []).map { Double($0) })
+        case .miterLimit: return .scalar(Double((self as? CAShapeLayer)?.miterLimit ?? 10))
+        case .zPosition: return .scalar(Double(zPosition))
+        case .anchorPoint: return .point(anchorPoint)
+        case .contentsRect: return .rect(contentsRect)
+        case .shadowPath: return .path(shadowPath)
         case .transitionProgress: return .scalar(1)
         }
     }
@@ -299,6 +306,15 @@ extension CALayer {
         case .locations: (self as? CAGradientLayer)?.locations = value.numbers.isEmpty ? nil : value.numbers
         case .startPoint: (self as? CAGradientLayer)?.startPoint = value.point
         case .endPoint: (self as? CAGradientLayer)?.endPoint = value.point
+        case .lineDashPhase: (self as? CAShapeLayer)?.lineDashPhase = CGFloat(value.scalar)
+        case .lineDashPattern:
+            let lengths = value.numbers
+            (self as? CAShapeLayer)?.lineDashPattern = lengths.isEmpty ? nil : lengths.map { CGFloat($0) }
+        case .miterLimit: (self as? CAShapeLayer)?.miterLimit = CGFloat(value.scalar)
+        case .zPosition: zPosition = CGFloat(value.scalar)
+        case .anchorPoint: anchorPoint = value.point
+        case .contentsRect: contentsRect = value.rect
+        case .shadowPath: shadowPath = value.pathValue
         case .transitionProgress: break
         }
     }

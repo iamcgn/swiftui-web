@@ -7,7 +7,7 @@ right views, an attributed placeholder, centred text, with an "edit" step that f
 
 ## API
 
-`text`, `attributedText` (one font and colour), `placeholder`, `attributedPlaceholder`, `font`
+`text`, `attributedText` (its runs' fonts and colours on one baseline; an edit leaves plain text), `placeholder`, `attributedPlaceholder`, `font`
 (17 pt system), `textColor`, `textAlignment`, `borderStyle` (`none`, `line`, `bezel`,
 `roundedRect`), `isSecureTextEntry`, `keyboardType`, `returnKeyType`, `autocapitalizationType`,
 `autocorrectionType`, `textContentType`, `clearButtonMode`, `leftView`/`rightView` with their
@@ -66,8 +66,9 @@ Measured on `uikit/textfield/looks` (iOS 26 simulator, light):
   `enterkeyhint`, `autocapitalizationType` → `autocapitalize`, `textContentType` →
   `autocomplete`, `autocorrectionType` → `autocorrect` (`UITextView` sends the same).
 
-Tier C within 2.3 % (glyph anti-aliasing, the simulator's caret). Open: `attributedText` with
-several runs, `adjustsFontSizeToFitWidth`, the dark clear button, truncated centred text.
+Tier C within 2.3 % (glyph anti-aliasing, the simulator's caret). `adjustsFontSizeToFitWidth` shrinks text
+too wide for its line down to `minimumFontSize` (2026-12-29, modelled, not measured). Open: the
+caret over runs in other fonts, the dark clear button, truncated centred text.
 
 ## Input views (2026-11-14)
 

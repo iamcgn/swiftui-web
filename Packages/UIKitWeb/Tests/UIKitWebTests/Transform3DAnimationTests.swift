@@ -235,4 +235,34 @@ import UIKit
         let split = LayerTransform.decomposing(m)
         #expect(split.parts[LayerTransform.translationX] == 4 && split.base == CATransform3DMakeScale(-1, 1, 1))
     }
+
+    /// What can't be split rebuilds as it was: the translation isn't run through the mirror,
+    /// shear or right-angle turn kept in the base (issue 1358).
+    @Test func aResidualBaseRebuildsItsTranslation() {
+        var mirror = CATransform3DIdentity
+        mirror.m11 = -1
+        mirror.m41 = 100
+        var shear = CATransform3DIdentity
+        shear.m21 = 0.5
+        shear.m41 = 10; shear.m42 = 20; shear.m43 = 30
+        let quarter = CATransform3DConcat(CATransform3DMakeRotation(.pi / 2, 0, 1, 0), CATransform3DMakeTranslation(7, 8, 9))
+        for m in [mirror, shear, quarter] {
+            let split = LayerTransform.decomposing(m)
+            let back = split.matrix
+            let a = [back.m11, back.m12, back.m13, back.m21, back.m22, back.m23, back.m31, back.m32, back.m33, back.m41, back.m42, back.m43]
+            let b = [m.m11, m.m12, m.m13, m.m21, m.m22, m.m23, m.m31, m.m32, m.m33, m.m41, m.m42, m.m43]
+            for (x, y) in zip(a, b) { #expect(abs(x - y) < 1e-9, "\(back) from \(m)") }
+        }
+        // A translation set on the mirrored model lands where it says.
+        let moved = LayerTransform.decomposing(mirror).setting(LayerTransform.translationX, to: 40).matrix
+        #expect(moved.m11 == -1 && moved.m41 == 40, "\(moved)")
+    }
+
+    /// Perspective still comes after the parts, so a z translation set on it moves in depth.
+    @Test func perspectiveStillComesAfterTheParts() {
+        var p = CATransform3DIdentity
+        p.m34 = -1 / 500
+        let near = LayerTransform.decomposing(p).setting(LayerTransform.translationZ, to: 100).matrix
+        #expect(near == CATransform3DConcat(CATransform3DMakeTranslation(0, 0, 100), p))
+    }
 }

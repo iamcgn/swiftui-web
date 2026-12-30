@@ -158,8 +158,11 @@ public struct _CompositingGroupEffect: Equatable {
     /// Whether the group is a `drawingGroup`: drawn by SwiftUI's own renderer into an image of
     /// the view's bounds.
     public var rasterizes = false
+    /// Whether a `drawingGroup`'s image is opaque: an iPhone draws it over black.
+    public var opaque = false
     public init() {}
     public init(rasterizes: Bool) { self.rasterizes = rasterizes }
+    public init(rasterizes: Bool, opaque: Bool) { self.rasterizes = rasterizes; self.opaque = opaque }
 }
 
 extension _CompositingGroupEffect: ViewModifier {
@@ -199,9 +202,11 @@ extension View {
     /// Composites this view's contents into an offscreen image before applying effects: a
     /// compositing group whose image is the size of the view, so what the content draws outside
     /// its bounds is cut off, and whose shadows blur as SwiftUI's renderer blurs them
-    /// (Docs/elements/Effects.md; `opaque` and `colorMode` are accepted without effect).
+    /// (Docs/elements/Effects.md). On an iPhone an `opaque` group's image has a black ground
+    /// (iOS 27.2, `ios/drawing/effect-corners`); a Mac's shows none. `colorMode` is accepted
+    /// without effect.
     nonisolated public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View {
-        modifier(_CompositingGroupEffect(rasterizes: true))
+        modifier(_CompositingGroupEffect(rasterizes: true, opaque: opaque))
     }
 
     /// Masks this view using the alpha channel of the given view, laid out over this view's

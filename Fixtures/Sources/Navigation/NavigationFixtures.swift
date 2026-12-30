@@ -163,5 +163,20 @@ public enum NavigationFixtures {
         .probe("nav")
     }
 
-    public static let all: [Fixture] = [basic, list, title, sizing, steps, item, pathChange]
+    /// A stack that starts with a path: the pushed screens are there from the first frame.
+    public static let startPath = Fixture(
+        "nav/start-path", size: CGSize(width: 320, height: 200),
+        model: { () -> NavigationModel in let model = NavigationModel(); model.path = [1, 2]; return model },
+        steps: [FixtureStep("pop") { $0.path = [1] }, FixtureStep("popAll") { $0.path = [] }]
+    ) { model in
+        NavigationStack(path: Binding(get: { model.path }, set: { model.path = $0 })) {
+            Text("Root").probe("root")
+                .navigationDestination(for: Int.self) { number in
+                    Text("Number \(number)")   // no probe: Apple lays the covered one out here, ours does not
+                }
+        }
+        .probe("nav")
+    }
+
+    public static let all: [Fixture] = [basic, list, title, sizing, steps, item, pathChange, startPath]
 }
