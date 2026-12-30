@@ -82,12 +82,12 @@ package protocol _AnyTransitionConvertible {
 }
 
 extension AnyTransition {
-    /// The transition, type-erased. An app's own transition is the identity transition here.
+    /// The transition, type-erased. An app's own transition leaves the view as it is here.
     nonisolated public init<T: Transition>(_ transition: T) {
         if let convertible = transition as? any _AnyTransitionConvertible {
             self = convertible._anyTransition
         } else {
-            self = .identity
+            self = AnyTransition(kind: .custom)
         }
     }
 

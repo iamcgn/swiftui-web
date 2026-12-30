@@ -21,7 +21,7 @@ Apple docs: [Animation](https://developer.apple.com/documentation/swiftui/animat
 | `contentTransition` on symbol images (`.symbolEffect`, `.opacity`, `.interpolate`) | implemented: a symbol replaced under an animation crossfades from the old glyph |
 | `animation(_:value:)`, `animation(_:)` (deprecated), `transaction(_:)` | implemented as scopes that take precedence over the transaction for their subtree (`.animation(nil, value:)` switches animation off there) |
 | What animates | every layout node's frame (position and size), `opacity(_:)`, `Color` fills, transitions; not yet: `foregroundColor`, shape fills and strokes, `rotationEffect`/`scaleEffect` (no transforms), text content, `Animatable` custom data, `animatableData` of shapes, `matchedGeometryEffect`, `phaseAnimator`, `keyframeAnimator` |
-| `AnyTransition`: `.identity`, `.opacity`, `.move(edge:)`, `.slide`, `.offset`, `.combined(with:)`, `.asymmetric(insertion:removal:)`, `.animation(_:)` | implemented; `.scale` fades for now; `transition(_:)` on the removed or inserted view (or a modifier chain inside it); the default transition is a fade |
+| `AnyTransition`: `.identity`, `.opacity`, `.move(edge:)`, `.slide`, `.offset`, `.combined(with:)`, `.asymmetric(insertion:removal:)`, `.animation(_:)` | implemented; `transition(_:)` on the removed or inserted view (or a modifier chain inside it); the default transition is a fade |
 | `Transaction.disablesAnimations`, `isContinuous` | honoured (`disablesAnimations` drops the transaction's animation) |
 
 ## Behaviour
@@ -37,7 +37,14 @@ their values. Structural nodes (`_ConditionalContent`, `Optional`, `ForEach`) ca
 and `retire`: a new subtree's layout nodes start their transition from the removed look, a
 removed subtree stays in the parent's `exitingChildren` and its layout nodes are painted as
 ghosts (at their last frames, offset and faded by the transition) by the nearest layout ancestor's
-base `paint`, then unmounted when the transition ends. `Runtime.advanceAnimations(elapsed:)`
+base `paint`, then unmounted when the transition ends. A view whose
+transition changes nothing at its removed end is no ghost: it leaves at once, `onDisappear` with
+it, and its neighbours still move over (measured on macOS 27.0.1 and iOS 27.2, 2026-12-30, in a
+1 s animation: `.identity`, also as the removal of an asymmetric one or with an animation of its
+own, an offset of zero, a scale of 1, `.symbolEffect` on a view without symbols; combined with
+`.opacity` it fades as usual). Apple's does the same for an app's own transition or modifier pair
+that changes nothing; ours does not apply those (decision 0021) and keeps the view to the end of
+the animation, where Apple's fades it if it fades. `Runtime.advanceAnimations(elapsed:)`
 moves the clock, drops finished tweens and requests a repaint while anything runs (and once
 more when the last ends). The canvas host calls it every frame alongside the scroll animations
 and keeps scheduling frames while `isAnimating`; `__swiftuiwebDebug.animating()` lets Tier B
