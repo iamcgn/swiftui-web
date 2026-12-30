@@ -211,10 +211,11 @@ package struct _ChartModel {
     /// A chart of sectors is a pie or donut: no axes or grid, the circle in the whole plot.
     package var isPie: Bool { records.contains { $0.kind == .sector } }
 
-    /// The categorical palette: the system colours in Swift Charts' order.
+    /// The categorical palette: the system colours in Swift Charts' order. The sixth is teal,
+    /// (0, 195, 208), on both systems, not cyan (`charts/legend-wraps`, `ios/charts/legend-wraps`).
     /// Seven, then the first again (measured, `charts/legend-wraps`: the eighth of nine series
     /// is blue, the ninth green).
-    package static let palette: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow]
+    package static let palette: [Color] = [.blue, .green, .orange, .purple, .red, .teal, .yellow]
     /// Marks without a series paint the platform's accent: (0, 122, 255) on a Mac in both
     /// appearances, (0, 136, 255) and in the dark (0, 145, 255) on an iPhone (the systems' own
     /// `controlAccentColor` and `tintColor`, macOS 27.0.1 and iOS 27.2; `charts/bar`,
@@ -344,34 +345,34 @@ package struct _ChartModel {
         resolveLineStyles(configuration)
     }
 
-    /// The areas a symbol size scale's least and greatest values get without a range: circles
-    /// about 6.4 and 39 pt across, whatever the chart's size (measured to a hundredth of the
-    /// area from the pictures, `charts/symbol-scales`).
-    package static let defaultSymbolSizeRange: ClosedRange<CGFloat> = 32...1200
+    /// The areas of a symbol size scale without a range, whatever the chart's size: nothing at
+    /// the domain's lower bound, a circle about 39 pt across at its upper one.
+    package static let defaultSymbolSizeRange: ClosedRange<CGFloat> = 0...1200
 
-    /// `symbolSize(by:)` (measured, `charts/symbol-scales`): the area is linear in the value,
-    /// from the range's lower bound at the domain's least value to its upper bound at the
-    /// greatest; the domain is the data's own values, not widened to zero or to round numbers.
+    /// `symbolSize(by:)` (measured, `charts/symbol-scales` and `charts/symbol-sizes`): the area is
+    /// linear in the value, from the range's lower bound at the domain's to its upper bound at the
+    /// domain's. The domain is the data's own values when a range is given, and takes in zero when
+    /// none is: 26 of 1 to 26 is 1200 and 1 is 46, 10 of 10 to 20 is 600.
     private mutating func resolveSymbolSizes(_ configuration: _ChartConfiguration) {
         let sized = records.indices.filter { records[$0].sizeValue != nil }
         guard !sized.isEmpty else { return }
         let numbers = sized.compactMap { records[$0].sizeValue?.number }
-        let domain = configuration.symbolSizeDomain ?? (numbers.min() ?? 0)...(numbers.max() ?? 1)
+        let least = numbers.min() ?? 0, greatest = numbers.max() ?? 1
+        let domain = configuration.symbolSizeDomain ?? (configuration.symbolSizeRange == nil ? min(least, 0)...max(greatest, 0) : least...greatest)
         let range = configuration.symbolSizeRange ?? Self.defaultSymbolSizeRange
         func area(_ n: Double) -> CGFloat {
             let span = domain.upperBound - domain.lowerBound
             let t = span > 0 ? (n - domain.lowerBound) / span : 0.5
             return range.lowerBound + CGFloat(t) * (range.upperBound - range.lowerBound)
         }
-        // The legend's sizes: the round values about four steps span the domain with, a circle
+        // The legend's sizes: the round values a few steps span the domain with, a circle
         // of each one's area, those of no area left out (1 to 36 shows 10, 20, 30 and 40).
         if configuration.symbolSizes == nil, configuration.symbolSizeMapping == nil, numbers.count == sized.count, domain.upperBound > domain.lowerBound {
-            let raw = (domain.upperBound - domain.lowerBound) / 4
-            let step = Self.niceStep(raw)
+            let step = Self.sizeLegendStep(domain.lowerBound, domain.upperBound)
             var value = (domain.lowerBound / step).rounded(.down) * step
             let last = (domain.upperBound / step).rounded(.up) * step
             while value <= last + step * 1e-6 {
-                if area(value) > 0 { sizeLegend.append((_formatNumber(value), area(value))) }
+                if area(value) > 0 { sizeLegend.append((_formatNumber(value, stride: step), area(value))) }
                 value += step
             }
         }
@@ -939,6 +940,29 @@ package struct _ChartModel {
         default:
             return false
         }
+    }
+
+    /// The step between the sizes a legend shows for a domain. Of 1, 2 and 5 times a power of ten,
+    /// and 2.5 times one from 25 up, Swift Charts takes the one that spans the domain in three
+    /// steps, else in four, two or five, and of two such the one that reaches less far. The order
+    /// is fitted: it gives all 72 domains read from Swift Charts' pictures (`charts/symbol-sizes`).
+    package static func sizeLegendStep(_ low: Double, _ high: Double) -> Double {
+        let span = high - low
+        guard span > 0, span.isFinite else { return 1 }
+        var power = 1.0
+        while power > span / 100 { power /= 10 }
+        while power * 100 < span / 10 { power *= 10 }
+        var best = (order: Double.infinity, reach: Double.infinity, step: 1.0)
+        for _ in 0..<5 {
+            for multiple in [1.0, 2, 2.5, 5] where multiple != 2.5 || power > 9 {
+                let step = multiple * power
+                let count = (high / step - 1e-9).rounded(.up) - (low / step + 1e-9).rounded(.down)
+                let order = abs(count - 3.4), reach = count * step
+                if order < best.order - 1e-9 || (order < best.order + 1e-9 && reach < best.reach) { best = (order, reach, step) }
+            }
+            power *= 10
+        }
+        return best.step
     }
 
     /// The nice step for a raw interval: 1, 2, 2.5 or 5 times a power of ten, the smallest at

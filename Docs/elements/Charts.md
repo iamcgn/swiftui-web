@@ -51,8 +51,7 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 - A nominal y axis runs top to bottom. With `AxisMarks(position: .leading)` its labels sit
   inside the band (4 in, 5 down) and the bar takes 70 % of what is left below a 20 pt block.
 - Marks without a series paint Swift Charts' blue (0, 122, 255); series take the system
-  colours in order (blue, green, orange, purple, red, cyan, yellow, pink, brown, indigo, mint,
-  teal). Lines are 2 pt with round caps and joins, points 8 pt circles (symbol area 16π),
+  colours in order (blue, green, orange, purple, red, teal, yellow, then blue again). Lines are 2 pt with round caps and joins, points 8 pt circles (symbol area 16π),
   rules 2 pt with round caps, areas solid. `cornerRadius` rounds the value end only.
 - The legend is a row 8 below the chart: 8 pt swatches, 5 before their text, entries 8 apart.
 - An annotation at `.top` sits 4 above the mark's frame (a rule's centre line, see Annotations below), aligned by
@@ -254,14 +253,15 @@ Six charts of nine points or three lines, captured twice with identical frames a
 
 | Case | Measured |
 |---|---|
-| `symbolSize(by:)`, weights 1 to 36 | the area is linear in the value: 32 at the least value, about 1200 at the greatest (circles 6.4 and 39 pt across), the same in a 288 × 108 and a 160 × 70 chart |
+| `symbolSize(by:)`, weights 1 to 36 | the area is linear in the value from nothing at zero to 1200 at the greatest (39 pt across; 1 of 36 is 33), the same in a 288 × 108 and a 160 × 70 chart |
 | `chartSymbolSizeScale(range: 10...400)` | 10 at the data's least value (1, not 0) and 400 at its greatest |
 | `chartSymbolSizeScale(domain: 0...72, range: 10...400)` | 10 + 390 · value / 72 |
 | `lineStyle(by:)`, three values | a line for each value in the same colour: solid, 4 on 4 off, 8 on 4 off, all 2 pt with round caps |
 | `chartLineStyleScale([...])` | each value's own `StrokeStyle`, as given |
 | Order | the marks paint over the axis labels: a large symbol hides the label behind it |
 
-Ours: 0.01 % of pixels. Not measured: the legends these scales add (none is drawn), the fourth
+Ours: 0.01 % of pixels. The legends of size scales are under
+`charts/symbol-sizes`, below. Not measured: the fourth
 and later default line styles (ours repeat the three), and a size scale's type.
 
 ## Stacks of mixed signs and along x (macOS 27.0.1, `charts/stacking-signs`, 2026-12-25)
@@ -288,7 +288,7 @@ pixels.
 |---|---|
 | the legend's rows | 16 pt high, 21.5 pt in all below the plot's block for one row, entries 8 pt apart with 5 pt between swatch and label; entries that do not fit start a new row 8 pt below |
 | `lineStyle(by:)` | an entry per value: a 16 pt stroke of the value's style (2 pt, round caps, the dashes starting at its leading end), in the mark colour or, where `foregroundStyle(by:)` names the same values, in each one's colour |
-| `symbolSize(by:)` | a row of circles for the round values that span the domain in about four steps (10, 20, 30, 40 for weights of 1 to 36), each of its value's area on the size scale, values past the domain's ends included and those of no area left out; the row is as high as its largest circle |
+| `symbolSize(by:)` | a row of circles for the round values that span the domain in about three steps (10, 20, 30, 40 for weights of 1 to 36; the steps are under `charts/symbol-sizes`, below), each of its value's area on the size scale, values past the domain's ends included and those of no area left out; the row is as high as its largest circle |
 | `symbol(by:)` | each value takes the next of seven symbols, circle, cross, triangle, plus, square, asterisk, diamond, then the circle again; the legend shows each value's symbol, in its colour where the colour names the same values |
 | the symbols in an 8 pt box | the square 7.5 pt with soft corners; the triangle and diamond 9 pt wide; the cross, plus and asterisk of bars 2.5 to 3 pt thick with soft ends, the plus and asterisk 9 pt across |
 
@@ -692,7 +692,7 @@ ours drew them, each captured twice: `ios/charts/label-anchors` 0.21 %, `band-la
 `continuous-sizes` 0.07 %, `more-mark-forms` 0.03 %, `date-forms` 0.02 %, `int-axis` 0.06 %.
 A one-off comparison of the other chart fixtures on an iPhone (not kept as goldens; those with
 legends need text measurements that are not recorded) found no difference over 0.6 % but
-`charts/legend-wraps` (1.55 %, not looked into).
+`charts/legend-wraps` (1.55 %; the sixth colour, see `charts/legend-crowded` below).
 
 Labels that do not fit (macOS 27.0.1, `charts/label-collisions`, 2026-12-27; eleven
 five-digit x labels on marks 24.6 pt apart): under `.automatic` and `.truncate` each label is
@@ -772,7 +772,31 @@ Seven charts of 288 × 90, captured twice with identical pixels. Before 20.47 % 
 | Colours and `symbolSize(by:)` | one row: the colours' entries, then the sizes' circles; the row is as high as the largest | the sizes in a row of their own |
 
 Legends with line styles of other values are in `charts/legend-mixes`, below. Not measured:
-a side legend's columns when the chart's height is not fixed, iOS.
+a side legend's columns when the chart's height is not fixed.
+
+## Crowded legends, the sixth colour and size scales from zero (macOS 27.0.1 and iOS 27.2, 2026-12-30)
+
+`charts/legend-crowded` and `charts/symbol-sizes` with their `ios/` twins, and `ios/charts/legend-wraps`,
+`legend-mixes`, `legend-scales` and `legend-sides`: two agreeing captures each.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| The sixth series colour | teal: (0, 195, 208), in the dark (0, 210, 224), the same on both systems | cyan |
+| A legend above or below that leaves the plot no room | the axes keep their room and the plot 1 pt; what does not fit runs past the chart's bottom, a legend above staying at the top | the plot vanished, the overflow was shared by top and bottom |
+| `symbolSize(by:)` without a range | the domain takes in zero: nothing at 0, 1200 at the greatest value (10 of 10 to 20 is 600), the same on both systems | 32 at the least value |
+| `chartSymbolSizeScale(range:)` | the domain is the data's own | the same |
+| The sizes in the legend | round values whose steps are 1, 2 or 5 times a power of ten, or 2.5 times one from 25 up; they share their decimal places (20.0, 20.5, 21.0) | about four steps |
+
+Fitted, not derived: which step a legend takes. Three steps over the domain come first, then four,
+two and five, and of two equal ones the step that reaches less far. That gives all 72 domains
+read from Swift Charts' own pictures. Those 72 were read on macOS only; on iOS the same steps are
+checked by the charts of `ios/charts/symbol-sizes` and `ios/charts/legend-scales`.
+
+Of pixels, before and after: `charts/legend-wraps` 0.77 to 0.10 %, `charts/legend-mixes` 0.42 to 0.40 %,
+`ios/charts/legend-wraps` 1.50 to 0.02 %, `ios/charts/legend-mixes` 0.13 to 0.11 %. New:
+`legend-crowded` 0.00 % (iOS 0.01 %), `symbol-sizes` 0.24 % (iOS 0.15 %), `ios/charts/legend-scales`
+0.06 %, `ios/charts/legend-sides` 0.32 %. Not measured: a crowded legend at a side, size scales with
+negative values.
 
 ## Legends of several scales, and symbols on lines (macOS 27.0.1, `charts/legend-mixes` and `charts/line-symbols`, 2026-12-27)
 
@@ -1297,7 +1321,7 @@ pixels, `band-labels` 0.69 %, `bar-corners` 0.20 %, `continuous-bars` 0.06 %, `d
 0.01 %, `interpolation` 0.04 %, `plot-axes` 0.19 %, `plots` 0.15 %, `sector-corners` 0.24 %,
 `stack-corners` 0.24 %, `stacking-signs` 0.35 %, `tick-forms` 0.02 %.
 
-Not measured on an iPhone: wrapped legends, annotations, a larger Dynamic Type size; where
+Not measured on an iPhone: annotations, a larger Dynamic Type size; where
 `band-labels` differs.
 
 ## Shadows, sector tips and repeated modifiers (macOS 27.0.1 and iOS 27.2, 2026-12-29)

@@ -1042,8 +1042,64 @@ import Charts
         }, configuration: _ChartConfiguration())
         // 1 to 36 shows circles for 10, 20, 30 and 40; nothing for 0, whose area would be negative.
         #expect(sized.sizeLegend.map(\.label) == ["10", "20", "30", "40"])
-        #expect(sized.sizeLegend.first.map { abs($0.area - (32 + 9.0 / 35 * 1168)) < 0.01 } == true)
+        #expect(sized.sizeLegend.first.map { abs($0.area - 1200 * 10 / 36.0) < 0.01 } == true)
         #expect(sized.styleNames == ["A", "B"] && sized.lineStylesBySeries["B"]?.dash == [4, 4])
+    }
+
+    /// The sizes a legend shows, read from Swift Charts' pictures (macOS 27.0.1, 2026-12-30): the
+    /// default scale takes in zero, a scale with a range is on the data's own values.
+    @Test func aSizeLegendShowsTheRoundValuesSwiftChartsDoes() {
+        func labels(_ values: [Double], range: ClosedRange<CGFloat>? = nil, domain: ClosedRange<Double>? = nil) -> [String] {
+            var configuration = _ChartConfiguration()
+            configuration.symbolSizeRange = range
+            configuration.symbolSizeDomain = domain
+            return _ChartModel(records: records {
+                ForEach(values, id: \.self) { PointMark(x: .value("X", 1), y: .value("Y", 1)).symbolSize(by: .value("W", $0)) }
+            }, configuration: configuration).sizeLegend.map(\.label)
+        }
+        let cases: [([Double], [String], [String])] = [
+            ([1, 26], ["10", "20", "30"], ["0", "10", "20", "30"]),
+            ([1, 36], ["10", "20", "30", "40"], ["0", "10", "20", "30", "40"]),
+            ([10, 20], ["5", "10", "15", "20"], ["10", "15", "20"]),
+            ([5, 10, 30], ["10", "20", "30"], ["10", "20", "30"]),
+            ([20, 21], ["10", "20", "30"], ["20.0", "20.5", "21.0"]),
+            ([100, 101], ["50", "100", "150"], ["100.0", "100.5", "101.0"]),
+            ([0, 4, 8], ["2", "4", "6", "8"], ["0", "2", "4", "6", "8"]),
+            ([-5, 0, 5], ["0", "5"], ["-5", "0", "5"]),
+            ([-10, -5], ["-5", "0"], ["-10", "-8", "-6", "-4"]),
+            ([7], ["2", "4", "6", "8"], []),
+            ([0.1, 0.5], ["0.2", "0.4", "0.6"], ["0.2", "0.4", "0.6"]),
+            ([1000, 5000], ["2,000", "4,000", "6,000"], ["2,000", "4,000", "6,000"]),
+            ([0], [], []),
+            ([3, 12], ["5", "10", "15"], ["5", "10", "15"]),
+            ([3, 17], ["5", "10", "15", "20"], ["5", "10", "15", "20"]),
+            ([1, 50], ["20", "40", "60"], ["0", "20", "40", "60"]),
+            ([90, 100], ["25", "50", "75", "100"], ["90", "95", "100"]),
+        ]
+        for (values, plain, ranged) in cases {
+            #expect(labels(values) == plain, "\(values): \(labels(values))")
+            #expect(labels(values, range: 50...500) == ranged, "\(values) in 50...500: \(labels(values, range: 50...500))")
+            #expect(labels(values, domain: 0...40) == ["10", "20", "30", "40"], "\(values) on 0...40")
+        }
+    }
+
+    /// The steps of the same legends, each a domain and the step read from the picture.
+    @Test func aSizeLegendStepsAsSwiftChartsDoes() {
+        let measured: [(Double, Double, Double)] = [
+            (0, 26, 10), (0, 36, 10), (0, 20, 5), (0, 30, 10), (0, 21, 10), (0, 101, 50), (0, 8, 2), (-5, 5, 5),
+            (-10, 0, 5), (0, 7, 2), (0, 0.5, 0.2), (0, 5000, 2000), (0, 12, 5), (0, 17, 5), (0, 50, 20), (0, 100, 25),
+            (0, 70, 25), (0, 60, 20), (0, 55, 20), (0, 75, 25), (0, 45, 20), (0, 250, 100), (0, 120, 50), (0, 3, 1),
+            (0, 1, 0.5), (0, 2, 0.5), (0, 4, 1), (0, 6, 2), (0, 9, 5), (0, 15, 5), (0, 65, 25), (0, 90, 25),
+            (0, 175, 50), (0, 1.5, 0.5), (0, 25, 10), (0, 700, 250), (0, 40, 10), (1, 26, 10), (1, 36, 10), (10, 20, 5),
+            (5, 30, 10), (20, 21, 0.5), (100, 101, 0.5), (-10, -5, 2), (0.1, 0.5, 0.2), (1000, 5000, 2000), (3, 12, 5), (3, 17, 5),
+            (1, 50, 20), (90, 100, 5), (2, 10, 2), (10, 50, 20), (5, 45, 20), (12, 13.5, 0.5), (20, 80, 20), (30, 95, 25),
+            (1, 3, 0.5), (1, 4, 1), (1, 5, 2), (1, 7, 2), (100, 400, 100), (100, 600, 200), (25, 100, 25), (15, 80, 20),
+            (40, 47, 2), (-20, 60, 50), (-3, 1, 2), (2, 3, 0.5), (60, 130, 20), (0.3, 0.9, 0.2),
+        ]
+        for (low, high, step) in measured {
+            let ours = _ChartModel.sizeLegendStep(low, high)
+            #expect(abs(ours - step) < step * 1e-9, "\(low) to \(high): \(ours), not \(step)")
+        }
     }
 
     @Test func symbolSizeAndLineStyleScalesResolveAsMeasured() {
@@ -1060,8 +1116,8 @@ import Charts
             }, configuration: configuration)
         }
         func sizes(_ model: _ChartModel) -> [CGFloat] { model.records.filter { $0.kind == .point }.compactMap(\.symbolSize) }
-        // The area runs from 32 at the least value to 1200 at the greatest.
-        #expect(sizes(model()).enumerated().allSatisfy { abs($0.element - [32, 532.57, 1200][$0.offset]) < 0.01 })
+        // Without a range the area runs from 0 at zero to 1200 at the greatest value.
+        #expect(sizes(model()).enumerated().allSatisfy { abs($0.element - [33.33, 533.33, 1200][$0.offset]) < 0.01 })
         #expect(sizes(model { $0.symbolSizeRange = 10...400 }).enumerated().allSatisfy { abs($0.element - [10, 177.14, 400][$0.offset]) < 0.01 })
         #expect(sizes(model { $0.symbolSizeRange = 10...400; $0.symbolSizeDomain = 0...72 }).enumerated().allSatisfy { abs($0.element - [15.42, 96.67, 205][$0.offset]) < 0.01 })
         // Lines: solid, 4 on 4 off, 8 on 4 off, round-capped 2 pt; a mapping's styles as given.

@@ -1,0 +1,33 @@
+{
+  "fixture" : "ios\/charts\/legend-mixes",
+  "frames" : {
+    "allThree" : {
+      "height" : 143,
+      "width" : 288,
+      "x" : 16,
+      "y" : 326
+    },
+    "coloursAndStyles" : {
+      "height" : 143,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "stylesAndSizes" : {
+      "height" : 143,
+      "width" : 288,
+      "x" : 16,
+      "y" : 481
+    },
+    "stylesAndSymbols" : {
+      "height" : 143,
+      "width" : 288,
+      "x" : 16,
+      "y" : 171
+    }
+  },
+  "size" : {
+    "height" : 640,
+    "width" : 320
+  }
+}

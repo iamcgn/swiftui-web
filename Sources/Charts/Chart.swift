@@ -165,6 +165,9 @@ struct _ChartBody: View {
         let over: Alignment? = legend.position == .overlay ? .topTrailing : corners.contains(legend.position) ? .topLeading : nil
         VStack(alignment: legend.alignment?.horizontal ?? .leading, spacing: legend.spacing ?? (legend.content == nil ? (platform.name == "iOS" ? 5.9375 : 5.5) : 4)) {
             if above { legendView(model, column: false) }
+            // Beside a legend above or below that leaves no room the axes keep theirs and the plot
+            // a point, and what does not fit runs past the chart's bottom (measured,
+            // `charts/legend-crowded`).
             HStack(alignment: legend.alignment?.vertical ?? .top, spacing: legend.spacing ?? 8) {
                 if legendVisible && legend.position == .leading { legendView(model, column: true) }
                 if needsProxy {
@@ -197,13 +200,14 @@ struct _ChartBody: View {
                 }
                 if legendVisible && legend.position == .trailing { legendView(model, column: true) }
             }
+            .frame(minHeight: (above || below) && !ownsItsSize ? leastHeight(model) : nil)
             if below { legendView(model, column: false) }
         }
         // A chart takes what it is offered, 100 pt a side when offered nothing and 1 pt at
         // least, whatever it holds: axes, a legend, sectors (measured on macOS 27.0.1,
         // `charts/chart-sizes`).
         .frame(minWidth: ownsItsSize ? nil : 1, idealWidth: ownsItsSize ? nil : 100, maxWidth: ownsItsSize ? nil : .infinity,
-               minHeight: ownsItsSize ? nil : 1, idealHeight: ownsItsSize ? nil : 100, maxHeight: ownsItsSize ? nil : .infinity)
+               minHeight: ownsItsSize ? nil : 1, idealHeight: ownsItsSize ? nil : 100, maxHeight: ownsItsSize ? nil : .infinity, alignment: .top)
     }
 
     /// The chart with a plot style (`chartPlotStyle`): the style is around the plot area
@@ -254,6 +258,12 @@ struct _ChartBody: View {
     private func legendView(_ model: _ChartModel, column: Bool) -> AnyView {
         if let content = configuration.legend.content { return content }
         return AnyView(self.legend(model, column: column))
+    }
+
+    /// The height of the axes' room above and below the plot, and a point of plot.
+    private func leastHeight(_ model: _ChartModel) -> CGFloat {
+        let tall: CGFloat = 1000
+        return tall - proxy(model, size: CGSize(width: 300, height: tall), origin: .zero).geometry.plot.height + 1
     }
 
     /// The proxy for a plot size: the geometry with estimated label widths and the scales

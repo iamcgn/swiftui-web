@@ -907,6 +907,16 @@ extension TextMetricsRequests {
         // The titles of toolbar buttons in the cancellation and confirmation placements, drawn in medium.
         for string in ["Dismiss", "Save"] { requests.append(TextMetricRequest(string, .style("body", weight: "medium"))) }
         requests.append(TextMetricRequest("Settings", .style("headline")))
+        // The legends of ios/charts/legend-wraps, legend-mixes, legend-scales, legend-sides,
+        // legend-crowded and symbol-sizes, and the numbers beside them.
+        let legends = (0...8).map { "S\($0)" } + (0...8).map { "K\($0)" } + (0...5).map { "Series number \($0)" }
+            + ["C0", "C1", "wired", "wireless", "hall", "attic", "Online", "Store", "Sales by kind",
+               "-5", "0", "4", "5", "10", "20", "50", "75", "20.0", "20.5", "21.0"]
+        for string in legends {
+            requests.append(TextMetricRequest(string, .system(size: 11, weight: "regular", design: "default")))
+            requests.append(TextMetricRequest(string, .system(size: 11, weight: "regular", design: "default"), width: 0))
+        }
+        requests.append(TextMetricRequest("Sales by kind", .system(size: 11, weight: "regular", design: "default"), width: 288))
         // The navigation bar of a pushed screen (ios/nav/push*): its title and the back button's label.
         requests.append(TextMetricRequest("Detail", .style("headline")))
         requests.append(TextMetricRequest("Detail", .style("largeTitle", weight: "bold")))
