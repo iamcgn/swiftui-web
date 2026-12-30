@@ -23,6 +23,8 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// at least the minimum, at most the maximum (nil: no limit). Nil: fraction digits apply.
     public var minimumSignificantDigits: Int?
     public var maximumSignificantDigits: Int?
+    /// A negative value that an increment rounded to zero keeps its sign ("-0"), as ICU writes it.
+    private var showsNegativeZero = false
     /// When a sign is shown (`sign(strategy:)`): a minus only (automatic), none, or a plus too,
     /// on zero as well unless `includingZero` is false.
     /// An amount in accounting form puts a negative one in parentheses ("($1.50)"), and with
@@ -88,6 +90,7 @@ public struct _NumberFormatting: Hashable, Sendable {
             let shown = steps * increment
             var plain = self
             plain.roundingIncrement = nil
+            plain.showsNegativeZero = value < 0
             // An increment is ICU's precision, so it takes the place of significant digits
             // (Foundation's skeleton puts the increment after them, and the last one counts).
             plain.minimumSignificantDigits = nil
@@ -104,7 +107,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         // ICU rounds the shortest decimal representation (2.675 → "2.68"), not the binary value.
         var (digits, exponent) = Self.decimalDigits(abs(value))
         if case .percent = style { exponent += 2 }
-        return formatFraction(digits: digits, exponent: exponent, negative: value < 0)
+        return formatFraction(digits: digits, exponent: exponent, negative: value < 0 || (showsNegativeZero && value == 0))
     }
 
     /// Decimal digits `0.d₁d₂… × 10^exponent` (already in percent for a percentage) at the
@@ -129,7 +132,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         while integer.count > 1, integer.first == 0 { integer.removeFirst() }
         var integerPart = integer.isEmpty ? "0" : integer.map { String($0) }.joined()
         if usesGrouping { integerPart = Self.grouped(integerPart) }
-        let negative = isNegative && (integer.contains { $0 != 0 } || fraction.contains { $0 != 0 })
+        let negative = isNegative && (showsNegativeZero || integer.contains { $0 != 0 } || fraction.contains { $0 != 0 })
         return assemble(integer: integerPart, fraction: fraction.map { String($0) }.joined(), negative: negative)
     }
 
