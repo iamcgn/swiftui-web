@@ -151,7 +151,7 @@ struct _ChartBody: View {
         let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
         let needsProxy = configuration.overlay != nil || configuration.background != nil
         // The legend's places (measured, `charts/line`, `charts/legend-scales`,
-        // `charts/legend-sides`): above or below the plot's block, 5.5 pt from it (4 for a
+        // `charts/legend-sides`): above or below the plot's block, 5.68 pt from it (4 for a
         // legend of the app's own) or the spacing given, at the leading end or where the
         // alignment says; at a side, a column of entries from the top, 8 pt from the block;
         // as an overlay, inside the plot area 8 pt from its edges, the plot keeping its size.
@@ -163,7 +163,7 @@ struct _ChartBody: View {
         let below = legendVisible && (legend.position == .bottom || legend.position == .automatic)
         let corners: [AnnotationPosition] = [.topLeading, .topTrailing, .bottomLeading, .bottomTrailing]
         let over: Alignment? = legend.position == .overlay ? .topTrailing : corners.contains(legend.position) ? .topLeading : nil
-        VStack(alignment: legend.alignment?.horizontal ?? .leading, spacing: legend.spacing ?? (legend.content == nil ? (platform.name == "iOS" ? 5.9375 : 5.5) : 4)) {
+        VStack(alignment: legend.alignment?.horizontal ?? .leading, spacing: legend.spacing ?? (legend.content == nil ? (platform.name == "iOS" ? 5.9375 : 5.68) : 4)) {
             if above { legendView(model, column: false) }
             // Beside a legend above or below that leaves no room the axes keep theirs and the plot
             // a point, and what does not fit runs past the chart's bottom (measured,
@@ -877,6 +877,7 @@ package struct _ChartPainter {
                 }
             }
         }
+        let sectorNudge = sectorNudge(geometry)
         for i in ordered where !painted.contains(i) {
             let r = model.records[i]
             defer { if r.kind != .line && r.kind != .area { annotate([i]) } }
@@ -899,7 +900,7 @@ package struct _ChartPainter {
             case .rule:
                 frames[i] = paintRule(r, geometry: geometry); painted.insert(i)
             case .sector:
-                frames[i] = paintSector(r, geometry: geometry); painted.insert(i)
+                frames[i] = paintSector(r, geometry: geometry, nudge: sectorNudge); painted.insert(i)
             }
         }
         return frames
@@ -1296,11 +1297,25 @@ package struct _ChartPainter {
         clipped.fill(Path(plot), with: shading(record))
     }
 
+    /// How far a Mac moves all the sectors of a chart, less than a pixel: the leftmost and the
+    /// topmost of the sectors' own centres, each less half the circle, land on whole pixels
+    /// (`_sectorNudge`). An iPhone moves none (`ios/charts/sector-corners`).
+    private func sectorNudge(_ geometry: _ChartGeometry) -> CGSize {
+        guard !phone, model.isPie else { return .zero }
+        let plot = geometry.plot, full = min(plot.width, plot.height) / 2
+        let centres: [CGPoint] = model.records.filter { $0.kind == .sector }.compactMap { r in
+            guard let span = _sectorSpan(r, records: model.records), span.upperBound > span.lowerBound else { return nil }
+            let (inner, outer) = _sectorRadii(inner: r.innerRadius, outer: r.outerRadius, full: full)
+            return _sectorCentre(center: CGPoint(x: plot.midX, y: plot.midY), inner: inner, outer: outer, span: span)
+        }
+        return _sectorNudge(centres: centres, half: CGSize(width: plot.width / 2, height: plot.height / 2), scale: context.environment.displayScale)
+    }
+
     /// A sector: its share of the sum of the sectors' angles, clockwise from the top in the
     /// order the marks come, between its radii (each a fraction of the circle's radius with
     /// `ratio`, points with `fixed`, or the radius less points with `inset`), the edges moved
     /// in by half the angular inset, so neighbours are that far apart all along.
-    private func paintSector(_ r: _MarkRecord, geometry: _ChartGeometry) -> CGRect? {
+    private func paintSector(_ r: _MarkRecord, geometry: _ChartGeometry, nudge: CGSize) -> CGRect? {
         guard let span = _sectorSpan(r, records: model.records) else { return nil }
         let plot = geometry.plot
         let center = CGPoint(x: plot.midX, y: plot.midY)
@@ -1308,7 +1323,7 @@ package struct _ChartPainter {
         let (inner, outer) = _sectorRadii(inner: r.innerRadius, outer: r.outerRadius, full: full)
         guard outer > 0, span.upperBound > span.lowerBound else { return nil }
         let path = _sectorPath(center: center, inner: inner, outer: outer, start: span.lowerBound, end: span.upperBound, inset: r.angularInset ?? 0, cornerRadius: r.cornerRadius)
-        withOpacity(r) { ctx in ctx.fill(path, with: shading(r), style: FillStyle(eoFill: true)) }
+        withOpacity(r) { ctx in ctx.fill(nudge == .zero ? path : path.offsetBy(dx: nudge.width, dy: nudge.height), with: shading(r), style: FillStyle(eoFill: true)) }
         return path.boundingRect.offsetBy(dx: r.offset.width, dy: r.offset.height)
     }
 
@@ -1854,7 +1869,7 @@ package struct _ChartPainter {
     /// As measured on macOS 27 (`charts/annotations`): an annotation sits its spacing (4 pt)
     /// outside the mark's frame, or, as an overlay, at its centre or its spacing inside the
     /// edges it is aligned to. A rule's frame is its centre line whatever its width; a sector's
-    /// overlay sits on the sector's middle angle, 62 % of the way from its inner radius to its
+    /// overlay sits on the sector's middle angle, the golden section of the way from its inner radius to its
     /// outer one. `fit` moves an annotation back inside the plot or the chart; left alone, it
     /// is drawn where it falls, outside the chart too.
     private func paintAnnotation(_ annotation: _Annotation, id: String, record: _MarkRecord, frame: CGRect, geometry: _ChartGeometry) {
@@ -1877,8 +1892,8 @@ package struct _ChartPainter {
         if record.kind == .sector, position == .overlay, let span = _sectorSpan(record, records: model.records) {
             let plot = geometry.plot
             let (inner, outer) = _sectorRadii(inner: record.innerRadius, outer: record.outerRadius, full: min(plot.width, plot.height) / 2)
-            let radius = inner + 0.62 * (outer - inner), mid = (span.lowerBound + span.upperBound) / 2
-            frame = CGRect(x: plot.midX + radius * CGFloat(_cos(mid)) + record.offset.width, y: plot.midY + radius * CGFloat(_sin(mid)) + record.offset.height, width: 0, height: 0)
+            let centre = _sectorCentre(center: CGPoint(x: plot.midX, y: plot.midY), inner: inner, outer: outer, span: span)
+            frame = CGRect(x: centre.x + record.offset.width, y: centre.y + record.offset.height, width: 0, height: 0)
         }
         let inset = position == .overlay ? spacing : 0
         func alignedX() -> CGFloat {
@@ -2029,6 +2044,21 @@ package func _sectorSpan(_ record: _MarkRecord, records: [_MarkRecord]) -> Close
 }
 
 /// A radius for a mark dimension against the circle's.
+/// A sector's own centre, where an overlay sits and the drawing is anchored: on its middle angle,
+/// the golden section of the way from its inner radius to its outer one.
+package func _sectorCentre(center: CGPoint, inner: CGFloat, outer: CGFloat, span: ClosedRange<Double>) -> CGPoint {
+    let radius = inner + 0.618034 * (outer - inner), mid = (span.lowerBound + span.upperBound) / 2
+    return CGPoint(x: center.x + radius * CGFloat(_cos(mid)), y: center.y + radius * CGFloat(_sin(mid)))
+}
+
+/// What brings the least x and the least y of the sectors' centres, less half the plot, onto
+/// whole pixels. Read from 22 pies on macOS 27.0.1 (`charts/sector-corners`, `charts/sectors`).
+package func _sectorNudge(centres: [CGPoint], half: CGSize, scale: CGFloat) -> CGSize {
+    guard scale > 0, let x = centres.map(\.x).min(), let y = centres.map(\.y).min() else { return .zero }
+    func nudge(_ at: CGFloat) -> CGFloat { ((at * scale).rounded() - at * scale) / scale }
+    return CGSize(width: nudge(x - half.width), height: nudge(y - half.height))
+}
+
 /// A sector's radii: the outer one against the plot's radius, the inner one against the outer
 /// one (a ratio of it, or an inset from it), as Swift Charts resolves them.
 package func _sectorRadii(inner: MarkDimension, outer: MarkDimension, full: CGFloat) -> (inner: CGFloat, outer: CGFloat) {

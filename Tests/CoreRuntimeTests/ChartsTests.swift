@@ -1084,6 +1084,23 @@ import Charts
     }
 
     /// The steps of the same legends, each a domain and the step read from the picture.
+    /// Pies of 40, 25, 15, 12 and 8 drawn by Swift Charts on macOS 27.0.1 at 2x: how far, in
+    /// pixels, their sectors stand from where their size puts them.
+    @Test(arguments: [(136.0, 0.0, 0.02, 0.41), (136, 0.5, -0.33, -0.43), (135, 0, 0.41, -0.19), (135, 0.5, -0.13, -0.21), (136, 0.85, -0.37, 0.18), (100, 0, 0.04, -0.14), (104, 0, 0.48, 0.26), (200, 0, 0.08, -0.28)])
+    func sectorsLandOnAMacsPixels(size: Double, inner: Double, x: Double, y: Double) {
+        let radius = CGFloat(size) / 2
+        var start = -Double.pi / 2
+        var centres: [CGPoint] = []
+        for value in [40.0, 25, 15, 12, 8] {
+            let end = start + value / 100 * 2 * Double.pi
+            centres.append(_sectorCentre(center: CGPoint(x: radius, y: radius), inner: radius * CGFloat(inner), outer: radius, span: start...end))
+            start = end
+        }
+        let nudge = _sectorNudge(centres: centres, half: CGSize(width: radius, height: radius), scale: 2)
+        #expect(abs(Double(nudge.width) * 2 - x) < 0.015)
+        #expect(abs(Double(nudge.height) * 2 - y) < 0.015)
+    }
+
     @Test func aSizeLegendStepsAsSwiftChartsDoes() {
         let measured: [(Double, Double, Double)] = [
             (0, 26, 10), (0, 36, 10), (0, 20, 5), (0, 30, 10), (0, 21, 10), (0, 101, 50), (0, 8, 2), (-5, 5, 5),
@@ -1360,8 +1377,10 @@ import Charts
         #expect(fills.count == 2)
         // The circle's radius is half the shorter side, centred in the plot: the first sector
         // runs three quarters of the way round from the top, the second the last quarter.
-        #expect(abs(fills[0].minX - 50) < 0.01 && abs(fills[0].maxX - 150) < 0.01 && abs(fills[0].minY) < 0.01 && abs(fills[0].maxY - 100) < 0.01)
-        #expect(abs(fills[1].minX - 50) < 0.01 && abs(fills[1].maxX - 100) < 0.01 && abs(fills[1].maxY - 50) < 0.01)
+        // A Mac moves them both 0.05 pt up and to the left, the second's centre onto a pixel.
+        let nudge = (-29.95 as CGFloat).rounded() + 29.95
+        #expect(abs(fills[0].minX - 50 - nudge) < 0.01 && abs(fills[0].maxX - 150 - nudge) < 0.01 && abs(fills[0].minY - nudge) < 0.01 && abs(fills[0].maxY - 100 - nudge) < 0.01)
+        #expect(abs(fills[1].minX - 50 - nudge) < 0.01 && abs(fills[1].maxX - 100 - nudge) < 0.01 && abs(fills[1].maxY - 50 - nudge) < 0.01)
         let strokes = commands.filter { if case .strokePath = $0 { return true } else { return false } }
         #expect(strokes.isEmpty && drawn(commands).isEmpty)
     }
