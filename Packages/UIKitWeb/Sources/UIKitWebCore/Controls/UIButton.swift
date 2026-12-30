@@ -18,6 +18,7 @@ open class UIButton: UIControl, UIAccessibilityContentSizeCategoryImageAdjusting
     public let titleLabel: UILabel? = UILabel()
     public let imageView: UIImageView? = UIImageView()
     private var titles: [State: String] = [:]
+    private var attributedTitles: [State: NSAttributedString] = [:]
     private var titleColors: [State: UIColor] = [:]
     private var images: [State: UIImage] = [:]
     private var symbolConfigurations: [State: UIImage.SymbolConfiguration] = [:]
@@ -25,7 +26,7 @@ open class UIButton: UIControl, UIAccessibilityContentSizeCategoryImageAdjusting
     open var contentEdgeInsets = UIEdgeInsets.zero { didSet { invalidateIntrinsicContentSize() } }
     open var titleEdgeInsets = UIEdgeInsets.zero
     open var imageEdgeInsets = UIEdgeInsets.zero
-    open var configuration: Configuration? { didSet { configurationDidChange() } }
+    open var configuration: Configuration? { didSet { configurationDidChange(); if configuration == nil { updateActivityIndicator() } } }
     open var isPointerInteractionEnabled = false
     /// Whether the image grows at the accessibility sizes (kept; the image draws at its own size).
     open var adjustsImageSizeForAccessibilityContentSizeCategory = false
@@ -162,7 +163,23 @@ open class UIButton: UIControl, UIAccessibilityContentSizeCategoryImageAdjusting
     }
 
     open func title(for state: State) -> String? { titles[state] ?? titles[.normal] }
-    open var currentTitle: String? { title(for: state) }
+    open var currentTitle: String? { currentAttributedTitle?.string ?? title(for: state) }
+
+    /// An attributed title for a state. It wins over a plain title: a state with its own
+    /// attributed title shows it, and a state with neither shows the normal state's attributed
+    /// title. Its runs keep their own fonts and colours; a run with none takes the title
+    /// label's font and the state's title colour (an assumption: not measured).
+    open func setAttributedTitle(_ title: NSAttributedString?, for state: State) {
+        attributedTitles[state] = title
+        if state == .normal || self.state == state { updateContent() }
+        invalidateIntrinsicContentSize()
+    }
+
+    open func attributedTitle(for state: State) -> NSAttributedString? {
+        if let own = attributedTitles[state] { return own }
+        return titles[state] == nil ? attributedTitles[.normal] : nil
+    }
+    open var currentAttributedTitle: NSAttributedString? { attributedTitle(for: state) }
 
     open func setTitleColor(_ color: UIColor?, for state: State) {
         titleColors[state] = color
@@ -288,8 +305,18 @@ open class UIButton: UIControl, UIAccessibilityContentSizeCategoryImageAdjusting
     }
 
     private func updateContent() {
-        titleLabel?.text = currentTitle
+        if let attributed = currentAttributedTitle, let titleLabel {
+            // The label takes its font from the first run; the button's own title font stays
+            // the label's, for the runs that have none and for a later plain title.
+            let base = titleLabel.font
+            titleLabel.attributedText = attributed
+            titleLabel.font = base
+        } else {
+            if titleLabel?.attributedText != nil { titleLabel?.attributedText = nil }
+            titleLabel?.text = currentTitle
+        }
         titleLabel?.textColor = currentTitleColor
+        updateActivityIndicator()
         subtitleLabel.textColor = currentTitleColor
         if let image = currentImage, image.isSystemSymbol, let symbol = currentPreferredSymbolConfiguration {
             imageView?.image = image.withConfiguration(symbol)
@@ -301,6 +328,31 @@ open class UIButton: UIControl, UIAccessibilityContentSizeCategoryImageAdjusting
         }
         setNeedsDisplay()
         setNeedsLayout()
+    }
+
+    /// The spinner a configuration's `showsActivityIndicator` shows in the image's place, in
+    /// the title colour (a medium indicator, 20 × 20).
+    private var activityIndicator: UIActivityIndicatorView?
+    var showsActivityIndicator: Bool { configuration?.showsActivityIndicator ?? false }
+
+    private func updateActivityIndicator() {
+        if showsActivityIndicator {
+            let indicator = activityIndicator ?? {
+                let made = UIActivityIndicatorView(style: .medium)
+                made.isAccessibilityElement = false
+                addSubview(made)
+                activityIndicator = made
+                return made
+            }()
+            indicator.color = currentTitleColor
+            indicator.startAnimating()
+            imageView?.isHidden = true
+        } else if let indicator = activityIndicator {
+            indicator.stopAnimating()
+            indicator.removeFromSuperview()
+            activityIndicator = nil
+            imageView?.isHidden = false
+        }
     }
 
     // MARK: Layout
@@ -349,6 +401,7 @@ open class UIButton: UIControl, UIAccessibilityContentSizeCategoryImageAdjusting
     /// (its 23.5 × 22 glyph centred, overflowing the slot's height) and in a system button in a
     /// 22 × 23.5 slot (the glyph 20.5 × 19); other images take their size.
     private var imageSlot: CGSize {
+        if showsActivityIndicator { return UIActivityIndicatorView.size(for: .medium) }
         guard let image = currentImage else { return .zero }
         guard image.isSystemSymbol else { return image.size }
         let slot = configuration != nil ? CGSize(width: 28, height: 20) : CGSize(width: 22, height: 23.5)
@@ -455,7 +508,9 @@ open class UIButton: UIControl, UIAccessibilityContentSizeCategoryImageAdjusting
             }
         }
         // A symbol's glyph is centred in its slot (overflowing a configured slot's height).
-        if let image = currentImage, image.isSystemSymbol {
+        if let activityIndicator {
+            activityIndicator.frame = imageFrame
+        } else if let image = currentImage, image.isSystemSymbol {
             let glyph = symbolGlyphSize
             imageView?.frame = CGRect(x: imageFrame.midX - glyph.width / 2, y: imageFrame.midY - glyph.height / 2, width: glyph.width, height: glyph.height)
         } else {
