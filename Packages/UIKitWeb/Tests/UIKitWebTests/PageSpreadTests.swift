@@ -13,7 +13,7 @@ import UIKit
 }
 
 @MainActor private final class Book: UIPageViewControllerDataSource, UIPageViewControllerDelegate {
-    let pages = (0..<6).map(SpreadPage.init)
+    let pages = [SpreadPage(0), SpreadPage(1), SpreadPage(2), SpreadPage(3), SpreadPage(4), SpreadPage(5)]
     var pending: [[Int]] = []
     var finished: [(previous: [Int], completed: Bool)] = []
     func pageViewController(_ pageViewController: UIPageViewController, viewControllerBefore viewController: UIViewController) -> UIViewController? {
