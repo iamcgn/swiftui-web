@@ -100,4 +100,54 @@ import Foundation
         frames.animationImages = nil
         #expect(frames.currentFrame == nil)
     }
+
+    /// A resizable image is drawn in nine parts: its caps keep their size and the rest tiles
+    /// (the default) or stretches; copies keep the caps; an image made without them draws
+    /// whole. `stretchableImage` gives the right and bottom caps as the rest but one point.
+    @Test func resizableImagesDrawInNineParts() throws {
+        let scene = scene()
+        let png = try #require(Data(base64Encoded: Self.checkerPNG))
+        let image = try #require(UIImage(data: png))
+        #expect(image.capInsets == .zero && image.resizingMode == .tile)
+        let caps = UIEdgeInsets(top: 1, left: 1, bottom: 1, right: 1)
+        let tiled = image.resizableImage(withCapInsets: caps)
+        #expect(tiled.capInsets == caps && tiled.resizingMode == .tile)
+        #expect(tiled.withTintColor(.systemRed).capInsets == caps)
+
+        let view = UIImageView(image: tiled)
+        view.frame = CGRect(x: 10, y: 10, width: 40, height: 20)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        window.rootViewController = UIViewController()
+        window.makeKeyAndVisible()
+        window.rootViewController?.view.addSubview(view)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        func draws() -> [ImageDraw] {
+            scene.render(scale: 2, background: false).commands.compactMap { command -> ImageDraw? in
+                if case .drawImage(let draw) = command { return draw }
+                return nil
+            }
+        }
+        #expect(draws().first?.capInsets == EdgeInsets(top: 1, leading: 1, bottom: 1, trailing: 1))
+        #expect(draws().first?.tiles == true)
+        view.image = image.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: 2, bottom: 0, right: 1), resizingMode: .stretch)
+        #expect(draws().first?.capInsets == EdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 1))
+        #expect(draws().first?.tiles == false)
+        view.image = image
+        #expect(draws().first?.capInsets == EdgeInsets() && draws().first?.tiles == false)
+
+        let stretchable = image.stretchableImage(withLeftCapWidth: 1, topCapHeight: 2)
+        #expect(stretchable.capInsets == UIEdgeInsets(top: 2, left: 1, bottom: 1, right: 2))
+        #expect(stretchable.resizingMode == .stretch && stretchable.leftCapWidth == 1 && stretchable.topCapHeight == 2)
+        #expect(image.stretchableImage(withLeftCapWidth: 0, topCapHeight: 0).capInsets == .zero)
+
+        // Drawn into an image context, as an image view paints it.
+        let drawn = UIGraphicsImageRenderer(size: CGSize(width: 30, height: 30)).image { _ in
+            tiled.draw(in: CGRect(x: 0, y: 0, width: 30, height: 30))
+        }
+        let recorded = (drawn.drawing?.commands(in: CGRect(x: 0, y: 0, width: 30, height: 30)) ?? []).compactMap { command -> ImageDraw? in
+            if case .drawImage(let draw) = command { return draw }
+            return nil
+        }
+        #expect(recorded.first?.capInsets == EdgeInsets(top: 1, leading: 1, bottom: 1, trailing: 1) && recorded.first?.tiles == true)
+    }
 }
