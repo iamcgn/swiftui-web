@@ -2788,8 +2788,14 @@
         {
           "api": "Decimal.FormatStyle / Decimal.formatted",
           "status": "partial",
-          "notes": "Decimal.FormatStyle with its Percent and Currency styles, the .number, .percent and .currency(code:) shorthands, precision and grouping, and .formatted(); the value goes through its exact text to the shared number core, so digits past a Double's 15 or 16 are rounded. English output in every locale. On wasm it comes with `import Foundation` only when the app enables Shadows' DecimalFormatting trait, which Tools/Traits/traits.py asks of an app that names Decimal (decision 0024); not done: NSDecimalNumber, parsing strategies (2026-11-01)",
+          "notes": "Decimal.FormatStyle with its Percent and Currency styles, the .number, .percent and .currency(code:) shorthands, precision and grouping, and .formatted(); the value goes through its exact text to the shared number core, so digits past a Double's 15 or 16 are rounded. English output in every locale. On wasm it comes with `import Foundation` only when the app enables Shadows' DecimalFormatting trait, which Tools/Traits/traits.py asks of an app that names Decimal (decision 0024, 2026-11-01). Text reads back digit for digit with Decimal(_:format:lenient:), Decimal(_:strategy:), each style's parseStrategy and Decimal.ParseStrategy(format:lenient:), a percentage as its fraction ('12.5%' is 0.125), and the styles take sign(strategy:), notation(_:) on the number style, and rounded(rule:increment:) (2026-12-29)",
           "noFixture": "FrameworkTests.FoundationFormatTests holds the answers to Foundation's on macOS and Linux, and runs them on wasm."
+        },
+        {
+          "api": "BinaryInteger / BinaryFloatingPoint init(_:format:lenient:) (number, percent, currency) / init(_:strategy:) / IntegerParseStrategy / FloatingPointParseStrategy (format:lenient:)",
+          "status": "partial",
+          "notes": "On wasm a number reads back with the style that wrote it: Double(\"1,234.5\", format: .number), Double(\"25%\", format: .percent) is 0.25, Int(\"25%\", format: .percent) is 25 (an integer percentage is in percent, as it is written), currency amounts with their symbol, and text around or inside the number refused. A 64-bit integer past a Double's 53 bits keeps its digits. The reader is always lenient (the lenient flag changes nothing) and reads English separators in every locale (2026-12-29).",
+          "noFixture": "Foundation API with nothing on screen; FrameworkTests.FoundationFormatTests holds the answers to Foundation's on macOS and Linux, and runs them on wasm."
         },
         {
           "api": "NumberFormatStyleConfiguration.Precision.significantDigits(_:) (Int, ranges) / sign(strategy:)",
