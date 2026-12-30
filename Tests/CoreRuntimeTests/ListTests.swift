@@ -115,7 +115,7 @@ import SwiftUIWebHeadless
         #expect(box.value == 2)
         r.layout(in: CGSize(width: 320, height: 200))
         let commands = r.render(scale: 2).commands.map(\.description)
-        #expect(commands.contains("fillRRect(10, 34, 300, 24) r=7 #000000@\(35.0 / 255)"))
+        #expect(_bands(r).map(\.rect) == [CGRect(x: 10, y: 34, width: 300, height: 24)] && _bands(r)[0].color == RGBA(r: 0, g: 0, b: 0, a: 35.0 / 255))
         // Separators next to the selected row disappear; pressing again deselects.
         #expect(!commands.contains { $0.hasPrefix("fillRect(16, 33") } && !commands.contains { $0.hasPrefix("fillRect(16, 57") })
         r.pointerDown(at: CGPoint(x: 100, y: 45)); r.pointerUp(at: CGPoint(x: 100, y: 45))

@@ -60,6 +60,7 @@ private struct Root: View {
 
 @Suite @MainActor struct SearchTests {
     private static let body = ResolvedFont(family: "system", size: 17, weight: .regular, italic: false, textStyle: .body, profile: "iOS")
+    private static let medium = ResolvedFont(family: "system", size: 17, weight: .medium, italic: false, textStyle: .body, weightOverridden: true, profile: "iOS")   // a search field's text
     private static let macBody = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: .body)
     private let size = CGSize(width: 320, height: 480)
 
@@ -70,6 +71,7 @@ private struct Root: View {
         var entries: [String: RecordedTextEngine.Entry] = [:]
         for word in ["Row", "Searching", "Idle", "Find fruit", "Apple", "Banana", "All", "Fresh", "Fruit"] {
             entries[RecordedTextEngine.key(font: Self.body, width: nil, string: word)] = .init(width: 40, height: 24.5, firstBaseline: 18.5, lastBaseline: 18.5)
+            entries[RecordedTextEngine.key(font: Self.medium, width: nil, string: word)] = .init(width: 40, height: 24.5, firstBaseline: 18.5, lastBaseline: 18.5)
             entries[RecordedTextEngine.key(font: Self.macBody, width: nil, string: word)] = .init(width: 40, height: 16, firstBaseline: 13, lastBaseline: 13)
         }
         runtime.textEngine = RecordedTextEngine(entries: entries)
@@ -180,6 +182,70 @@ private struct Root: View {
         model.presented = false
         runtime.layout(in: size)
         #expect(runtime.probeFrames["list"]?.minY == 116.5)
+    }
+
+    /// Right to left, a field holding tokens is one run: the tokens in reverse order from the
+    /// left, then the text; at rest it starts 39.5 into the capsule, presented it ends beside
+    /// the magnifier (iOS 27.2 under the system's right-to-left setting).
+    /// Tokens alone hide the prompt and show the clear circle, which removes them (iOS 27.2).
+    @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft]) func tokensAloneHideThePrompt(direction: LayoutDirection) throws {
+        let model = SearchModel()
+        model.tokens = [Fruit(name: "Apple"), Fruit(name: "Fresh")]
+        let runtime = runtime(Root(model: model).environment(\.layoutDirection, direction))
+        func shows(_ text: String) -> Bool {
+            runtime.render(scale: 2).commands.contains { if case .drawText(text, _, let origin, _) = $0 { return origin.y > 404 } else { return false } }
+        }
+        #expect(shows("Apple") && !shows("Find fruit"))
+        let clear = try #require(buttons(runtime).first { $0.label == "Clear text" })
+        press(runtime, CGPoint(x: clear.frame.midX, y: clear.frame.midY))
+        #expect(model.tokens.isEmpty && shows("Find fruit"))
+    }
+
+    /// The caret after the text stands left of the tokens right to left, after the text left to right.
+    @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft]) func theCaretBesideTokens(direction: LayoutDirection) throws {
+        let model = SearchModel()
+        model.tokens = [Fruit(name: "Apple")]
+        model.query = "All"
+        model.presented = true
+        let runtime = runtime(Root(model: model).environment(\.layoutDirection, direction))
+        runtime.layout(in: size)
+        var carets: [CGFloat] = [], text: CGFloat = 0
+        for command in runtime.render(scale: 2).commands {
+            if case .fillRRect(let bar, _, _) = command, bar.width == 2, bar.height == 26 { carets.append(bar.midX) }
+            if case .drawText("All", _, let origin, _) = command, origin.y > 404 { text = origin.x }
+        }
+        // The tag is 48 wide, 1.5 from the text; the caret's middle 2.5 further.
+        let expected = direction == .rightToLeft ? text - 1.5 - 48 - 2.5 : text + 40
+        #expect(carets.count == 1 && abs((carets.first ?? 0) - expected) < 0.01, "caret \(carets), expected \(expected), text \(text)")
+    }
+
+    @Test func tokensRunFromTheLeftInReverseOrderRightToLeft() {
+        func origins(_ runtime: Runtime) -> [String: CGFloat] {
+            var result: [String: CGFloat] = [:]
+            for command in runtime.render(scale: 2).commands {
+                if case .drawText(let string, _, let origin, _) = command, origin.y > 404 { result[string] = origin.x }   // the field's band
+            }
+            return result
+        }
+        let model = SearchModel()
+        model.tokens = [Fruit(name: "Fresh"), Fruit(name: "Apple")]
+        model.query = "All"
+        let runtime = runtime(Root(model: model).environment(\.layoutDirection, .rightToLeft))
+        // At rest: the second token first, 39.5 into the capsule (28 from the window's edge) and
+        // 4 into its tag; the first 3 after its 48 pt tag; the text 2.5 after that.
+        var x = origins(runtime)
+        func near(_ value: CGFloat?, _ expected: CGFloat) -> Bool { value.map { abs($0 - expected) < 0.01 } ?? false }
+        #expect(near(x["Apple"], 28 + 39.5 + 4))
+        #expect(near(x["Fresh"], 28 + 39.5 + 48 + 3 + 4))
+        #expect(near(x["All"], 28 + 39.5 + 48 + 3 + 48 + 1.5))
+        // Presented (one token, so the 40 pt text fits beside the clear circle): the run ends
+        // where typed text ends, 40.5 before the capsule's right edge, the token 2.5 before the text.
+        model.tokens = [Fruit(name: "Apple")]
+        model.presented = true
+        runtime.layout(in: size)
+        x = origins(runtime)
+        #expect(near(x["All"], 320 - 28 - 40.5 - 40))
+        #expect(near(x["Apple"], 320 - 28 - 40.5 - 40 - 1.5 - 48 + 4))
     }
 
     @Test func keepingTheBarAndTextEntryActivation() {

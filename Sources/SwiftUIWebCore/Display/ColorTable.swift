@@ -102,6 +102,8 @@ extension EnvironmentValues {
         platformProfile.resolve(.controlInk, scheme: colorScheme).multiplyingAlpha(by: alpha)
     }
 
+    /// The band of a selected row in a focused macOS list or table.
+    package var _focusedSelectionFill: RGBA { _isDark ? PlatformMetrics.listFocusedSelectionFillDark : PlatformMetrics.listFocusedSelectionFill }
     /// The fill of text fields, lists and tables.
     package var _controlBackground: RGBA { platformProfile.resolve(.controlBackground, scheme: colorScheme) }
     /// The cards of an inset grouped list (iOS).
@@ -115,7 +117,14 @@ extension Color {
     /// The colour's components in the given environment.
     package func resolve(in environment: EnvironmentValues) -> RGBA {
         let base: RGBA
+        if _SelectionInk.isActive, let white = _SelectionInk.alpha(of: storage) {
+            return RGBA(red: 1, green: 1, blue: 1, alpha: white * opacityMultiplier)
+        }
         switch storage {
+        case .system(.listIconTint):
+            base = Color.accentColor.resolve(in: environment)
+        case .system(.borderlessLabel):
+            base = environment._ink(128.0 / 255)
         case .rgba(let r, let g, let b, let a):
             base = RGBA(red: r, green: g, blue: b, alpha: a)
         case .extended(let r, let g, let b, let a):
@@ -156,6 +165,34 @@ extension Color {
             }
         }
         return base.multiplyingAlpha(by: opacityMultiplier)
+    }
+}
+
+/// The inks inside a focused selected row of a macOS list or table (macOS 27.0.1, both
+/// appearances): the label colours are white on the blue band, at 1, 0.7, 0.35, 0.2 and 0.1 from
+/// primary to quinary, and so are list icons, links and borderless buttons; every colour set
+/// explicitly stays, the accent and the tint too. On while such a row paints: rows share their
+/// list's environment, and nothing painted is kept from one pass to the next.
+package enum _SelectionInk {
+    // Painting is main-actor only, but colours resolve in nonisolated code.
+    nonisolated(unsafe) package private(set) static var isActive = false
+
+    @MainActor package static func painting(_ active: Bool, _ body: () -> Void) {
+        let outer = isActive
+        isActive = active
+        defer { isActive = outer }
+        body()
+    }
+
+    package static func alpha(of storage: Color.Storage) -> Double? {
+        switch storage {
+        case .system(.primary), .system(.link), .system(.listIconTint), .system(.borderlessLabel): 1
+        case .system(.secondary): 0.7
+        case .dynamic(let light, _):
+            // The label colour's lower levels (`HierarchicalShapeStyle.color`).
+            (2...4).first { light == RGBA(r: 0, g: 0, b: 0, a: HierarchicalShapeStyle(level: $0).labelAlpha) }.map { [0.35, 0.2, 0.1][$0 - 2] }
+        default: nil
+        }
     }
 }
 

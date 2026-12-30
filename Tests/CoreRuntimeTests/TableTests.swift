@@ -27,6 +27,12 @@ import SwiftUIWebHeadless
             entries[RecordedTextEngine.key(font: Self.system11, width: nil, string: word)] = .init(width: width - 4, height: 13, firstBaseline: 10.5, lastBaseline: 10.5)
             entries[RecordedTextEngine.key(font: Self.bold11, width: nil, string: word)] = .init(width: width - 2, height: 13, firstBaseline: 10.5, lastBaseline: 10.5)
         }
+        // A section's title: the subheadline style, semibold, measured across the table.
+        for (word, width) in [("Fruit", 28.0), ("More", 27.0)] {
+            for proposed in ["328.0", "0.0", ""] {
+                entries["style:subheadline:w600|\(proposed)|\(word)"] = .init(width: width, height: 13, firstBaseline: 10.5, lastBaseline: 10.5)
+            }
+        }
         let runtime = Runtime()
         runtime.textEngine = RecordedTextEngine(entries: entries)
         runtime.mount(view)
@@ -40,6 +46,116 @@ import SwiftUIWebHeadless
 
     private func column(_ width: _TableColumnWidth = .automatic, sortable: Bool = false, index: Int = 0) -> _TableColumnDescriptor {
         _TableColumnDescriptor(title: "C", width: width, sortable: sortable, sortOrder: nil, index: index)
+    }
+
+    /// NSTableView's column rects under the bordered style (macOS 27.0.1): a, an automatic column;
+    /// f, `width(80)`; m, `width(min: 40, ideal: 60, max: 100)`.
+    @Test func borderedColumnPitches() {
+        let measured: [(String, CGFloat, [CGFloat])] = [
+            ("a", 200, [198.0]),
+            ("a", 240, [238.0]),
+            ("a", 300, [298.0]),
+            ("a", 360, [358.0]),
+            ("a", 361, [359.0]),
+            ("a", 362, [360.0]),
+            ("a", 363, [361.0]),
+            ("a", 480, [478.0]),
+            ("a", 600, [598.0]),
+            ("aa", 200, [101.0, 97.0]),
+            ("aa", 240, [121.0, 117.0]),
+            ("aa", 300, [151.0, 147.0]),
+            ("aa", 360, [181.0, 177.0]),
+            ("aa", 361, [181.5, 177.5]),
+            ("aa", 362, [182.0, 178.0]),
+            ("aa", 363, [182.5, 178.5]),
+            ("aa", 480, [241.0, 237.0]),
+            ("aa", 600, [301.0, 297.0]),
+            ("aaa", 200, [68.0, 67.0, 63.0]),
+            ("aaa", 240, [81.0, 80.0, 77.0]),
+            ("aaa", 300, [101.0, 100.0, 97.0]),
+            ("aaa", 360, [121.0, 120.0, 117.0]),
+            ("aaa", 361, [121.5, 120.5, 117.0]),
+            ("aaa", 362, [122.0, 121.0, 117.0]),
+            ("aaa", 363, [122.0, 121.0, 118.0]),
+            ("aaa", 480, [161.0, 160.0, 157.0]),
+            ("aaa", 600, [201.0, 200.0, 197.0]),
+            ("aaaa", 200, [51.5, 50.5, 50.0, 46.0]),
+            ("aaaa", 240, [61.5, 60.5, 60.0, 56.0]),
+            ("aaaa", 300, [76.5, 75.5, 75.0, 71.0]),
+            ("aaaa", 360, [91.5, 90.5, 90.0, 86.0]),
+            ("aaaa", 361, [91.5, 90.5, 90.0, 87.0]),
+            ("aaaa", 362, [92.0, 91.0, 90.5, 86.5]),
+            ("aaaa", 363, [92.0, 91.0, 90.5, 87.5]),
+            ("aaaa", 480, [121.5, 120.5, 120.0, 116.0]),
+            ("aaaa", 600, [151.5, 150.5, 150.0, 146.0]),
+            ("fa", 200, [95.0, 103.0]),
+            ("fa", 240, [95.0, 143.0]),
+            ("fa", 300, [95.0, 203.0]),
+            ("fa", 360, [95.0, 263.0]),
+            ("fa", 361, [95.0, 264.0]),
+            ("fa", 362, [95.0, 265.0]),
+            ("fa", 363, [95.0, 266.0]),
+            ("fa", 480, [95.0, 383.0]),
+            ("fa", 600, [95.0, 503.0]),
+            ("af", 200, [104.0, 94.0]),
+            ("af", 240, [144.0, 94.0]),
+            ("af", 300, [204.0, 94.0]),
+            ("af", 360, [264.0, 94.0]),
+            ("af", 361, [265.0, 94.0]),
+            ("af", 362, [266.0, 94.0]),
+            ("af", 363, [267.0, 94.0]),
+            ("af", 480, [384.0, 94.0]),
+            ("af", 600, [504.0, 94.0]),
+            ("aaaaa", 300, [61.5, 60.5, 60.0, 60.0, 56.0]),
+            ("aaaaa", 360, [73.5, 72.5, 72.0, 72.0, 68.0]),
+            ("aaaaa", 361, [73.5, 72.5, 72.0, 72.0, 69.0]),
+            ("aaaaa", 362, [74.0, 73.0, 72.0, 72.0, 69.0]),
+            ("aaaaa", 480, [97.5, 96.5, 96.0, 96.0, 92.0]),
+            ("aaaaa", 600, [121.5, 120.5, 120.0, 120.0, 116.0]),
+            ("aaaaaa", 300, [51.5, 50.5, 50.0, 50.0, 50.0, 46.0]),
+            ("aaaaaa", 360, [61.5, 60.5, 60.0, 60.0, 60.0, 56.0]),
+            ("aaaaaa", 361, [61.5, 60.5, 60.0, 60.0, 60.0, 57.0]),
+            ("aaaaaa", 362, [62.0, 61.0, 60.0, 60.0, 60.0, 57.0]),
+            ("aaaaaa", 480, [81.5, 80.5, 80.0, 80.0, 80.0, 76.0]),
+            ("aaaaaa", 600, [101.5, 100.5, 100.0, 100.0, 100.0, 96.0]),
+            ("faa", 300, [95.0, 103.0, 100.0]),
+            ("faa", 360, [95.0, 133.0, 130.0]),
+            ("faa", 361, [95.0, 133.5, 130.5]),
+            ("faa", 362, [95.0, 134.0, 131.0]),
+            ("faa", 480, [95.0, 193.0, 190.0]),
+            ("faa", 600, [95.0, 253.0, 250.0]),
+            ("aaf", 300, [102.5, 101.5, 94.0]),
+            ("aaf", 360, [132.5, 131.5, 94.0]),
+            ("aaf", 361, [133.0, 132.0, 94.0]),
+            ("aaf", 362, [133.5, 132.5, 94.0]),
+            ("aaf", 480, [192.5, 191.5, 94.0]),
+            ("aaf", 600, [252.5, 251.5, 94.0]),
+            ("afa", 300, [102.5, 97.0, 98.5]),
+            ("afa", 360, [132.5, 97.0, 128.5]),
+            ("afa", 361, [133.0, 97.0, 129.0]),
+            ("afa", 362, [133.5, 97.0, 129.5]),
+            ("afa", 480, [192.5, 97.0, 188.5]),
+            ("afa", 600, [252.5, 97.0, 248.5]),
+            ("faaa", 300, [95.0, 69.0, 69.0, 65.0]),
+            ("faaa", 360, [95.0, 89.0, 89.0, 85.0]),
+            ("faaa", 361, [95.0, 89.0, 89.0, 86.0]),
+            ("faaa", 362, [95.0, 89.5, 89.5, 86.0]),
+            ("faaa", 480, [95.0, 129.0, 129.0, 125.0]),
+            ("faaa", 600, [95.0, 169.0, 169.0, 165.0]),
+            ("maa", 300, [115.0, 93.0, 90.0]),
+            ("maa", 360, [115.0, 123.0, 120.0]),
+            ("maa", 361, [115.0, 123.5, 120.5]),
+            ("maa", 362, [115.0, 124.0, 121.0]),
+            ("maa", 480, [115.0, 183.0, 180.0]),
+            ("maa", 600, [115.0, 243.0, 240.0]),
+        ]
+        for (kinds, width, pitches) in measured {
+            let columns = kinds.map { kind in
+                kind == "a" ? column() : kind == "f" ? column(.fixed(80)) : column(.flexible(min: 40, ideal: 60, max: 100))
+            }
+            let frames = TableNode.columnFrames(columns, width: width, options: _TableOptions(bordered: true))
+            #expect(frames.map { $0.width + 3 } == pitches, "\(kinds) across \(width)")
+        }
     }
 
     @Test func columnRegimes() {
@@ -90,9 +206,9 @@ import SwiftUIWebHeadless
         for x in [119, 231, 340] {
             #expect(painted.contains { $0.hasPrefix("fillRect(\(x), 6, 1, 16) #000000") }, "divider at \(x)")
         }
-        #expect(painted.contains { $0.hasPrefix("fillRRect(10, 57, 340, 24) r=6 #000000") })
-        #expect(painted.contains { $0.hasPrefix("fillRRect(10, 201, 340, 24) r=6 #000000") })
-        #expect(!painted.contains { $0.hasPrefix("fillRRect(10, 33, 340, 24)") })
+        #expect(_bands(r).contains { $0.rect == CGRect(x: 10, y: 57, width: 340, height: 24) })
+        #expect(_bands(r).contains { $0.rect == CGRect(x: 10, y: 201, width: 340, height: 24) })
+        #expect(!_bands(r).contains { $0.rect == CGRect(x: 10, y: 33, width: 340, height: 24) })
         // Titles 10 pt into their columns; the sort-less header is regular weight.
         #expect(painted.contains { $0.hasPrefix("drawText(\"Name\"") && $0.contains(" at 18,") })
         #expect(painted.contains { $0.hasPrefix("drawText(\"Color\"") && $0.contains(" at 130,") })
@@ -112,7 +228,7 @@ import SwiftUIWebHeadless
         press(r, CGPoint(x: 100, y: 70))
         #expect(model.selection == 2 && r.focusedIdentifier == table.identifier)
         relayout(r)
-        #expect(commands(r).contains { $0.hasPrefix("fillRRect(10, 57, 340, 24) r=6 #000000") && $0.contains("@0.137") })
+        #expect(_bands(r).contains { $0.rect == CGRect(x: 10, y: 57, width: 340, height: 24) && $0.color == RGBA(r: 0, g: 100, b: 225) }, "the focused selection")
         // Header presses do not select; a press on the selected row toggles it off.
         press(r, CGPoint(x: 100, y: 10))
         #expect(model.selection == 2)
@@ -181,8 +297,8 @@ import SwiftUIWebHeadless
         #expect(painted.contains { $0.hasPrefix("fillRect(359, 108, 1, 100) #000000") }, "the trailing border")
         #expect(painted.contains { $0.hasPrefix("fillRect(0, 136, 360, 1.5) #000000") }, "the header line under the bordered header")
         #expect(painted.contains { $0.hasPrefix("fillRect(0, 160, 360, 1) #000000") }, "the first row's separator")
-        #expect(!painted.contains { $0.hasPrefix("fillRRect(10, 161, 340, 24)") }, "no bands in the bordered table")
-        #expect(painted.contains { $0.hasPrefix("fillRRect(10, 29, 340, 24) r=6") }, "the hidden-header table's second band")
+        #expect(!_bands(r).contains { $0.rect == CGRect(x: 10, y: 161, width: 340, height: 24) }, "no bands in the bordered table")
+        #expect(_bands(r).contains { $0.rect == CGRect(x: 10, y: 29, width: 340, height: 24) }, "the hidden-header table's second band")
     }
 
     /// An outline table indents its first column, draws a chevron on rows with children, and
@@ -277,6 +393,21 @@ import SwiftUIWebHeadless
     @Test func titledSectionsOfRows() {
         let r = runtime(_TitledSectionFruits())
         #expect(r.probeFrames["name1"] != nil && r.probeFrames["name2"] != nil && r.probeFrames["name3"] != nil)
+        // table/sections (macOS 27.0.1): a header row is 28 tall, the first from the rows' top
+        // (33), a later one 20 below the rows before it; the rows under the top header band
+        // from the second, those under a later header from the first.
+        guard let table = r.root.descendants(where: { $0 is TableNode }).first as? TableNode else { Issue.record("no table"); return }
+        #expect(table.view.rows.map(\.isHeader) == [true, false, false, false, true, false, false, false])
+        #expect(table.rowFrame(0).minY == 33 && table.rowFrame(0).height == 28)
+        #expect(table.rowFrame(1).minY == 61 && table.rowFrame(3).maxY == 133)
+        #expect(table.rowFrame(4).minY == 153 && table.rowFrame(5).minY == 181)
+        let painted = commands(r)
+        #expect(_bands(r).contains { $0.rect == CGRect(x: 10, y: 85, width: 340, height: 24) })
+        #expect(!_bands(r).contains { $0.rect == CGRect(x: 10, y: 61, width: 340, height: 24) } && !_bands(r).contains { $0.rect.minX == 10 && $0.rect.minY == 33 })
+        #expect(_bands(r).contains { $0.rect == CGRect(x: 10, y: 181, width: 340, height: 24) } && !_bands(r).contains { $0.rect.minX == 10 && $0.rect.minY == 153 })
+        // The title: where the first column's text starts, its baseline 18 below the row's top.
+        #expect(painted.contains { $0.hasPrefix("drawText(\"Fruit\"") && $0.contains(" at 16,51 ") }, "\(painted.filter { $0.hasPrefix("drawText(") })")
+        // A press on a header row selects nothing.
         let list = List { Section("Fruit") { Text("Apple") } }
         _ = list
     }

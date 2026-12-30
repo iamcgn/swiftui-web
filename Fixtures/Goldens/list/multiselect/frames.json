@@ -1,0 +1,111 @@
+{
+  "fixture" : "list\/multiselect",
+  "frames" : {
+    "list" : {
+      "height" : 160,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "row0" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 14
+    },
+    "row1" : {
+      "height" : 16,
+      "width" : 45,
+      "x" : 16,
+      "y" : 38
+    },
+    "row2" : {
+      "height" : 16,
+      "width" : 41.5,
+      "x" : 16,
+      "y" : 62
+    },
+    "row3" : {
+      "height" : 16,
+      "width" : 28.5,
+      "x" : 16,
+      "y" : 86
+    }
+  },
+  "size" : {
+    "height" : 160,
+    "width" : 320
+  },
+  "steps" : [
+    {
+      "frames" : {
+        "list" : {
+          "height" : 160,
+          "width" : 320,
+          "x" : 0,
+          "y" : 0
+        },
+        "row0" : {
+          "height" : 16,
+          "width" : 35,
+          "x" : 16,
+          "y" : 14
+        },
+        "row1" : {
+          "height" : 16,
+          "width" : 45,
+          "x" : 16,
+          "y" : 38
+        },
+        "row2" : {
+          "height" : 16,
+          "width" : 41.5,
+          "x" : 16,
+          "y" : 62
+        },
+        "row3" : {
+          "height" : 16,
+          "width" : 28.5,
+          "x" : 16,
+          "y" : 86
+        }
+      },
+      "name" : "two"
+    },
+    {
+      "frames" : {
+        "list" : {
+          "height" : 160,
+          "width" : 320,
+          "x" : 0,
+          "y" : 0
+        },
+        "row0" : {
+          "height" : 16,
+          "width" : 35,
+          "x" : 16,
+          "y" : 14
+        },
+        "row1" : {
+          "height" : 16,
+          "width" : 45,
+          "x" : 16,
+          "y" : 38
+        },
+        "row2" : {
+          "height" : 16,
+          "width" : 41.5,
+          "x" : 16,
+          "y" : 62
+        },
+        "row3" : {
+          "height" : 16,
+          "width" : 28.5,
+          "x" : 16,
+          "y" : 86
+        }
+      },
+      "name" : "apart"
+    }
+  ]
+}

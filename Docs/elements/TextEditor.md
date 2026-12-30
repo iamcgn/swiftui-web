@@ -24,9 +24,8 @@ Apple docs: [TextEditor](https://developer.apple.com/documentation/swiftui/texte
 `TextEditorNode` fills whatever it is proposed (like a scroll view; 100 × 100 unproposed,
 unverified) and declares the default 8 pt stack spacing. It paints a white background unless
 the plain style or `scrollContentBackground(.hidden)` removes it, then the text laid out at the
-width minus 5 pt each side, clipped to its bounds: every line at the text view's pitch (the
-font size × 0.955 rounded: 12 for 13 pt) plus the line spacing, the first baseline at the cap
-height below the top edge plus a gap that grows with the font size (measured at 13 and 22 pt).
+width minus 5 pt each side, clipped to its bounds, in the text view's font and lines (below)
+plus the line spacing.
 The text is pure black (not the primary 85 %) unless a `foregroundColor` is set. A press focuses
 the editor through the runtime's text-field focus; its semantics carry a multi-line
 `TextInputInfo` (line height and first baseline) for the hosts.
@@ -36,11 +35,11 @@ the editor through the runtime's text-field focus; its semantics carry a multi-l
 | Property | Value | Probe |
 |---|---|---|
 | Frame | fills its proposal: 280 wide in a padded stack, 320 × 148 between texts at the default 8 pt spacing, 280 next to a 32 pt text in a row; `frame(width:height:)` honoured | `lines`, `fill`, `left`, `narrow` |
-| Text origin | 5 pt in; the 13 pt text's cap top on the top edge (baseline at +9.16) | pixels of `lines`, `fill` |
-| Line pitch | 12 for 13 pt ("World" 12 under "Hello"); `lineSpacing(10)` makes 22 | `lines`, `spaced` |
-| Title font | `.font(.title)` (22 pt): the cap top 8.5 down | `title` |
+| Text origin | 5 pt in; the baseline 9 down (Helvetica 12, see below) | pixels of `lines`, `fill` |
+| Line pitch | 12 ("World" 12 under "Hello"); `lineSpacing(10)` makes 22 | `lines`, `spaced` |
+| Title font | `.font(.title)` (22 pt): the baseline 25 down | `title` |
 | Colours | text black (0, 0, 0); `foregroundColor(.red)` honoured; disabled unchanged; no border or visible background against white | `red`, `disabled`, pixels |
-| Wrapping | NSTextView keeps "…several lines" (265 pt of ink) on the first line where SwiftUI's `Text` at the same 270 pt wraps "lines": its letters sit tighter and its spaces wider than SF's SwiftUI rendering (not reproduced; `texteditor/basic` is approximate) | `wrapping` |
+| Wrapping | "…several lines" (265 pt of ink) stays on the first line at 270 pt: Helvetica 12 is narrower than the 13 pt system font | `wrapping` |
 | Model changes | the text repaints; the echo text re-lays out | `texteditor/steps` |
 
 ## Verification (2026-09-04)
@@ -69,14 +68,77 @@ replaces the current match. `TextEditorTests` cover the selection binding both w
 host scrolling with the clamp at the end, the matches and highlights, Done, `findDisabled` and
 `lineLimit`.
 
+## The text view's font and lines (macOS 27.0.1, 2026-12-28)
+
+Read from the `NSTextView` inside a hosted `TextEditor` (its font, and the TextKit 2 line
+fragments), and matched against the existing goldens' ink:
+
+| Editor | Font | Line, baseline |
+|---|---|---|
+| no font in the environment | **Helvetica 12** (AppKit's default for a text view; SwiftUI sets none) | 12, 9 |
+| `.font(.system(size:))` | SF at that size | 13 pt: 16, 13; 17 pt: 20, 16; 22 pt: 26, 21 |
+| `.font(.body)`, `.title`, `.largeTitle` (text styles) | the style's font | 19, 14; 33, 25; 39, 29 |
+| `lineSpacing(6)` | | added to every line after the first |
+
+A line is the font's rounded ascent plus its rounded descent and leading; for the system font
+those are the values of the font table (`linePitch`, `baseline`). So the earlier reading (a 13 pt
+text with a 12 pt pitch and tighter letters, "not reproduced") was Helvetica 12: the editor now
+draws that, and the paragraph in `texteditor/basic` wraps as Apple's does. Tier C:
+`texteditor/basic` 2.59 % to 0.00 %, `sizing` 0.35 % to 0.00 %, `styles` 0.97 % to 0.00 % (the
+title's baseline was 24, is 25), `steps` 0.31 % and 0.68 % to 0.00 %, `corners` 2.34 % to 0.80 %,
+`button/disabled-inputs` 0.19 % to 0.07 %, `dark/disabled-inputs` 0.31 % to 0.19 %. Frames unchanged.
+
+The environment's traits (`texteditor/faces`, two identical captures, 16 editors; Tier C 0.00 %):
+
+| Editor without a font | Face | Line, baseline |
+|---|---|---|
+| `bold()`, `fontWeight(.medium)` and heavier | Helvetica Bold | 12, 9 |
+| `fontWeight(.light)` and lighter | Helvetica Light | 12, 9 |
+| `italic()` | Helvetica Oblique | 12, 9 |
+| `monospaced()` | Menlo 12; bold with `bold()`, never light or italic | 14, 11 |
+| `fontDesign(.serif)` / `.rounded` / `.monospaced` | the system font's design at 12 pt (the serif one italic with `italic()`, the others not) | 14, 11 / 15, 12 / 15, 12 |
+
+An editor with a font takes the traits as a text does (`.body` with `bold()` is semibold, a 13 pt
+system font with `italic()` italic, with `monospaced()` the monospaced design; a serif 13 pt
+line is 15 with the baseline 12 down). Fonts of other named families keep the earlier factors.
+The native painter now picks a named family's bold or light face from the weight, as a browser
+does from the CSS weight (it drew the regular face).
+
+In the browser the font is the browser's Helvetica, with Arial, Liberation Sans and Arimo
+(the same advances) behind it where there is none; the widths come from the browser. Tier B,
+Chromium on this Mac, a fresh build, Canvas2D and WebGL (forced, on the GPU) alike: `basic`
+0.52 % (was 2.6 %, and no longer listed approximate), `sizing` 0.15 %, `styles` 0.19 % and
+0.18 %, `steps` 0.12 % / 0.18 % / 0.09 %, `corners` 1.07 %, `button/disabled-inputs` 0.19 %,
+`dark/disabled-inputs` 0.24 %; frames exact. Not measured: WebKit, Firefox, a Linux browser
+(CI compares these fixtures' pixels on the Mac only). iOS is unchanged (the body font).
+
+## The iOS text view's lines (iOS 27.2, 2026-12-29)
+
+`ios/texteditor/lines` and `ios/texteditor/styles` (two identical captures each; 24 editors of
+two or three lines, read from the ink rows):
+
+| Editor | Line, baseline under the frame's top |
+|---|---|
+| no font | the body font: lines 26 apart, the first baseline 26.5 down (the 8 pt container inset plus the body's 18.5); `bold()`, `italic()`, `monospaced()`, `fontDesign(.serif)` change the face, not the lines; `lineSpacing(6)` makes 32 |
+| a text style | its pitch and baseline of the font table under the inset (title 42 and 39.5, title 2 34, headline 26, subheadline 23, callout 25, footnote 21), except four that sit half a point lower (large title, title 3, caption, caption 2) and the large title's lines, 48.5 apart |
+| `.system(size:)` | the font's own unrounded line: 13 pt 15.5 apart with the baseline 20.4 down, 17 pt 20.3 and 24.2, 24 pt 28.6 and 30.9 |
+| `.system(size: 17, design: .serif)` | the same ratios (20.3 and 24.2) |
+
+It drew every font at a pitch of 0.955 of its size (16 for the body font) from a top gap
+measured for one body line only. Tier C: `ios/texteditor/lines` 0.23 %, `styles` 0.23 %;
+`ios/controls/disabled-inputs` and `ios/dark/disabled-inputs` unchanged (0.05 %, 0.06 %). What
+is left in the two fixtures is open: a named family keeps the earlier factors (Helvetica 17:
+Apple's lines 19.5 apart with the cap top 12 down, ours 2.5 lower; Helvetica 12: 13.5 and 11),
+and the large title's second line is half a point off (Apple's tops 49.5 apart, bottoms 48.5).
+
 ## Not yet covered
 
-NSTextView's letter and word spacing, the caret inside the text natively, `writingToolsBehavior`,
+The caret inside the text natively, `writingToolsBehavior`,
 the Replace row's looks, scroll indicators of the editor, the unverified ideal size, the top gap
-for fonts other than 13 and 22 pt.
+on iOS for named families and the serif design at a fixed size.
 
 2026-12-26 (`dark/disabled-inputs`, `ios/controls/disabled-inputs`, `ios/dark/disabled-inputs`
 `editor`): in dark the ground is (30, 30, 30) on macOS and black on iOS, the text white (it was
 white ground and black text). iOS: the body text's cap top is 14.5 below the frame's top
-(`textEditorTopGap`), 5 in from the side; other font sizes and the line pitch are not measured.
+(`textEditorTopGap`), 5 in from the side; the other fonts and the line pitch were measured on 2026-12-29 (above).
 A disabled editor looks like an enabled one on both platforms.

@@ -1,0 +1,21 @@
+{
+  "fixture" : "ios\/datepicker\/multiple-fitted",
+  "frames" : {
+    "days" : {
+      "height" : 352,
+      "width" : 343,
+      "x" : 16,
+      "y" : 34
+    },
+    "stack" : {
+      "height" : 384,
+      "width" : 375,
+      "x" : 0,
+      "y" : 18
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 375
+  }
+}

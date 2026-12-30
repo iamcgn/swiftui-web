@@ -44,6 +44,15 @@ public final class CoreTextEngine: TextEngine {
             }
         } else {
             result = NSFont(name: font.family, size: font.size) ?? NSFont.systemFont(ofSize: font.size, weight: weight)
+            // A named family's own bold or light face where it has one (Helvetica Bold and Light,
+            // Menlo Bold), as a browser picks it from the CSS weight; a family without one stays.
+            if font.weight.value >= 600 {
+                result = NSFontManager.shared.convert(result, toHaveTrait: .boldFontMask)
+            } else if font.weight.value <= 300, let family = result.familyName,
+                      let light = NSFontManager.shared.font(withFamily: family, traits: [], weight: 3, size: font.size),
+                      NSFontManager.shared.weight(of: light) < NSFontManager.shared.weight(of: result) {
+                result = light
+            }
         }
         if font.italic {
             // The font manager keeps the weight (a bold italic stays bold; `text/markdown`

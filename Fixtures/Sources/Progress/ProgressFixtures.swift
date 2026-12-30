@@ -55,6 +55,50 @@ public enum ProgressFixtures {
         .probe("stack")
     }
 
+    /// Labels at the other control sizes (macOS 27): mini over a bar and under a ring, large under a ring.
+    public static let sizeLabels = Fixture("progress/size-labels", size: CGSize(width: 300, height: 260)) {
+        VStack(alignment: .leading, spacing: 14) {
+            ProgressView("Loading", value: 0.4).controlSize(.mini).probe("miniBar")
+            ProgressView("Ring", value: 0.4).progressViewStyle(.circular).controlSize(.mini).probe("miniRing")
+            ProgressView("Ring").controlSize(.mini).probe("miniSpinner")
+            ProgressView("Ring", value: 0.4).progressViewStyle(.circular).controlSize(.large).probe("largeRing")
+            ProgressView(value: 0.4) { Text("Loading") } currentValueLabel: { Text("Ring") }.controlSize(.small).probe("smallValue")
+        }
+        .padding(20)
+        .probe("stack")
+    }
+
+    /// The ideal sizes of controls offered nothing (macOS 27): what `fixedSize()` makes of them.
+    public static let idealSizes = Fixture("progress/ideal-sizes", size: CGSize(width: 360, height: 420)) {
+        VStack(alignment: .leading, spacing: 10) {
+            ProgressView(value: 0.4).fixedSize().probe("bar")
+            ProgressView().progressViewStyle(.linear).fixedSize().probe("indeterminate")
+            ProgressView("Loading", value: 0.4).fixedSize().probe("labelledBar")
+            List { Text("Hello") }.fixedSize().probe("list")
+        }
+        .padding(20)
+        .probe("stack")
+    }
+
+    /// The ring, the spinner and the bar in the dark appearance (macOS 27).
+    public static let dark = Fixture("dark/progress", size: CGSize(width: 300, height: 200)) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 16) {
+                ProgressView(value: 0.4).progressViewStyle(.circular).probe("ring")
+                ProgressView(value: 0.4).progressViewStyle(.circular).controlSize(.small).probe("ringSmall")
+                ProgressView(value: 1).progressViewStyle(.circular).probe("ringFull")
+                ProgressView().probe("spinner")
+                ProgressView().controlSize(.small).probe("spinnerSmall")
+            }
+            .probe("row")
+            ProgressView(value: 0.4).probe("bar")
+            ProgressView(value: 0.4).controlSize(.small).probe("barSmall")
+            ProgressView("Loading", value: 0.4).controlSize(.small).probe("labelledSmall")
+        }
+        .padding(20)
+        .probe("stack")
+    }.colorScheme(.dark)
+
     public static let indeterminate = Fixture("progress/indeterminate", size: CGSize(width: 240, height: 220)) {
         VStack(spacing: 20) {
             ProgressView().probe("spinner")
@@ -65,5 +109,5 @@ public enum ProgressFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, indeterminate, sizes]
+    public static let all: [Fixture] = [basic, indeterminate, sizes, sizeLabels, idealSizes, dark]
 }

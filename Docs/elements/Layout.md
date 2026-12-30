@@ -280,8 +280,47 @@ the first:
   cancel circle and the field change sides but UIKit's field is not mirrored: the magnifier
   stays at its left (47 to 63.5), the text ends at 271.5 and no clear circle shows. This is
   what an app that only sets `layoutDirection` gets; ours does not follow it, so those goldens
-  read 0.74 % at rest, 1.03 % presented and 0.52 % typed (before the text ended at the right:
+  read 0.77 % at rest, 1.06 % presented and 0.53 % typed (0.74 %, 1.03 % and 0.52 % before the
+  field's text and marks got their 27.2 weights on 2026-12-29; before the text ended at the right:
   0.84 %, 1.43 %, 0.53 %).
+
+The field's 27.2 weights and glyph sizes (medium text, prompt and tokens, a 17 pt magnifier, a
+21 pt cancel cross; 2026-12-29) were fitted left to right. They raise the environment-forced
+goldens by 0.01 to 0.03 points, because the heavier marks are drawn where the system's setting
+puts them. Against two new captures of the same fixtures under the system's setting
+(throwaway simulator, not goldens) every step improves; share of pixels more than 32 levels off,
+against the first capture and, where it differs, the second:
+
+| | before | after |
+|---|---|---|
+| `rtl` at rest | 0.660 % | 0.636 % |
+| `rtl` presented | 0.868 / 0.869 % | 0.846 / 0.847 % |
+| `rtl` typed | 0.350 / 0.352 % | 0.330 / 0.331 % |
+| `rtl-active` at rest | 0.660 % | 0.636 % |
+| `rtl-active` presented | 0.817 / 1.092 % | 0.793 / 1.069 % |
+| `rtl-active` typed | 0.474 / 0.496 % | 0.452 / 0.473 % |
+| `rtl-tokens` | 0.712 % | 0.599 % |
+
+The two captures agree but for the caret and the resting tokens' fading clear circle, except in
+`rtl-active` presented and typed, where the list under the suggestions had scrolled differently.
+The magnifier was a point too far from the leading edge there, and left to right too (ink from 42,
+ours 43); it is drawn a point nearer it now (2026-12-29).
+
+A resting field with text has its clear circle, in both directions (2026-12-29): 260 to 277.5,
+and 42.5 to 60 under the system's right-to-left setting. UIKit fades it in after the first layout,
+so it only shows once the harness has waited; two settled captures agree in each direction. Ours
+now draws it: 0.09 % against the settled tokens left to right, and right to left under the system's
+setting 0.74 % to 0.62 % (0.85 % before this work).
+
+`ios/search/rtl-tokens` reads worse on purpose: native 2.07 % to 2.14 %, in the browser 2.36 % to
+2.42 % (the browser figure includes the weights), then native 2.14 % to 2.15 % for the measured gap
+between tokens and text (1.5, was 2.5; the browser stays at 2.42 %). With the direction forced through the environment
+alone iOS shows no clear circle at all: two captures that waited are identical to that golden.
+The `ios/search/rtl*` goldens measure a direction ours deliberately does not imitate, so they can
+get worse as ours gets closer to the system's setting. Open: fixtures captured under the system's
+setting, which would measure what ours follows; the harness cannot ask for it yet. Also open:
+presented, Apple's list stands 1 pt higher than ours in the pictures (`ios/search/tokens-only`,
+left to right); the cause is not known.
 
 Navigation bars, toolbar items and the back button come out the same under both (checked on
 `ios/nav/toolbar-items` and `ios/nav/push-inline`). Captures of `ios/search/rtl`: the frames,
@@ -295,10 +334,42 @@ Scopes and suggestions right to left (`ios/search/rtl-active`, two captures agre
 the caret): the suggestion rows mirror (frames exact), at rest 0.74 %, presented 0.97 %,
 typed 0.64 %. The hidden list's rows under the suggestions are left out of the frame
 comparison, as in the left-to-right fixture (UIKit scrolls that list while the search
-presents). Tokens right to left (`ios/search/rtl-tokens`, two identical captures) are not
-matched, 2.34 %: Apple draws them in reverse order, Red 105 to 143.5 and Fresh 146.5 to
-198.5, with the text after them at 200.5 to 219; ours keeps the left-to-right order from
-the left and ends the text at the right. One case does not give the rule, so it is left.
+presents).
+
+Tokens right to left (iOS 27.2, 2026-12-28). Seven more cases captured twice each under the
+system's setting, on a throwaway simulator as above (not goldens): text alone, one, two and
+three tokens with text, tokens alone, all at rest; and two with steps that present the search,
+type and add tokens. The two captures of each agree in the field; they differ in the blinking
+caret, in a clear circle caught at different moments of a fade at rest, and in the list half a
+point higher in one capture's presented steps. Apple's rule, which ours now follows:
+
+- A field holding tokens is one run: the tokens in reverse order from the left (Red, then
+  Fresh, for `[Fresh, Red]`), 3 apart, then the text's box 1.5 after the last token's edge (3 left
+  to right; 2.5 until 2026-12-29, which left the presented tags and the resting text a point off).
+- At rest the run starts after the clear circle's place: the first token 39.5 from the
+  capsule's left edge (Red 67.5 to 106, Fresh 109 to 161, "ch" 163.5 to 180.5), 38 with no
+  text (66 to 104.5, 107.5 to 159.5). Text alone at rest starts there too (ink 65.5 to 82.5),
+  not beside the magnifier where typed text ends. A text too long for the field is cut short
+  before the magnifier (three tokens and "cherry": "che…" ending at 250); ours clips it
+  without the ellipsis.
+- Presented, the run ends beside the magnifier, where typed text ends: "ch" 233 to 250, Fresh
+  178.5 to 230.5, Red 137 to 175.5, the clear circle 103 to 120.
+- Ours against those captures (native painter, the temporary fixtures; ink positions within
+  half a point for the tokens and a point for the text, as left to right): at rest 0.57 % to
+  0.71 % (0.87 % with three tokens), presented with tokens 1.01 % and 1.42 %.
+- The caret at the end of the text stands left of the tokens, its middle 2.5 before the run's
+  left end (133.5 to 135.5, Red from 137). With tokens and no text the run ends 1.5 earlier
+  (Fresh to 250) and the caret's middle is 1.5 before it (154 to 156, Red from 156.5; two
+  settled captures). Left to right without text it is 1.5 before the text's start (164 to 166,
+  `ios/search/tokens-only`). Ours follows all of this (2026-12-29). Not measured: a caret in
+  the middle of the text beside tokens (ours stays in the text).
+- Tokens hide the prompt and show the clear circle without text too, at rest and presented. Not
+  measured: what a press on the circle removes when there are tokens (ours clears both).
+- Not known: whether the run returns to the left when a search with tokens is dismissed (the
+  capture's dismiss step still showed the search presented).
+- The environment-only golden `ios/search/rtl-tokens` keeps UIKit's unmirrored field (the
+  magnifier at the left, Red 105 to 143.5, Fresh 146.5 to 198.5, the text 200.5 to 219);
+  ours deliberately does not follow it, and reads 2.09 % against it (2.34 % before).
 
 The back button (`ios/nav/rtl-push`, and left to right `ios/nav/push-inline`, iOS 27.2): its
 circle is a bar item's glass, 15.5 to 59.5 across and 10 to 54 down (it was drawn at 10), and

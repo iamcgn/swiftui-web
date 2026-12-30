@@ -19,6 +19,8 @@ public struct _TableRowInputs {
 /// The rows row content made, as `_DeclaredTableRow` values of the row type.
 public struct _TableRowOutputs {
     package var rows: [Any] = []
+    /// A section header's view, which the section gives to its first row.
+    package var header: AnyView?
     package init(rows: [Any] = []) { self.rows = rows }
 }
 
@@ -42,6 +44,8 @@ package struct _DeclaredTableRow<Value>: _AnyDeclaredTableRow {
 package struct _TableRowDecoration {
     package var cells: [(AnyView) -> AnyView] = []
     package var selectable = true
+    /// The header of the section this row opens (a header row is drawn above it).
+    package var sectionHeader: AnyView?
     package init() {}
 }
 
@@ -208,7 +212,9 @@ extension TableHeaderRowContent: TableRowContent {
     nonisolated public var tableRowBody: Never { return fatalError() }
 
     nonisolated public static func _makeRows(content: _GraphValue<TableHeaderRowContent<Value, Content>>, inputs: _TableRowInputs) -> _TableRowOutputs {
-        _TableRowOutputs()
+        var outputs = _TableRowOutputs()
+        outputs.header = AnyView(content.value().content)
+        return outputs
     }
 }
 
@@ -369,8 +375,15 @@ extension Section: TableRowContent where Parent: TableRowContent, Content: Table
 
     nonisolated public static func _makeRows(content: _GraphValue<Section<Parent, Content, Footer>>, inputs: _TableRowInputs) -> _TableRowOutputs {
         let section = content.value()
-        var outputs = Parent._makeRows(content: _GraphValue { section.header }, inputs: inputs)
-        outputs.rows += Content._makeRows(content: _GraphValue { section.content }, inputs: inputs).rows
+        let header = Parent._makeRows(content: _GraphValue { section.header }, inputs: inputs)
+        var outputs = _TableRowOutputs(rows: header.rows)
+        var rows = Content._makeRows(content: _GraphValue { section.content }, inputs: inputs).rows
+        // The header row stands above the section's first row (a section without rows shows none).
+        if let view = header.header, !rows.isEmpty, var first = rows[0] as? any _AnyDeclaredTableRow {
+            first._decoration.sectionHeader = view
+            rows[0] = first
+        }
+        outputs.rows += rows
         outputs.rows += Footer._makeRows(content: _GraphValue { section.footer }, inputs: inputs).rows
         return outputs
     }

@@ -1,0 +1,45 @@
+{
+  "fixture" : "ios\/textfield\/aligned",
+  "frames" : {
+    "center" : {
+      "height" : 26,
+      "width" : 150,
+      "x" : 85,
+      "y" : 147
+    },
+    "prompt" : {
+      "height" : 34,
+      "width" : 150,
+      "x" : 85,
+      "y" : 277
+    },
+    "roundedCenter" : {
+      "height" : 34,
+      "width" : 150,
+      "x" : 85,
+      "y" : 231
+    },
+    "roundedTrailing" : {
+      "height" : 34,
+      "width" : 150,
+      "x" : 85,
+      "y" : 185
+    },
+    "stack" : {
+      "height" : 202,
+      "width" : 150,
+      "x" : 85,
+      "y" : 109
+    },
+    "trailing" : {
+      "height" : 26,
+      "width" : 150,
+      "x" : 85,
+      "y" : 109
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 320
+  }
+}

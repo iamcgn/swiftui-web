@@ -293,6 +293,7 @@ public enum Generator {
         let sized = instance.view.frame(width: fixture.size.width, height: fixture.size.height)
         let host = platform.makeHost(fixture.rasterized ? AnyView(sized.drawingGroup()) : AnyView(sized), fixture.size, fixture.colorScheme, fixture.capturesWindow)
         host.rendersOffscreen = fixture.rendersOffscreen
+        if fixture.settles { host.settle() }
         let initialFrames = host.frames()
         let image = try host.png(scale: 2)
         try image.data.write(to: dir.appendingPathComponent("image@2x.png"))

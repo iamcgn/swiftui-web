@@ -86,6 +86,11 @@ extension ViewNode {
 
 @MainActor
 private var nextDateIdentifier = 9_000_000
+@MainActor
+func _nextDateIdentifier() -> Int {
+    nextDateIdentifier += 1
+    return nextDateIdentifier
+}
 
 /// The textual field: the shown components sit in fixed slots (two tabular digits for month,
 /// day, hour and minute, four for the year, 17 pt for the period) separated by "/", ", ", ":"
@@ -215,6 +220,14 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
     /// iOS: the values sit in tinted pills at the row's trailing edge ("Mar 15, 2025", "11:09 AM").
     private var pills: Bool { PlatformMetrics.datePills }
     private var pillFont: ResolvedFont { _fontFor(size: PlatformMetrics.dateTextSize) }
+    /// The time's text has tabular figures (ios/datepicker/compact: the 1s of "11" stand 10 pt
+    /// apart, 7 in the plain font); the date's has not.
+    private func pillFont(_ text: String) -> ResolvedFont {
+        var font = pillFont
+        if isTimePill(text) { font.tabularDigits = true }
+        return font
+    }
+    private func isTimePill(_ text: String) -> Bool { view.components.contains(.hourAndMinute) && text == pillTexts.last }
     private var pillHeight: CGFloat { view.components.contains(.hourAndMinute) ? PlatformMetrics.dateTimePillHeight : PlatformMetrics.datePillHeight }
 
     /// The padding each side of a pill's text: the date's pill is tighter than the time's
@@ -235,7 +248,9 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
         if view.components.contains(.hourAndMinute) {
             let hour12 = parts.hour % 12 == 0 ? 12 : parts.hour % 12
             let minute = parts.minute < 10 ? "0\(parts.minute)" : "\(parts.minute)"
-            result.append("\(hour12):\(minute) \(parts.hour < 12 ? "AM" : "PM")")
+            // A narrow no-break space before the period, as iOS formats the time (the pill's "AM"
+            // starts 3.5 after the minutes' ink; a space would put it 5.5 after).
+            result.append("\(hour12):\(minute)\u{202F}\(parts.hour < 12 ? "AM" : "PM")")
         }
         return result
     }
@@ -245,7 +260,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
         var x = frame.width
         var result: [(String, CGRect)] = []
         for text in pillTexts.reversed() {
-            let width = _textWidth(text, font: pillFont) + 2 * pillPadding(text) + PlatformMetrics.datePillLeadingExtra
+            let width = _textWidth(text, font: pillFont(text)) + 2 * pillPadding(text) + PlatformMetrics.datePillLeadingExtra
             x -= width
             result.insert((text, CGRect(x: x, y: 0, width: width, height: pillHeight)), at: 0)
             x -= PlatformMetrics.datePillGap
@@ -255,7 +270,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
 
     private var pillsWidth: CGFloat {
         let texts = pillTexts
-        return texts.reduce(0) { $0 + _textWidth($1, font: pillFont) + 2 * pillPadding($1) + PlatformMetrics.datePillLeadingExtra } + CGFloat(max(0, texts.count - 1)) * PlatformMetrics.datePillGap
+        return texts.reduce(0) { $0 + _textWidth($1, font: pillFont($1)) + 2 * pillPadding($1) + PlatformMetrics.datePillLeadingExtra } + CGFloat(max(0, texts.count - 1)) * PlatformMetrics.datePillGap
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
@@ -318,7 +333,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
                 let labelHeight = (lineHeight * context.scale).rounded(.up) / context.scale
                 let top = context.round((pill.height - labelHeight) / 2) + (labelHeight - lineHeight) / 2 - 0.25
                 let origin = CGPoint(x: pill.minX + pillPadding(text) + PlatformMetrics.datePillLeadingExtra, y: pill.minY + top + PlatformMetrics.datePillTextDrop)
-                _drawText(text, font: font, lineTop: origin, color: color, into: &list)
+                _drawText(text, font: pillFont(text), lineTop: origin, color: color, into: &list)
             }
             return
         }
@@ -336,29 +351,44 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
                                     style: StrokeStyle(lineWidth: PlatformMetrics.focusRingWidth),
                                     Color.accentColor.opacity(PlatformMetrics.focusRingOpacity).resolve(in: environment)))
         }
-        // Components: numbers right-aligned in their slots, the period a point before its slot.
+        // Components (datepicker/values, datepicker/basic): the digits are tabular and every
+        // slot and separator has its advance in that font, so a full field is the plain string;
+        // a short number is right-aligned in its slot and the period follows the minutes.
         var color = (environment.foregroundColor ?? .primary).resolve(in: environment)
         if !enabled { color = color.multiplyingAlpha(by: PlatformMetrics.disabledLabelOpacity) }
-        let font = font
+        var font = font
+        font.tabularDigits = true
         let lineHeight = environment.platformProfile.systemFontMetrics(for: font).lineHeight
-        var x = bounds.minX + contentStart
+        let digit = PlatformMetrics.dateDigitAdvance
+        var x = bounds.minX + contentStart + PlatformMetrics.dateContentLead
+        var slotX = bounds.minX + contentStart   // the laid-out slots (the selection's rectangle)
         let lineTop = bounds.minY + self.lineTop(lineHeight)
-        for segment in segments {
+        let segments = segments
+        let periodSlot = PlatformMetrics.datePeriodAdvances.values.max() ?? PlatformMetrics.datePeriodWidth
+        for (index, segment) in segments.enumerated() {
+            defer { slotX += segment.width }
             switch segment {
             case .separator(let text, let width):
+                // Before the period stands a narrow space, not the space.
+                if index + 1 < segments.count, case .value(.era, _, _) = segments[index + 1] {
+                    x += PlatformMetrics.datePeriodGap
+                    continue
+                }
                 _drawText(text, font: font, lineTop: CGPoint(x: x, y: lineTop), color: color, into: &list)
-                x += width
+                x += PlatformMetrics.dateSeparatorAdvances[text] ?? width
             case .value(let component, let text, let width):
-                let textWidth = _textWidth(text, font: font)
-                let origin: CGFloat = component == .era ? x - PlatformMetrics.datePeriodLead : x + width - textWidth
+                // The period ends where the wider of AM and PM would.
+                let isPeriod = component == .era
+                let slot = isPeriod ? periodSlot : (width / PlatformMetrics.dateDigitWidth).rounded() * digit
+                let textWidth = isPeriod ? PlatformMetrics.datePeriodAdvances[text] ?? periodSlot : CGFloat(text.count) * digit
                 var textColor = color
                 if focused, selectedComponent == component {
-                    list.append(.fillRRect(CGRect(x: x, y: lineTop, width: width, height: lineHeight), cornerRadius: PlatformMetrics.dateSelectionCornerRadius,
+                    list.append(.fillRRect(CGRect(x: slotX, y: lineTop, width: width, height: lineHeight), cornerRadius: PlatformMetrics.dateSelectionCornerRadius,
                                            Color.accentColor.resolve(in: environment)))
                     textColor = RGBA(red: 1, green: 1, blue: 1, alpha: 1)
                 }
-                _drawText(text, font: font, lineTop: CGPoint(x: origin, y: lineTop), color: textColor, into: &list)
-                x += width
+                _drawText(text, font: font, lineTop: CGPoint(x: x + slot - textWidth, y: lineTop), color: textColor, into: &list)
+                x += slot
             }
         }
         // The mini stepper: a rounded box with a divider and two chevrons.
@@ -595,6 +625,9 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         let dark = environment.colorScheme == .dark
         let black = { (alpha: Double) in self.environment._ink(alpha) }
         let box = context.absoluteRect(self.box)
+        // Disabled (light, datepicker/disabled-graphical): the card's edges, the title and the
+        // controls fade; the days, the weekdays and the selection are drawn as enabled.
+        let faded = !environment.isEnabled && !dark
         if dark {
             list.append(.fillRRect(box, cornerRadius: PlatformMetrics.calendarBoxCornerRadius, black(PlatformMetrics.calendarBoxFillDark)))
         }
@@ -608,12 +641,12 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
             let line = PlatformMetrics.calendarCardLine
             let card = CGRect(x: context.round(box.minX), y: box.minY + line, width: box.width, height: box.height - 2 * line)
             list.append(.fillRect(card, RGBA(r: 255, g: 255, b: 255, a: 1)))
-            let edge = black(PlatformMetrics.calendarCardEdgeAlpha)
+            let edge = black(faded ? PlatformMetrics.calendarCardEdgeAlphaDisabled : PlatformMetrics.calendarCardEdgeAlpha)
             list.append(.fillRect(CGRect(x: card.minX, y: card.minY, width: card.width, height: line), edge))
             list.append(.fillRect(CGRect(x: card.minX, y: card.minY + line, width: line, height: card.height - 2 * line), edge))
             list.append(.fillRect(CGRect(x: card.maxX - line, y: card.minY + line, width: line, height: card.height - 2 * line), edge))
-            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY - line, width: card.width, height: line), black(PlatformMetrics.calendarCardBottomAlpha)))
-            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY, width: card.width, height: line), black(PlatformMetrics.calendarCardShadowAlpha)))
+            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY - line, width: card.width, height: line), black(faded ? PlatformMetrics.calendarCardBottomAlphaDisabled : PlatformMetrics.calendarCardBottomAlpha)))
+            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY, width: card.width, height: line), black(faded ? PlatformMetrics.calendarCardShadowAlphaDisabled : PlatformMetrics.calendarCardShadowAlpha)))
             let rule = PlatformMetrics.calendarRuleInset
             list.append(.fillRect(CGRect(x: card.minX + rule, y: box.minY + PlatformMetrics.calendarRuleTop, width: card.width - 2 * rule, height: 1),
                                   black(PlatformMetrics.calendarNeighbourAlpha)))
@@ -631,9 +664,9 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         let headerLine = environment.platformProfile.systemFontMetrics(for: header).lineHeight
         _drawText("\(_DateMath.monthAbbreviations[month - 1]) \(year)", font: header,
                   lineTop: CGPoint(x: box.minX + PlatformMetrics.calendarHeaderLeading, y: box.minY + PlatformMetrics.calendarHeaderCenter - headerLine / 2),
-                  color: primary, into: &list)
+                  color: faded ? black(PlatformMetrics.calendarTitleAlphaDisabled) : primary, into: &list)
         let controls = controls
-        let secondary = Color.secondary.resolve(in: environment)
+        let secondary = faded ? black(PlatformMetrics.calendarControlAlphaDisabled) : Color.secondary.resolve(in: environment)
         for (rect, forward) in [(controls.previous, false), (controls.next, true)] {
             let r = context.absoluteRect(rect)
             var triangle = Path()
@@ -852,22 +885,27 @@ package final class ClockNode: LeafNode<_ClockHost>, _Interactive {
                                              stops: [.init(location: 0, color: black(PlatformMetrics.clockInnerShadowAlpha)), .init(location: 1, color: black(0))])
         list.append(.strokeGradient(circle(radius - ring - PlatformMetrics.clockInnerShadowWidth / 2), style: StrokeStyle(lineWidth: PlatformMetrics.clockInnerShadowWidth), shadowGradient))
         // Numerals around the dial and the period under the centre.
-        let font = _fontFor(size: PlatformMetrics.buttonLabelSize)
-        let line = environment.platformProfile.systemFontMetrics(for: font).lineHeight
+        // The numerals are light with tabular figures (datepicker/clock, macOS 27.0.1: "12" and
+        // "10" are 12.5 and 13 of ink wide, a sixth less ink than the regular weight's).
+        let line = environment.platformProfile.systemFontMetrics(for: _fontFor(size: PlatformMetrics.buttonLabelSize)).lineHeight
+        var font = _fontFor(size: PlatformMetrics.buttonLabelSize, weight: PlatformMetrics.clockNumeralWeight)
+        font.tabularDigits = true
         // The face is light in both appearances, so its numerals, hands and cap are plain black
         // (datepicker/looks, macOS 27.0.1: (0, 0, 0), not the label colour).
         let primary = RGBA(r: 0, g: 0, b: 0, a: 1)
         for hour in 1...12 {
             let angle = Double.pi / 2 - Double(hour) * .pi / 6
             let text = "\(hour)"
-            let width = _textWidth(text, font: font)
+            let width = CGFloat(text.count) * PlatformMetrics.clockNumeralAdvance
             // 3 and 9 sit a little further out than the circle the others are on.
             let radius = PlatformMetrics.clockNumeralRadius + (hour % 6 == 3 ? PlatformMetrics.clockNumeralSideExtra : 0)
             let position = CGPoint(x: center.x + radius * CGFloat(_cos(angle)), y: center.y - PlatformMetrics.clockNumeralLift - radius * CGFloat(_sin(angle)))
-            _drawText(text, font: font, lineTop: CGPoint(x: position.x - width / 2, y: position.y - line / 2), color: primary, into: &list)
+            // Centred by its ink: a tabular 1 stands left in its cell, so "10" and "12" would sit right.
+            let inkShift = PlatformMetrics.clockNumeralInkShift[text] ?? 0
+            _drawText(text, font: font, lineTop: CGPoint(x: position.x - width / 2 - inkShift, y: position.y - line / 2), color: primary, into: &list)
         }
         let parts = _DateMath.parts(of: view.date, calendar: calendar)
-        let periodFont = _fontFor(size: PlatformMetrics.buttonLabelSize, weight: .medium)
+        let periodFont = _fontFor(size: PlatformMetrics.buttonLabelSize, weight: PlatformMetrics.clockPeriodWeight)
         let period = parts.hour < 12 ? "AM" : "PM"
         let periodWidth = _textWidth(period, font: periodFont)
         _drawText(period, font: periodFont, lineTop: CGPoint(x: center.x - periodWidth / 2, y: center.y + PlatformMetrics.clockPeriodOffset - line / 2),

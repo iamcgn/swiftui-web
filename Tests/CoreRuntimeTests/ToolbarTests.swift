@@ -113,6 +113,54 @@ private struct GroupedItems: ToolbarContent {
         #expect(runtime.interactiveNode(at: CGPoint(x: 200, y: 100)) == nil)
     }
 
+    /// NSToolbar's title fields (macOS 27.0.1): alone 15 pt semibold with its baseline at 31.5,
+    /// over a subtitle 13 pt bold at 24 with 11 pt regular at 38; 16 from the edge and 12 after
+    /// a leading item.
+    @Test func titleAndSubtitleInTheBar() {
+        func texts<V: View>(_ view: V) -> [String] {
+            let runtime = Runtime()
+            runtime.textEngine = MetricsTextEngine()
+            runtime.paintsWindowChrome = true
+            runtime.mount(view)
+            runtime.layout(in: CGSize(width: 400, height: 200))
+            return runtime.render(scale: 2).commands.compactMap { command in
+                guard case .drawText(let text, let font, let origin, _) = command, ["Inbox", "3 unread"].contains(text) else { return nil }
+                return "\(text) \(font.size) \(font.weight) x\(origin.x) y\(origin.y)"
+            }
+        }
+        let content = Color.red.navigationTitle("Inbox")
+        let alone = ["Inbox 15.0 600 x16.0 y31.5"]
+        #expect(texts(content.toolbar { ToolbarItem { Button("Action") {} } }) == alone)
+        #expect(texts(content.navigationSubtitle("").toolbar { ToolbarItem { Button("Action") {} } }) == alone)
+        #expect(texts(content.navigationSubtitle("3 unread").toolbar { ToolbarItem { Button("Action") {} } }) == ["Inbox 13.0 700 x16.0 y24.0", "3 unread 11.0 400 x16.0 y38.0"])
+        // A 36 pt platter from 8, then 12.
+        #expect(texts(content.navigationSubtitle("3 unread").toolbar { ToolbarItem(placement: .navigation) { Color.clear.frame(width: 36, height: 36) } }) == ["Inbox 13.0 700 x56.0 y24.0", "3 unread 11.0 400 x56.0 y38.0"])
+    }
+
+    /// Which title and subtitle the window takes (macOS 27.0.1's NSWindow).
+    @Test func windowTitleAndSubtitle() {
+        func titles<V: View>(_ view: V) -> [String?] {
+            let runtime = runtime(view)
+            return [runtime.toolbarTitle, runtime.toolbarSubtitle]
+        }
+        let inner = Color.red.navigationTitle("Inner")
+        #expect(titles(inner.navigationSubtitle("inner").navigationTitle("Outer")) == ["Inner", "inner"])
+        #expect(titles(VStack { inner.navigationSubtitle("inner"); Color.blue }.navigationSubtitle("outer")) == ["Inner", "outer"])
+        #expect(titles(VStack { Color.red.navigationTitle("A").navigationSubtitle("a"); Color.red.navigationTitle("B").navigationSubtitle("b") }) == ["A", "a"])
+        #expect(titles(NavigationStack { inner }.navigationTitle("Outer").navigationSubtitle("outer")) == ["Inner", "outer"])
+        #expect(titles(NavigationSplitView { Color.red.navigationTitle("Side").navigationSubtitle("side") } detail: { inner.navigationSubtitle("inner") }) == ["Inner", "inner"])
+        #expect(titles(NavigationSplitView { Color.red.navigationTitle("Side").navigationSubtitle("side") } detail: { Color.blue }) == [nil, nil])
+        #expect(titles(inner.navigationSubtitle("")) == ["Inner", nil])
+        func pushed<V: View>(_ page: V) -> Runtime {
+            runtime(NavigationStack(path: .constant([1])) {
+                inner.navigationSubtitle("inner").navigationDestination(for: Int.self) { _ in page }
+            })
+        }
+        #expect([pushed(Color.blue.navigationTitle("Page")).toolbarTitle, pushed(Color.blue.navigationTitle("Page")).toolbarSubtitle] == ["Page", nil])
+        #expect(pushed(Color.blue.navigationTitle("Page").navigationSubtitle("page")).toolbarSubtitle == "page")
+        #expect([pushed(Color.blue).toolbarTitle, pushed(Color.blue).toolbarSubtitle] == ["Inner", nil])
+    }
+
     @Test func searchableShowsAFieldInTheBarAndFiltersThroughItsBinding() {
         @MainActor final class Model: ObservableObject { @Published var query = "" }
         // `isSearching` is read inside the searchable view, as in SwiftUI.

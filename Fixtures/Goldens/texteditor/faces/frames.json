@@ -1,0 +1,105 @@
+{
+  "fixture" : "texteditor\/faces",
+  "frames" : {
+    "body" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 184,
+      "y" : 8
+    },
+    "bodyBold" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 184,
+      "y" : 57
+    },
+    "bold" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 8,
+      "y" : 8
+    },
+    "captionSpaced" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 184,
+      "y" : 351
+    },
+    "italic" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 8,
+      "y" : 155
+    },
+    "largeTitle" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 184,
+      "y" : 302
+    },
+    "light" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 8,
+      "y" : 106
+    },
+    "medium" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 8,
+      "y" : 57
+    },
+    "monospaced" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 8,
+      "y" : 204
+    },
+    "monospacedBold" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 8,
+      "y" : 253
+    },
+    "rounded" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 8,
+      "y" : 351
+    },
+    "serif" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 8,
+      "y" : 302
+    },
+    "system" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 184,
+      "y" : 106
+    },
+    "systemItalic" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 184,
+      "y" : 155
+    },
+    "systemMonospaced" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 184,
+      "y" : 253
+    },
+    "systemSerif" : {
+      "height" : 41,
+      "width" : 168,
+      "x" : 184,
+      "y" : 204
+    }
+  },
+  "size" : {
+    "height" : 400,
+    "width" : 360
+  }
+}

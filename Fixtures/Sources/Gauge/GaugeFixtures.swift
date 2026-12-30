@@ -42,5 +42,26 @@ public enum GaugeFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, accessory]
+    /// A ring's value is one line that shrinks to fit inside the ring, in both ring styles.
+    @MainActor @ViewBuilder static func ringValuesBody() -> some View {
+        let values = ["5", "40", "100", "1000", "88888", "888888888"]
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                ForEach(values, id: \.self) { value in
+                    Gauge(value: 0.4) { Text("A") } currentValueLabel: { Text(value) }.gaugeStyle(.accessoryCircularCapacity)
+                }
+            }
+            .probe("capacity")
+            HStack(spacing: 8) {
+                ForEach(values, id: \.self) { value in
+                    Gauge(value: 0.4) { Text("A") } currentValueLabel: { Text(value) }.gaugeStyle(.accessoryCircular)
+                }
+            }
+            .probe("open")
+        }
+    }
+
+    public static let ringValues = Fixture("gauge/ring-values", size: CGSize(width: 400, height: 170)) { ringValuesBody() }
+
+    public static let all: [Fixture] = [basic, accessory, ringValues]
 }

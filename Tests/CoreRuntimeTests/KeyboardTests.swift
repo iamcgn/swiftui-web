@@ -53,14 +53,14 @@ import SwiftUIWebHeadless
         #expect(r.keyDown(key(.downArrow)) && box.selection == 3)
         #expect(r.keyDown(key(.home)) && box.selection == 1)
         // The focused list in a key window paints its selection in the system's selected content
-        // colour (52, 122, 225; measured) with white text; an inactive window keeps the grey band.
+        // colour (0, 100, 225; measured) with white text; an inactive window keeps the grey band.
         relayout(r)
         var commands = r.render(scale: 2).commands.map(\.description)
-        #expect(commands.contains("fillRRect(10, 10, 300, 24) r=8 #347AE1"))
+        #expect(_bands(r).map(\.rect) == [CGRect(x: 10, y: 10, width: 300, height: 24)] && _bands(r)[0].color == RGBA(r: 0, g: 100, b: 225))
         #expect(commands.contains { $0.hasPrefix("drawText(\"Apple\"") && $0.contains("#FFFFFF") })
         r.hostIsFocused = false
         commands = r.render(scale: 2).commands.map(\.description)
-        #expect(commands.contains("fillRRect(10, 10, 300, 24) r=7 #000000@\(35.0 / 255)"))
+        #expect(_bands(r).map(\.rect) == [CGRect(x: 10, y: 10, width: 300, height: 24)] && _bands(r)[0].color == RGBA(r: 0, g: 0, b: 0, a: 35.0 / 255))
         #expect(!commands.contains { $0.hasPrefix("drawText(\"Apple\"") && $0.contains("#FFFFFF") })
         r.hostIsFocused = true
         // Shift extends a multiple selection from the anchor row.

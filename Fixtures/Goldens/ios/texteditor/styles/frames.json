@@ -1,0 +1,81 @@
+{
+  "fixture" : "ios\/texteditor\/styles",
+  "frames" : {
+    "callout" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 8,
+      "y" : 518
+    },
+    "caption" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 199,
+      "y" : 110
+    },
+    "caption2" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 199,
+      "y" : 212
+    },
+    "footnote" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 199,
+      "y" : 8
+    },
+    "headline" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 8,
+      "y" : 314
+    },
+    "helvetica12" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 199,
+      "y" : 314
+    },
+    "largeTitle" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 8,
+      "y" : 8
+    },
+    "serif17" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 199,
+      "y" : 518
+    },
+    "subheadline" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 8,
+      "y" : 416
+    },
+    "system24" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 199,
+      "y" : 416
+    },
+    "title2" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 8,
+      "y" : 110
+    },
+    "title3" : {
+      "height" : 94,
+      "width" : 183,
+      "x" : 8,
+      "y" : 212
+    }
+  },
+  "size" : {
+    "height" : 620,
+    "width" : 390
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "fixture" : "progress\/size-labels",
+  "frames" : {
+    "largeRing" : {
+      "height" : 52.7421875,
+      "width" : 32,
+      "x" : 20,
+      "y" : 135.52734375
+    },
+    "miniBar" : {
+      "height" : 23,
+      "width" : 260,
+      "x" : 20,
+      "y" : 15.73046875
+    },
+    "miniRing" : {
+      "height" : 30.3984375,
+      "width" : 20,
+      "x" : 20,
+      "y" : 52.73046875
+    },
+    "miniSpinner" : {
+      "height" : 24.3984375,
+      "width" : 20,
+      "x" : 20,
+      "y" : 97.12890625
+    },
+    "smallValue" : {
+      "height" : 42,
+      "width" : 260,
+      "x" : 20,
+      "y" : 202.26953125
+    },
+    "stack" : {
+      "height" : 268.5390625,
+      "width" : 300,
+      "x" : 0,
+      "y" : -4.26953125
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 300
+  }
+}
