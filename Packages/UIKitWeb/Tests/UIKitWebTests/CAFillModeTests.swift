@@ -7,7 +7,7 @@ import Testing
 import UIKit
 @testable import UIKitWebCore
 
-@Suite @MainActor struct CAFillModeTests {
+@Suite(.drivenMediaClock) @MainActor struct CAFillModeTests {
     final class Stops: CAAnimationDelegate {
         var stops: [Bool] = []
         func animationDidStop(_ anim: CAAnimation, finished flag: Bool) { stops.append(flag) }

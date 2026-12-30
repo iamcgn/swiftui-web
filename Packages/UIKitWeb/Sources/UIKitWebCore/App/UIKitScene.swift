@@ -377,6 +377,7 @@ public final class UIKitScene: HostedScene {
     }
 
     public func advanceFrame(elapsed: Double) -> Bool {
+        DrivenMediaClock.current?.time += elapsed
         CATransaction.commitImplicit()
         runTimers(elapsed: elapsed)
         let linked = advanceDisplayLinks(elapsed: elapsed)
