@@ -275,9 +275,20 @@ scaled to 48 with the simulator's interpolation, the badge through `pngData()` a
 view sized to its image (`tints`, 0.72 %). The real-UIKit fixture kit loads catalog images
 from disk (`UIKitFixtureImage.named`), since the SwiftPM harness has no compiled catalog.
 
-Open: `UIImage(contentsOfFile:)`, `resizableImage` cap insets on image views (the drawing
-side has them), `preferredSymbolConfiguration` on the view, HEIC and other formats (the header
-parser knows PNG, JPEG, GIF and WebP).
+`UIImage(contentsOfFile:)` reads the file and takes the scale from an `@2x` or `@3x` name.
+Resizable images (2026-12-30, modelled on UIKit's documented behaviour, not measured):
+`resizableImage(withCapInsets:resizingMode:)` keeps `capInsets` (points) and `resizingMode`,
+and image views, `draw(in:)` and controls draw the image in nine parts, the caps at their size
+and the edges and middle tiled (`resizableImage(withCapInsets:)`'s default) or stretched;
+copies such as `withTintColor` keep them. `stretchableImage(withLeftCapWidth:topCapHeight:)`
+gives the right and bottom caps as the rest of the image but one point, stretched, and a zero
+cap stretches that way whole. A catalog image the catalog slices draws in nine parts as it
+comes, though its `capInsets` reads zero. Caps apply to bitmap images (data and catalog
+files); symbols and recorded drawings are scaled whole.
+
+Open: `preferredSymbolConfiguration` on the view, HEIC and other formats (the header parser
+knows PNG, JPEG, GIF and WebP), caps on symbols and recorded drawings, the catalog's slicing
+in `capInsets`.
 
 ## CGImage, image sources and orientation (2026-11-03)
 
