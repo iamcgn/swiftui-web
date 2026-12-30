@@ -99,6 +99,23 @@ extension Decimal {
     public func formatted() -> String { FormatStyle().format(self) }
 }
 
+extension Decimal.FormatStyle {
+    /// The attributed form of a decimal style, its percent style or its currency style: the same
+    /// text, its parts marked by the number-format attributes.
+    public struct Attributed: WebFoundation.FormatStyle, Hashable, Sendable {
+        let render: _NumberFormatting
+        public func format(_ value: Decimal) -> AttributedString { _attributedNumber(render.format(value._double)) }
+        public func locale(_ locale: Locale) -> Self { self }
+    }
+    public var attributed: Attributed { Attributed(render: core) }
+}
+extension Decimal.FormatStyle.Percent {
+    public var attributed: Decimal.FormatStyle.Attributed { Decimal.FormatStyle.Attributed(render: core) }
+}
+extension Decimal.FormatStyle.Currency {
+    public var attributed: Decimal.FormatStyle.Attributed { Decimal.FormatStyle.Attributed(render: core) }
+}
+
 extension FormatStyle where Self == Decimal.FormatStyle {
     public static var number: Decimal.FormatStyle { Decimal.FormatStyle() }
 }

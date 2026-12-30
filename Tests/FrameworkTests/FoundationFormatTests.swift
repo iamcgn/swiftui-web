@@ -332,6 +332,25 @@ extension Locale: CurrencyNaming {}
     #endif
 
     #if os(WASI)
+    /// The number styles' attributed forms mark the integer and fraction digits, the
+    /// separators, the sign, the percent sign and the currency symbol.
+    @Test func numberStylesMarkTheirParts() {
+        typealias Part = AttributeScopes.FoundationAttributes.NumberFormatAttributes.NumberPartAttribute
+        typealias Symbol = AttributeScopes.FoundationAttributes.NumberFormatAttributes.SymbolAttribute
+        func describe(_ text: AttributedString) -> [String] {
+            text.runs.map { run in
+                let piece = String(text[run.range].characters)
+                return piece + ":" + (run[Symbol.self].map { "\($0)" } ?? run[Part.self].map { "\($0)" } ?? "-")
+            }
+        }
+        let money = FloatingPointFormatStyle<Double>.Currency(code: "USD").attributed.format(1234.5)
+        #expect(String(money.characters) == "$1,234.50")
+        #expect(describe(money) == ["$:currency", "1:integer", ",:groupingSeparator", "234:integer", ".:decimalSeparator", "50:fraction"])
+        #expect(describe(IntegerFormatStyle<Int>.Percent().attributed.format(-25)) == ["-:sign", "25:integer", "%:percent"])
+        #expect(describe(Decimal.FormatStyle().attributed.format(Decimal(string: "0.5")!)) == ["0:integer", ".:decimalSeparator", "5:fraction"])
+        #expect(describe(1234.formatted(IntegerFormatStyle<Int>().attributed)) == ["1:integer", ",:groupingSeparator", "234:integer"])
+    }
+
     /// With fractional units, what the smallest allowed unit can't hold is its fraction.
     @Test func fractionalDurationUnits() {
         let formatter = DateComponentsFormatter()
