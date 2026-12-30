@@ -120,7 +120,9 @@ public final class JSONSerialization {
         case .integer(let integer): return Int(integer)
         case .unsigned(let integer): return integer
         case .number(let number): return number
-        case .string(let string): return string.first == "\u{1}" ? _JSON5.float(string) ?? string : string
+        case .string(let string):
+            if string.first == "\u{1}", let number = _JSON5.float(string) { return number }
+            return string
         case .array(let box): return box.items.map(value(from:))
         case .object(let box): return Dictionary(box.entries.map { ($0.key, value(from: $0.value)) }, uniquingKeysWith: { _, last in last })
         case .deferred: return NSNull()
