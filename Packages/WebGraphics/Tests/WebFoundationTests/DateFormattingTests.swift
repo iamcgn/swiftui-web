@@ -50,6 +50,27 @@ let foundationIsCurrent: Bool = {
         }
     }
 
+    /// Patterns in German, French, Spanish, Italian, Portuguese and Dutch: the language's month
+    /// and weekday names, as Foundation's DateFormatter writes them, and read back.
+    @Test func localeNamesMatchFoundation() {
+        for language in ["de", "fr", "es", "it", "pt", "nl"] {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: language)
+            formatter.timeZone = Self.zone
+            formatter.calendar = Self.calendar
+            let symbols = _DateSymbols.forLanguage(language)
+            for month in 0..<12 {
+                let date = Date(timeIntervalSince1970: 1_767_225_600 + Double(month) * 31 * 86400 + 3 * 3600)
+                for pattern in ["EEEE d MMMM y", "MMMM", "LLLL", "EEEE", "MMM", "EEE"] {
+                    formatter.dateFormat = pattern
+                    #expect(_DatePattern.format(pattern, Self.input(date), symbols: symbols) == formatter.string(from: date), "\(language) \(pattern) \(month)")
+                }
+                let read = _DatePattern.parse(_DatePattern.format("d MMMM y", Self.input(date), symbols: symbols), pattern: "d MMMM y", symbols: symbols)
+                #expect(read?.month == Self.calendar.component(.month, from: date), "\(language) read back \(month)")
+            }
+        }
+    }
+
     @Test func dateAndTimeStylesMatchFoundation() {
         let dates: [(Int?, Date.FormatStyle.DateStyle?)] = [(nil, nil), (0, .omitted), (1, .numeric), (2, .abbreviated), (3, .long), (4, .complete)]
         let times: [(Int?, Date.FormatStyle.TimeStyle?)] = [(nil, nil), (0, .omitted), (1, .shortened), (2, .standard), (3, .complete)]
