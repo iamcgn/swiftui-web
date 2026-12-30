@@ -133,8 +133,8 @@ The selected tab's lens is black at 70 %, 32 down to 9. Pixels: `uikit/dark/tool
 
 ## Fixtures still on their iOS 26 goldens (2026-12-30)
 
-Seven UIKit fixtures (`UIKitGoldenBaselines.previous`), because no two captures can be trusted to
-agree:
+Seven UIKit fixtures (`UIKitGoldenBaselines.previous`). Six do not capture the same way every
+time; the last needs layout work:
 
 - `dark/refresh`, `scroll/refresh`: the refresh spinner is caught at another angle each time.
 - `search/basic`: the clear button shows in some runs and not in others.
