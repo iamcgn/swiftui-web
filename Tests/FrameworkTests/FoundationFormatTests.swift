@@ -391,6 +391,19 @@ extension Locale: CurrencyNaming {}
         #expect(formatter.string(from: 0.00012) == "1.2E-4")
     }
 
+    /// A compact number's scale in a measurement: written out in the wide width, a letter in the
+    /// others, left off when the style hides it.
+    @Test func measurementScaleNames() {
+        let trip = Measurement(value: 1500, unit: UnitLength.meters)
+        let compact = FloatingPointFormatStyle<Double>().notation(.compactName)
+        var wide = Measurement<UnitLength>.FormatStyle(width: .wide, locale: Locale(identifier: "en_US"), usage: .asProvided, numberFormatStyle: compact)
+        #expect(wide.format(trip) == "1.5 thousand meters")
+        let short = Measurement<UnitLength>.FormatStyle(width: .abbreviated, locale: Locale(identifier: "en_US"), usage: .asProvided, numberFormatStyle: compact)
+        #expect(short.format(trip) == "1.5K m")
+        wide.hidesScaleName = true
+        #expect(wide.format(trip) == "1.5 meters")
+    }
+
     /// With fractional units, what the smallest allowed unit can't hold is its fraction.
     @Test func fractionalDurationUnits() {
         let formatter = DateComponentsFormatter()
