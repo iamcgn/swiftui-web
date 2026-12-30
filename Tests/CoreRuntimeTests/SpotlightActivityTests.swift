@@ -59,6 +59,56 @@ private struct NavigationItem: Codable, Equatable {
         #expect(try await index.fetchLastClientState() == Data([7, 8]))
     }
 
+    /// The app searching its own items, as a notes app's search field does: wildcards, case
+    /// and diacritic modifiers, words, keywords, numbers, and the attributes fetched.
+    @Test func aQuerySearchesTheAppsItems() {
+        let index = CSSearchableIndex(name: "query-test")
+        func note(_ id: String, _ title: String, keywords: [String], rating: Double) -> CSSearchableItem {
+            let attributes = CSSearchableItemAttributeSet(contentType: .text)
+            attributes.title = title
+            attributes.keywords = keywords
+            attributes.rating = rating
+            attributes.contentDescription = "About \(title)"
+            return CSSearchableItem(uniqueIdentifier: id, domainIdentifier: "query-notes", attributeSet: attributes)
+        }
+        index.indexSearchableItems([note("q1", "Trip to Paris", keywords: ["travel", "Café"], rating: 4),
+                                    note("q2", "Grocery list", keywords: ["food"], rating: 2),
+                                    note("q3", "Paris café crawl", keywords: ["food", "travel"], rating: 5)])
+        func run(_ text: String, fetch: [String] = ["title"]) -> (ids: [String], titles: [String?], error: (any Error)?) {
+            var ids: [String] = [], titles: [String?] = []
+            var failure: (any Error)?
+            let query = CSSearchQuery(queryString: "domainIdentifier == \"query-notes\" && (\(text))", attributes: fetch)
+            query.foundItemsHandler = { items in
+                ids += items.map(\.uniqueIdentifier)
+                titles += items.map(\.attributeSet.title)
+            }
+            query.completionHandler = { failure = $0 }
+            query.start()
+            return (ids, titles, failure)
+        }
+        #expect(run("title == \"Trip*\"").ids == ["q1"])
+        #expect(run("title == \"*paris*\"c").ids == ["q1", "q3"])
+        #expect(run("title == \"*paris*\"").ids == [])
+        #expect(run("keywords == \"cafe\"cd").ids == ["q1"])
+        #expect(run("title == \"cr*\"w").ids == ["q3"])
+        #expect(run("* == \"about grocery*\"c").ids == ["q2"])
+        #expect(run("rating >= 4 && keywords == \"travel\"").ids == ["q1", "q3"])
+        #expect(run("!(keywords == \"food\") || rating == 5").ids == ["q1", "q3"])
+        #expect(run("title != \"Grocery list\"").titles == ["Trip to Paris", "Paris café crawl"])
+        #expect(run("rating < 3", fetch: []).titles == [nil])
+        let invalid = run("title ==")
+        #expect(invalid.ids.isEmpty && (invalid.error as? CSSearchQueryError)?.code == .invalidQuery)
+        let context = CSSearchQueryContext()
+        context.fetchAttributes = ["keywords"]
+        context.filterQueries = ["domainIdentifier == \"query-notes\""]
+        var keywords: [[String]?] = []
+        let query = CSSearchQuery(queryString: "rating > 4", queryContext: context)
+        query.foundItemsHandler = { keywords += $0.map(\.attributeSet.keywords) }
+        query.start()
+        #expect(keywords == [["food", "travel"]] && query.foundItemCount == 1)
+        index.deleteAllSearchableItems()
+    }
+
     @Test func continuationsMatchApplesActivityTypesAndKeys() {
         #expect(CSSearchableItemActionType == "com.apple.corespotlightitem")
         #expect(CSSearchableItemActivityIdentifier == "kCSSearchableItemActivityIdentifier")

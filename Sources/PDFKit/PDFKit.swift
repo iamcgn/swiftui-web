@@ -44,6 +44,9 @@ open class PDFDocument: @unchecked Sendable {
     open var isLocked: Bool { false }
     open var allowsPrinting: Bool { true }
     open var allowsCopying: Bool { true }
+    /// The document's outline (its table of contents), kept with the open document; it is not
+    /// written into the saved file, and a file's own outline is not read.
+    open var outlineRoot: PDFOutline? { didSet { outlineRoot?.setDocument(self) } }
 
     private var pages: [PDFPage] = []
     /// The data the document was opened on, while no page has changed.

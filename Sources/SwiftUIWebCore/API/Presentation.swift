@@ -114,8 +114,13 @@ public struct _PresentationModifier {
     package let content: _PresentationContentBox
     /// `fullScreenCover`: the sheet fills the window (no card, no dimming) on every profile.
     package var fullScreen = false
+    /// The item's identity for the `item:` forms: another item is a new presentation, with
+    /// fresh state, not the old one updated (#1026).
+    package var identity: AnyHashable?
 
-    package init(kind: _PresentationKind, isPresented: Binding<Bool>, onDismiss: (() -> Void)?, fullScreen: Bool = false, content: @escaping () -> AnyView) {
+    package init(kind: _PresentationKind, isPresented: Binding<Bool>, onDismiss: (() -> Void)?, fullScreen: Bool = false,
+                 identity: AnyHashable? = nil, content: @escaping () -> AnyView) {
+        self.identity = identity
         self.kind = kind
         self.isPresented = isPresented
         self.onDismiss = onDismiss.map { _DismissBox($0) }
@@ -139,7 +144,8 @@ package final class _PresentationContentBox {
 
 extension _PresentationModifier: ViewModifier {
     public func body(content: Content) -> some View {
-        content.modifier(_PresentationSync(kind: kind, presented: isPresented.wrappedValue, binding: isPresented, onDismiss: onDismiss, content: self.content, fullScreen: fullScreen))
+        content.modifier(_PresentationSync(kind: kind, presented: isPresented.wrappedValue, binding: isPresented, onDismiss: onDismiss, content: self.content,
+                                           fullScreen: fullScreen, identity: identity))
     }
 }
 
@@ -150,14 +156,17 @@ public struct _PresentationSync {
     package let onDismiss: _DismissBox?
     package let content: _PresentationContentBox
     package var fullScreen = false
+    package var identity: AnyHashable?
 
-    package init(kind: _PresentationKind, presented: Bool, binding: Binding<Bool>, onDismiss: _DismissBox?, content: _PresentationContentBox, fullScreen: Bool = false) {
+    package init(kind: _PresentationKind, presented: Bool, binding: Binding<Bool>, onDismiss: _DismissBox?, content: _PresentationContentBox,
+                 fullScreen: Bool = false, identity: AnyHashable? = nil) {
         self.kind = kind
         self.presented = presented
         self.binding = binding
         self.onDismiss = onDismiss
         self.content = content
         self.fullScreen = fullScreen
+        self.identity = identity
     }
 }
 
@@ -184,14 +193,16 @@ extension View {
 
     nonisolated public func fullScreenCover<Item: Identifiable, Content: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
                                                                                @ViewBuilder content: @escaping (Item) -> Content) -> some View {
-        modifier(_PresentationModifier(kind: .sheet, isPresented: _itemBinding(item), onDismiss: onDismiss, fullScreen: true) {
+        modifier(_PresentationModifier(kind: .sheet, isPresented: _itemBinding(item), onDismiss: onDismiss, fullScreen: true,
+                                       identity: item.wrappedValue.map { AnyHashable($0.id) }) {
             item.wrappedValue.map { AnyView(content($0)) } ?? AnyView(EmptyView())
         })
     }
 
     nonisolated public func sheet<Item: Identifiable, Content: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
                                                                      @ViewBuilder content: @escaping (Item) -> Content) -> some View {
-        modifier(_PresentationModifier(kind: .sheet, isPresented: _itemBinding(item), onDismiss: onDismiss) {
+        modifier(_PresentationModifier(kind: .sheet, isPresented: _itemBinding(item), onDismiss: onDismiss,
+                                       identity: item.wrappedValue.map { AnyHashable($0.id) }) {
             item.wrappedValue.map { AnyView(content($0)) } ?? AnyView(EmptyView())
         })
     }
@@ -206,7 +217,8 @@ extension View {
     /// Presents a popover using the given item as a data source for the popover's content.
     nonisolated public func popover<Item: Identifiable, Content: View>(item: Binding<Item?>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
                                                                        arrowEdge: Edge? = nil, @ViewBuilder content: @escaping (Item) -> Content) -> some View {
-        modifier(_PresentationModifier(kind: .popover(arrowEdge: arrowEdge ?? .top, anchor: attachmentAnchor), isPresented: _itemBinding(item), onDismiss: nil) {
+        modifier(_PresentationModifier(kind: .popover(arrowEdge: arrowEdge ?? .top, anchor: attachmentAnchor), isPresented: _itemBinding(item), onDismiss: nil,
+                                       identity: item.wrappedValue.map { AnyHashable($0.id) }) {
             item.wrappedValue.map { AnyView(content($0)) } ?? AnyView(EmptyView())
         })
     }

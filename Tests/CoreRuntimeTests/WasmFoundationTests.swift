@@ -775,6 +775,22 @@ import WebCombine
         formatter.dateTemplate = "MMMMyyyy"
         #expect(formatter.string(from: start, to: end) == "January\u{2009}–\u{2009}March 2026")
         #expect(formatter.string(from: DateInterval(start: start, end: end)) == "January\u{2009}–\u{2009}March 2026")
+        // Two ends in one month: the month once (Foundation's "Jan 3 – 9, 2026").
+        let third = Date(timeIntervalSince1970: 1_767_441_600)   // 2026-01-03 12:00Z
+        let ninth = third.addingTimeInterval(6 * 86400)
+        #expect((third..<ninth).formatted(style) == "Jan 3\u{2009}–\u{2009}9, 2026")
+        var dayAndMonth = Date.IntervalFormatStyle(calendar: calendar, timeZone: gmt).day().month(.wide)
+        dayAndMonth.locale = Locale(identifier: "en_US")
+        #expect((third..<ninth).formatted(dayAndMonth) == "January 3\u{2009}–\u{2009}9")
+        // The last day of the month collapses too; another month keeps both.
+        #expect((third..<start).formatted(style) == "Jan 3\u{2009}–\u{2009}31, 2026")
+        #expect((start..<end).formatted(dayAndMonth) == "January 31\u{2009}–\u{2009}March 31")
+        // Two times on one day in one half of it: the AM or PM once.
+        var times = Date.IntervalFormatStyle(calendar: calendar, timeZone: gmt).hour().minute()
+        times.locale = Locale(identifier: "en_US")
+        let tenAM = third.addingTimeInterval(-2 * 3600)              // 10:00
+        #expect((tenAM..<third.addingTimeInterval(-1800)).formatted(times) == "10:00\u{2009}–\u{2009}11:30\u{202F}AM")
+        #expect((tenAM..<third.addingTimeInterval(3600)).formatted(times) == "10:00\u{202F}AM\u{2009}–\u{2009}1:00\u{202F}PM")
         // A month both ends share is written once, and on one day the date before the two times.
         let week = Date(timeIntervalSince1970: 1_767_398_400)   // 2026-01-03
         #expect((week..<week.addingTimeInterval(6 * 86400)).formatted(style) == "Jan 3\u{2009}–\u{2009}9, 2026")
@@ -820,4 +836,102 @@ private enum _CalendarMathProbe {
 private extension NSString {
     var _shouted: NSString { NSString(string: String(self).uppercased()) }
 }
+
+/// A relative date with its own "now", relative dates in chosen units, and where an item stands
+/// to a directory.
+@Suite struct WasmFoundationAnchorsTests {
+    private static let date = Date(timeIntervalSince1970: 1_775_000_000)
+    private static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }
+
+    @Test func anAnchoredDateIsToldRelativeToTheInput() {
+        let date = Self.date
+        #expect(Date.AnchoredRelativeFormatStyle(anchor: date.addingTimeInterval(2 * 86400), calendar: Self.calendar).format(date) == "in 2 days")
+        #expect(Date.AnchoredRelativeFormatStyle(anchor: date.addingTimeInterval(-3600), calendar: Self.calendar).format(date) == "1 hour ago")
+        #expect(Date.AnchoredRelativeFormatStyle(anchor: date.addingTimeInterval(-86400), presentation: .named, calendar: Self.calendar).format(date) == "yesterday")
+        let weeks = Date.AnchoredRelativeFormatStyle(anchor: date.addingTimeInterval(15 * 86400), calendar: Self.calendar, allowedFields: [.day])
+        #expect(weeks.format(date) == "in 15 days")
+    }
+
+    @Test func allowedFieldsChooseTheUnits() {
+        var days = Date.RelativeFormatStyle(allowedFields: [.day], calendar: Self.calendar)
+        days._reference = Self.date
+        #expect(days.format(Self.date.addingTimeInterval(15 * 86400)) == "in 15 days")
+        var hours = Date.RelativeFormatStyle(allowedFields: [.hour, .minute], calendar: Self.calendar)
+        hours._reference = Self.date
+        #expect(hours.format(Self.date.addingTimeInterval(-2 * 86400)) == "48 hours ago")
+        var all = Date.RelativeFormatStyle(calendar: Self.calendar)
+        all._reference = Self.date
+        #expect(all.format(Self.date.addingTimeInterval(15 * 86400)) == "in 2 weeks")
+    }
+
+    @Test func anItemStandsToADirectory() throws {
+        let fm = FileManager.default
+        var relationship = FileManager.URLRelationship.other
+        let root = URL(fileURLWithPath: "/tmp/relationship-\(UUID().uuidString)", isDirectory: true)
+        let documents = root.appendingPathComponent("Documents", isDirectory: true)
+        try fm.createDirectory(at: documents.appendingPathComponent("a"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: root.appendingPathComponent("Library"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: root.appendingPathComponent("DocumentsOld"), withIntermediateDirectories: true)
+        let file = documents.appendingPathComponent("a/b.txt")
+        try Data([1]).write(to: file)
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: file)
+        #expect(relationship == .contains)
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: documents.path + "/"))
+        #expect(relationship == .same)
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: documents.path + "/../Library"))
+        #expect(relationship == .other)
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: root.appendingPathComponent("DocumentsOld"))
+        #expect(relationship == .other)
+        // A file asked about as the directory is not a directory to compare with (#1450).
+        try fm.getRelationship(&relationship, ofDirectoryAt: file, toItemAt: file)
+        #expect(relationship == .other)
+        // A missing item or directory throws, as Foundation's does.
+        #expect(throws: (any Error).self) { try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: documents.appendingPathComponent("missing.txt")) }
+        #expect(throws: (any Error).self) {
+            try fm.getRelationship(&relationship, ofDirectoryAt: root.appendingPathComponent("missing"), toItemAt: root.appendingPathComponent("missing/child"))
+        }
+    }
+}
+
+/// Names written in each length and read back.
+@Suite struct WasmPersonNameTests {
+    private static let name = PersonNameComponents(namePrefix: "Dr.", givenName: "Jane", middleName: "Q.", familyName: "Appleseed",
+                                                   nameSuffix: "Jr.", nickname: "Janie")
+
+    @Test func namesInEachLength() {
+        #expect(Self.name.formatted(.name(style: .medium)) == "Jane Appleseed")
+        #expect(Self.name.formatted(.name(style: .long)) == "Dr. Jane Q. Appleseed Jr.")
+        #expect(Self.name.formatted(.name(style: .short)) == "Janie")
+        #expect(Self.name.formatted(.name(style: .abbreviated)) == "JA")
+        #expect(PersonNameComponentsFormatter.localizedString(from: Self.name, style: .default) == "Jane Appleseed")
+        let formatter = PersonNameComponentsFormatter()
+        formatter.style = .long
+        #expect(formatter.string(from: Self.name) == "Dr. Jane Q. Appleseed Jr.")
+        #expect(formatter.string(for: "not a name") == nil)
+    }
+
+    @Test func namesReadBack() {
+        let formatter = PersonNameComponentsFormatter()
+        let full = formatter.personNameComponents(from: "Dr. Jane Q. Appleseed Jr.")
+        #expect(full == Self.name.withoutNickname)
+        let reversed = formatter.personNameComponents(from: "Appleseed, Jane")
+        #expect(reversed?.givenName == "Jane" && reversed?.familyName == "Appleseed")
+        let single = formatter.personNameComponents(from: "Cher")
+        #expect(single?.givenName == "Cher" && single?.familyName == nil)
+        #expect(formatter.personNameComponents(from: "  ") == nil)
+    }
+}
+
+private extension PersonNameComponents {
+    var withoutNickname: PersonNameComponents {
+        var copy = self
+        copy.nickname = nil
+        return copy
+    }
+}
+
 #endif
