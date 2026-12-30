@@ -539,14 +539,19 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
 
     /// The interval with every unit at its fixed or average length (months and years averaged).
     private func _fixedLengthString(_ ti: TimeInterval) -> String? {
-        var rest = abs(ti).rounded(.toNearestOrEven)
+        var rest = allowsFractionalUnits ? abs(ti) : abs(ti).rounded(.toNearestOrEven)
         var values: [(NSCalendar.Unit, Int)] = []
+        var lastLength = 1.0
         for (unit, seconds) in Self.lengths where allowedUnits.contains(unit) {
             let count = Int(rest / seconds)
             values.append((unit, count))
             rest -= Double(count) * seconds
+            lastLength = seconds
         }
-        return render(values, negative: ti < 0)
+        // With fractional units, what the smallest allowed unit can't hold is its fraction
+        // ('1.5 hours' with minutes not allowed).
+        let fraction = allowsFractionalUnits && rest >= 0.005 * lastLength ? rest / lastLength : 0
+        return render(values, negative: ti < 0, fraction: fraction)
     }
 
     /// The components in the allowed units, as given (no carrying between units).
@@ -615,8 +620,17 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
         (.year, 31_556_952), (.month, 2_629_746), (.weekOfMonth, 604_800), (.day, 86_400), (.hour, 3_600), (.minute, 60), (.second, 1),
     ]
 
-    private func render(_ all: [(NSCalendar.Unit, Int)], negative: Bool) -> String? {
+    private func render(_ all: [(NSCalendar.Unit, Int)], negative: Bool, fraction: Double = 0) -> String? {
         guard !all.isEmpty else { return nil }
+        guard let text = renderUnits(all, negative: negative, fraction: fraction) else { return nil }
+        // The phrases Foundation adds: "About 5 minutes", "5 minutes remaining".
+        var phrased = text
+        if includesTimeRemainingPhrase { phrased += " remaining" }
+        if includesApproximationPhrase { phrased = "About " + phrased }
+        return phrased
+    }
+
+    private func renderUnits(_ all: [(NSCalendar.Unit, Int)], negative: Bool, fraction: Double) -> String? {
         var behavior = zeroFormattingBehavior
         if behavior.contains(.default) { behavior = unitsStyle == .positional ? .dropLeading : .dropAll }
         var values = all
@@ -630,8 +644,17 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
             }
             if behavior == .dropAll, values.allSatisfy({ $0.1 == 0 }) { values = [all[all.count - 1]] }
         }
-        if maximumUnitCount > 0, values.count > maximumUnitCount { values = Array(values.prefix(maximumUnitCount)) }
-        let sign = negative ? "-" : ""
+        // A largest unit of one folds into the next: 1 minute 5 seconds is 65 seconds.
+        if collapsesLargestUnit, values.count > 1, values[0].1 == 1, let factor = Self.factor(values[0].0, values[1].0) {
+            values[1].1 += factor
+            values.removeFirst()
+        }
+        var fraction = fraction
+        if maximumUnitCount > 0, values.count > maximumUnitCount {
+            values = Array(values.prefix(maximumUnitCount))
+            fraction = 0
+        }
+        let sign = negative ? (unitsStyle == .spellOut ? "minus " : "-") : ""
         if unitsStyle == .positional {
             let fields = values.enumerated().map { index, value -> String in
                 let text = String(value.1)
@@ -639,10 +662,38 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
             }
             return sign + fields.joined(separator: ":")
         }
-        let parts = values.map { unit, count in Self.name(unit, count, unitsStyle) }
+        var parts = values.map { unit, count in Self.name(unit, count, unitsStyle) }
+        if fraction > 0, let last = values.last, unitsStyle != .positional {
+            parts[parts.count - 1] = Self.name(last.0, Double(last.1) + fraction, unitsStyle)
+        }
         switch unitsStyle {
         case .abbreviated, .brief: return sign + parts.joined(separator: " ")
         default: return sign + parts.joined(separator: ", ")
+        }
+    }
+
+    /// How many of `smaller` make one `larger`, for units of fixed ratio.
+    private static func factor(_ larger: NSCalendar.Unit, _ smaller: NSCalendar.Unit) -> Int? {
+        switch (larger, smaller) {
+        case (.year, .month): 12
+        case (.weekOfMonth, .day): 7
+        case (.day, .hour): 24
+        case (.hour, .minute), (.minute, .second): 60
+        default: nil
+        }
+    }
+
+    private static func name(_ unit: NSCalendar.Unit, _ value: Double, _ style: UnitsStyle) -> String {
+        // A fractional count: up to two decimals, never singular ('1.5 hours').
+        let rounded = (value * 100).rounded() / 100
+        var number = String(rounded)
+        if number.hasSuffix(".0") { number.removeLast(2) }
+        let spelled = style == .spellOut ? _NumberWords.spell(rounded, maximumFractionDigits: 2) : number
+        let whole = Self.name(unit, 2, style == .spellOut ? .full : style)
+        let unitName = whole.drop { !$0.isLetter }
+        switch style {
+        case .abbreviated, .brief: return number + unitName
+        default: return spelled + " " + unitName
         }
     }
 
@@ -661,6 +712,7 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
         case .abbreviated: return "\(count)\(narrow)"
         case .brief: return "\(count)\(brief)"
         case .short: return "\(count) \(short)"
+        case .spellOut: return _NumberWords.spell(count) + " " + full
         default: return "\(count) \(full)"
         }
     }

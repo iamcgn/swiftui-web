@@ -207,6 +207,33 @@ extension Locale: CurrencyNaming {}
         #expect(formatter.string(from: 3725) == "1 hour, 2 minutes, 5 seconds")
     }
 
+    /// Spelled-out styles, Foundation's approximation and remaining phrases, and a largest unit
+    /// of one folded into the next.
+    @Test func spelledOutAndPhrasedDurations() {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.hour, .minute, .second]
+        formatter.unitsStyle = .spellOut
+        #expect(formatter.string(from: 3725) == "one hour, two minutes, five seconds")
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = [.minute, .second]
+        formatter.includesApproximationPhrase = true
+        #expect(formatter.string(from: 300) == "About 5 minutes")
+        formatter.includesApproximationPhrase = false
+        formatter.includesTimeRemainingPhrase = true
+        #expect(formatter.string(from: 300) == "5 minutes remaining")
+        formatter.includesTimeRemainingPhrase = false
+        formatter.collapsesLargestUnit = true
+        #expect(formatter.string(from: 65) == "65 seconds")
+        #expect(formatter.string(from: 125) == "2 minutes, 5 seconds")
+
+        let numbers = NumberFormatter()
+        numbers.numberStyle = .spellOut
+        #expect(numbers.string(from: 123) == "one hundred twenty-three")
+        #expect(numbers.string(from: 1_234) == "one thousand two hundred thirty-four")
+        #expect(numbers.string(from: -5) == "minus five")
+        #expect(numbers.string(from: 3.14) == "three point one four")
+        #expect(numbers.string(from: 2_000_005) == "two million five")
+    }
     /// Months and years between two dates are the calendar's, not average lengths.
     @Test func dateComponentsBetweenDates() {
         var calendar = Calendar(identifier: .gregorian)
@@ -234,6 +261,18 @@ extension Locale: CurrencyNaming {}
     #endif
 
     #if os(WASI)
+    /// With fractional units, what the smallest allowed unit can't hold is its fraction.
+    @Test func fractionalDurationUnits() {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.hour]
+        formatter.unitsStyle = .abbreviated
+        formatter.allowsFractionalUnits = true
+        #expect(formatter.string(from: 5_400) == "1.5h")
+        formatter.unitsStyle = .full
+        #expect(formatter.string(from: 5_400) == "1.5 hours")
+        #expect(formatter.string(from: 7_200) == "2 hours")
+    }
+
     @Test func groupContainers() {
         #expect(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.app")?.path.hasSuffix("group.app") == true)
     }

@@ -913,6 +913,7 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
     }
 
     private func styled(_ value: Double) -> String {
+        if numberStyle == .spellOut { return _NumberWords.spell(value, maximumFractionDigits: maximumFractionDigits > 0 ? maximumFractionDigits : 6) }
         guard numberStyle == .ordinal else { return core.format(value) }
         let rounded = value.rounded(.toNearestOrEven)
         guard let whole = Int(exactly: rounded) else { return core.format(value) }
@@ -920,6 +921,7 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
     }
 
     private func styled<I: BinaryInteger>(_ value: I) -> String {
+        if numberStyle == .spellOut { return _NumberWords.spell(value) }
         guard numberStyle == .ordinal else { return core.format(value) }
         // English suffixes: 1st, 2nd, 3rd, then th, with 11th to 13th in every hundred.
         let lastTwo = Int(value.magnitude % 100)
