@@ -45,7 +45,7 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// The size of the groups after the first three ("12,34,567" in India, where it is 2).
     public var secondaryGroupingSize = 3
     /// The fewest digits before the first separator: Spanish and Polish write "1234" and
-    /// "12.345", grouping from five digits on, where it is 2.
+    /// "12.345", grouping from five digits on, as Italian does, where it is 2.
     public var minimumGroupingDigits = 1
     /// What follows a percentage's digits ("%", "\u{00A0}%" in German).
     public var percentSuffix = "%"
@@ -76,7 +76,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         copy.groupingSeparator = separators.grouping
         let indic: Set<String> = ["hi", "bn", "te", "ta", "mr", "gu", "kn", "ml", "pa", "or", "as"]
         copy.secondaryGroupingSize = region == "IN" || indic.contains(language) ? 2 : 3
-        copy.minimumGroupingDigits = language == "pl" || (language == "es" && (region == nil || region == "ES")) || (language == "pt" && region == "PT") ? 2 : 1
+        copy.minimumGroupingDigits = language == "pl" || language == "it" || (language == "es" && (region == nil || region == "ES")) || (language == "pt" && region == "PT") ? 2 : 1
         let typographicMinus: Set<String> = ["sv", "nb", "nn", "no", "fi", "et", "lt", "sl", "eu", "fo", "se"]
         copy.minusSign = typographicMinus.contains(language) ? "\u{2212}" : "-"
         let symbolAfter: Set<String> = ["de", "fr", "es", "it", "sv", "fi", "da", "pl", "cs", "sk", "ru", "uk", "el", "ro", "hu", "bg", "hr", "sl", "et", "lv", "lt"]
@@ -88,8 +88,7 @@ public struct _NumberFormatting: Hashable, Sendable {
             copy.currencyPlacement = .before
         }
         switch language {
-        case "de", "es": copy.percentSuffix = "\u{00A0}%"
-        case "fr": copy.percentSuffix = "\u{202F}%"
+        case "de", "es", "fr": copy.percentSuffix = "\u{00A0}%"
         default: copy.percentSuffix = "%"
         }
         return copy
