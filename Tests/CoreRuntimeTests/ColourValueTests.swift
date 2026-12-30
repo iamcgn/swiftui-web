@@ -25,5 +25,15 @@ import SwiftUIWebHeadless
         #expect(masks(Color.blue.opacity(0.4)) == 1)
         #expect(masks(.blue) == 0)
     }
+
+    /// `ios/drawing/shadow-bases`: a gradient's inner shadow is drawn in an iPhone's canvas,
+    /// and not in a Mac's.
+    @Test(arguments: [false, true]) func aCanvasGradientHasItsInnerShadowOnAPhone(iOS: Bool) {
+        let gradient = LinearGradient(colors: [.yellow, .red], startPoint: .leading, endPoint: .trailing)
+        let canvas = Canvas { context, _ in
+            context.fill(Path(CGRect(x: 10, y: 10, width: 60, height: 40)), with: .style(gradient.shadow(.inner(radius: 4, y: 3))))
+        }
+        #expect(commands(canvas, iOS: iOS).contains { if case .beginMask = $0 { true } else { false } } == iOS)
+    }
 }
 #endif

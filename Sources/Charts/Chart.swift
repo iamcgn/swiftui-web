@@ -1260,7 +1260,10 @@ package struct _ChartPainter {
         guard r.opacity < 1 || r.shadow != nil || r.blur > 0 || (r.clipShape != nil && frame != nil) else { return body(context) }
         var changed = context
         if r.opacity < 1 { changed.opacity *= r.opacity }
-        if let shadow = r.shadow { changed.addFilter(.shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)) }
+        if let shadow = r.shadow {
+            context.recorder.drawsChart = true
+            changed.addFilter(.shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y))
+        }
         if r.blur > 0 { changed.addFilter(.blur(radius: r.blur)) }
         if let clip = r.clipShape, let frame { changed.clip(to: clip(frame), style: FillStyle(eoFill: r.clipsEvenOdd)) }
         body(changed)
