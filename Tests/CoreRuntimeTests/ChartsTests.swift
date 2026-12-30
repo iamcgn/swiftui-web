@@ -346,6 +346,22 @@ import Charts
         #expect(blur != nil && under != nil && (blur ?? 0) < (under ?? 0), "\(blurred)")
     }
 
+    /// The tip of a pie's sector of half a turn is on one straight line, of more it stops the
+    /// inset short of the centre; a whole turn has no gap (`charts/sector-tips`).
+    @Test func sectorTips() {
+        let c = CGPoint(x: 100, y: 100)
+        func pie(_ degrees: Double, corner: CGFloat = 0) -> Path {
+            _sectorPath(center: c, inner: 0, outer: 100, start: -.pi / 2, end: -.pi / 2 + degrees * .pi / 180, inset: 5, cornerRadius: corner)
+        }
+        for corner in [0, 6] as [CGFloat] {
+            #expect(!pie(180, corner: corner).contains(CGPoint(x: 104, y: 100)) && pie(180, corner: corner).contains(CGPoint(x: 106, y: 100)))
+            // 350 degrees: the gap's middle points up and to the left; opposite it the tip.
+            let most = pie(350, corner: corner), down = CGPoint(x: 0.0872, y: 0.9962)
+            #expect(!most.contains(CGPoint(x: 100 + 4 * down.x, y: 100 + 4 * down.y)) && most.contains(CGPoint(x: 100 + 6 * down.x, y: 100 + 6 * down.y)))
+            #expect(pie(360, corner: corner).contains(CGPoint(x: 100, y: 50)) && pie(360, corner: corner).contains(CGPoint(x: 101, y: 99)))
+        }
+    }
+
     /// The x labels' block and the labels' options (`charts/label-options`): a label's box
     /// and its spacing, the longest turned label, nothing for inset marks; turned labels are
     /// drawn turned.

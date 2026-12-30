@@ -1234,6 +1234,37 @@ public enum ChartFixtures {
     /// `charts/mark-shadows` on iOS.
     public static let iOSMarkShadows = Fixture("ios/charts/mark-shadows", size: markShadows.size) { markShadows.content() }.platform(.iOS)
 
+    /// The tips of sectors of half a turn and more with an `angularInset`, and of whole turns
+    /// (`charts/sector-tips`): 180, 240, 300 and 350 degrees, a whole turn, one with corners.
+    public static let sectorTips = Fixture("charts/sector-tips", size: CGSize(width: 520, height: 180)) {
+        HStack(spacing: 10) {
+            ForEach([180.0, 240, 300, 350, 360], id: \.self) { degrees in
+                VStack(spacing: 10) {
+                    SectorTipChart(degrees: degrees, hole: 0, corner: 0)
+                    SectorTipChart(degrees: degrees, hole: degrees == 360 ? 0.4 : 0, corner: 6)
+                }
+                .probe("turn\(Int(degrees))")
+            }
+        }
+        .padding(10)
+        .probe("stack")
+    }
+    /// `charts/sector-tips` on iOS.
+    public static let iOSSectorTips = Fixture("ios/charts/sector-tips", size: sectorTips.size) { sectorTips.content() }.platform(.iOS)
+
+    struct SectorTipChart: View {
+        let degrees: Double, hole: Double, corner: CGFloat
+        var body: some View {
+            Chart {
+                SectorMark(angle: .value("Turn", degrees), innerRadius: .ratio(hole), angularInset: 3).cornerRadius(corner).foregroundStyle(Color.blue)
+                if degrees < 360 {
+                    SectorMark(angle: .value("Turn", 360 - degrees), innerRadius: .ratio(hole), angularInset: 3).cornerRadius(corner).foregroundStyle(Color.orange)
+                }
+            }
+            .frame(width: 75, height: 75)
+        }
+    }
+
     struct MarkShadowChart: View {
         enum Kind { case line, area, point, sector, rule, mixed }
         let kind: Kind
@@ -2942,7 +2973,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, iOSMarkEffects, markShadows, iOSMarkShadows, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSLabelOptions, iOSLabelAnchors, iOSBandLabelOptions, iOSLabelCollisions, iOSDodgeMore, iOSDodgeSpans, iOSContinuousSizes, iOSMoreMarkForms, iOSDateForms, iOSIntAxis, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, iOSMarkEffects, markShadows, iOSMarkShadows, sectorTips, iOSSectorTips, sectorTips, iOSSectorTips, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSLabelOptions, iOSLabelAnchors, iOSBandLabelOptions, iOSLabelCollisions, iOSDodgeMore, iOSDodgeSpans, iOSContinuousSizes, iOSMoreMarkForms, iOSDateForms, iOSIntAxis, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

@@ -2038,15 +2038,15 @@ package func _sectorRadius(_ dimension: MarkDimension, full: CGFloat, automatic:
 
 /// The ring segment between two radii and two angles (clockwise on screen), with each edge
 /// moved in by `inset` points, so two neighbours with the same inset sit twice it apart (as in
-/// Apple's charts, where an inset of 1.5 leaves a 3-point gap); a whole turn without an inset
-/// is the ring itself.
+/// Apple's charts, where an inset of 1.5 leaves a 3-point gap); a whole turn is the ring itself,
+/// whatever its inset or corners.
 package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start: Double, end: Double, inset: CGFloat, cornerRadius: CGFloat = 0) -> Path {
     if cornerRadius > 0, let rounded = _roundedSectorPath(center: center, inner: inner, outer: outer, start: start, end: end, inset: inset, cornerRadius: cornerRadius) {
         return rounded
     }
     var path = Path()
     let sweep = end - start
-    if inset <= 0, sweep >= 2 * .pi - 1e-9 {
+    if sweep >= 2 * .pi - 1e-9 {
         path.addEllipse(in: CGRect(x: center.x - outer, y: center.y - outer, width: 2 * outer, height: 2 * outer))
         if inner > 0 { path.addEllipse(in: CGRect(x: center.x - inner, y: center.y - inner, width: 2 * inner, height: 2 * inner)) }
         return path
@@ -2059,13 +2059,24 @@ package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start:
     if inner > 0, sweep > 2 * innerTrim {
         path.addRelativeArc(center: center, radius: inner, startAngle: .radians(end - innerTrim), delta: .radians(-(sweep - 2 * innerTrim)))
     } else {
-        // The edges meet before the centre: at the point the inset away from each edge.
-        let mid = (start + end) / 2
-        let distance = sweep < .pi ? edge / Swift.max(_sin(sweep / 2), 1e-9) : 0
-        path.addLine(to: CGPoint(x: center.x + CGFloat(distance * _cos(mid)), y: center.y + CGFloat(distance * _sin(mid))))
+        _addSectorTip(to: &path, center: center, start: start, end: end, edge: edge)
     }
     path.closeSubpath()
     return path
+}
+
+/// The tip of a sector without a hole, from its end edge to its start edge: where the two edges
+/// moved in by `edge` meet, or, past half a turn, an arc of that radius round the centre
+/// between them (measured on macOS 27.0.1: gaps of 3 to 120 degrees all end `edge` short of
+/// the centre; `charts/sector-tips`).
+private func _addSectorTip(to path: inout Path, center: CGPoint, start: Double, end: Double, edge: Double) {
+    let sweep = end - start
+    if sweep > .pi, edge > 0 {
+        path.addRelativeArc(center: center, radius: CGFloat(edge), startAngle: .radians(end - .pi / 2), delta: .radians(.pi - sweep))
+    } else {
+        let mid = (start + end) / 2, distance = edge / Swift.max(_sin(sweep / 2), 1e-9)
+        path.addLine(to: CGPoint(x: center.x + CGFloat(distance * _cos(mid)), y: center.y + CGFloat(distance * _sin(mid))))
+    }
 }
 
 /// The inset of a sector's edges: what was asked, up to a twentieth of the outer radius, so
@@ -2084,7 +2095,7 @@ package func _sectorInset(_ inset: CGFloat, outer: CGFloat) -> Double {
 package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start: Double, end: Double, inset: CGFloat, cornerRadius: CGFloat) -> Path? {
     let sweep = end - start
     let edge = _sectorInset(inset, outer: outer)
-    guard sweep < 2 * .pi - 1e-9 || edge > 0, sweep > 0, outer > 0 else { return nil }
+    guard sweep < 2 * .pi - 1e-9, sweep > 0, outer > 0 else { return nil }
     let ring = Double(outer - inner)
     /// How far round from an edge a corner's centre sits, for a centre `distance` from the
     /// chart's: the angle at which it is the radius (and the inset) away from the edge.
@@ -2141,9 +2152,7 @@ package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat,
             }
         }
     } else {
-        let mid = (start + end) / 2
-        let distance = sweep < .pi && edge > 0 ? edge / Swift.max(_sin(sweep / 2), 1e-9) : 0
-        path.addLine(to: point(distance, mid))
+        _addSectorTip(to: &path, center: center, start: start, end: end, edge: edge)
     }
     path.closeSubpath()
     return path
