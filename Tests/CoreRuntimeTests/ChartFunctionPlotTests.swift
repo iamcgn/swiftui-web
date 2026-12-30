@@ -91,5 +91,28 @@ import Charts
         }
         #expect(Set(both.records.compactMap(\.lineGroup)).count == 2)
     }
+
+    /// Function areas fill from zero one over the other, with a series too, and beside marks
+    /// (measured on macOS 27.0.1 and iOS 27.2).
+    @Test func functionAreasDoNotStack() {
+        let both = model {
+            AreaPlot(x: "x", y: "y", domain: 0...3) { 3 + $0 }.foregroundStyle(by: .value("s", "a"))
+            AreaPlot(x: "x", y: "y", domain: 0...3) { 4 + $0 }.foregroundStyle(by: .value("s", "b"))
+            ForEach([0.0, 1.5, 3], id: \.self) { AreaMark(x: .value("x", $0), y: .value("y", 3.0)) }
+        }
+        #expect(both.records.allSatisfy { ($0.yStart?.number ?? 0) == 0 && ($0.yEnd?.number ?? 0) <= 7 })
+        #expect(both.y.domain.upperBound < 7.5)
+    }
+
+    /// Marks stack at one place when their values are equal, not when their labels are: 1 and
+    /// 1.004 are both written "1" (measured on macOS 27.0.1 and iOS 27.2, down to 1e-15 apart).
+    @Test(arguments: [0, 1e-15, 0.001, 0.004]) func onlyEqualPlacesStack(apart: Double) {
+        let bars = model {
+            BarMark(x: .value("x", 1.0), y: .value("y", 3.0))
+            BarMark(x: .value("x", 1.0 + apart), y: .value("y", 3.0))
+        }
+        #expect(bars.y.domain.upperBound == (apart == 0 ? 6 : 3))
+        #expect(bars.records.contains { $0.stacked } == (apart == 0))
+    }
 }
 #endif

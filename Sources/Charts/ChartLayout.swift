@@ -455,16 +455,22 @@ package struct _ChartModel {
         func stacks(_ r: _MarkRecord) -> Bool {
             // An area's `series:` names its series and does not dodge it: such areas stack
             // (measured, `charts/plots`).
-            (r.kind == .bar || r.kind == .area) && r.stacking != .unstacked
+            // A function's area never does, with a series or beside marks: each fills from zero
+            // (measured on macOS 27.0.1 and iOS 27.2).
+            (r.kind == .bar || r.kind == .area) && r.stacking != .unstacked && r.lineGroup == nil
         }
         /// The position a record would stack at and its value, up y or (bars only) along x.
         func position(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
             guard stacks(r) else { return nil }
-            // A date's place is its calendar unit when it has one, else the date itself (its
-            // label is only the day's number: four months' first days are four places).
+            // A number's place is the number itself, not its label, which is rounded: marks
+            // 1e-15 apart are two places (measured on macOS 27.0.1 and iOS 27.2). A date's is its calendar
+            // unit when it has one, else the date itself.
             func place(_ value: _PlotValue, _ unit: Calendar.Component?) -> String {
-                guard let date = value.date else { return value.label }
-                return _PlotValue.date(unit.flatMap { _unitStart(calendar, $0, date) } ?? date).seriesName
+                if let date = value.date {
+                    return "\((unit.flatMap { _unitStart(calendar, $0, date) } ?? date).timeIntervalSinceReferenceDate)"
+                }
+                if let number = value.number { return "\(number + 0)" }   // -0 is 0
+                return value.label
             }
             // Dodged marks stack with those of their own group only: three bars of one group
             // at one x reach their sum beside the other group's, and a dodged area stays on
