@@ -1417,7 +1417,42 @@ public enum LayoutFixtures {
     /// `layout/spacing-reach` on iOS.
     public static let iOSSpacingReach = Fixture("ios/layout/spacing-reach", size: spacingReach.size) { spacingReach.content() }.platform(.iOS)
 
-    public static let all: [Fixture] = [spacingMixed, iOSSpacingMixed, priorityReach, iOSPriorityReach, pilePriority, iOSPilePriority, spacingReach, iOSSpacingReach, iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+    /// The default distances of symbols, empty texts and positioned views (`layout/spacing-symbols`).
+    /// Row 0: a box, a symbol and a box, at five sizes, for a circle and a minus sign.
+    /// Row 1: a circle at both image scales, resizable, beside texts, over another. Row 2: an empty
+    /// text between boxes, between texts and across, a positioned box between texts.
+    public static let spacingSymbols = Fixture("layout/spacing-symbols", size: CGSize(width: 640, height: 360)) {
+        let box = Color.red.frame(width: 8, height: 6)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 6) {
+                ForEach(["circle", "minus"], id: \.self) { name in
+                    ForEach([13, 17, 20, 28, 34] as [CGFloat], id: \.self) { size in
+                        VStack { box; Image(systemName: name).font(.system(size: size)).probe("\(name)\(Int(size))"); box.probe("\(name)\(Int(size))Below") }
+                    }
+                }
+            }
+            HStack(alignment: .top, spacing: 12) {
+                VStack { box; Image(systemName: "circle").imageScale(.small).probe("small"); box.probe("smallBelow") }
+                VStack { box; Image(systemName: "circle").imageScale(.large).probe("large"); box.probe("largeBelow") }
+                VStack { box; Image(systemName: "star").resizable().frame(width: 12).probe("resizable"); box.probe("resizableBelow") }.frame(height: 60)
+                VStack { Text("Hello"); Image(systemName: "circle").probe("texts"); Text("Hello").probe("textsBelow") }
+                VStack { Image(systemName: "circle"); Image(systemName: "circle").probe("pair"); box.probe("pairBelow") }
+                VStack { box; HStack { Image(systemName: "circle"); box }.probe("row"); Text("Hello").probe("rowBelow") }
+            }
+            HStack(alignment: .top, spacing: 12) {
+                VStack { box; Text("").probe("empty"); box.probe("emptyBelow") }
+                VStack { Text("Hello"); Text("").probe("emptyTexts"); Text("Hello").probe("emptyTextsBelow") }
+                HStack { box; Text("").probe("emptyAcross"); box.probe("emptyAcrossAfter") }
+                VStack { Text("Hello"); Text("Hello").position(x: 20, y: 8).frame(width: 40).probe("position"); Text("Hello").probe("positionBelow") }.frame(height: 80)
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `layout/spacing-symbols` on iOS.
+    public static let iOSSpacingSymbols = Fixture("ios/layout/spacing-symbols", size: spacingSymbols.size) { spacingSymbols.content() }.platform(.iOS)
+
+    public static let all: [Fixture] = [spacingSymbols, iOSSpacingSymbols, spacingMixed, iOSSpacingMixed, priorityReach, iOSPriorityReach, pilePriority, iOSPilePriority, spacingReach, iOSSpacingReach, iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
         rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

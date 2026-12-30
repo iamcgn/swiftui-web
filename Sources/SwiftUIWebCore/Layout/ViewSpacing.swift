@@ -73,6 +73,22 @@ public struct ViewSpacing: Sendable, Equatable {
         return spacing
     }
 
+    /// Spacing of a system symbol: a text's categories, with distances of its own and none for a
+    /// text beside it. The one below a view is how far the symbol hangs below the baseline less
+    /// 0.08722 of the point size, the one above a point more; the image scales have factors of
+    /// their own. All four numbers are fitted: 468 sizes on macOS 27.0.1 (to whole points, a
+    /// window at 1x) and 41 on iOS 27.2 at 2x, to the half points kept here.
+    package static func symbol(descent: CGFloat, pointSize: CGFloat, scale: Image.Scale) -> ViewSpacing {
+        let factor: CGFloat = scale == .small ? 0.0685 : scale == .large ? 0.1126 : 0.08722
+        let above = descent - (pointSize * factor * 2).rounded() / 2
+        var spacing = ViewSpacing(minima: [:])
+        spacing[nil, .leading] = Self.defaultDistance
+        spacing[nil, .trailing] = Self.defaultDistance
+        spacing[.edgeAboveText, .top] = above
+        spacing[.edgeBelowText, .bottom] = above + 1
+        return spacing
+    }
+
     package init(minima: [Key: CGFloat]) {
         self.minima = minima
     }
@@ -107,7 +123,9 @@ public struct ViewSpacing: Sendable, Equatable {
         var result: CGFloat?
         for (key, value) in minima where key.edge == selfEdge && key.category != nil {
             guard let other = next.minima[Key(category: key.category, edge: nextEdge)] else { continue }
-            let candidate = max(value, other)
+            // A plain view's zero gives way to any distance, one below zero too: a minus sign
+            // reaches 4 over the box above it (`layout/spacing-symbols`).
+            let candidate = value == 0 ? other : other == 0 ? value : max(value, other)
             result = result.map { max($0, candidate) } ?? candidate
         }
         if let result { return result }
