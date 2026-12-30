@@ -118,6 +118,10 @@ extension Duration {
 
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
 
+        /// The same text, each field's digits marked by the durationField attribute.
+        public var attributed: Attributed { Attributed(base: self) }
+        public typealias Attributed = Duration._TimeAttributed
+
         public func format(_ value: Duration) -> String {
             let total = value._seconds
             let sign = total < 0 ? "-" : ""
@@ -149,6 +153,32 @@ extension Duration {
                 return sign + padded(whole / 60, pattern.padFirstToLength) + ":" + seconds(s)
             }
         }
+    }
+
+    /// A clock-style format's attributed form: each field's digits marked by durationField.
+    public struct _TimeAttributed: FormatStyle, Hashable, Sendable {
+        public var base: TimeFormatStyle
+        public func format(_ value: Duration) -> AttributedString {
+            typealias Field = AttributeScopes.FoundationAttributes.DurationFieldAttribute.Field
+            let text = base.format(value)
+            let fields: [Field]
+            switch base.pattern.fields {
+            case .hourMinute: fields = [.hours, .minutes]
+            case .hourMinuteSecond: fields = [.hours, .minutes, .seconds]
+            case .minuteSecond: fields = [.minutes, .seconds]
+            }
+            var result = AttributedString()
+            var body = Substring(text)
+            if body.first == "-" { result.append(AttributedString("-")); body = body.dropFirst() }
+            for (index, piece) in body.split(separator: ":", omittingEmptySubsequences: false).enumerated() {
+                if index > 0 { result.append(AttributedString(":")) }
+                var attributes = AttributeContainer()
+                if index < fields.count { attributes[AttributeScopes.FoundationAttributes.DurationFieldAttribute.self] = fields[index] }
+                result.append(AttributedString(String(piece), attributes: attributes))
+            }
+            return result
+        }
+        public func locale(_ locale: Locale) -> Self { Self(base: base.locale(locale)) }
     }
 
     /// A units format: "3 hr, 5 min", "3h 5m", "3 hours, 5 minutes".
@@ -230,8 +260,15 @@ extension Duration {
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
 
         public func format(_ value: Duration) -> String {
+            let shown = _pieces(value)
+            return shown.sign + shown.pieces.map { $0.number + ($0.spaced ? " " : "") + $0.name }.joined(separator: shown.separator)
+        }
+
+        /// The text's pieces: the sign, each unit's number and name (with a space between them or
+        /// not), and the separator between units.
+        func _pieces(_ value: Duration) -> (sign: String, pieces: [(unit: Unit, number: String, name: String, spaced: Bool)], separator: String) {
             let units = allowedUnits.sorted { $0.seconds > $1.seconds }
-            guard let smallest = units.last else { return "" }
+            guard let smallest = units.last else { return ("", [], "") }
             let total = value._seconds
             // Whole units from the largest down; the smallest takes the rounded rest. Counted in
             // whole nanoseconds, where taking whole units off is exact (a remainder is), so a
@@ -254,27 +291,86 @@ extension Duration {
             var shown = zeroValueUnitsDisplay.length == nil ? values.filter { $0.1 != 0 } : values
             if shown.isEmpty { shown = [(smallest, 0)] }
             if let maximum = maximumUnitCount, shown.count > maximum { shown = Array(shown.prefix(maximum)) }
-            let parts = shown.map { unit, count -> String in
+            let pieces = shown.map { unit, count -> (unit: Unit, number: String, name: String, spaced: Bool) in
                 let number = fractionalPartDisplay.length > 0 ? _fixed(count, fraction: fractionalPartDisplay.length) : String(Int(count))
                 let padded = zeroValueUnitsDisplay.length.map { String(repeating: "0", count: max(0, $0 - number.count)) + number } ?? number
                 switch unitWidth.kind {
-                case .narrow: return padded + unit.narrow
-                case .abbreviated, .condensedAbbreviated: return padded + " " + (count == 1 ? unit.abbreviated.0 : unit.abbreviated.1)
-                case .wide: return padded + " " + (count == 1 ? unit.wide.0 : unit.wide.1)
+                case .narrow: return (unit, padded, unit.narrow, false)
+                case .abbreviated, .condensedAbbreviated: return (unit, padded, count == 1 ? unit.abbreviated.0 : unit.abbreviated.1, true)
+                case .wide: return (unit, padded, count == 1 ? unit.wide.0 : unit.wide.1, true)
                 }
             }
             let sign = total < 0 ? "-" : ""
             switch unitWidth.kind {
-            case .narrow, .condensedAbbreviated: return sign + parts.joined(separator: " ")
-            case .abbreviated, .wide: return sign + parts.joined(separator: ", ")
+            case .narrow, .condensedAbbreviated: return (sign, pieces, " ")
+            case .abbreviated, .wide: return (sign, pieces, ", ")
             }
         }
+
+        /// The same text, each unit's number and name marked by the durationField attribute and
+        /// the measurement attribute (`.value`, `.unit`).
+        public var attributed: Attributed { Attributed(base: self) }
+
+        public struct Attributed: FormatStyle, Hashable, Sendable {
+            public var base: UnitsFormatStyle
+            public func format(_ value: Duration) -> AttributedString {
+                let shown = base._pieces(value)
+                var result = AttributedString(shown.sign)
+                for (index, piece) in shown.pieces.enumerated() {
+                    if index > 0 { result.append(AttributedString(shown.separator)) }
+                    let field = _durationField(piece.unit)
+                    var number = AttributeContainer()
+                    number[AttributeScopes.FoundationAttributes.DurationFieldAttribute.self] = field
+                    number[AttributeScopes.FoundationAttributes.MeasurementAttribute.self] = .value
+                    var name = AttributeContainer()
+                    name[AttributeScopes.FoundationAttributes.DurationFieldAttribute.self] = field
+                    name[AttributeScopes.FoundationAttributes.MeasurementAttribute.self] = .unit
+                    result.append(AttributedString(piece.number, attributes: number))
+                    if piece.spaced {
+                        var space = AttributeContainer()
+                        space[AttributeScopes.FoundationAttributes.DurationFieldAttribute.self] = field
+                        result.append(AttributedString(" ", attributes: space))
+                    }
+                    result.append(AttributedString(piece.name, attributes: name))
+                }
+                return result
+            }
+            public func locale(_ locale: Locale) -> Self { Self(base: base.locale(locale)) }
+        }
+    }
     }
 
     /// The duration formatted by `style`.
     public func formatted<S: FormatStyle>(_ style: S) -> S.FormatOutput where S.FormatInput == Duration { style.format(self) }
     /// The duration as hours, minutes and seconds ("1:05:05").
     public func formatted() -> String { TimeFormatStyle(pattern: .hourMinuteSecond).format(self) }
+}
+
+extension AttributeScopes.FoundationAttributes {
+    /// Which field of a formatted duration a run is.
+    public enum DurationFieldAttribute: AttributedStringKey {
+        public enum Field: Int, Codable, Hashable, Sendable {
+            case weeks, days, hours, minutes, seconds, milliseconds, microseconds, nanoseconds
+        }
+        public typealias Value = Field
+        public static let name = "Foundation.DurationFieldAttribute"
+    }
+
+    public var durationField: DurationFieldAttribute { fatalError("an attribute key path, never instantiated") }
+}
+
+/// The duration field a units style's unit is.
+private func _durationField(_ unit: Duration.UnitsFormatStyle.Unit) -> AttributeScopes.FoundationAttributes.DurationFieldAttribute.Field {
+    switch unit.seconds {
+    case 604_800: .weeks
+    case 86_400: .days
+    case 3_600: .hours
+    case 60: .minutes
+    case 1: .seconds
+    case 0.001: .milliseconds
+    case 0.000_001: .microseconds
+    default: .nanoseconds
+    }
 }
 
 /// `value` with exactly `fraction` digits after the point.

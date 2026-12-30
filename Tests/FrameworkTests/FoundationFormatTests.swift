@@ -363,6 +363,21 @@ extension Locale: CurrencyNaming {}
         #expect(fields == ["Jan:month", "3:day", "2026:year", "12:hour", "00:minute", "PM:amPM"])
     }
 
+    /// The duration styles' attributed forms mark each field, and a units style's numbers and
+    /// names with the measurement attribute too.
+    @Test func durationStylesMarkTheirFields() {
+        typealias DurationField = AttributeScopes.FoundationAttributes.DurationFieldAttribute
+        typealias MeasurementPart = AttributeScopes.FoundationAttributes.MeasurementAttribute
+        let clock = Duration.TimeFormatStyle(pattern: .hourMinuteSecond).attributed.format(.seconds(3725))
+        #expect(String(clock.characters) == "1:02:05")
+        let clockFields = clock.runs.compactMap { run in run[DurationField.self].map { "\(String(clock[run.range].characters)):\($0)" } }
+        #expect(clockFields == ["1:hours", "02:minutes", "05:seconds"])
+        let units = Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes], width: .wide).attributed.format(.seconds(3900))
+        #expect(String(units.characters) == "1 hour, 5 minutes")
+        let parts = units.runs.compactMap { run in run[MeasurementPart.self].map { "\(String(units[run.range].characters)):\($0)" } }
+        #expect(parts == ["1:value", "hour:unit", "5:value", "minutes:unit"])
+    }
+
     /// With fractional units, what the smallest allowed unit can't hold is its fraction.
     @Test func fractionalDurationUnits() {
         let formatter = DateComponentsFormatter()
