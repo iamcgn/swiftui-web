@@ -277,6 +277,13 @@ jobs:
             --checksum facb44103dc634f8c850c31252acd9456688241c44de69bb7593ffc514e9d5a1
           scripts/objc-sdk/add-api-notes.sh
           swift sdk list
+      # Core Data's @NSManaged accessors exist only on the runtime SDK (NSManagedObject adds them
+      # through +resolveInstanceMethod:), so they are checked with it here: Tests/RuntimeSDK's
+      # packages are built with the SDK and run on WasmKit (it has no XCTest or swift-testing).
+      - name: Runtime SDK checks — Core Data's @NSManaged accessors set, read back, saved, fetched and observed (Tests/RuntimeSDK on WasmKit)
+        run: |
+          . ~/.swiftly/env.sh
+          scripts/objc-sdk/runtime-checks.sh
       - name: Apps — SwiftUI-2048 compiles for wasm from its unmodified sources (@UIApplicationMain, @objc newGame, #selector; the runtime SDK)
         run: |
           . ~/.swiftly/env.sh
