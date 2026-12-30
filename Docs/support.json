@@ -2952,7 +2952,7 @@
         {
           "api": "JSONDecoder.allowsJSON5 / assumesTopLevelDictionary / JSONSerialization .json5Allowed",
           "status": "partial",
-          "notes": "On wasm the JSON5 text is rewritten as JSON first: comments, trailing commas, unquoted keys, single quotes, hexadecimal and bare-point numbers. Infinity and NaN read as strings, for a non-conforming-float strategy.",
+          "notes": "On wasm the JSON5 text is rewritten as JSON first: comments, trailing commas, unquoted keys, single quotes, hexadecimal and bare-point numbers. Infinity, -Infinity and NaN read as numbers, with no non-conforming-float strategy, in the decoder and in JSONSerialization (2026-12-30).",
           "noFixture": "Foundation API with nothing on screen; FoundationGapsTests holds it to Foundation on macOS and Linux and checks the wasm forms."
         },
         {

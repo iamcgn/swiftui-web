@@ -537,6 +537,7 @@ package struct _JSONDecodingOptions {
     package init() {}
 
     func nonConforming(_ text: String) -> Double? {
+        if text.first == "\u{1}", let value = _JSON5.float(text) { return value }
         guard let strings = nonConformingFloats else { return nil }
         switch text {
         case strings.positiveInfinity: return .infinity
