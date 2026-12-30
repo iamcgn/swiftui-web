@@ -53,6 +53,54 @@ public final class FileManager: _WebObjectBase, @unchecked Sendable {
         urls(for: directory, in: domain)[0]
     }
 
+    /// How one item stands to a directory.
+    public enum URLRelationship: Int, Sendable {
+        /// The item is inside the directory, at any depth.
+        case contains = 0
+        /// The item is the directory itself.
+        case same = 1
+        /// The item is elsewhere.
+        case other = 2
+    }
+
+    /// Whether `otherURL` is the directory at `directoryURL`, inside it, or elsewhere.
+    public func getRelationship(_ outRelationship: UnsafeMutablePointer<URLRelationship>, ofDirectoryAt directoryURL: URL,
+                                toItemAt otherURL: URL) throws {
+        // The path's parts with "." and ".." worked out.
+        func components(_ url: URL) -> [String] {
+            var parts: [String] = []
+            for part in url.path.split(separator: "/") {
+                if part == "." { continue }
+                if part == ".." { if !parts.isEmpty { parts.removeLast() }; continue }
+                parts.append(String(part))
+            }
+            return parts
+        }
+        let directory = components(directoryURL), item = components(otherURL)
+        // Both must exist, as Foundation checks (#1450); a file asked about as the directory
+        // contains nothing and is no directory to be the same as.
+        let directoryPath = URL(fileURLWithPath: "/" + directory.joined(separator: "/"))
+        let itemPath = URL(fileURLWithPath: "/" + item.joined(separator: "/"))
+        let directoryIsFolder = _MemoryFiles.isDirectory(directoryPath)
+        guard directoryIsFolder || _MemoryFiles.exists(directoryPath) else { throw _FileError.noSuchFile(directoryURL) }
+        guard _MemoryFiles.isDirectory(itemPath) || _MemoryFiles.exists(itemPath) else { throw _FileError.noSuchFile(otherURL) }
+        if !directoryIsFolder {
+            outRelationship.pointee = .other
+        } else if directory == item {
+            outRelationship.pointee = .same
+        } else if item.count > directory.count, Array(item.prefix(directory.count)) == directory {
+            outRelationship.pointee = .contains
+        } else {
+            outRelationship.pointee = .other
+        }
+    }
+
+    /// The same, for the standard directory `directory` in `domainMask`.
+    public func getRelationship(_ outRelationship: UnsafeMutablePointer<URLRelationship>, of directory: SearchPathDirectory,
+                                in domainMask: SearchPathDomainMask, toItemAt url: URL) throws {
+        try getRelationship(outRelationship, ofDirectoryAt: urls(for: directory, in: domainMask)[0], toItemAt: url)
+    }
+
     /// A file or a directory (#1050).
     public func fileExists(atPath path: String) -> Bool {
         let url = URL(fileURLWithPath: path)
