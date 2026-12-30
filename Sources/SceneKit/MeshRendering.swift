@@ -87,7 +87,8 @@ extension SCNGeometry {
 /// Builds one frame's payload. The layout (read by MeshScript.swift):
 /// header: version, orthographic, focal, near, far, eye x y z, the view matrix (16, row vectors),
 /// light count, then per light: type (0 ambient, 1 directional, 2 positional), r g b, position,
-/// direction; then the mesh count, and per mesh: geometry id, version, the world matrix (16),
+/// direction, attenuation start, end and falloff, the spot cone's inner and outer cosines (-2
+/// without one); then the mesh count, and per mesh: geometry id, version, the world matrix (16),
 /// vertex count, vertices (8 each), element count, and per element: the material (cull: 0 back,
 /// 1 front, 2 none; lines; lit; diffuse r g b a; emission r g b; multiply r g b; opacity;
 /// texture file index or -1; wrap s, t; rendering order), index count, indices.
@@ -195,7 +196,7 @@ struct _MeshWriter {
             let type: Double = light.type == .ambient ? 0 : (light.type == .directional ? 1 : 2)
             out += [type, light.color.r, light.color.g, light.color.b,
                     Double(light.position.x), Double(light.position.y), Double(light.position.z),
-                    Double(light.direction.x), Double(light.direction.y), Double(light.direction.z)]
+                    Double(light.direction.x), Double(light.direction.y), Double(light.direction.z)] + light.reachValues
         }
         out.append(Double(meshCount))
         out += meshes
