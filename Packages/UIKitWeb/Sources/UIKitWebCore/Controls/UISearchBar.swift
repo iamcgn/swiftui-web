@@ -72,7 +72,7 @@ open class UISearchBar: UIView {
     open var showsBookmarkButton = false { didSet { searchTextField.setNeedsDisplay() } }
     open var showsSearchResultsButton = false { didSet { searchTextField.setNeedsDisplay() } }
     open var isSearchResultsButtonSelected = false
-    open var searchBarStyle: Style = .default { didSet { searchTextField.showsCapsule = searchBarStyle != .minimal; setNeedsDisplay() } }
+    open var searchBarStyle: Style = .default { didSet { searchTextField.showsCapsule = styleShowsCapsule; setNeedsDisplay() } }
     open var showsCancelButton = false { didSet { cancelButton.isHidden = !showsCancelButton; setNeedsLayout() } }
     open var barTintColor: UIColor?
     open var isTranslucent = true
@@ -117,6 +117,12 @@ open class UISearchBar: UIView {
         setNeedsLayout()
     }
 
+    /// iOS 27 gives the minimal style's field the glass capsule too, with no band around it
+    /// (uikit/dark/search); iOS 26 drew it bare.
+    private var styleShowsCapsule: Bool { searchBarStyle != .minimal || !iOS26Look }
+    /// Whether the view was made for a fixture still on its iOS 26 golden (decision 0028).
+    private let iOS26Look = UIKitScene.shared._usesIOS26Metrics
+
     /// Whether the scope bar takes room under the field.
     private var scopeBarIsShown: Bool { showsScopeBar && !(scopeButtonTitles ?? []).isEmpty }
     private var scopeHeight: CGFloat { scopeBarIsShown ? Self.scopeGap + UISegmentedControl.height + Self.scopeBottom : 0 }
@@ -126,7 +132,7 @@ open class UISearchBar: UIView {
     var isActiveLayout = false {
         didSet {
             searchTextField.isInline = false
-            searchTextField.showsCapsule = isActiveLayout || searchBarStyle != .minimal
+            searchTextField.showsCapsule = isActiveLayout || styleShowsCapsule
             setNeedsLayout()
             setNeedsDisplay()
         }
@@ -215,7 +221,7 @@ open class UISearchBar: UIView {
         guard !hostsFieldExternally, !isActiveLayout else { return }
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         if searchBarStyle != .minimal {
-            let band: RGBA = style == .dark ? RGBA(r: 28, g: 28, b: 30) : RGBA(r: 252, g: 252, b: 252)
+            let band: RGBA = style == .dark ? RGBA(r: 10, g: 10, b: 10) : RGBA(r: 252, g: 252, b: 252)
             list.append(.fillRect(rect, barTintColor?.rgba(for: style) ?? band))
             let hairline: RGBA = style == .dark ? RGBA(r: 255, g: 255, b: 255, a: 0.15) : RGBA(r: 0, g: 0, b: 0, a: 0.1)
             list.append(.fillRect(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: 0.5), hairline))
@@ -245,6 +251,11 @@ open class UISearchTextField: UITextField {
     weak var searchController: UISearchController?
     var showsCapsule = true { didSet { setNeedsDisplay() } }
     static let textInset: CGFloat = 39.5
+    /// Whether the view was made for a fixture still on its iOS 26 golden (decision 0028).
+    private let iOS26Look = UIKitScene.shared._usesIOS26Metrics
+    /// iOS 27's placeholder: 151 grey on the light glass, 119 on the dark (uikit/search/scope,
+    /// dark/search), read from pixels as 40 % of black and of 235 white.
+    static let promptInk = UIColor(_light: RGBA(r: 0, g: 0, b: 0, a: 0.4), _dark: RGBA(r: 235, g: 235, b: 235, a: 0.4))
     /// In a navigation controller's floating bar the field is 38 tall in a 48 pt glass capsule:
     /// the magnifier sits at (13, 8.5) and the text starts 41.5 in (uikit/nav/search).
     var isInline = false { didSet { setNeedsDisplay() } }
@@ -253,7 +264,7 @@ open class UISearchTextField: UITextField {
     public override init(frame: CGRect) {
         super.init(frame: frame)
         font = .systemFont(ofSize: 17, weight: .medium)
-        placeholderColor = .secondaryLabel
+        placeholderColor = iOS26Look ? .secondaryLabel : Self.promptInk
         returnKeyType = .search
         autocapitalizationType = .none
         autocorrectionType = .no
@@ -277,7 +288,9 @@ open class UISearchTextField: UITextField {
     override open func textRect(forBounds bounds: CGRect) -> CGRect {
         let line = (font ?? .systemFont(ofSize: 17)).lineHeight
         let trailing: CGFloat = showsClearButton ? 44.5 : showsAccessoryButton ? 29.5 : 7
-        return CGRect(x: bounds.minX + textInset, y: bounds.minY + ((bounds.height - line) / 2).rounded(),
+        // Half a point lower on iOS 27 (uikit/search/scope).
+        let drop: CGFloat = iOS26Look ? 0 : 0.5
+        return CGRect(x: bounds.minX + textInset, y: bounds.minY + ((bounds.height - line) / 2).rounded() + drop,
                       width: max(0, bounds.width - textInset - trailing), height: line.roundedUp(to: UIScreen.main.scale))
     }
 
@@ -328,7 +341,9 @@ open class UISearchTextField: UITextField {
     override func drawContent(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         if showsCapsule { GlassPainter.paintPlatter(rect, style: style, into: &list) }
-        let ink = UIColor.secondaryLabel.rgba(for: style)
+        // iOS 27 draws the magnifying glass in the label colour (uikit/search/scope,
+        // dark/search); iOS 26 in the secondary one.
+        let ink = (iOS26Look ? UIColor.secondaryLabel : .label).rgba(for: style)
         let magnifier = isInline ? CGRect(x: 13, y: 8.5, width: 20.5, height: 20) : CGRect(x: 12, y: 11.5, width: 20.5, height: 20)
         SymbolPainter.paint(name: "magnifyingglass", in: context.absoluteRect(magnifier), color: ink, weight: 500, into: &list)
         if showsAccessoryButton, let searchBar {

@@ -734,7 +734,7 @@ open class UINavigationBar: UIView {
 }
 
 /// A glass platter in a bar (uikit/nav/items): a near-white capsule with a faint shadow holding
-/// a 17 pt medium title 12 in, a 23 × 22 image, or the back chevron.
+/// a 17 pt medium title 16 in, a 23 × 22 image, or the back chevron.
 @preconcurrency @MainActor
 final class BarPlatterButton: UIControl {
     /// No archive to decode on the web: nil, as for an archive this class cannot read.
@@ -742,6 +742,8 @@ final class BarPlatterButton: UIControl {
 
     enum Kind { case title(String), image(String), chevron, custom(UIView) }
     let kind: Kind
+    /// Whether the view was made for a fixture still on its iOS 26 golden (decision 0028).
+    private let iOS26Look = UIKitScene.shared._usesIOS26Metrics
     weak var item: UIBarButtonItem?
     private let label = UILabel()
     /// The capsule's height: 44 in a navigation bar, 48 in a toolbar (uikit/toolbar/basic).
@@ -851,10 +853,14 @@ final class BarPlatterButton: UIControl {
         }
     }
 
-    /// 44 for an image or the chevron; a title's width plus 24 (uikit/nav/items: 54.5 for "Edit").
+    /// A title's distance from the capsule's ends: 16 on iOS 27 (12 on iOS 26).
+    private var titleInset: CGFloat { iOS26Look ? 12 : 16 }
+
+    /// 44 for an image or the chevron; a title's width plus its insets (uikit/toolbar/basic:
+    /// 62.5 for "Edit").
     var platterWidth: CGFloat {
         switch kind {
-        case .title: return label.intrinsicContentSize.width + 24
+        case .title: return label.intrinsicContentSize.width + 2 * titleInset
         case .image, .chevron: return platterHeight
         case .custom(let view): return Self.customSize(of: view, height: platterHeight).width
         }
@@ -885,7 +891,7 @@ final class BarPlatterButton: UIControl {
         if case .title = kind {
             // The 24.5 pt label sits 9.5 down in a 44 pt platter, 12 down in a 48 pt one.
             let y = platterHeight == 44 ? 9.5 : ((platterHeight - 24.5) / 2 * 2).rounded() / 2
-            label.frame = CGRect(x: 12, y: y, width: bounds.width - 24, height: 24.5)
+            label.frame = CGRect(x: titleInset, y: y, width: bounds.width - 2 * titleInset, height: 24.5)
         }
     }
 

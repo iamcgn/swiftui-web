@@ -392,8 +392,9 @@ final class TabButton: UIControl {
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         if isSelected {
             // The lens darkens the glass under it: 233 over the 252 platter, the content showing
-            // through over colour (ios/representable/hostingsafearea-tabs).
-            let lens: RGBA = style == .dark ? RGBA(red: 1, green: 1, blue: 1, alpha: 0.08) : RGBA(red: 0, green: 0, blue: 0, alpha: 0.075)
+            // through over colour (ios/representable/hostingsafearea-tabs). In dark it takes the 32
+            // over black down to 9 (uikit/dark/tabs).
+            let lens: RGBA = style == .dark ? RGBA(red: 0, green: 0, blue: 0, alpha: 0.7) : RGBA(red: 0, green: 0, blue: 0, alpha: 0.075)
             list.append(.fillRRect(rect, cornerRadius: rect.height / 2, lens))
         }
         let ink = (stateAppearance?.iconColor ?? (isSelected ? tintColor ?? .tintColor : unselectedInk)).rgba(for: style)

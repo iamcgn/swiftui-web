@@ -42,8 +42,8 @@ import WebGraphics
         let platters = scene.semanticsTree().filter { $0.role == .button }.sorted { $0.frame.minX < $1.frame.minX }
         #expect(platters.map(\.label) == ["Edit", "plus", "trash", "square.and.arrow.up"])
         let xs = platters.map(\.frame.minX)
-        #expect(xs == [16, 97.5, 181.5, 256])
-        #expect(platters.map(\.frame.width) == [54.5, 48, 48, 48])
+        #expect(xs == [16, 101.5, 185.5, 256])
+        #expect(platters.map(\.frame.width) == [62.5, 48, 48, 48])
         #expect(platters.allSatisfy { $0.frame.height == 48 })
         guard let edit = platters.first else { return }
         scene.pointerDown(at: CGPoint(x: edit.frame.midX, y: edit.frame.midY), type: .touch, time: 1)

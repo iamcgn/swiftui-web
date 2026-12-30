@@ -154,8 +154,13 @@ open class UIVisualEffectView: UIView {
 @preconcurrency @MainActor
 enum GlassPainter {
     static let sigma: CGFloat = 20
+    /// The dark glass blurs less: a search field 9.5 pt inside its bar shows none of the white
+    /// around the bar 3 pt in from its edge, which allows at most about 7 (uikit/dark/search).
+    static let darkSigma: CGFloat = 6
     static let lightTint = RGBA(red: 1, green: 1, blue: 1, alpha: 0.31)
-    static let darkTint = RGBA(red: 44.0 / 255, green: 44.0 / 255, blue: 46.0 / 255, alpha: 0.75)
+    /// iOS 27's dark glass, fitted to three grounds: 185 grey over white (uikit/dark/toolbar,
+    /// dark/search), 32 over black (dark/tabs) and 41 over a bar's 10 (this gives 38 there).
+    static let darkTint = RGBA(red: 80.0 / 255, green: 80.0 / 255, blue: 80.0 / 255, alpha: 0.4)
 
     /// Paints a capsule (or `cornerRadius`-rounded) platter at `rect` (absolute).
     /// A clear glass (`UIGlassEffect.Style.clear`) blurs less under a lighter tint; a tint
@@ -168,7 +173,8 @@ enum GlassPainter {
     /// Paints a platter of any outline (`path`, absolute, within `rect`): a view whose corners
     /// differ (`UIView.cornerConfiguration`).
     static func paintPlatter(_ rect: CGRect, path: Path, style: UIUserInterfaceStyle, shadow: Double = 0.08, clear: Bool = false, tint: RGBA? = nil, into list: inout DisplayList) {
-        list.append(.backdropBlur(path, bounds: rect, radius: clear ? sigma / 4 : sigma))
+        let sigma = style == .dark ? darkSigma : self.sigma
+        list.append(.backdropBlur(path, bounds: rect, radius: clear ? Self.sigma / 4 : sigma))
         if shadow > 0 { list.append(.beginShadow(RGBA(red: 0, green: 0, blue: 0, alpha: shadow), radius: 10, offset: CGSize(width: 0, height: 4))) }
         var base = style == .dark ? darkTint : lightTint
         if clear { base.alpha *= 0.4 }
