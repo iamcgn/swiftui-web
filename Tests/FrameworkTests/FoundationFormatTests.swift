@@ -99,6 +99,8 @@ extension Locale: CurrencyNaming {}
     }
 
     // Dime's totals: the compact notation on a percentage and on an amount of money.
+    // The currency and percent styles' notation(_:) is new in macOS 15 and iOS 18.
+    @available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
     @Test func notationsOnPercentagesAndCurrencies() {
         #expect(1234.0.formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "$1.2K")
         #expect(2_500_000.formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "$2.5M")
@@ -110,6 +112,8 @@ extension Locale: CurrencyNaming {}
     }
 
     // An amount's sign: always, never, and the accounting form's parentheses.
+    // The currency and percent styles' notation(_:) is new in macOS 15 and iOS 18.
+    @available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
     @Test func currencySigns() {
         let dollars = FloatingPointFormatStyle<Double>.Currency(code: "USD").locale(english)
         #expect((-1234.5).formatted(dollars.sign(strategy: .accounting)) == "($1,234.50)")
