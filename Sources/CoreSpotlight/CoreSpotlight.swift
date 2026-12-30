@@ -1,7 +1,7 @@
 // Core Spotlight on the web: a page has no system search to put an app's items in, so an index
 // keeps what the app indexes and deletes, by identifier and by domain, and answers each call as
-// the device's would once indexing finished. Items never surface in a search, so no continuation
-// arrives from one; the activity types and user info keys an app matches continuations against
+// the device's would once indexing finished. Items never surface in the system's search, so no
+// continuation arrives from one, but the app's own CSSearchQuery searches them (Query.swift); the activity types and user info keys an app matches continuations against
 // are Apple's own strings. Apple's framework re-exports Foundation and UniformTypeIdentifiers: a
 // file importing only this module names `Date` and `UTType`.
 @_exported import WebFoundation
@@ -122,7 +122,10 @@ open class CSSearchableIndex: @unchecked Sendable {
     /// The app's default index.
     open class func `default`() -> CSSearchableIndex { shared }
 
-    public init(name: String) { self.name = name }
+    public init(name: String) {
+        self.name = name
+        _IndexRegistry.shared.add(self)
+    }
     public convenience init(name: String, protectionClass: String?) { self.init(name: name) }
 
     private func locked<T>(_ body: () -> T) -> T {

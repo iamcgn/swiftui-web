@@ -3525,7 +3525,7 @@
         {
           "api": "CSSearchableIndex / CSSearchableItem / CSSearchableItemAttributeSet / CSSearchableItemActionType / CSQueryContinuationActionType (CoreSpotlight)",
           "status": "partial",
-          "notes": "pf-small-frameworks (2026-11-18): a page has no system search, so an index keeps what the app indexes for as long as the page runs: items replaced by identifier, deleted by identifier, by domain (with its subdomains) or all at once, batches that record the client state, in completion and async forms. Nothing reaches a search, so no item or query continuation arrives; the activity types and user info keys are Apple's strings. NSUserActivity.contentAttributeSet holds the attributes an activity gives search (Harbour).",
+          "notes": "pf-small-frameworks (2026-11-18): a page has no system search, so an index keeps what the app indexes for as long as the page runs: items replaced by identifier, deleted by identifier, by domain (with its subdomains) or all at once, batches that record the client state, in completion and async forms. Nothing reaches the system's search, so no item or query continuation arrives, but CSSearchQuery (with CSSearchQueryContext's fetch attributes and filter queries) searches the app's own indexes with Core Spotlight's query language: == and != with * wildcards and the c, d and w modifiers, number comparisons, &&, ||, ! and parentheses, and * for any text attribute (2026-12-30; dates and $time values are not read); the activity types and user info keys are Apple's strings. NSUserActivity.contentAttributeSet holds the attributes an activity gives search (Harbour).",
           "noFixture": "Nothing to draw: SpotlightActivityTests index, delete and batch"
         },
         {
