@@ -40,6 +40,7 @@ public enum AttributeScopes {
         public let languageIdentifier: LanguageIdentifierAttribute
         public let imageURL: ImageURLAttribute
         public let presentationIntent: PresentationIntentAttribute
+        public let replacementIndex: ReplacementIndexAttribute
 
         public enum LinkAttribute: AttributedStringKey {
             public typealias Value = URL
@@ -52,6 +53,12 @@ public enum AttributeScopes {
         public enum LanguageIdentifierAttribute: AttributedStringKey {
             public typealias Value = String
             public static let name = "NSLanguage"
+        }
+        /// Which interpolated value of a localized string a run is (from 0), when the string was
+        /// made with `applyReplacementIndexAttribute`.
+        public enum ReplacementIndexAttribute: CodableAttributedStringKey {
+            public typealias Value = Int
+            public static let name = "NSReplacementIndex"
         }
         /// The image a run stands for (Markdown's `![alt](url)`; EmojiText's custom emoji).
         public enum ImageURLAttribute: AttributedStringKey {
@@ -240,8 +247,8 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
         })
     }
 
-    /// What a localized attributed string does beyond its text (Foundation marks each
-    /// interpolated value with its replacement index when asked; here the option is kept).
+    /// What a localized attributed string does beyond its text: with
+    /// `applyReplacementIndexAttribute`, each interpolated value's run carries its index.
     public struct LocalizationOptions: Hashable, Sendable {
         public var applyReplacementIndexAttribute: Bool
         public init() { applyReplacementIndexAttribute = false }
@@ -249,16 +256,56 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
 
     /// A localized string, looked up as `String(localized:)` does, read as inline Markdown the
     /// way Foundation reads a localized attributed string ("**Unsupported**" comes in bold); text
-    /// the Markdown reader can't take comes in plain.
+    /// the Markdown reader can't take comes in plain. Interpolated values are put in after the
+    /// Markdown is read, as Foundation puts them, so a value's own `*` stays a `*`, and each
+    /// takes the attributes around it (and its replacement index when the options ask).
     public init(localized keyAndValue: String.LocalizationValue, options: LocalizationOptions = LocalizationOptions(),
                 table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
-        self.init(_localizedMarkdown: String(localized: keyAndValue, table: table, bundle: bundle, locale: locale, comment: comment))
+        let text = String(localized: keyAndValue, table: table, bundle: bundle, locale: locale, comment: comment)
+        self.init(_localized: text, value: keyAndValue, options: options)
     }
 
     /// A localized string from a static key, with a localization value as the default.
     public init(localized key: StaticString, defaultValue: String.LocalizationValue, options: LocalizationOptions = LocalizationOptions(),
                 table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
-        self.init(_localizedMarkdown: String(localized: key, defaultValue: defaultValue, table: table, bundle: bundle, locale: locale, comment: comment))
+        let text = String(localized: key, defaultValue: defaultValue, table: table, bundle: bundle, locale: locale, comment: comment)
+        self.init(_localized: text, value: defaultValue, options: options)
+    }
+
+    /// `text` as a localized attributed string. When it is `value`'s own text (no table changed
+    /// it), the values are cut out, the rest read as Markdown with a private-use stand-in for
+    /// each, and the values put back in their stand-ins' runs.
+    private init(_localized text: String, value: String.LocalizationValue, options: LocalizationOptions) {
+        let characters = Array(text)
+        let marks = 0xE000..<0xE000 + value._arguments.count
+        guard text == value.key, !value._arguments.isEmpty, value._arguments.last!.upperBound <= characters.count,
+              !text.unicodeScalars.contains(where: { marks.contains(Int($0.value)) }) else {
+            self.init(_localizedMarkdown: text)
+            return
+        }
+        var template = ""
+        var cursor = 0
+        for (index, range) in value._arguments.enumerated() where range.lowerBound >= cursor {
+            template += String(characters[cursor..<range.lowerBound])
+            template.unicodeScalars.append(Unicode.Scalar(UInt32(marks.lowerBound + index))!)
+            cursor = range.upperBound
+        }
+        template += String(characters[cursor...])
+        let parsed = AttributedString(_localizedMarkdown: template)
+        self.init()
+        for run in parsed._runs {
+            var plain = ""
+            for scalar in run.string.unicodeScalars {
+                guard marks.contains(Int(scalar.value)) else { plain.unicodeScalars.append(scalar); continue }
+                if !plain.isEmpty { append(AttributedString(plain, attributes: run.attributes)); plain = "" }
+                let index = Int(scalar.value) - marks.lowerBound
+                var attributes = run.attributes
+                if options.applyReplacementIndexAttribute { attributes[AttributeScopes.FoundationAttributes.ReplacementIndexAttribute.self] = index }
+                let range = value._arguments[index]
+                append(AttributedString(String(characters[range]), attributes: attributes))
+            }
+            if !plain.isEmpty { append(AttributedString(plain, attributes: run.attributes)) }
+        }
     }
 
     /// The string a localized string resource names, read as inline Markdown.
@@ -637,7 +684,9 @@ extension AttributedString: ExpressibleByStringLiteral {}
 
 /// A namespace of attribute keys (`AttributeScopes.FoundationAttributes`, SwiftUI's, UIKit's):
 /// the keys an attributed string keeps when it is made from an `NSAttributedString`.
-public protocol AttributeScope {
+/// A scope is the configuration its attributed strings are coded with (its keys travel).
+public protocol AttributeScope: EncodingConfigurationProviding, DecodingConfigurationProviding
+    where EncodingConfiguration == _AttributeCodingKeys, DecodingConfiguration == _AttributeCodingKeys {
     /// The scope's keys, each named as its `NSAttributedString.Key` is.
     static var _webKeys: [any AttributedStringKey.Type] { get }
 }

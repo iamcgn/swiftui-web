@@ -994,16 +994,19 @@ struct _JSONUnkeyedDecoding: UnkeyedDecodingContainer {
     var isAtEnd: Bool { currentIndex >= array.items.count }
 
     private var path: [CodingKey] { codingPath + [_JSONKey(intValue: currentIndex)] }
-    private mutating func next() throws -> _JSONNode {
+    /// Reads the next value with `body` and moves past it only when that succeeds, as
+    /// Foundation's decoder does: a `try?` that fails leaves the value to be read as another type.
+    private mutating func next<T>(_ body: (_JSONNode, [CodingKey]) throws -> T) throws -> T {
         guard !isAtEnd else {
             throw DecodingError.valueNotFound(Any.self, DecodingError.Context(codingPath: path, debugDescription: "Unkeyed container is at end"))
         }
-        defer { currentIndex += 1 }
-        return array.items[currentIndex]
+        let value = try body(array.items[currentIndex], path)
+        currentIndex += 1
+        return value
     }
     private mutating func primitive<T>(_ type: T.Type) throws -> T {
-        let path = path
-        return try _JSONDecoding.primitive(type, from: try next(), codingPath: path, options: options)
+        let options = options
+        return try next { node, path in try _JSONDecoding.primitive(type, from: node, codingPath: path, options: options) }
     }
 
     mutating func decodeNil() throws -> Bool {
@@ -1026,23 +1029,24 @@ struct _JSONUnkeyedDecoding: UnkeyedDecodingContainer {
     mutating func decode(_ type: UInt32.Type) throws -> UInt32 { try primitive(type) }
     mutating func decode(_ type: UInt64.Type) throws -> UInt64 { try primitive(type) }
     mutating func decode<T: Decodable>(_ type: T.Type) throws -> T {
-        let path = path
-        let child = try next()
-        if let special = try _JSONDecoding.special(type, from: child, codingPath: path, options: options) { return special }
-        return try T(from: _JSONDecoding(node: child, codingPath: path, options: options))
+        let options = options
+        return try next { child, path in
+            if let special = try _JSONDecoding.special(type, from: child, codingPath: path, options: options) { return special }
+            return try T(from: _JSONDecoding(node: child, codingPath: path, options: options))
+        }
     }
 
     mutating func nestedContainer<NestedKey: CodingKey>(keyedBy type: NestedKey.Type) throws -> KeyedDecodingContainer<NestedKey> {
-        let path = path
-        return try _JSONDecoding(node: try next(), codingPath: path, options: options).container(keyedBy: type)
+        let options = options
+        return try next { node, path in try _JSONDecoding(node: node, codingPath: path, options: options).container(keyedBy: type) }
     }
     mutating func nestedUnkeyedContainer() throws -> UnkeyedDecodingContainer {
-        let path = path
-        return try _JSONDecoding(node: try next(), codingPath: path, options: options).unkeyedContainer()
+        let options = options
+        return try next { node, path in try _JSONDecoding(node: node, codingPath: path, options: options).unkeyedContainer() }
     }
     mutating func superDecoder() throws -> Decoder {
-        let path = path
-        return _JSONDecoding(node: try next(), codingPath: path, options: options)
+        let options = options
+        return try next { node, path in _JSONDecoding(node: node, codingPath: path, options: options) }
     }
 }
 
