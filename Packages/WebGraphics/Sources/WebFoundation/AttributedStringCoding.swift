@@ -1,4 +1,4 @@
-// `AttributedString` and `AttributeContainer` as Codable on wasm, in the shape Foundation writes:
+// `AttributedString` as Codable on wasm (and `AttributeContainer` coded with a scope, as on Apple's), in the shape Foundation writes:
 // a string alone when nothing is attributed; a run and its attributes (`["text", {"NSLink": …}]`)
 // for one attributed run; otherwise `runs` (each run's text, then the index of its attributes
 // when it has any) beside an `attributeTable` of the distinct attribute sets. Attributes are keyed by name and written by
@@ -89,15 +89,6 @@ extension AttributeContainer: EncodableWithConfiguration, DecodableWithConfigura
             }
             storage[name.stringValue] = try read(key)
         }
-    }
-}
-
-extension AttributeContainer: Codable {
-    public func encode(to encoder: any Encoder) throws {
-        try encode(to: encoder, configuration: _AttributeCodingKeys(AttributeScopes.FoundationAttributes.self))
-    }
-    public init(from decoder: any Decoder) throws {
-        try self.init(from: decoder, configuration: _AttributeCodingKeys(AttributeScopes.FoundationAttributes.self))
     }
 }
 
