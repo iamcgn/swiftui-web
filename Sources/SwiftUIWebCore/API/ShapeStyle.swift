@@ -468,10 +468,11 @@ extension _ShadowShapeStyle: _ShadowedStyle {
         let nested = nested || base is any _ShadowedStyle
         switch shadow.kind {
         case .drop:
-            if !nested, !isIOS, coverage == nil, !(base is any _GradientStyle), !(base is any _BlendedStyle), base.resolveColor(in: environment).alpha < 1 {
+            if !nested, coverage == nil, !(base is any _GradientStyle), !(base is any _BlendedStyle), base.resolveColor(in: environment).alpha < 1 {
                 // A base that is not opaque (a colour with an opacity, a hierarchical level):
-                // its shadow is a nested one's, moved down and at half the radius, as faint as
-                // the base, and not seen through the shape (`paint/shadow-bases`).
+                // its shadow is a nested one's, moved down and at half the radius (its own on an
+                // iPhone), as faint as the base, and not seen through the shape
+                // (`paint/shadow-bases`, `ios/drawing/shadow-bases`).
                 let reach = 3 * inside + abs(shadow.x) + abs(shadow.y) + 2
                 let box = outline.boundingRect.insetBy(dx: -reach, dy: -reach)
                 var outside = Path(box)
