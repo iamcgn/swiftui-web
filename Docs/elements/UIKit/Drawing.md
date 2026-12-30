@@ -140,9 +140,14 @@ renders within 0.96 % of the simulator's pixels, the blend modes and `clear` exa
   background: the modes composite against the background and the earlier drawing, as
   CoreGraphics composites in the layer's backing store, not against what lies beneath the view
   (a red circle multiplied over the view's half-transparent yellow ground is (255, 50, 30) on
-  the simulator and here). CoreGraphics's `.clear` is the display list's `destinationOut`;
-  `.copy`, `.sourceIn`, `.sourceOut`, `.destinationIn`, `.destinationAtop` and `.xor` composite
-  normally (the display list has no group for them), and `.plusDarker` only natively (Canvas2D
+  the simulator and here). CoreGraphics's `.clear` is the display list's `destinationOut`
+  with an opaque ink, so it erases the whole shape whatever the colour's alpha. `.copy`,
+  `.sourceIn`, `.sourceOut`, `.destinationIn`, `.destinationAtop` and `.xor` are the display
+  list's Porter-Duff groups, the view's own painting being the destination; the five that
+  change the destination where the source is clear are confined to the fill's or stroke's shape
+  by a clip around their group, as CoreGraphics composites inside the shape only (the rule the
+  Canvas measured on macOS 27, canvas/porter-duff), except under a shadow, whose group
+  composites over its bounds. `.plusDarker` composites only natively (Canvas2D
   has no plus-darker operation: the browser composites it normally). `UIRectFill` and `UIRectFrame` composite
   normally whatever the context's mode, as UIKit's do (the simulator's orange rectangle under
   `setBlendMode(.multiply)` is the plain orange).
