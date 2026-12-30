@@ -83,9 +83,10 @@ package enum _TextEncoding: Hashable, Sendable {
             for unit in text.utf16 {
                 if unit == 0x5C {
                     bytes += [0x5C, 0x5C]
-                } else if unit < 0x80 {
+                } else if unit >= 0x20, unit < 0x7F {
                     bytes.append(UInt8(unit))
                 } else if unit < 0x100 {
+                    // Control characters and the Latin-1 upper half as three octal digits.
                     bytes += Array("\\" + String(repeating: "0", count: 3 - String(unit, radix: 8).count) + String(unit, radix: 8)).compactMap(\.asciiValue)
                 } else {
                     let hex = String(unit, radix: 16)
@@ -167,43 +168,10 @@ package enum _TextEncoding: Hashable, Sendable {
             }
             return String(scalars)
         case .nonLossyASCII:
+            // Foundation's reading on Apple's platforms keeps the escapes as written: the bytes
+            // read as ASCII text ("caf\351" stays "caf\351"), and any byte past ASCII fails.
             guard bytes.allSatisfy({ $0 < 0x80 }) else { return nil }
-            var units: [UInt16] = []
-            var index = 0
-            func digits(_ count: Int, radix: Int) -> UInt16? {
-                guard index + count <= bytes.count else { return nil }
-                let text = String(decoding: bytes[index..<(index + count)], as: UTF8.self)
-                guard let value = UInt16(text, radix: radix) else { return nil }
-                index += count
-                return value
-            }
-            while index < bytes.count {
-                let byte = bytes[index]
-                guard byte == 0x5C else { units.append(UInt16(byte)); index += 1; continue }
-                index += 1
-                guard index < bytes.count else { return nil }
-                if bytes[index] == 0x5C {
-                    units.append(0x5C); index += 1
-                } else if bytes[index] == 0x75 {
-                    index += 1
-                    guard let unit = digits(4, radix: 16) else { return nil }
-                    units.append(unit)
-                } else {
-                    guard let unit = digits(3, radix: 8) else { return nil }
-                    units.append(unit)
-                }
-            }
-            var decoder = UTF16()
-            var iterator = units.makeIterator()
-            var scalars = String.UnicodeScalarView()
-            loop: while true {
-                switch decoder.decode(&iterator) {
-                case .scalarValue(let scalar): scalars.append(scalar)
-                case .emptyInput: break loop
-                case .error: return nil
-                }
-            }
-            return String(scalars)
+            return String(decoding: bytes, as: UTF8.self)
         case .utf16, .utf16LittleEndian, .utf16BigEndian:
             var little = encoding == .utf16LittleEndian
             var start = 0
