@@ -552,8 +552,9 @@ package enum _RelativeDateText {
             self.hours = hours; self.minutes = minutes; self.seconds = seconds
         }
         /// The split of two instants in a calendar.
-        package init(from start: Double, to end: Double, math: _CalendarMath) {
-            let difference = math.difference(from: start, to: end, units: [.year, .month, .weekOfYear, .day, .hour, .minute, .second])
+        package init(from start: Double, to end: Double, math: _CalendarMath,
+                     units: Set<_CalendarUnit> = [.year, .month, .weekOfYear, .day, .hour, .minute, .second]) {
+            let difference = math.difference(from: start, to: end, units: units)
             years = difference[.year] ?? 0; months = difference[.month] ?? 0; weeks = difference[.weekOfYear] ?? 0
             days = difference[.day] ?? 0; hours = difference[.hour] ?? 0; minutes = difference[.minute] ?? 0; seconds = difference[.second] ?? 0
         }
@@ -565,7 +566,10 @@ package enum _RelativeDateText {
     /// largest whole unit. `Date.RelativeFormatStyle` rounds that unit by the next smaller one
     /// and promotes a count that reaches the unit above (59 min 59 s is "1 hour", 23 h 59 min
     /// "1 day"; 59 s stays "59 seconds"); `RelativeDateTimeFormatter` keeps whole units.
-    package static func text(_ components: Components, presentation: Presentation, unitsStyle: UnitsStyle, rounding: Bool = true) -> String {
+    /// `allowed` holds the places (year 0 … second 6) the text may use; a count is never promoted
+    /// into a unit left out ("15 days" stays days when weeks are not allowed).
+    package static func text(_ components: Components, presentation: Presentation, unitsStyle: UnitsStyle, rounding: Bool = true,
+                               smallest: Int = 6, allowed: Set<Int> = Set(0...6)) -> String {
         let future = components.isFuture
         if presentation == .named, components.isZero { return "now" }
         // (count, next smaller count, the next smaller unit's size in this unit's terms)
@@ -576,13 +580,14 @@ package enum _RelativeDateText {
         // How many of unit i + 1 make one of unit i; weeks never make a month (the calendar
         // decides months: thirty days from October 11 is "4 weeks", from September 11 "1 month").
         let sizes = [12, Int.max, 7, 24, 60, 60]
-        var index = values.firstIndex { $0 != 0 } ?? 6
+        // With every allowed unit zero, the smallest allowed one is written ("in 0 days").
+        var index = values.firstIndex { $0 != 0 } ?? smallest
         if rounding, index < 6 {
             // Round by the next smaller unit, promoting on reaching the unit above.
             // (a month rounds up from three weeks: the half of its four-and-a-bit; approximate)
             let half = sizes[index] == Int.max ? 5 : sizes[index]
             if values[index + 1] * 2 >= half { values[index] += 1 }
-            while index > 0, values[index] >= sizes[index - 1] { values[index - 1] += 1; index -= 1 }
+            while index > 0, allowed.contains(index - 1), values[index] >= sizes[index - 1] { values[index - 1] += 1; index -= 1 }
         }
         let count = values[index]
         if presentation == .named, count == 1 {

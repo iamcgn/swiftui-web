@@ -123,3 +123,94 @@ private extension NLLanguageRecognizer {
         return self
     }
 }
+
+/// Words, sentences and paragraphs, as apps count words and step through sentences.
+@Suite struct NaturalLanguageTokenizerTests {
+    private func tokens(_ text: String, _ unit: NLTokenUnit) -> [String] {
+        let tokenizer = NLTokenizer(unit: unit)
+        tokenizer.string = text
+        return tokenizer.tokens(for: text.startIndex..<text.endIndex).map { String(text[$0]) }
+    }
+
+    @Test func wordsLeaveOutSpacesAndPunctuation() {
+        #expect(tokens("Hello, world! Don't stop.", .word) == ["Hello", "world", "Don't", "stop"])
+        #expect(tokens("It costs 1,000.50 in the U.S.A today", .word) == ["It", "costs", "1,000.50", "in", "the", "U.S.A", "today"])
+        #expect(tokens("e-mail me_now", .word) == ["e", "mail", "me_now"])
+        #expect(tokens("カタカナとひらがな漢字", .word) == ["カタカナ", "とひらがな", "漢", "字"])
+        #expect(tokens("", .word).isEmpty)
+    }
+
+    @Test func emojiSymbolsAndNumbersAreMarked() {
+        let text = "I ❤️ cats + Route 66 🐶"
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = text
+        var found: [(String, NLTokenizer.Attributes)] = []
+        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { range, attributes in
+            found.append((String(text[range]), attributes))
+            return true
+        }
+        #expect(found.map(\.0) == ["I", "❤️", "cats", "+", "Route", "66", "🐶"])
+        #expect(found.map(\.1) == [[], .emoji, [], .symbolic, [], .numeric, .emoji])
+        var first: [String] = []
+        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { range, _ in first.append(String(text[range])); return false }
+        #expect(first == ["I"])
+    }
+
+    @Test func sentencesKeepTheSpacesAfterThem() {
+        #expect(tokens("Hello world. How are you? I'm fine!\nNext line", .sentence)
+                == ["Hello world. ", "How are you? ", "I'm fine!\n", "Next line"])
+        #expect(tokens("Use e.g. this one. Then stop.", .sentence) == ["Use e.g. this one. ", "Then stop."])
+        #expect(tokens("He said \"Go.\" Then he left.", .sentence) == ["He said \"Go.\" ", "Then he left."])
+        // "!" and "?" end a sentence even before a lowercase word (#1457).
+        #expect(tokens("Hi! yes.", .sentence) == ["Hi! ", "yes."])
+        #expect(tokens("Really? no way.", .sentence) == ["Really? ", "no way."])
+    }
+
+    @Test func paragraphsAndTheDocument() {
+        #expect(tokens("One\nTwo\n\nThree", .paragraph) == ["One\n", "Two\n", "\n", "Three"])
+        #expect(tokens("One\nTwo", .document) == ["One\nTwo"])
+    }
+
+    @Test func theTokenAtAnIndex() {
+        let text = "alpha beta"
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = text
+        let insideBeta = text.index(text.startIndex, offsetBy: 7)
+        #expect(String(text[tokenizer.tokenRange(at: insideBeta)]) == "beta")
+        let space = text.index(text.startIndex, offsetBy: 5)
+        #expect(tokenizer.tokenRange(at: space).isEmpty)
+        let span = tokenizer.tokenRange(for: text.index(text.startIndex, offsetBy: 2)..<insideBeta)
+        #expect(String(text[span]) == "alpha beta")
+    }
+}
+
+/// Token types and languages, the tagger's schemes a page can answer.
+@Suite struct NaturalLanguageTaggerTests {
+    @Test func tokenTypesCoverEveryCharacter() {
+        let text = "Hi, you 2!"
+        let tagger = NLTagger(tagSchemes: [.tokenType])
+        tagger.string = text
+        let tagged = tagger.tags(in: text.startIndex..<text.endIndex, unit: .word, scheme: .tokenType)
+        #expect(tagged.map { String(text[$0.1]) } == ["Hi", ",", " ", "you", " ", "2", "!"])
+        #expect(tagged.map(\.0) == [.word, .punctuation, .whitespace, .word, .whitespace, .word, .punctuation])
+        let words = tagger.tags(in: text.startIndex..<text.endIndex, unit: .word, scheme: .tokenType,
+                                options: [.omitPunctuation, .omitWhitespace])
+        #expect(words.map { String(text[$0.1]) } == ["Hi", "you", "2"])
+    }
+
+    @Test func languagesBySentenceAndFixedRanges() {
+        let text = "The quick brown fox jumps over the lazy dog. Je pense que c'est une très bonne idée pour le projet."
+        let tagger = NLTagger(tagSchemes: [.language, .lexicalClass])
+        tagger.string = text
+        let sentences = tagger.tags(in: text.startIndex..<text.endIndex, unit: .sentence, scheme: .language)
+        #expect(sentences.map(\.0) == [NLTag("en"), NLTag("fr")])
+        #expect(tagger.dominantLanguage != nil)
+        let (lexical, range) = tagger.tag(at: text.startIndex, unit: .word, scheme: .lexicalClass)
+        #expect(lexical == nil)
+        #expect(String(text[range]) == "The")
+        tagger.setLanguage(.german, range: text.startIndex..<text.index(text.startIndex, offsetBy: 3))
+        #expect(tagger.tag(at: text.startIndex, unit: .word, scheme: .language).0 == NLTag("de"))
+        // A scheme the tagger wasn't made with tags nothing.
+        #expect(tagger.tag(at: text.startIndex, unit: .word, scheme: .tokenType).0 == nil)
+    }
+}

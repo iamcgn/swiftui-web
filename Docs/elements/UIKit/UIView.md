@@ -139,8 +139,9 @@ differ (a spinner or a caret): `dark/refresh`, `scroll/refresh`, `search/basic`,
 `accessibility/basic`, `alert/anchored`, `alert/basic`, `alert/sheet`, `alert/textfield`,
 `alert/textfields`, `dark/alert`, `dark/basiccontrols`, `dark/popover`, `dark/sheet`,
 `dark/textview`, `label/fonts`, `nav/search`, `nav/search-results`, `popover/adapted`,
-`popover/basic`, `sheet/medium`, `sheet/page`, `textview/basic`. A page sheet's rounded bottom
-corners are not drawn (`sheet/page` 0.4 %).
+`popover/basic`, `sheet/medium`, `sheet/page`, `textview/basic`. `sheet/page` reads 0.4 %
+against its iOS 26 picture, whose bottom corners are rounded; on iOS 27.2 they are square on
+the iPhone SE, 17 and 17 Pro Max, as ours are.
 
 ## Appearance proxies (uk-appearance, 2026-10-12)
 

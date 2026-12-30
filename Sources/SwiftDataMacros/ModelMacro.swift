@@ -16,6 +16,8 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
         let isArray: Bool
         let elementType: String
         let isUnique: Bool
+        /// `@Attribute(.preserveValueOnDeletion)`: a delete's history tombstone keeps the value.
+        let preservesValueOnDeletion: Bool
         let isRelationship: Bool
         /// Neither declared a relationship nor of a value type the spelling names: the
         /// compiler picks attribute or relationship from the type (`_PersistedProperty._inferred`).
@@ -46,6 +48,7 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
             let attribute = attributes.first { $0.attributeName.trimmedDescription == "Attribute" }
             let relationship = attributes.first { $0.attributeName.trimmedDescription == "Relationship" }
             let unique = attribute?.arguments?.description.contains(".unique") ?? false
+            let preserves = attribute?.arguments?.description.contains(".preserveValueOnDeletion") ?? false
             var inverse: String?
             if let relationship, let arguments = relationship.arguments?.as(LabeledExprListSyntax.self) {
                 for argument in arguments where argument.label?.text == "inverse" {
@@ -59,7 +62,7 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
             let elementIsValue = valueTypes.contains(element) || element.hasPrefix("[") || element.hasPrefix("Dictionary") || element.hasPrefix("Set<")
             let isRelationship = relationship != nil
             let isInferred = !isRelationship && !elementIsValue
-            result.append(Property(name: name, type: type, isOptional: isOptional, isArray: isArray, elementType: element, isUnique: unique,
+            result.append(Property(name: name, type: type, isOptional: isOptional, isArray: isArray, elementType: element, isUnique: unique, preservesValueOnDeletion: preserves,
                                    isRelationship: isRelationship, isInferred: isInferred, inverse: inverse,
                                    initializer: binding.initializer?.value.trimmedDescription))
         }
@@ -138,6 +141,7 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
             }
             // The model's key path to the property: history names updated attributes by it.
             entries[entries.count - 1] += "._attribute(\(name).self, \\\(name).\(property.name))"
+            if property.preservesValueOnDeletion { entries[entries.count - 1] += "._preservingValueOnDeletion()" }
         }
         // `_make`: a bare instance (no initializer runs), attributes written from the stored values.
         var makeBody = properties.filter { !$0.isRelationship && !$0.isInferred }.map { property in

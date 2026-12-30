@@ -25,7 +25,9 @@ public struct _NumberFormatting: Hashable, Sendable {
     public var maximumSignificantDigits: Int?
     /// When a sign is shown (`sign(strategy:)`): a minus only (automatic), none, or a plus too,
     /// on zero as well unless `includingZero` is false.
-    public enum SignDisplay: Hashable, Sendable { case automatic, never, always(includingZero: Bool) }
+    /// An amount in accounting form puts a negative one in parentheses ("($1.50)"), and with
+    /// `always` a plus on a positive one, on zero too unless `includingZero` is false.
+    public enum SignDisplay: Hashable, Sendable { case automatic, never, always(includingZero: Bool), accounting(always: Bool, includingZero: Bool) }
     public var signDisplay: SignDisplay = .automatic
     /// How the value is written (`notation(_:)`): plainly, shortened with a magnitude suffix
     /// ("1.2K"), or as a mantissa and power of ten ("1.234E3").
@@ -70,13 +72,12 @@ public struct _NumberFormatting: Hashable, Sendable {
 
     public func format(_ value: Double) -> String {
         guard value.isFinite else { return value.isNaN ? "NaN" : (value < 0 ? "-∞" : "∞") }
-        if style == .decimal {
-            switch notation {
-            case .automatic: break
-            case .compactName, .scientific:
-                let (digits, exponent) = Self.decimalDigits(abs(value))
-                return formatNotation(digits: digits, exponent: exponent, negative: value < 0)
-            }
+        // Every style takes a notation: a percentage in percent ("1.2K%"), an amount after its
+        // currency's symbol ("$1.2K").
+        if notation != .automatic {
+            var (digits, exponent) = Self.decimalDigits(abs(value))
+            if case .percent = style, !digits.isEmpty { exponent += 2 }
+            return formatNotation(digits: digits, exponent: exponent, negative: value < 0)
         }
         if let increment = roundingIncrement, increment > 0 {
             let scale: Double = style == .percent ? 100 : 1
@@ -152,7 +153,10 @@ public struct _NumberFormatting: Hashable, Sendable {
             // An increment rounds a Double, as the plain style does.
             var text = digits.isEmpty ? "0" : "0." + digits.map { String($0) }.joined()
             text += "e" + String(exponent)
-            return plain.format((Double(text) ?? 0) * (negative ? -1 : 1))
+            let value = (Double(text) ?? 0) * (negative ? -1 : 1)
+            // The digits of a percentage are already in percent; the plain style scales again.
+            if case .percent = style { return plain.format(value / 100) }
+            return plain.format(value)
         }
         if let minimum = minimumSignificantDigits {
             return plain.formatSignificant(digits: digits, exponent: exponent, negative: negative, minimum: minimum, maximum: maximumSignificantDigits)
@@ -183,7 +187,10 @@ public struct _NumberFormatting: Hashable, Sendable {
             if index < suffixes.count - 1, Self.shownWholeDigits(text) > 3 { index += 1; continue }
             // ICU's compact form keeps the minus on a negative value that rounds to zero ("-0").
             if negative, !digits.isEmpty, signDisplay == .automatic, text.first != "-" { text = "-" + text }
-            return text + suffixes[index]
+            // An accounting amount with a magnitude suffix takes a minus, not parentheses, as
+            // Foundation writes it ("-$1.2K"); one with no suffix keeps them ("($500)").
+            if !suffixes[index].isEmpty, text.hasPrefix("("), text.hasSuffix(")") { text = "-" + text.dropFirst().dropLast() }
+            return appendingToNumber(text, suffixes[index])
         }
     }
 
@@ -201,7 +208,16 @@ public struct _NumberFormatting: Hashable, Sendable {
             power += 1
             text = plain.formatPlain(digits: digits, exponent: 0, negative: negative)
         }
-        return text + "E" + String(power)
+        return appendingToNumber(text, "E" + String(power))
+    }
+
+    /// `suffix` right after the number's digits: before a percent sign, at the end otherwise
+    /// (a currency's symbol comes first in en_US).
+    private func appendingToNumber(_ text: String, _ suffix: String) -> String {
+        if case .percent = style, text.hasSuffix("%") { return String(text.dropLast()) + suffix + "%" }
+        // Inside an accounting amount's parentheses ("($1.23E3)").
+        if text.hasPrefix("("), text.hasSuffix(")") { return String(text.dropLast()) + suffix + ")" }
+        return text + suffix
     }
 
     /// How many whole digits a formatted text shows (grouping, signs and suffixes ignored).
@@ -362,8 +378,9 @@ public struct _NumberFormatting: Hashable, Sendable {
     }
 
     public func format<I: BinaryInteger>(_ value: I) -> String {
-        if style == .decimal, notation != .automatic {
-            // The integer's own digits, not a Double's 53 bits (issue 558).
+        if notation != .automatic {
+            // The integer's own digits, not a Double's 53 bits (issue 558); an integer
+            // percentage is already in percent.
             var digits = String(value.magnitude).compactMap { $0.wholeNumberValue.map(UInt8.init) }
             let exponent = digits == [0] ? 0 : digits.count
             while let last = digits.last, last == 0 { digits.removeLast() }
@@ -399,16 +416,17 @@ public struct _NumberFormatting: Hashable, Sendable {
         var body = integer
         if !fraction.isEmpty { body += "." + fraction }
         let sign: String
+        // Zero is what is shown: every digit of it a 0 ("0.00" after rounding).
+        var zero = true
+        for character in body where character != "0" && character != "." && character != "," { zero = false; break }
         switch signDisplay {
         case .automatic: sign = negative ? "-" : ""
         case .never: sign = ""
         case .always(let includingZero):
-            if negative { sign = "-" } else {
-                // Zero is what is shown: every digit of it a 0 ("0.00" after rounding).
-                var zero = true
-                for character in body where character != "0" && character != "." && character != "," { zero = false; break }
-                sign = zero && !includingZero ? "" : "+"
-            }
+            sign = negative ? "-" : (zero && !includingZero ? "" : "+")
+        case .accounting(let always, let includingZero):
+            if negative, case .currency(let code) = style { return "(" + Self.currencySymbol(code) + body + ")" }
+            sign = negative ? "-" : (always && !(zero && !includingZero) ? "+" : "")
         }
         switch style {
         case .decimal: return sign + body
@@ -614,6 +632,27 @@ extension _NumberFormatting {
     }
 }
 
+/// The currency styles' configuration (`sign(strategy:)` on an amount).
+public enum CurrencyFormatStyleConfiguration {
+    /// When an amount's sign is shown: as the number styles' strategies, or in accounting form,
+    /// a negative amount in parentheses.
+    public struct SignDisplayStrategy: Hashable, Sendable {
+        package let display: _NumberFormatting.SignDisplay
+        /// A minus sign on negative amounts only.
+        public static var automatic: SignDisplayStrategy { SignDisplayStrategy(display: .automatic) }
+        /// No sign, even on negative amounts.
+        public static var never: SignDisplayStrategy { SignDisplayStrategy(display: .never) }
+        /// A plus sign on positive amounts too, and on zero if `showZero`.
+        public static func always(showZero: Bool = false) -> SignDisplayStrategy { SignDisplayStrategy(display: .always(includingZero: showZero)) }
+        /// A negative amount in parentheses.
+        public static var accounting: SignDisplayStrategy { SignDisplayStrategy(display: .accounting(always: false, includingZero: false)) }
+        /// A negative amount in parentheses and a plus on a positive one, and on zero if `showZero`.
+        public static func accountingAlways(showZero: Bool = false) -> SignDisplayStrategy {
+            SignDisplayStrategy(display: .accounting(always: true, includingZero: showZero))
+        }
+    }
+}
+
 /// A structure that converts between integer values and their textual representations.
 public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
     public var core = _NumberFormatting()
@@ -634,6 +673,7 @@ public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
         public func format(_ value: Value) -> String { core.format(value) }
         public var parseStrategy: IntegerParseStrategy<Self> { IntegerParseStrategy(core: core) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
+        public func notation(_ notation: NumberFormatStyleConfiguration.Notation) -> Self { var copy = self; copy.core.notation = notation.notation; return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
         public func sign(strategy: NumberFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core = core.sign(strategy: strategy); return copy }
         public func rounded(rule: FloatingPointRoundingRule = .toNearestOrEven, increment: Int? = nil) -> Self { var copy = self; copy.core = core.rounded(rule: rule, increment: increment.map(Double.init)); return copy }
@@ -645,7 +685,9 @@ public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
         public init(code: String) { core = _NumberFormatting(style: .currency(code)) }
         public func format(_ value: Value) -> String { core.format(value) }
         public var parseStrategy: IntegerParseStrategy<Self> { IntegerParseStrategy(core: core) }
+        public func sign(strategy: CurrencyFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core.signDisplay = strategy.display; return copy }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
+        public func notation(_ notation: NumberFormatStyleConfiguration.Notation) -> Self { var copy = self; copy.core.notation = notation.notation; return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
         public func rounded(rule: FloatingPointRoundingRule = .toNearestOrEven, increment: Int? = nil) -> Self { var copy = self; copy.core = core.rounded(rule: rule, increment: increment.map(Double.init)); return copy }
     }
@@ -671,6 +713,7 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
         public func format(_ value: Value) -> String { core.format(Double(value)) }
         public var parseStrategy: FloatingPointParseStrategy<Self> { FloatingPointParseStrategy(core: core) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
+        public func notation(_ notation: NumberFormatStyleConfiguration.Notation) -> Self { var copy = self; copy.core.notation = notation.notation; return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
         public func sign(strategy: NumberFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core = core.sign(strategy: strategy); return copy }
         public func rounded(rule: FloatingPointRoundingRule = .toNearestOrEven, increment: Double? = nil) -> Self { var copy = self; copy.core = core.rounded(rule: rule, increment: increment); return copy }
@@ -682,7 +725,9 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
         public init(code: String) { core = _NumberFormatting(style: .currency(code)) }
         public func format(_ value: Value) -> String { core.format(Double(value)) }
         public var parseStrategy: FloatingPointParseStrategy<Self> { FloatingPointParseStrategy(core: core) }
+        public func sign(strategy: CurrencyFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core.signDisplay = strategy.display; return copy }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
+        public func notation(_ notation: NumberFormatStyleConfiguration.Notation) -> Self { var copy = self; copy.core.notation = notation.notation; return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
         public func rounded(rule: FloatingPointRoundingRule = .toNearestOrEven, increment: Double? = nil) -> Self { var copy = self; copy.core = core.rounded(rule: rule, increment: increment); return copy }
     }
@@ -981,8 +1026,8 @@ extension DiscreteFormatStyle where FormatInput == Date {
 // MARK: - ListFormatter (decision 0021)
 
 #if os(WASI)
-/// Foundation's `ListFormatter`: items joined as English prose ("a, b, and c", the serial
-/// comma as Foundation's en_US; other locales are not carried).
+/// Foundation's `ListFormatter`: items joined as prose in the locale's language ("a, b, and c",
+/// "a, b und c"), for the languages ListPatterns.swift carries; English for the rest.
 open class ListFormatter: Formatter, @unchecked Sendable {
     public var locale: Locale = .current
     public var itemFormatter: Formatter?
@@ -999,12 +1044,7 @@ open class ListFormatter: Formatter, @unchecked Sendable {
             if let formatter = itemFormatter, let text = formatter.string(for: item) { return text }
             return "\(item)"
         }
-        switch strings.count {
-        case 0: return ""
-        case 1: return strings[0]
-        case 2: return "\(strings[0]) and \(strings[1])"
-        default: return strings.dropLast().joined(separator: ", ") + ", and " + strings[strings.count - 1]
-        }
+        return _ListPatterns.join(strings, localeIdentifier: locale.identifier)
     }
 
     open override func string(for obj: Any?) -> String? {

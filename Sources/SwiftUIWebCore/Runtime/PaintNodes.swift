@@ -204,7 +204,22 @@ package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: Vi
                 }
             }
             let bounds = context.absoluteRect(target.presentedFrame)
-            if spreads {
+            if spreads, environment.platformProfile.isIOS {
+                // On an iPhone the masked view is one layer: a shadow or a blur outside the
+                // mask works on the masked whole (iOS 27.2, `ios/drawing/mask-effects`: the
+                // halves of a masked stack cast one shadow and blur into each other).
+                var inner = context
+                inner.effects = []
+                inner.elementMasks = []
+                inner.elementClips = []
+                context.withEffects(bounds, into: &list, composite: true) { list in
+                    list.append(.beginMask(bounds: bounds))
+                    for layerNode in layerNodes { layerNode.paint(into: &list, context: maskContext.child(at: layerNode.presentedFrame)) }
+                    list.append(.beginMasked)
+                    super.paintTarget(target, in: node, into: &list, context: inner)
+                    list.append(.endGroup)
+                }
+            } else if spreads {
                 // Each element of the content is masked on its own, inside its effects: the
                 // halves of a masked stack each cast a shadow, the later one's over the
                 // earlier half (measured, `effects/mask-effects`).
@@ -480,9 +495,12 @@ package final class CompositingGroupNode<Content: View>: UnaryLayoutModifierNode
             let mark = list.commands.count
             list.append(.save)
             list.append(.clipRect(bounds))
+            // An opaque group's image has no alpha: on an iPhone what the content leaves
+            // clear is black (iOS 27.2, `ios/drawing/effect-corners`).
+            if modifier.opaque, environment.platformProfile.isIOS { list.append(.fillRect(bounds, RGBA(r: 0, g: 0, b: 0))) }
             let content = list.commands.count
             super.paintTarget(target, in: node, into: &list, context: inner)
-            if list.commands.count == content { list.commands.removeSubrange(mark...) } else { list.append(.restore) }
+            if list.commands.count == content, !(modifier.opaque && environment.platformProfile.isIOS) { list.commands.removeSubrange(mark...) } else { list.append(.restore) }
         }
     }
 }
@@ -514,6 +532,22 @@ package final class ClipNode<Content: View, S: Shape>: UnaryLayoutModifierNode<C
             case .filter(let filter): if case .blur = filter { return true } else { return false }
             default: return false
             }
+        }
+        if spreads, environment.platformProfile.isIOS {
+            // On an iPhone the clipped view is one layer, and the shadow or blur is the
+            // clipped whole's (iOS 27.2, `ios/drawing/mask-effects`).
+            var inner = context
+            inner.effects = []
+            inner.elementMasks = []
+            inner.elementClips = []
+            let bounds = context.absoluteRect(CGRect(origin: .zero, size: node.frame.size))
+            context.withEffects(bounds, into: &list, composite: true) { list in
+                list.append(.save)
+                list.append(_withContainerShape(for: node) { _clipCommand(modifier.shape, in: bounds, fillStyle: modifier.style, direction: node.environment.layoutDirection) })
+                super.paintTarget(target, in: node, into: &list, context: inner)
+                list.append(.restore)
+            }
+            return
         }
         if spreads {
             var inner = context

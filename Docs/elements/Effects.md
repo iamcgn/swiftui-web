@@ -367,3 +367,26 @@ a circle's or a rounded rectangle's edge keeps no rim. A second shadow around th
 whole and shows through the view (`twice`). An opaque view is not cut out (it covers its shadow
 anyway). Not measured: a faded group of several views, a faded text or image, and a view whose
 own colours are translucent without an `opacity`.
+
+### A mask or a clip under a shadow or a blur on an iPhone
+
+Measured on iOS 27.2 (`ios/drawing/mask-effects`, the views of `effects/mask-effects`,
+2026-12-28, captured twice, identical; 0.95 % before, 0.00 % now). On an iPhone a masked view is
+one layer: a shadow or a blur set outside a `mask`, a `clipShape` or `clipped` works on the masked
+whole, so the halves of a masked stack cast one shadow (none falls along the seam) and blur
+into each other. On a Mac each element is masked on its own inside its effects (above). A stack
+with no mask or clip is each element's own on both (`effects/compositing` and
+`effects/shadow-group` drawn on the simulator read 0.03 % and 0.00 %). Also drawn on the
+simulator with nothing changed: `ios/drawing/gradient-corners` 0.91 % before the mesh change
+(its symbol differs), `ios/drawing/alpha-threshold` 0.60 % (the simulator softens a threshold's
+edge where ours and the Mac's are hard). Not measured: an opacity outside a mask over
+overlapping views, and a mask inside a `drawingGroup`.
+
+### An opaque drawing group on an iPhone
+
+`drawingGroup(opaque: true)` (iOS 27.2, `ios/drawing/effect-corners`, the views of
+`effects/corners`, 2026-12-28, captured twice, identical; 1.02 % before, 0.08 % now): the
+group's image has no alpha, and what the content leaves clear is black on an iPhone (a red
+circle in a black 60 pt square). A Mac shows no ground (`effects/corners`). The rest of the
+fixture (effects over what a view paints outside its frame) is the Mac's. Not measured:
+`colorMode`.

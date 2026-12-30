@@ -26,6 +26,9 @@ fs.mkdirSync(profile, { recursive: true });
 const context = await chromium.launchPersistentContext(profile, {
   channel: 'chrome', chromiumSandbox: true, headless: true, viewport: { width: 500, height: 400 },
   args: ['--autoplay-policy=no-user-gesture-required'],
+  // Chrome fetches the speech language pack through its component updater, which Playwright
+  // turns off by default; with it off the pack request is refused and stays "downloading".
+  ignoreDefaultArgs: ['--disable-component-update'],
 });
 const page = context.pages()[0] || await context.newPage();
 const problems = [];

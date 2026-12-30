@@ -311,7 +311,12 @@ public struct LinkShapeStyle: ShapeStyle, _ModifiedStyle {
     public typealias Resolved = Never
     package var _alpha: Double { 1 }
     package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA {
-        environment.platformProfile.resolve(.link, scheme: environment.colorScheme)
+        // An iPhone's link style is UIKit's link colour (iOS 27.2, `ios/drawing/semantic-styles`:
+        // (0, 122, 255), and (9, 132, 255) in the dark), not the accent a `Link` is drawn in.
+        if environment.platformProfile.isIOS {
+            return environment._isDark ? RGBA(r: 9, g: 132, b: 255) : RGBA(r: 0, g: 122, b: 255)
+        }
+        return environment.platformProfile.resolve(.link, scheme: environment.colorScheme)
     }
 }
 
@@ -320,17 +325,15 @@ extension ShapeStyle where Self == LinkShapeStyle {
     nonisolated public static var link: LinkShapeStyle { LinkShapeStyle() }
 }
 
-/// A style appropriate for placeholder text (iOS `placeholderText`: (60, 60, 67) at 30 % in the
-/// light appearance, (235, 235, 245) at 30 % in the dark one; macOS's is the secondary label colour).
+/// A style appropriate for placeholder text: the secondary label colour, on a Mac and on an
+/// iPhone (iOS 27.2, `ios/drawing/semantic-styles`: 138, 138, 142 over white and 141, 141, 147
+/// over black, not UIKit's `placeholderText` at 30 %).
 public struct PlaceholderTextShapeStyle: ShapeStyle, _ModifiedStyle {
     public init() {}
     /// A primitive style: it paints itself.
     public typealias Resolved = Never
     package var _alpha: Double { 1 }
     package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA {
-        if environment.platformProfile.isIOS {
-            return environment._isDark ? RGBA(r: 235, g: 235, b: 245, a: 0.3) : RGBA(r: 60, g: 60, b: 67, a: 0.3)
-        }
         // Measured (paint/semantic-styles): the secondary label colour, 128 over white and
         // 140 over black.
         return Color.secondary.resolve(in: environment)
@@ -656,8 +659,9 @@ extension ShapeStyle {
 
 // MARK: - Levels of the semantic styles
 
-/// Measured on macOS 27.0.1 (`paint/semantic-styles`, light over white and dark over black).
-/// An iPhone's are not measured: there a level stays a share of the style's alpha.
+/// Measured on macOS 27.0.1 (`paint/semantic-styles`, light over white and dark over black)
+/// and on iOS 27.2 (`ios/drawing/semantic-styles`, `ios/drawing/style-levels`). On an iPhone
+/// the separator's, the link's and the window ground's levels stay a share of the style's alpha.
 extension ForegroundStyle: _LeveledStyle {
     /// `.foreground.secondary` is `.secondary`: the label colours, or the levels of a
     /// foreground colour set above.
@@ -678,7 +682,7 @@ extension PlaceholderTextShapeStyle: _LeveledStyle {
     /// secondary label colour), its third the tertiary label colour (189 over white, 63
     /// over black; `paint/style-levels`). Its fourth and fifth are not measured.
     package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
-        environment.platformProfile.isIOS ? nil : HierarchicalShapeStyle(level: level).color(foreground: nil, isIOS: false).resolve(in: environment)
+        HierarchicalShapeStyle(level: level).color(foreground: nil, isIOS: environment.platformProfile.isIOS).resolve(in: environment)
     }
 }
 
@@ -694,7 +698,17 @@ extension FillShapeStyle: _LeveledStyle {
     /// white; 25, 20, 12 and 7 over black). The fifth is all but clear: 253 over white and 2 over black
     /// (`paint/style-levels`), the ink at just under 1 %.
     package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
-        environment.platformProfile.isIOS ? nil : environment._ink([0.1, 0.08, 0.05, 0.03, 0.009][min(level, 4)])
+        // An iPhone's are UIKit's system fills: (120, 120, 128) at 16 %, (118, 118, 128) at
+        // 12 % and (116, 116, 128) at 8 %, the fifth as the fourth; in the dark 32 %, then
+        // (118, 118, 128) at 24 % and at 18 %.
+        if environment.platformProfile.isIOS {
+            let index = min(level, 4) - 1
+            guard index >= 0 else { return nil }
+            return environment._isDark
+                ? [RGBA(r: 120, g: 120, b: 128, a: 0.32), RGBA(r: 118, g: 118, b: 128, a: 0.24), RGBA(r: 118, g: 118, b: 128, a: 0.18), RGBA(r: 118, g: 118, b: 128, a: 0.18)][index]
+                : [RGBA(r: 120, g: 120, b: 128, a: 0.16), RGBA(r: 118, g: 118, b: 128, a: 0.12), RGBA(r: 116, g: 116, b: 128, a: 0.08), RGBA(r: 116, g: 116, b: 128, a: 0.08)][index]
+        }
+        return environment._ink([0.1, 0.08, 0.05, 0.03, 0.009][min(level, 4)])
     }
 }
 
@@ -704,7 +718,16 @@ extension BackgroundStyle: _LeveledStyle {
     /// and 48 (`paint/style-levels`). A `backgroundStyle(_:)` set above keeps the share of
     /// its alpha.
     package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
-        guard !environment.platformProfile.isIOS, environment._backgroundStyle == nil else { return nil }
+        guard environment._backgroundStyle == nil else { return nil }
+        // An iPhone's are UIKit's grounds: (242, 242, 247) and white, and again for the fourth
+        // and fifth; in the dark (28, 28, 30), (44, 44, 46) and (58, 58, 60) twice.
+        if environment.platformProfile.isIOS {
+            let index = min(level, 4) - 1
+            guard index >= 0 else { return nil }
+            return environment._isDark
+                ? [RGBA(r: 28, g: 28, b: 30), RGBA(r: 44, g: 44, b: 46), RGBA(r: 58, g: 58, b: 60), RGBA(r: 58, g: 58, b: 60)][index]
+                : [RGBA(r: 242, g: 242, b: 247), RGBA(r: 255, g: 255, b: 255), RGBA(r: 242, g: 242, b: 247), RGBA(r: 255, g: 255, b: 255)][index]
+        }
         let value = environment._isDark ? (level == 1 ? 36 : level == 2 ? 42 : 48) : (level == 2 ? 255 : 248)
         return RGBA(r: value, g: value, b: value)
     }

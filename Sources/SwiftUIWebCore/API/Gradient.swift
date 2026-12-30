@@ -809,7 +809,8 @@ extension MeshGradient: _GradientStyle {
                         points: locations.points.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) },
                         colors: colors.colors.map { $0.resolve(in: environment).multiplyingAlpha(by: alpha) },
                         background: background.resolve(in: environment).multiplyingAlpha(by: alpha),
-                        smoothsColors: smoothsColors, perceptual: colorSpace.perceptual)
+                        smoothsColors: smoothsColors, perceptual: colorSpace.perceptual,
+                        dividesEvenCells: environment.platformProfile.isIOS)
     }
 
     /// Text and canvas shadings take a linear gradient of the first row's colours (approximate).

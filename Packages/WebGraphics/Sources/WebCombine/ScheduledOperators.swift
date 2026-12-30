@@ -7,7 +7,7 @@ import WebFoundation
 
 extension Publisher {
     /// Delivers every value, and the completion, `interval` later by `scheduler`'s clock.
-    public func delay<S: Scheduler>(for interval: S.SchedulerTimeType.Stride, tolerance: S.SchedulerTimeType.Stride? = nil,
+    @_disfavoredOverload func delay<S: Scheduler>(for interval: S.SchedulerTimeType.Stride, tolerance: S.SchedulerTimeType.Stride? = nil,
                                     scheduler: S, options: S.SchedulerOptions? = nil) -> _Pipe<Output, Failure> {
         let wait = _SchedulerWait(scheduler, interval, tolerance, options)
         return _Pipe { receive, complete in
@@ -25,7 +25,7 @@ extension Publisher {
 
     /// Delivers a value once `dueTime` passes by `scheduler`'s clock with no newer one (the last
     /// value of a burst).
-    public func debounce<S: Scheduler>(for dueTime: S.SchedulerTimeType.Stride, scheduler: S,
+    @_disfavoredOverload func debounce<S: Scheduler>(for dueTime: S.SchedulerTimeType.Stride, scheduler: S,
                                        options: S.SchedulerOptions? = nil) -> _Pipe<Output, Failure> {
         let wait = _SchedulerWait(scheduler, dueTime, nil, options)
         return _Pipe { receive, complete in
@@ -44,7 +44,7 @@ extension Publisher {
     /// a value arriving with none waiting is due at once, or an interval after the last one
     /// delivered, and what goes out then is the first value that arrived meanwhile, or with
     /// `latest` the newest (#1043).
-    public func throttle<S: Scheduler>(for interval: S.SchedulerTimeType.Stride, scheduler: S,
+    @_disfavoredOverload func throttle<S: Scheduler>(for interval: S.SchedulerTimeType.Stride, scheduler: S,
                                        latest: Bool) -> _Pipe<Output, Failure> {
         let wait = _SchedulerWait(scheduler, interval, nil, nil)
         return _Pipe { receive, complete in
@@ -108,7 +108,7 @@ extension Publisher {
     /// The values in arrays, one for each `interval` of the strategy's scheduler that had any
     /// (and, by time or count, one as soon as `count` are waiting); what's left goes out when the
     /// upstream finishes, and a failure drops it.
-    public func collect<S: Scheduler>(_ strategy: Publishers.TimeGroupingStrategy<S>, options: S.SchedulerOptions? = nil) -> _Pipe<[Output], Failure> {
+    @_disfavoredOverload func collect<S: Scheduler>(_ strategy: Publishers.TimeGroupingStrategy<S>, options: S.SchedulerOptions? = nil) -> _Pipe<[Output], Failure> {
         let scheduler: S
         let interval: S.SchedulerTimeType.Stride
         let limit: Int?
@@ -165,7 +165,7 @@ extension Publisher {
 
     /// The time since the previous value (since subscribing, for the first) by `scheduler`'s
     /// clock, in place of each value.
-    public func measureInterval<S: Scheduler>(using scheduler: S, options: S.SchedulerOptions? = nil) -> _Pipe<S.SchedulerTimeType.Stride, Failure> {
+    @_disfavoredOverload func measureInterval<S: Scheduler>(using scheduler: S, options: S.SchedulerOptions? = nil) -> _Pipe<S.SchedulerTimeType.Stride, Failure> {
         nonisolated(unsafe) let scheduler = scheduler
         return _Pipe { receive, complete in
             let last = _State(scheduler.now)
@@ -187,6 +187,4 @@ extension Publishers {
         case byTimeOrCount(Context, Context.SchedulerTimeType.Stride, Int)
     }
 
-    public typealias CollectByTime<Upstream: Publisher, Context: Scheduler> = _Pipe<[Upstream.Output], Upstream.Failure>
-    public typealias MeasureInterval<Upstream: Publisher, Context: Scheduler> = _Pipe<Context.SchedulerTimeType.Stride, Upstream.Failure>
 }

@@ -324,27 +324,29 @@ public final class UIListContentView: UIView, UIContentView {
             imageView.frame = .zero
         }
         textLeading = x
+        // A table cell centres its text, to the next half point: 16.5 down in 57 for a line,
+        // 15.5 in 76.5 for two (uikit/table/configured), 28 in a fixed 80 (iOS 27.2).
+        func tableTop(_ height: CGFloat) -> CGFloat { (bounds.height - height).rounded(.up) / 2 }
         let width = max(0, bounds.width - x - margins.right)
         let textHeight = list.listRole == .cell ? (textLabel.text?.isEmpty == false ? textLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height : 0) : roleTextHeight(width: width)
         let secondaryHeight = secondaryTextLabel.text?.isEmpty == false ? secondaryTextLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height : 0
         switch list.layout {
         case .subtitle:
             let block = textHeight + (textHeight > 0 && secondaryHeight > 0 ? list.textToSecondaryTextVerticalPadding : 0) + secondaryHeight
-            // A one-line list row puts its label 16 down in 56; two lines start 15 down in 79.5;
-            // a table cell's 16.5 in 57 and 15.5 in 76.5.
-            let top = list.listMetrics ? (secondaryHeight > 0 ? 15 : 16) : (list.tableMetrics ? (secondaryHeight > 0 ? 15.5 : 16.5) : ((bounds.height - block) / 2).rounded())
+            // A one-line list row puts its label 16 down in 56; two lines start 15 down in 79.5.
+            let top = list.listMetrics ? (secondaryHeight > 0 ? 15 : 16) : (list.tableMetrics ? tableTop(block) : ((bounds.height - block) / 2).rounded())
             textLabel.frame = CGRect(x: x, y: top, width: width, height: textHeight)
             secondaryTextLabel.frame = CGRect(x: x, y: top + textHeight + (textHeight > 0 ? list.textToSecondaryTextVerticalPadding : 0), width: width, height: secondaryHeight)
         case .value:
             let secondaryWidth = secondaryTextLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).width
-            // A table cell's value ends 8 before the content's edge, both labels 16.5 down.
+            // A table cell's value ends 8 before the content's edge, both labels centred.
             let right = list.tableMetrics ? bounds.width - 8 : x + width
-            let textTop = list.tableMetrics ? 16.5 : ((bounds.height - textHeight) / 2).rounded()
+            let textTop = list.tableMetrics ? tableTop(textHeight) : ((bounds.height - textHeight) / 2).rounded()
             textLabel.frame = CGRect(x: x, y: textTop, width: max(0, right - secondaryWidth - 8 - x), height: textHeight)
-            secondaryTextLabel.frame = CGRect(x: right - secondaryWidth, y: list.tableMetrics ? 16.5 : ((bounds.height - secondaryHeight) / 2).rounded(), width: secondaryWidth, height: secondaryHeight)
+            secondaryTextLabel.frame = CGRect(x: right - secondaryWidth, y: list.tableMetrics ? tableTop(secondaryHeight) : ((bounds.height - secondaryHeight) / 2).rounded(), width: secondaryWidth, height: secondaryHeight)
             secondaryTextLabel.textAlignment = .right
         case .cell:
-            let y = list.listRole == .cell ? (list.tableMetrics && !list.sidebar ? 16.5 : list.sidebar ? margins.top : ((bounds.height - textHeight) / 2).rounded()) : margins.top
+            let y = list.listRole == .cell ? (list.tableMetrics && !list.sidebar ? tableTop(textHeight) : list.sidebar ? margins.top : ((bounds.height - textHeight) / 2).rounded()) : margins.top
             textLabel.frame = CGRect(x: x, y: y, width: width, height: textHeight)
             secondaryTextLabel.frame = .zero
         }

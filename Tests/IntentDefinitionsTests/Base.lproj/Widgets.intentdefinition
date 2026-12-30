@@ -68,6 +68,21 @@
 					<integer>1</integer>
 					<key>INIntentParameterType</key>
 					<string>Object</string>
+					<key>INIntentParameterUnsupportedReasons</key>
+					<array>
+						<dict>
+							<key>INIntentParameterUnsupportedReasonCode</key>
+							<string>archived</string>
+							<key>INIntentParameterUnsupportedReasonFormatString</key>
+							<string>That budget is archived.</string>
+						</dict>
+						<dict>
+							<key>INIntentParameterUnsupportedReasonCode</key>
+							<string>overdrawn</string>
+							<key>INIntentParameterUnsupportedReasonFormatString</key>
+							<string>That budget is overdrawn.</string>
+						</dict>
+					</array>
 				</dict>
 				<dict>
 					<key>INIntentParameterEnumType</key>

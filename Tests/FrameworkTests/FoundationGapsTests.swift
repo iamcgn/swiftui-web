@@ -23,6 +23,20 @@ private final class ReleasedCount: @unchecked Sendable {
         #expect("e\u{301}".compare("é", options: .literal) != .orderedSame)
     }
 
+    /// Searching while ignoring accents (a recipe app finding "creme" in "Crème brûlée"), and
+    /// halfwidth katakana as fullwidth.
+    @Test func diacriticAndWidthInsensitiveSearch() {
+        let dessert = "Crème brûlée"
+        let creme = dessert.range(of: "creme", options: [.caseInsensitive, .diacriticInsensitive])
+        #expect(creme.map { String(dessert[$0]) } == "Crème")
+        #expect(dessert.range(of: "brulee", options: .diacriticInsensitive).map { String(dessert[$0]) } == "brûlée")
+        #expect(dessert.range(of: "creme", options: .diacriticInsensitive) == nil)
+        #expect(dessert.range(of: "brulee") == nil)
+        let backwards = "résumé or resume".range(of: "resume", options: [.diacriticInsensitive, .backwards])
+        #expect(backwards.map { "résumé or resume".distance(from: "résumé or resume".startIndex, to: $0.lowerBound) } == 10)
+        #expect("ｶﾀｶﾅ".range(of: "カタ", options: .widthInsensitive) != nil)
+    }
+
     @Test func normalizationAndReplacing() {
         #expect("e\u{301}".precomposedStringWithCanonicalMapping.unicodeScalars.count == 1)
         #expect("é".decomposedStringWithCanonicalMapping.unicodeScalars.count == 2)

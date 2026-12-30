@@ -153,6 +153,40 @@ extension Locale: CurrencyNaming {}
         #expect(Int64(10_000_000_000_000_000).formatted(.number.notation(.scientific).precision(.significantDigits(1...17)).locale(english)) == "1E16")
     }
 
+    // Dime's totals: the compact notation on a percentage and on an amount of money.
+    // The currency and percent styles' notation(_:) is new in macOS 15 and iOS 18.
+    @available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
+    @Test func notationsOnPercentagesAndCurrencies() {
+        #expect(1234.0.formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "$1.2K")
+        #expect(2_500_000.formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "$2.5M")
+        #expect((-15_000.0).formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "-$15K")
+        #expect(12.345.formatted(.percent.notation(.compactName).locale(english)) == "1.2K%")
+        #expect(0.5.formatted(.percent.notation(.compactName).locale(english)) == "50%")
+        // An integer percentage is already in percent.
+        #expect(1234.formatted(.percent.notation(.compactName).locale(english)) == "1.2K%")
+    }
+
+    // An amount's sign: always, never, and the accounting form's parentheses.
+    // The currency and percent styles' notation(_:) is new in macOS 15 and iOS 18.
+    @available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
+    @Test func currencySigns() {
+        let dollars = FloatingPointFormatStyle<Double>.Currency(code: "USD").locale(english)
+        #expect((-1234.5).formatted(dollars.sign(strategy: .accounting)) == "($1,234.50)")
+        #expect(12.0.formatted(dollars.sign(strategy: .accounting)) == "$12.00")
+        #expect(12.0.formatted(dollars.sign(strategy: .always())) == "+$12.00")
+        #expect(0.0.formatted(dollars.sign(strategy: .always(showZero: true))) == "+$0.00")
+        #expect((-5.0).formatted(dollars.sign(strategy: .never)) == "$5.00")
+        #expect(12.0.formatted(dollars.sign(strategy: .accountingAlways())) == "+$12.00")
+        #if os(WASI) || canImport(Darwin)
+        // With a notation (#1459): a compact suffix takes a minus, a scientific one stays inside.
+        let accounting = dollars.sign(strategy: .accounting)
+        #expect(accounting.notation(.compactName).format(-1234.5) == "-$1.2K")
+        #expect(accounting.notation(.compactName).format(-500) == "($500)")
+        #expect(accounting.notation(.scientific).format(-1234.5) == "($1.23E3)")
+        #expect(accounting.notation(.scientific).format(-500) == "($5.00E2)")
+        #endif
+    }
+
     @Test func lists() {
         #expect(["a", "b", "c"].formatted(.list(type: .and).locale(english)) == "a, b, and c")
         #expect(["a", "b"].formatted(.list(type: .and).locale(english)) == "a and b")
@@ -180,6 +214,44 @@ extension Locale: CurrencyNaming {}
     }
 
     #if os(WASI) || canImport(Darwin)
+    /// Likely subtags fill in a language's script and region, and the minimal form drops them.
+    @Test func likelyScriptsAndRegions() {
+        #expect(Locale.Language(identifier: "en").maximalIdentifier == "en-Latn-US")
+        #expect(Locale.Language(identifier: "zh").maximalIdentifier == "zh-Hans-CN")
+        #expect(Locale.Language(identifier: "zh-TW").maximalIdentifier == "zh-Hant-TW")
+        #expect(Locale.Language(identifier: "zh-Hant").maximalIdentifier == "zh-Hant-TW")
+        #expect(Locale.Language(identifier: "pt").maximalIdentifier == "pt-Latn-BR")
+        #expect(Locale.Language(identifier: "en-Latn-US").minimalIdentifier == "en")
+        #expect(Locale.Language(identifier: "en-GB").minimalIdentifier == "en-GB")
+        #expect(Locale.Language(identifier: "zh-Hant-TW").minimalIdentifier == "zh-TW")
+        #expect(Locale.Language(identifier: "sr-Latn").minimalIdentifier == "sr-Latn")
+        #expect(Locale.Language(identifier: "en").isEquivalent(to: Locale.Language(identifier: "en-US")))
+        #expect(!Locale.Language(identifier: "en").isEquivalent(to: Locale.Language(identifier: "en-GB")))
+    }
+    #endif
+
+    #if os(WASI) || canImport(Darwin)
+    /// NSCalendar finds the dates that match components, as Foundation's does.
+    @Test func nsCalendarMatching() {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = TimeZone(identifier: "GMT")!
+        let calendar = gregorian as NSCalendar
+        let tuesday = Date(timeIntervalSince1970: 1_798_538_400)   // 2026-12-29 10:00 GMT
+        let monday = DateComponents(hour: 9, minute: 30, weekday: 2)
+        #expect(calendar.nextDate(after: tuesday, matching: monday, options: .matchNextTime) == Date(timeIntervalSince1970: 1_799_055_000))
+        #expect(calendar.nextDate(after: tuesday, matchingHour: 9, minute: 30, second: 0, options: .matchNextTime) == Date(timeIntervalSince1970: 1_798_623_000))
+        #expect(calendar.date(Date(timeIntervalSince1970: 1_799_055_000), matchesComponents: monday))
+        var found: [Date] = []
+        calendar.enumerateDates(startingAfter: tuesday, matching: DateComponents(hour: 12), options: .matchNextTime) { date, _, stop in
+            if let date { found.append(date) }
+            if found.count == 3 { stop.pointee = true }
+        }
+        #expect(found == [1_798_545_600, 1_798_632_000, 1_798_718_400].map { Date(timeIntervalSince1970: $0) })
+        #expect(calendar.compare(tuesday, to: tuesday.addingTimeInterval(3600), toUnitGranularity: .day) == .orderedSame)
+    }
+    #endif
+
+    #if os(WASI) || canImport(Darwin)
     @Test func dateComponents() {
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = [.hour, .minute, .second]
@@ -192,6 +264,31 @@ extension Locale: CurrencyNaming {}
         #expect(formatter.string(from: 3600) == "1h")
         formatter.unitsStyle = .full
         #expect(formatter.string(from: 3725) == "1 hour, 2 minutes, 5 seconds")
+    }
+
+    /// Months and years between two dates are the calendar's, not average lengths.
+    @Test func dateComponentsBetweenDates() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
+            calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+        }
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = [.month, .day]
+        #expect(formatter.string(from: day(2026, 1, 15), to: day(2026, 3, 20)) == "2 months, 5 days")
+        formatter.allowedUnits = [.year, .month, .day]
+        #expect(formatter.string(from: day(2024, 2, 10), to: day(2026, 5, 12)) == "2 years, 3 months, 2 days")
+        // From a reference date, an interval counts the same way.
+        formatter.allowedUnits = [.month, .day]
+        formatter.referenceDate = day(2026, 1, 15)
+        #expect(formatter.string(from: day(2026, 3, 20).timeIntervalSince(day(2026, 1, 15))) == "2 months, 5 days")
+        // Units of fixed length with a reference date set come back at once (#1440).
+        formatter.allowedUnits = [.minute, .second]
+        formatter.unitsStyle = .abbreviated
+        #expect(formatter.string(from: 70) == "1m 10s")
+        #expect(formatter.string(from: day(2026, 1, 15), to: day(2026, 1, 15).addingTimeInterval(70)) == "1m 10s")
     }
     #endif
 
@@ -345,6 +442,56 @@ extension Locale: CurrencyNaming {}
         #expect(formatter.internationalCurrencySymbol == "USD")
         formatter.currencyCode = "CHF"
         #expect(formatter.currencySymbol == "CHF")
+    }
+}
+#endif
+
+#if os(WASI)
+// Length, mass and energy formatters (WebFoundationFormats' QuantityFormatters.swift).
+/// The older length, mass and energy formatters.
+@Suite struct WasmQuantityFormatterTests {
+    private static let us = Locale(identifier: "en_US"), uk = Locale(identifier: "en_GB")
+
+    @Test func lengths() {
+        let formatter = LengthFormatter()
+        formatter.locale = Self.us
+        #expect(formatter.string(fromValue: 5, unit: .kilometer) == "5 km")
+        #expect(formatter.unitString(fromValue: 5, unit: .kilometer) == "km")
+        formatter.unitStyle = .long
+        #expect(formatter.string(fromValue: 5, unit: .kilometer) == "5 kilometers")
+        #expect(formatter.string(fromValue: 1, unit: .mile) == "1 mile")
+        formatter.unitStyle = .short
+        #expect(formatter.string(fromValue: 5, unit: .kilometer) == "5km")
+        formatter.unitStyle = .medium
+        #expect(formatter.string(fromMeters: 5000) == "3.107 mi")
+        var used = LengthFormatter.Unit.meter
+        #expect(formatter.unitString(fromMeters: 5000, usedUnit: &used) == "mi" && used == .mile)
+        formatter.isForPersonHeightUse = true
+        #expect(formatter.string(fromMeters: 1.75) == "5 ft, 9 in")
+        formatter.isForPersonHeightUse = false
+        formatter.locale = Self.uk
+        #expect(formatter.string(fromMeters: 1500) == "1.5 km")
+        #expect(formatter.string(fromMeters: 0.5) == "50 cm")
+    }
+
+    @Test func masses() {
+        let formatter = MassFormatter()
+        formatter.locale = Self.us
+        #expect(formatter.string(fromValue: 70, unit: .kilogram) == "70 kg")
+        #expect(formatter.string(fromKilograms: 70) == "154.324 lb")
+        formatter.locale = Self.uk
+        #expect(formatter.string(fromKilograms: 0.25) == "250 g")
+    }
+
+    @Test func energies() {
+        let formatter = EnergyFormatter()
+        formatter.locale = Self.us
+        #expect(formatter.string(fromValue: 2, unit: .kilojoule) == "2 kJ")
+        #expect(formatter.string(fromJoules: 500) == "500 J")
+        formatter.isForFoodEnergyUse = true
+        #expect(formatter.string(fromJoules: 1_046_000) == "250 Cal")
+        formatter.unitStyle = .long
+        #expect(formatter.string(fromValue: 250, unit: .kilocalorie) == "250 Calories")
     }
 }
 #endif

@@ -389,3 +389,20 @@ Materials. Gradients, shadows, blend modes, masks and the dark appearance are in
 `Gradient.md` and `Effects.md`. Shapes, strokes, `border`
 and `Path` are in `Shape.md`; `RoundedRectangle` and `Capsule` default to continuous corners,
 so only the `.circular` style uses the `fillRRect`/`clipRRect` commands.
+
+## The semantic styles on an iPhone (iOS 27.2, `ios/drawing/semantic-styles`, `ios/drawing/style-levels`, 2026-12-28)
+
+The views of `paint/semantic-styles` and `paint/style-levels` drawn on the simulator (each
+captured twice, identical; 6.93 % and 5.66 % of pixels before, 0.00 % now). What an iPhone
+does that was not modelled:
+
+| Style | iPhone |
+|---|---|
+| `.link` | UIKit's link colour, (0, 122, 255) and (9, 132, 255) in the dark, not the accent; its levels a share of its alpha (0.5, 0.25, 0.18, 0.18) |
+| `.placeholder` | the secondary label colour, as on a Mac (138, 138, 142 over white, 141, 141, 147 over black), not UIKit's `placeholderText`; its second level the same, its third the tertiary label colour |
+| `.fill` levels | UIKit's system fills: (120, 120, 128) at 16 %, (118, 118, 128) at 12 %, (116, 116, 128) at 8 %, the fifth as the fourth; dark 32 %, then (118, 118, 128) at 24 % and 18 % twice |
+| `.background` levels | UIKit's grounds: (242, 242, 247), white, and the same again for the fourth and fifth; dark (28, 28, 30), (44, 44, 46), (58, 58, 60) twice |
+
+The separator's, the window ground's, the tint's and the foreground's levels were already
+right. Not measured: these levels under `backgroundStyle(_:)` other than the three in the
+fixture, and in an elevated (sheet) context.
