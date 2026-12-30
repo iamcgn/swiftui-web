@@ -1,33 +1,17 @@
 // Date ranges as text on wasm: Foundation's `DateIntervalFormatter` and `Date.IntervalFormatStyle`
 // (`(start..<end).formatted(.interval.day().month(.abbreviated).year())`). Each end is written
 // with the same pattern and the two are joined by an en dash; a year both ends share at the
-// end of their text is written once ("Jan 3 – Feb 9, 2026"), and so is a shared month when
-// each end is a month and a day ("Jan 3 – 9, 2026"), as Foundation's `en` output collapses
-// them. Ends that read the same are written once.
+// end of their text is written once ("Jan 3 – Feb 9, 2026"), as Foundation's `en` output
+// collapses it. Ends that read the same are written once.
 #if os(WASI)
 
-/// The text of a range: `first` and `last` joined, the shared trailing year written once, and a
-/// shared month too when each end is a month name and a day ("Jan 3 – 9, 2026").
+/// The text of a range: `first` and `last` joined, the shared trailing year written once.
 private func _intervalText(_ first: String, _ last: String, year: String) -> String {
     if first == last { return first }
     for tail in [", " + year, " " + year] where first.hasSuffix(tail) && last.hasSuffix(tail) {
-        let head = first.dropLast(tail.count)
-        if let day = _sharedMonthDay(head, last.dropLast(tail.count)) { return String(head) + "\u{2009}–\u{2009}" + String(day) + tail }
-        return String(head) + "\u{2009}–\u{2009}" + last
+        return String(first.dropLast(tail.count)) + "\u{2009}–\u{2009}" + last
     }
-    if let day = _sharedMonthDay(Substring(first), Substring(last)) { return first + "\u{2009}–\u{2009}" + String(day) }
     return first + "\u{2009}–\u{2009}" + last
-}
-
-/// The last end's day, when both ends read "<month> <day>" with the same month name (no weekday
-/// or time), so the range writes the month once; nil otherwise.
-private func _sharedMonthDay(_ first: Substring, _ last: Substring) -> Substring? {
-    guard let firstSpace = first.lastIndex(of: " "), let lastSpace = last.lastIndex(of: " ") else { return nil }
-    let month = first[..<firstSpace]
-    guard month == last[..<lastSpace], !month.isEmpty, month.allSatisfy(\.isLetter) else { return nil }
-    let firstDay = first[first.index(after: firstSpace)...], lastDay = last[last.index(after: lastSpace)...]
-    guard !firstDay.isEmpty, !lastDay.isEmpty, firstDay.allSatisfy(\.isNumber), lastDay.allSatisfy(\.isNumber) else { return nil }
-    return lastDay
 }
 
 /// A formatter that creates string representations of time intervals.

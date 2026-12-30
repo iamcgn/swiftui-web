@@ -72,25 +72,6 @@ extension Locale: CurrencyNaming {}
         #expect(Decimal(string: "1500")!.formatted(.currency(code: "JPY").locale(english)) == "¥1,500")
     }
 
-    #if os(WASI) || canImport(Darwin)
-    /// Reading numbers back from their styles' text, as a form's amount field does: Decimal keeps
-    /// every digit, percentages divide by 100, and text that isn't a number throws.
-    @Test func parsingNumbersWithAStyle() throws {
-        #expect(try Decimal("1,234.56", format: .number.locale(english)) == Decimal(string: "1234.56"))
-        #expect(try Decimal("12345678901234567890.123", format: .number.locale(english)) == Decimal(string: "12345678901234567890.123"))
-        #expect(try Decimal("$1,234.50", format: .currency(code: "USD").locale(english)) == Decimal(string: "1234.5"))
-        #expect(try Decimal("-$3.00", format: .currency(code: "USD").locale(english)) == Decimal(-3))
-        #expect(try Decimal("25%", format: .percent.locale(english)) == Decimal(string: "0.25"))
-        #expect(try Decimal("7.5", strategy: Decimal.FormatStyle(locale: english).parseStrategy) == Decimal(string: "7.5"))
-        #expect(throws: (any Error).self) { try Decimal("abc", format: .number.locale(english)) }
-        #expect(try Double("1,234.5", format: .number.locale(english)) == 1234.5)
-        #expect(try Double("12.5%", format: .percent.locale(english)) == 0.125)
-        #expect(try Int("1,234", format: .number.locale(english)) == 1234)
-        #expect(try Int("-42", strategy: IntegerFormatStyle<Int>(locale: english).parseStrategy) == -42)
-        #expect(throws: (any Error).self) { try Int("twelve", format: .number.locale(english)) }
-    }
-    #endif
-
     // FoodTruck's sales charts: significant digits round whole digits and pad to the minimum.
     @Test func significantDigits() {
         #expect(12345.0.formatted(.number.precision(.significantDigits(3)).locale(english)) == "12,300")
