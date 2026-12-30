@@ -81,6 +81,8 @@ open class UITextField: UIControl {
     open var text: String? {
         didSet {
             guard text != oldValue else { return }
+            // Plain text (an app's or the host's edit) replaces attributed runs.
+            if !settingAttributedText { storedAttributedText = nil }
             // A text the app sets puts the caret at its end, as the host's element does; the
             // host's own edits keep the selection it reports next.
             let length = (text ?? "").utf16.count
@@ -103,10 +105,47 @@ open class UITextField: UIControl {
             setNeedsDisplay()
         }
     }
-    /// The text as an attributed string (one font and colour: the field's).
+    /// The text as an attributed string. Its runs' fonts and colours draw as they are (`.font`,
+    /// `.foregroundColor`, else the field's); an edit of the text, the app's or the host's,
+    /// leaves plain text in the field's font. Read back, plain text has no attributes.
     open var attributedText: NSAttributedString? {
-        get { text.map { NSAttributedString(string: $0) } }
-        set { text = newValue?.string }
+        get { storedAttributedText ?? text.map { NSAttributedString(string: $0) } }
+        set {
+            settingAttributedText = true
+            text = newValue?.string
+            settingAttributedText = false
+            storedAttributedText = newValue.flatMap { $0.length > 0 ? $0 : nil }
+            setNeedsDisplay()
+        }
+    }
+    private var storedAttributedText: NSAttributedString?
+    private var settingAttributedText = false
+
+    /// The text's runs to draw: the attributed string's, else one in the field's font.
+    private var textRuns: [(text: String, font: UIFont, color: UIColor?)] {
+        guard let attributed = storedAttributedText, !isSecureTextEntry else {
+            let shown = isSecureTextEntry ? String(repeating: "•", count: (text ?? "").count) : (text ?? "")
+            return [(shown, resolvedFont, nil)]
+        }
+        var result: [(text: String, font: UIFont, color: UIColor?)] = []
+        let utf16 = Array(attributed.string.utf16)
+        attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length), options: []) { attributes, range, _ in
+            let piece = String(decoding: utf16[range.location..<min(utf16.count, range.location + range.length)], as: UTF16.self)
+            result.append((piece, attributes[.font] as? UIFont ?? resolvedFont, attributes[.foregroundColor] as? UIColor))
+        }
+        return result
+    }
+
+    /// The scale the text draws at: 1, or below it when `adjustsFontSizeToFitWidth` shrinks
+    /// text too wide for its line, down to `minimumFontSize` (no floor at 0) and no further.
+    func fittedTextScale(width: CGFloat) -> CGFloat {
+        guard adjustsFontSizeToFitWidth, text?.isEmpty == false, width > 0 else { return 1 }
+        let runs = textRuns
+        let natural = UIKitScene.shared.textEngine.layout(runs.map { StyledRun($0.text, font: $0.font.resolved) },
+                                                          options: TextLayoutOptions(lineLimit: 1), width: nil).lines.first?.inkWidth ?? 0
+        guard natural > width else { return 1 }
+        let floor = minimumFontSize > 0 ? min(1, minimumFontSize / max(1, resolvedFont.pointSize)) : 0.01
+        return max(floor, width / natural)
     }
     open var font: UIFont? = .systemFont(ofSize: 17) { didSet { invalidateIntrinsicContentSize(); setNeedsDisplay() } }
     open var textColor: UIColor? = .label { didSet { setNeedsDisplay() } }
@@ -470,9 +509,10 @@ open class UITextField: UIControl {
         case .roundedRect: height = 34
         }
         let showsPlaceholder = text?.isEmpty != false
-        let content = showsPlaceholder ? (placeholder ?? "") : text!
-        let measured = showsPlaceholder ? placeholderStyle.font : f
-        let layout = UIKitScene.shared.textEngine.layout([StyledRun(content, font: measured.resolved)], options: .default, width: nil)
+        // The text measures in its runs' fonts (one run, the field's font, for plain text).
+        let styled = showsPlaceholder ? [StyledRun(placeholder ?? "", font: placeholderStyle.font.resolved)]
+            : (storedAttributedText == nil ? [StyledRun(text!, font: f.resolved)] : textRuns.map { StyledRun($0.text, font: $0.font.resolved) })
+        let layout = UIKitScene.shared.textEngine.layout(styled, options: .default, width: nil)
         return CGSize(width: layout.size.width.rounded(.up) + 2 * sizingInset, height: height)
     }
 
@@ -579,11 +619,19 @@ open class UITextField: UIControl {
             textRect.origin.y += (textRect.height - line) / 2
             textRect.size.height = line
         }
-        let string = showsPlaceholder ? (placeholder ?? "") : (isSecureTextEntry ? String(repeating: "•", count: text!.count) : text!)
-        guard !string.isEmpty else { return }
-        let layout = UIKitScene.shared.textEngine.layout([StyledRun(string, font: f.resolved)], options: TextLayoutOptions(lineLimit: 1), width: textRect.width)
+        // The runs: the placeholder in its own font, else the text's (attributed runs keep their
+        // fonts and colours), shrunk to fit when the field adjusts its font size.
+        let scaleToFit = showsPlaceholder ? 1 : fittedTextScale(width: textRect.width)
+        let runs: [(text: String, font: UIFont, color: UIColor?)] = showsPlaceholder ? [(placeholder ?? "", f, nil)]
+            : textRuns.map { ($0.text, scaleToFit == 1 ? $0.font : $0.font.withSize($0.font.pointSize * scaleToFit), $0.color) }
+        guard runs.contains(where: { !$0.text.isEmpty }) else { return }
+        let layout = UIKitScene.shared.textEngine.layout(runs.map { StyledRun($0.text, font: $0.font.resolved) }, options: TextLayoutOptions(lineLimit: 1), width: textRect.width)
         guard let line = layout.lines.first else { return }
-        let color = (showsPlaceholder ? placeholderStyle.color : (isEnabled ? (textColor ?? .label) : .tertiaryLabel)).rgba(for: style)
+        let fieldColor = (showsPlaceholder ? placeholderStyle.color : (isEnabled ? (textColor ?? .label) : .tertiaryLabel)).rgba(for: style)
+        // Runs share one baseline at the tallest font's ascender; a line taller or shorter than
+        // the field font's (a bigger run, shrunk text) is centred on the field's line box.
+        let tallest = runs.map { $0.font }.max { $0.lineHeight < $1.lineHeight } ?? f
+        let ascender: CGFloat = tallest === f ? f.ascender : (textRect.height - tallest.lineHeight) / 2 + tallest.ascender
         let inset: CGFloat
         switch textAlignment {
         case .center: inset = (textRect.width - line.inkWidth) / 2
@@ -592,9 +640,11 @@ open class UITextField: UIControl {
         }
         // The baseline sits on the pixel grid (37 for the 30 pt line field's 36.94).
         let scale = UIScreen.main.scale
-        let baseline = ((context.origin.y + textRect.minY + f.ascender) * scale).rounded() / scale
+        let baseline = ((context.origin.y + textRect.minY + ascender) * scale).rounded() / scale
         for fragment in line.fragments {
-            list.append(.drawText(fragment.text, DisplayFont(f.resolved), origin: CGPoint(x: context.origin.x + textRect.minX + inset + fragment.x, y: baseline), color))
+            let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : (text: "", font: f, color: nil)
+            let color = isEnabled && !showsPlaceholder ? (run.color?.rgba(for: style) ?? fieldColor) : fieldColor
+            list.append(.drawText(fragment.text, DisplayFont(run.font.resolved), origin: CGPoint(x: context.origin.x + textRect.minX + inset + fragment.x, y: baseline), color))
         }
     }
 
@@ -603,8 +653,11 @@ open class UITextField: UIControl {
     override func decorateSemantics(_ node: inout SemanticsNode) {
         node.role = .textField
         let windowRect = convert(textRect(forBounds: bounds), to: nil)
+        // The host's element takes the font the text draws in (shrunk to fit, when it is).
+        let fitted = fittedTextScale(width: windowRect.width)
+        let shownFont = fitted == 1 ? resolvedFont : resolvedFont.withSize(resolvedFont.pointSize * fitted)
         var info = TextInputInfo(text: text ?? "", placeholder: placeholder ?? "", isSecure: isSecureTextEntry,
-                                 textRect: windowRect, font: DisplayFont(resolvedFont.resolved), isEnabled: isEnabled)
+                                 textRect: windowRect, font: DisplayFont(shownFont.resolved), isEnabled: isEnabled)
         // The keyboard reaches the host's input element as its attributes (as SwiftUIWeb's
         // `keyboardType`, `submitLabel`, `textContentType` and autocapitalization do).
         info.inputMode = keyboardType.inputMode
