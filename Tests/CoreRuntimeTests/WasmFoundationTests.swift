@@ -775,6 +775,22 @@ import WebCombine
         formatter.dateTemplate = "MMMMyyyy"
         #expect(formatter.string(from: start, to: end) == "January\u{2009}–\u{2009}March 2026")
         #expect(formatter.string(from: DateInterval(start: start, end: end)) == "January\u{2009}–\u{2009}March 2026")
+        // Two ends in one month: the month once (Foundation's "Jan 3 – 9, 2026").
+        let third = Date(timeIntervalSince1970: 1_767_441_600)   // 2026-01-03 12:00Z
+        let ninth = third.addingTimeInterval(6 * 86400)
+        #expect((third..<ninth).formatted(style) == "Jan 3\u{2009}–\u{2009}9, 2026")
+        var dayAndMonth = Date.IntervalFormatStyle(calendar: calendar, timeZone: gmt).day().month(.wide)
+        dayAndMonth.locale = Locale(identifier: "en_US")
+        #expect((third..<ninth).formatted(dayAndMonth) == "January 3\u{2009}–\u{2009}9")
+        // The last day of the month collapses too; another month keeps both.
+        #expect((third..<start).formatted(style) == "Jan 3\u{2009}–\u{2009}31, 2026")
+        #expect((start..<end).formatted(dayAndMonth) == "January 31\u{2009}–\u{2009}March 31")
+        // Two times on one day in one half of it: the AM or PM once.
+        var times = Date.IntervalFormatStyle(calendar: calendar, timeZone: gmt).hour().minute()
+        times.locale = Locale(identifier: "en_US")
+        let ten = third.addingTimeInterval(-2 * 3600)              // 10:00
+        #expect((ten..<third.addingTimeInterval(-1800)).formatted(times) == "10:00\u{2009}–\u{2009}11:30\u{202F}AM")
+        #expect((ten..<third.addingTimeInterval(3600)).formatted(times) == "10:00\u{202F}AM\u{2009}–\u{2009}1:00\u{202F}PM")
         let detector = try NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
         let match = try #require(detector.firstMatch(in: "see https://example.com", range: NSRange(location: 0, length: 23)))
         #expect(match.date == nil && match.duration == 0)

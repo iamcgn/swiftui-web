@@ -479,9 +479,16 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
 
     public override init() { super.init() }
 
-    /// The interval in the allowed units.
+    /// The interval in the allowed units: from the reference date in its calendar when one is
+    /// set, so months and years are the calendar's own, else at their average lengths.
     open func string(from ti: TimeInterval) -> String? {
         guard ti.isFinite else { return nil }
+        if let referenceDate, calendar != nil { return string(from: referenceDate, to: referenceDate.addingTimeInterval(ti)) }
+        return _fixedLengthString(ti)
+    }
+
+    /// The interval with every unit at its fixed or average length (months and years averaged).
+    private func _fixedLengthString(_ ti: TimeInterval) -> String? {
         var rest = abs(ti).rounded(.toNearestOrEven)
         var values: [(NSCalendar.Unit, Int)] = []
         for (unit, seconds) in Self.lengths where allowedUnits.contains(unit) {
@@ -504,8 +511,39 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
         return render(values.map { ($0.0, abs($0.1)) }, negative: negative)
     }
 
-    /// The time between two dates.
-    open func string(from startDate: Date, to endDate: Date) -> String? { string(from: endDate.timeIntervalSince(startDate)) }
+    /// The time between two dates, counted in the calendar: months and years are the calendar's
+    /// own (January 15 to March 20 is two months and five days), not average lengths.
+    open func string(from startDate: Date, to endDate: Date) -> String? {
+        guard let calendar, allowedUnits.contains(.year) || allowedUnits.contains(.month) else {
+            // Units of fixed length: the plain interval (never back through the reference date, #1440).
+            let interval = endDate.timeIntervalSince(startDate)
+            return interval.isFinite ? _fixedLengthString(interval) : nil
+        }
+        let negative = endDate < startDate
+        let (from, to) = negative ? (endDate, startDate) : (startDate, endDate)
+        var components: Set<Calendar.Component> = []
+        let pairs: [(NSCalendar.Unit, Calendar.Component)] = [(.year, .year), (.month, .month), (.day, .day), (.hour, .hour), (.minute, .minute), (.second, .second)]
+        for (unit, component) in pairs where allowedUnits.contains(unit) { components.insert(component) }
+        // Weeks come out of the days, so the days are counted whenever weeks are allowed.
+        if allowedUnits.contains(.weekOfMonth) { components.insert(.day) }
+        let counted = calendar.dateComponents(components, from: from, to: to)
+        var days = counted.day ?? 0
+        var values: [(NSCalendar.Unit, Int)] = []
+        for (unit, _) in Self.lengths where allowedUnits.contains(unit) {
+            switch unit {
+            case .year: values.append((unit, counted.year ?? 0))
+            case .month: values.append((unit, counted.month ?? 0))
+            case .weekOfMonth:
+                values.append((unit, days / 7))
+                days %= 7
+            case .day: values.append((unit, days))
+            case .hour: values.append((unit, counted.hour ?? 0))
+            case .minute: values.append((unit, counted.minute ?? 0))
+            default: values.append((unit, counted.second ?? 0))
+            }
+        }
+        return render(values, negative: negative)
+    }
 
     open override func string(for obj: Any?) -> String? {
         switch obj {

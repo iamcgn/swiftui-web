@@ -98,6 +98,36 @@ extension Locale: CurrencyNaming {}
         #expect(Int64(10_000_000_000_000_000).formatted(.number.notation(.scientific).precision(.significantDigits(1...17)).locale(english)) == "1E16")
     }
 
+    // Dime's totals: the compact notation on a percentage and on an amount of money.
+    @Test func notationsOnPercentagesAndCurrencies() {
+        #expect(1234.0.formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "$1.2K")
+        #expect(2_500_000.formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "$2.5M")
+        #expect((-15_000.0).formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "-$15K")
+        #expect(12.345.formatted(.percent.notation(.compactName).locale(english)) == "1.2K%")
+        #expect(0.5.formatted(.percent.notation(.compactName).locale(english)) == "50%")
+        // An integer percentage is already in percent.
+        #expect(1234.formatted(.percent.notation(.compactName).locale(english)) == "1.2K%")
+    }
+
+    // An amount's sign: always, never, and the accounting form's parentheses.
+    @Test func currencySigns() {
+        let dollars = FloatingPointFormatStyle<Double>.Currency(code: "USD").locale(english)
+        #expect((-1234.5).formatted(dollars.sign(strategy: .accounting)) == "($1,234.50)")
+        #expect(12.0.formatted(dollars.sign(strategy: .accounting)) == "$12.00")
+        #expect(12.0.formatted(dollars.sign(strategy: .always())) == "+$12.00")
+        #expect(0.0.formatted(dollars.sign(strategy: .always(showZero: true))) == "+$0.00")
+        #expect((-5.0).formatted(dollars.sign(strategy: .never)) == "$5.00")
+        #expect(12.0.formatted(dollars.sign(strategy: .accountingAlways())) == "+$12.00")
+        #if os(WASI) || canImport(Darwin)
+        // With a notation (#1459): a compact suffix takes a minus, a scientific one stays inside.
+        let accounting = dollars.sign(strategy: .accounting)
+        #expect(accounting.notation(.compactName).format(-1234.5) == "-$1.2K")
+        #expect(accounting.notation(.compactName).format(-500) == "($500)")
+        #expect(accounting.notation(.scientific).format(-1234.5) == "($1.23E3)")
+        #expect(accounting.notation(.scientific).format(-500) == "($5.00E2)")
+        #endif
+    }
+
     @Test func lists() {
         #expect(["a", "b", "c"].formatted(.list(type: .and).locale(english)) == "a, b, and c")
         #expect(["a", "b"].formatted(.list(type: .and).locale(english)) == "a and b")
@@ -137,6 +167,31 @@ extension Locale: CurrencyNaming {}
         #expect(formatter.string(from: 3600) == "1h")
         formatter.unitsStyle = .full
         #expect(formatter.string(from: 3725) == "1 hour, 2 minutes, 5 seconds")
+    }
+
+    /// Months and years between two dates are the calendar's, not average lengths.
+    @Test func dateComponentsBetweenDates() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
+            calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+        }
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = [.month, .day]
+        #expect(formatter.string(from: day(2026, 1, 15), to: day(2026, 3, 20)) == "2 months, 5 days")
+        formatter.allowedUnits = [.year, .month, .day]
+        #expect(formatter.string(from: day(2024, 2, 10), to: day(2026, 5, 12)) == "2 years, 3 months, 2 days")
+        // From a reference date, an interval counts the same way.
+        formatter.allowedUnits = [.month, .day]
+        formatter.referenceDate = day(2026, 1, 15)
+        #expect(formatter.string(from: day(2026, 3, 20).timeIntervalSince(day(2026, 1, 15))) == "2 months, 5 days")
+        // Units of fixed length with a reference date set come back at once (#1440).
+        formatter.allowedUnits = [.minute, .second]
+        formatter.unitsStyle = .abbreviated
+        #expect(formatter.string(from: 70) == "1m 10s")
+        #expect(formatter.string(from: day(2026, 1, 15), to: day(2026, 1, 15).addingTimeInterval(70)) == "1m 10s")
     }
     #endif
 
