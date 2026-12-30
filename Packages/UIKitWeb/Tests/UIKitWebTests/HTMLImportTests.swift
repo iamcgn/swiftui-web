@@ -1,7 +1,7 @@
 // uk-html-import (Drawing/HTMLImport.swift): `NSAttributedString(data:options:documentAttributes:)`
 // reads plain text and HTML as UIKit's importer does: tag styles, style-sheet rules by
 // specificity, inline styles, links, lists, line breaks and collapsed white space, entities, and
-// the Times 12 base with monospaced code in Courier; RTF is refused.
+// the Times 12 base with monospaced code in Courier; RTF is read (RTFImportTests), RTFD refused.
 import Testing
 import UIKit
 @testable import UIKitWebCore
@@ -117,7 +117,9 @@ import UIKit
         #expect((plain.attributes(at: 0, effectiveRange: nil)[.font] as? UIFont)?.familyName == "Helvetica")
         // Without a type, markup is read as HTML.
         #expect(try NSAttributedString(data: Data("<p>guessed</p>".utf8), options: [:], documentAttributes: nil).string == "guessed\n")
-        #expect(throws: (any Error).self) { try NSAttributedString(data: Data("{\\rtf1 hello}".utf8), options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil) }
+        // RTF is read (RTFImportTests); RTFD, a package with attachments, is refused.
+        #expect(try NSAttributedString(data: Data("{\\rtf1 hello}".utf8), options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil).string == "hello")
+        #expect(throws: (any Error).self) { try NSAttributedString(data: Data("{\\rtf1 hello}".utf8), options: [.documentType: NSAttributedString.DocumentType.rtfd], documentAttributes: nil) }
         let latin = try NSAttributedString(data: Data([0x63, 0x61, 0x66, 0xE9]), options: [.documentType: NSAttributedString.DocumentType.plain,
                                                                                               .characterEncoding: String.Encoding.isoLatin1.rawValue],
                                            documentAttributes: nil)

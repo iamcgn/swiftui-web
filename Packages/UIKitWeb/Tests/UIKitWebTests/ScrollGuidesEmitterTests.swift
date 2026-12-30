@@ -225,6 +225,38 @@ import WebGraphics
         #endif
     }
 
+    /// The additive mode adds each particle's colours to what is under it: one plus-lighter
+    /// group around every particle, and none in the other modes.
+    @Test func additiveParticlesAddTheirColours() {
+        #if !canImport(CoreGraphics) || os(WASI)
+        func lighter(_ mode: CAEmitterLayerRenderMode) -> Int {
+            let window = window()
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+                UIColor.orange.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            }
+            let layer = CAEmitterLayer()
+            layer.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+            layer.emitterPosition = CGPoint(x: 50, y: 50)
+            layer.renderMode = mode
+            let cell = CAEmitterCell()
+            cell.birthRate = 4
+            cell.lifetime = 10
+            cell.contents = image.cgImage
+            layer.emitterCells = [cell]
+            window.layer.addSublayer(layer)
+            layer.step(1)
+            UIKitScene.shared.layout(in: CGSize(width: 320, height: 480))
+            return UIKitScene.shared.render(scale: 2, background: false).commands.filter {
+                if case .beginBlend(.plusLighter, _) = $0 { return true } else { return false }
+            }.count
+        }
+        #expect(lighter(.additive) == 4)
+        #expect(lighter(.unordered) == 0)
+        #expect(lighter(.backToFront) == 0)
+        #endif
+    }
+
     /// A cell emits only in its active time: from its begin time for its duration, on the
     /// layer's clock; once that is over and its particles are gone the layer stops.
     @Test func cellsEmitOnlyInTheirActiveTime() {

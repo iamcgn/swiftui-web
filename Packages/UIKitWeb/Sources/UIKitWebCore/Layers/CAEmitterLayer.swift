@@ -468,12 +468,15 @@ open class CAEmitterLayer: CALayer {
     }
 
     /// Paints the living particles over the layer, each cell's contents image centred on the
-    /// particle at its scale, turned by its angle, at its alpha; oldest last for that order.
+    /// particle at its scale, turned by its angle, at its alpha; oldest last for that order. In
+    /// the additive mode each particle's colours are added to what is under it (plus lighter),
+    /// earlier particles and the layers behind alike, so overlapping particles brighten towards
+    /// white, as fire and sparks are drawn.
     func paintParticles(into list: inout DisplayList, context: PaintContext) {
         startEmitting()
         var ordered = renderMode == .oldestLast ? Array(particles.reversed()) : particles
         if renderMode == .backToFront { ordered.sort { $0.z < $1.z } }
-        if renderMode == .additive { list.append(.beginGroup(opacity: 1)) }
+        let additive = renderMode == .additive
         for particle in ordered {
             guard particle.color.a > 0, particle.scale > 0 else { continue }
             let cell = particle.cell
@@ -484,11 +487,12 @@ open class CAEmitterLayer: CALayer {
                               height: CGFloat(image.height) / pixels * particle.scale * shown.factor)
             let center = context.absoluteRect(CGRect(origin: shown.point, size: .zero)).origin
             let alpha = Double(min(1, particle.color.a))
+            let transform = CGAffineTransform(translationX: center.x, y: center.y).rotated(by: particle.angle)
+            let local = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
+            if additive { list.append(.beginBlend(.plusLighter, bounds: local.applying(transform))) }
             if alpha < 1 { list.append(.beginGroup(opacity: alpha)) }
             list.append(.save)
-            let transform = CGAffineTransform(translationX: center.x, y: center.y).rotated(by: particle.angle)
             list.append(.concat(transform))
-            let local = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
             let drawing = image._commands(in: local)
             let tint = Self.tint(particle.color)
             if let tint {
@@ -508,11 +512,12 @@ open class CAEmitterLayer: CALayer {
             }
             list.append(.restore)
             if alpha < 1 { list.append(.endGroup) }
+            if additive { list.append(.endGroup) }
             #else
             _ = cell
+            _ = additive
             #endif
         }
-        if renderMode == .additive { list.append(.endGroup) }
     }
 }
 

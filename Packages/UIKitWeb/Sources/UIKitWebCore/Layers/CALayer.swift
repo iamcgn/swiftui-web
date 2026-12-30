@@ -1146,11 +1146,19 @@ open class CATextLayer: CALayer {
         return UIFont(name: "Helvetica", size: fontSize) ?? .systemFont(ofSize: fontSize)
     }
 
-    /// A piece of the string in one font and colour (nil: the layer's foreground colour).
+    /// A piece of the string in one font and colour (nil: the layer's foreground colour),
+    /// underlined or struck through where its attributes ask (`.underlineStyle` or
+    /// `.strikethroughStyle` other than 0), in `.underlineColor` / `.strikethroughColor` or the
+    /// text's colour.
     struct TextRun {
         var text: String
         var font: UIFont
         var color: RGBA?
+        var underline: Decoration? = nil
+        var strikethrough: Decoration? = nil
+
+        /// A line under or through the run: its own colour, or nil for the text's.
+        struct Decoration: Equatable { var color: RGBA? }
     }
 
     /// The string's runs: an attributed string's fonts and foreground colours (a `UIFont` and a
@@ -1166,7 +1174,12 @@ open class CATextLayer: CALayer {
         attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length), options: []) { attributes, range, _ in
             let piece = String(decoding: utf16[range.location..<min(utf16.count, range.location + range.length)], as: UTF16.self)
             let color = attributes[.foregroundColor].flatMap { LayerKeyPath.color($0) }
-            result.append(TextRun(text: piece, font: attributes[.font] as? UIFont ?? font, color: color))
+            let underline = TextAttributeValue.isOn(attributes[.underlineStyle])
+                ? TextRun.Decoration(color: attributes[.underlineColor].flatMap { LayerKeyPath.color($0) }) : nil
+            let strikethrough = TextAttributeValue.isOn(attributes[.strikethroughStyle])
+                ? TextRun.Decoration(color: attributes[.strikethroughColor].flatMap { LayerKeyPath.color($0) }) : nil
+            result.append(TextRun(text: piece, font: attributes[.font] as? UIFont ?? font, color: color,
+                                  underline: underline, strikethrough: strikethrough))
         }
         return result
     }
@@ -1177,7 +1190,9 @@ open class CATextLayer: CALayer {
         guard !runs.isEmpty, layerColor != nil || runs.contains(where: { $0.color != nil }) else { return }
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         let truncation: TextTruncationMode = truncationMode == .start ? .head : truncationMode == .middle ? .middle : .tail
-        let options = TextLayoutOptions(lineLimit: isWrapped ? nil : 1, truncationMode: truncation)
+        // An attributed string's agreed `.kern` spaces every character.
+        let kern = (string as? NSAttributedString)?.agreedKern ?? 0
+        let options = TextLayoutOptions(lineLimit: isWrapped ? nil : 1, truncationMode: truncation, kerning: kern)
         let layout = UIKitScene.shared.textEngine.layout(runs.map { StyledRun($0.text, font: $0.font.resolved) }, options: options, width: isWrapped ? bounds.width : nil)
         // Mixed runs share the tallest font's line: its ascender and its height.
         let tallest = runs.map(\.font).max { $0.lineHeight < $1.lineHeight } ?? resolvedFont
@@ -1193,7 +1208,16 @@ open class CATextLayer: CALayer {
             for fragment in line.fragments {
                 let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : runs[0]
                 guard let color = run.color ?? layerColor else { continue }
-                list.append(.drawText(fragment.text, DisplayFont(run.font.resolved), origin: CGPoint(x: x + fragment.x, y: y), color))
+                list.append(.drawText(fragment.text, DisplayFont(run.font.resolved, letterSpacing: kern), origin: CGPoint(x: x + fragment.x, y: y), color))
+                // The lines string drawing draws (Drawing/StringDrawing.swift).
+                if let underline = run.underline {
+                    let line = TextDecorationGeometry.underline(for: run.font.resolved, baseline: y)
+                    list.append(.fillRect(CGRect(x: x + fragment.x, y: line.top, width: fragment.width, height: line.height), underline.color ?? color))
+                }
+                if let strikethrough = run.strikethrough {
+                    let line = TextDecorationGeometry.strikethrough(for: run.font.resolved, baseline: y)
+                    list.append(.fillRect(CGRect(x: x + fragment.x, y: line.top, width: fragment.width, height: line.height), strikethrough.color ?? color))
+                }
             }
             y += tallest.lineHeight
         }

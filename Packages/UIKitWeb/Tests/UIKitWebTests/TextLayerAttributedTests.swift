@@ -1,7 +1,8 @@
 // A text layer draws an attributed string's runs in their own fonts and colours
 // (Layers/CALayer.swift, CATextLayer): a run with no colour takes the layer's foreground colour,
 // colours can be UIColors or CGColors, and mixed runs share the tallest font's line. Modelled
-// on Core Animation's documented behaviour, not measured.
+// on Core Animation's documented behaviour, not measured. Underlined and struck-through runs draw
+// the same lines as string drawing (Drawing/StringDrawing.swift).
 import Testing
 import UIKit
 @testable import UIKitWebCore
@@ -80,5 +81,55 @@ import UIKit
         }
         #expect(drawn.count == 1 && drawn.first?.text == "Hello" && drawn.first?.size == 18)
         #expect(drawn.first?.origin.x == 10)
+    }
+
+    private func rects(_ build: (CALayer) -> Void) -> [(rect: CGRect, color: RGBA)] {
+        _ = texts { _ in }
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 200))
+        window.makeKeyAndVisible()
+        let view = UIView(frame: window.bounds)
+        window.addSubview(view)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        build(view.layer)
+        CATransaction.commit()
+        scene.layout(in: CGSize(width: 320, height: 200))
+        return scene.render(scale: 2, background: false).commands.compactMap { command in
+            if case .fillRect(let rect, let color) = command, rect.height < 4 { return (rect, color) }
+            return nil
+        }
+    }
+
+    @Test func underlinedAndStruckRunsDrawTheirLines() {
+        let font = UIFont.systemFont(ofSize: 17)
+        let layer = CATextLayer()
+        let drawn = rects { root in
+            layer.frame = CGRect(x: 10, y: 10, width: 300, height: 40)
+            layer.font = font
+            layer.fontSize = 17
+            layer.foregroundColor = UIColor.black.cgColor
+            let string = NSMutableAttributedString(string: "plain ")
+            string.append(NSAttributedString(string: "under", attributes: [.underlineStyle: NSUnderlineStyle.single.rawValue]))
+            string.append(NSAttributedString(string: " struck", attributes: [.strikethroughStyle: 1, .strikethroughColor: UIColor.red]))
+            layer.string = string
+            root.addSublayer(layer)
+        }
+        #expect(drawn.count == 2, "\(drawn)")
+        guard drawn.count == 2 else { return }
+        let baseline = 10 + font.ascender
+        let metrics = SystemFontMetricsTables.textDecorationMetrics(for: font.resolved)
+        // The underline in the text's black, under the baseline, at least a point thick.
+        let under = drawn[0]
+        #expect(under.color.red < 0.1 && under.color.alpha > 0.9)
+        #expect(under.rect.minY > baseline && under.rect.height >= 1)
+        #expect(abs(under.rect.minY - (baseline + (metrics.underlineOffset - max(1, metrics.thickness) / 2).rounded())) < 0.01)
+        // The strikethrough in its own red, through the middle of the lowercase letters.
+        let struck = drawn[1]
+        #expect(struck.color.red > 0.9 && struck.color.green < 0.1)
+        #expect(struck.rect.maxY < baseline && struck.rect.minY > baseline - metrics.xHeight)
+        // Each line spans its own run only: the underline ends where the strikethrough starts.
+        #expect(under.rect.minX > 10 && under.rect.maxX <= struck.rect.minX + 0.5)
     }
 }
