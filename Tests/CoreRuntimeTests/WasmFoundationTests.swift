@@ -781,6 +781,11 @@ import WebCombine
         #expect(long.string(from: third, to: ninth) == "March 3\u{2009}–\u{2009}9, 2026")
         long.dateTemplate = "MMMd"
         #expect(long.string(from: third, to: ninth) == "Mar 3\u{2009}–\u{2009}9")
+        // Times: the date written once on one day, and a shared AM or PM once.
+        let times = Date.IntervalFormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: "en_US"), calendar: calendar, timeZone: gmt)
+        #expect((third.addingTimeInterval(-7200)..<third.addingTimeInterval(-3600)).formatted(times) == "Mar 3, 2026, 10:00\u{2009}–\u{2009}11:00\u{202F}AM")
+        #expect((third.addingTimeInterval(-7200)..<third.addingTimeInterval(3600)).formatted(times) == "Mar 3, 2026, 10:00\u{202F}AM\u{2009}–\u{2009}1:00\u{202F}PM")
+        #expect((third.addingTimeInterval(-7200)..<ninth).formatted(times) == "Mar 3, 2026, 10:00\u{202F}AM\u{2009}–\u{2009}Mar 9, 2026, 12:00\u{202F}PM")
         let formatter = DateIntervalFormatter()
         formatter.calendar = calendar
         formatter.timeZone = gmt

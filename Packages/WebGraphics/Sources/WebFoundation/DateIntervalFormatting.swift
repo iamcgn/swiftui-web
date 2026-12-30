@@ -3,13 +3,15 @@
 // with the same pattern and the two are joined by an en dash; a year both ends share at the
 // end of their text is written once ("Jan 3 – Feb 9, 2026"), and so is a shared month when
 // each end is a month and a day ("Jan 3 – 9, 2026"), as Foundation's `en` output collapses
-// them. Ends that read the same are written once.
+// them. A date with a time is joined by ", ", and two times on one day write the date once
+// ("Jan 3, 2026, 10:00 – 11:00 AM"). Ends that read the same are written once.
 #if os(WASI)
 
 /// The text of a range: `first` and `last` joined, the shared trailing year written once, and a
 /// shared month too when each end is a month name and a day ("Jan 3 – 9, 2026").
 private func _intervalText(_ first: String, _ last: String, year: String) -> String {
     if first == last { return first }
+    if let text = _timesText(first, last) { return text }
     for tail in [", " + year, " " + year] where first.hasSuffix(tail) && last.hasSuffix(tail) {
         let head = first.dropLast(tail.count)
         if let day = _sharedMonthDay(head, last.dropLast(tail.count)) { return String(head) + "\u{2009}–\u{2009}" + String(day) + tail }
@@ -17,6 +19,27 @@ private func _intervalText(_ first: String, _ last: String, year: String) -> Str
     }
     if let day = _sharedMonthDay(Substring(first), Substring(last)) { return first + "\u{2009}–\u{2009}" + String(day) }
     return first + "\u{2009}–\u{2009}" + last
+}
+
+/// A range of times: ICU's interval patterns join a date and a time with ", " (not " at "),
+/// and two times on one day write the date once, and a shared AM or PM once
+/// ("Jan 3, 2026, 10:00 – 11:00 AM"). Nil when either end has no date and time.
+private func _timesText(_ first: String, _ last: String) -> String? {
+    func split(_ text: String) -> (date: String, time: String)? {
+        for joiner in [" at ", ", "] {
+            guard let range = text.range(of: joiner, options: .backwards) else { continue }
+            let time = text[range.upperBound...]
+            guard let start = time.first, start.isNumber, time.contains(":") else { continue }
+            return (String(text[..<range.lowerBound]), String(time))
+        }
+        return nil
+    }
+    guard let a = split(first), let b = split(last) else { return nil }
+    guard a.date == b.date else { return a.date + ", " + a.time + "\u{2009}–\u{2009}" + b.date + ", " + b.time }
+    for meridiem in ["\u{202F}AM", "\u{202F}PM"] where a.time.hasSuffix(meridiem) && b.time.hasSuffix(meridiem) {
+        return a.date + ", " + String(a.time.dropLast(meridiem.count)) + "\u{2009}–\u{2009}" + b.time
+    }
+    return a.date + ", " + a.time + "\u{2009}–\u{2009}" + b.time
 }
 
 /// The last end's day, when both ends read "<month> <day>" with the same month name (no weekday
