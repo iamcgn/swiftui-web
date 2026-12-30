@@ -131,16 +131,21 @@ The selected tab's lens is black at 70 %, 32 down to 9. Pixels: `uikit/dark/tool
 0.8 %, `dark/tabs` 0.8 %, `dark/search` 2.1 %
 (1.4 the capsules' rims and ends, 0.25 the placeholder over white, 0.4 text and symbol edges).
 
-## Fixtures still on their iOS 26 goldens (2026-12-29)
+## Fixtures still on their iOS 26 goldens (2026-12-30)
 
-24 UIKit fixtures (`UIKitGoldenBaselines.previous`). Five do not hold still, so two captures
-differ (a spinner or a caret): `dark/refresh`, `scroll/refresh`, `search/basic`, `search/looks`,
-`textfield/looks`. In 19 the frames changed on iOS 27.2 and the layout is still to be measured:
-`accessibility/basic`, `alert/anchored`, `alert/basic`, `alert/sheet`, `alert/textfield`,
-`alert/textfields`, `dark/alert`, `dark/basiccontrols`, `dark/popover`, `dark/sheet`,
-`dark/textview`, `label/fonts`, `nav/search`, `nav/search-results`, `popover/adapted`,
-`popover/basic`, `sheet/medium`, `sheet/page`, `textview/basic`. A page sheet's rounded bottom
-corners are not drawn (`sheet/page` 0.4 %).
+Seven UIKit fixtures (`UIKitGoldenBaselines.previous`), because no two captures can be trusted to
+agree:
+
+- `dark/refresh`, `scroll/refresh`: the refresh spinner is caught at another angle each time.
+- `search/basic`: the clear button shows in some runs and not in others.
+- `search/looks`: the same, and 0.1 % of its focused step still differs with the caret hidden.
+- `nav/search-results`: its last step differs when it is captured after the other fixtures.
+- `accessibility/basic`: three captures, three pictures.
+- `nav/search`: the search bar's place under the title changed on iOS 27 and is not laid out yet.
+
+The harness can wait (`.settles()` on SwiftUI fixtures) and hide a focused field's blinking caret
+(`UIKitFixture.hidesCaret()`), and it stops when a bundled font is missing or does not load: two
+captures without the font agree with each other and are both wrong.
 
 ## Appearance proxies (uk-appearance, 2026-10-12)
 
