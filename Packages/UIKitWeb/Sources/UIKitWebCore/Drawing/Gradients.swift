@@ -3,6 +3,7 @@
 // as gradient fills of the painted region. CoreGraphics blends the stops linearly in the
 // gradient's colour space, which is what Canvas2D and the CoreGraphics painter do with the
 // display list's stops, so there is no perceptual expansion here (unlike SwiftUI's gradients).
+// A context over caller memory shades each covered pixel itself, the same way.
 // The thin `UIKit` module names the class `CGGradient`: declared there, beside its re-export of
 // CoreGraphics, the name shadows CoreGraphics's class (a real `CGGradient` cannot be read back)
 // on Apple platforms and stands in for it on wasm, with `CGColorSpace`, `CFArray` and the
@@ -143,6 +144,78 @@ extension UIGraphicsRecordingContext {
         let alpha = Double(currentAlpha)
         let stops = alpha < 1 ? gradient.stops.map { DisplayGradient.Stop(location: $0.location, color: $0.color.multiplyingAlpha(by: alpha)) } : gradient.stops
         let absolute = region.applying(ctm)
-        recordShadowed(.fillGradient(absolute, DisplayGradient(kind: kind, stops: stops), eoFill: evenOdd), bounds: absolute.boundingRect)
+        let display = DisplayGradient(kind: kind, stops: stops)
+        if let bitmapMemory {
+            // Caller memory: each covered pixel takes the gradient's colour at its centre.
+            bitmapMemory.fill(absolute.flattenedPolygons(), evenOdd: evenOdd, clip: memoryClip) { display.color(at: $0) }
+            return
+        }
+        recordShadowed(.fillGradient(absolute, display, eoFill: evenOdd), bounds: absolute.boundingRect)
+    }
+}
+
+extension DisplayGradient {
+    /// The colour (straight alpha) at `point` (absolute coordinates) for painting into memory,
+    /// as CoreGraphics shades it: the position along the gradient, clamped to its ends (the
+    /// region already says how far past them it reaches), between the stops on either side
+    /// blended linearly component by component. Nil where a two-circle gradient has no circle
+    /// through the point. Only CoreGraphics's kinds are worked out here.
+    func color(at point: CGPoint) -> RGBA? {
+        guard let t = position(of: point) else { return nil }
+        return color(atLocation: min(1, max(0, t)))
+    }
+
+    /// Where `point` lies along the gradient: 0 at its start, 1 at its end.
+    func position(of point: CGPoint) -> Double? {
+        switch kind {
+        case let .linear(start, end):
+            let dx = Double(end.x - start.x), dy = Double(end.y - start.y)
+            let squared = dx * dx + dy * dy
+            guard squared > 0 else { return nil }
+            return (Double(point.x - start.x) * dx + Double(point.y - start.y) * dy) / squared
+        case let .radial(center, startRadius, endRadius):
+            let span = Double(endRadius - startRadius)
+            guard span != 0 else { return nil }
+            let dx = Double(point.x - center.x), dy = Double(point.y - center.y)
+            return ((dx * dx + dy * dy).squareRoot() - Double(startRadius)) / span
+        case let .focalRadial(startCenter, startRadius, endCenter, endRadius):
+            // The largest t whose circle, its centre and radius moved from the start circle's
+            // towards the end circle's, passes through the point with a radius of zero or more:
+            // |p − c₀ − t·Δc|² = (r₀ + t·Δr)².
+            let cx = Double(endCenter.x - startCenter.x), cy = Double(endCenter.y - startCenter.y)
+            let dr = Double(endRadius - startRadius), r0 = Double(startRadius)
+            let px = Double(point.x - startCenter.x), py = Double(point.y - startCenter.y)
+            let a = cx * cx + cy * cy - dr * dr
+            let b = px * cx + py * cy + r0 * dr
+            let c = px * px + py * py - r0 * r0
+            var roots: [Double] = []
+            if abs(a) < 1e-9 {
+                if b != 0 { roots = [c / (2 * b)] }
+            } else {
+                let discriminant = b * b - a * c
+                guard discriminant >= 0 else { return nil }
+                let root = discriminant.squareRoot()
+                roots = [(b + root) / a, (b - root) / a]
+            }
+            return roots.filter { r0 + $0 * dr >= 0 }.max()
+        default:
+            return nil
+        }
+    }
+
+    /// The colour at `location` in 0…1: the first stop's before it, the last's after it, and
+    /// between two stops their colours mixed by how far along it lies.
+    func color(atLocation location: Double) -> RGBA {
+        guard let first = stops.first, let last = stops.last else { return RGBA(red: 0, green: 0, blue: 0, alpha: 0) }
+        if location <= first.location { return first.color }
+        if location >= last.location { return last.color }
+        for (low, high) in zip(stops, stops.dropFirst()) where location <= high.location {
+            let span = high.location - low.location
+            let f = span > 0 ? (location - low.location) / span : 1
+            func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * f }
+            return RGBA(red: mix(low.color.red, high.color.red), green: mix(low.color.green, high.color.green),
+                        blue: mix(low.color.blue, high.color.blue), alpha: mix(low.color.alpha, high.color.alpha))
+        }
+        return last.color
     }
 }

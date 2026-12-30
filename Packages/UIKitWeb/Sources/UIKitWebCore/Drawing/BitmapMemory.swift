@@ -169,13 +169,20 @@ struct _BitmapMemory: @unchecked Sendable {
     /// Fills `polygons` (device pixels) with a colour (straight alpha) over what is there,
     /// antialiased, inside the clip.
     func fill(_ polygons: [[CGPoint]], evenOdd: Bool, color: RGBA, clip: [Bool]?) {
-        let a = max(0, min(1, color.alpha))
-        let r = max(0, min(1, color.red)), g = max(0, min(1, color.green)), b = max(0, min(1, color.blue))
+        fill(polygons, evenOdd: evenOdd, clip: clip) { _ in color }
+    }
+
+    /// Fills `polygons` (device pixels) over what is there, antialiased, inside the clip, with
+    /// the colour (straight alpha) `shade` gives for each pixel's centre in device pixels; a
+    /// pixel it gives none for is left (a gradient that does not reach it).
+    func fill(_ polygons: [[CGPoint]], evenOdd: Bool, clip: [Bool]?, shade: (CGPoint) -> RGBA?) {
         rasterize(polygons, evenOdd: evenOdd, antialias: true) { x, y, coverage in
-            guard clip?[y * width + x] ?? true else { return }
-            let alpha = a * coverage
-            func channel(_ v: Double) -> UInt8 { UInt8((v * alpha * 255).rounded()) }
-            composite(x: x, y: y, (channel(r), channel(g), channel(b), UInt8((alpha * 255).rounded())), copy: false)
+            guard clip?[y * width + x] ?? true,
+                  let color = shade(CGPoint(x: CGFloat(x) + 0.5, y: CGFloat(y) + 0.5)) else { return }
+            let alpha = max(0, min(1, color.alpha)) * coverage
+            func channel(_ v: Double) -> UInt8 { UInt8((max(0, min(1, v)) * alpha * 255).rounded()) }
+            composite(x: x, y: y, (channel(color.red), channel(color.green), channel(color.blue), UInt8((alpha * 255).rounded())),
+                      copy: false)
         }
     }
 
