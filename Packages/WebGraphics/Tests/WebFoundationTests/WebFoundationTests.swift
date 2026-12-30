@@ -362,7 +362,14 @@ import Foundation
     // A locale's separators, grouping sizes, minus sign and percent sign, as Foundation's ICU
     // styles write them, and read back by the same style.
     @Test func localesMatchFoundation() {
-        for identifier in ["en_US", "de_DE", "fr_FR", "de_CH", "en_IN", "es_ES", "it_IT", "pt_BR", "sv_SE"] {
+        // Swiss German groups with an apostrophe: Apple's ICU writes U+0027, the one on Linux
+        // U+2019; the code follows Apple's, so the case is held to Foundation on Apple only.
+        #if canImport(Darwin)
+        let swiss = ["de_CH"]
+        #else
+        let swiss: [String] = []
+        #endif
+        for identifier in ["en_US", "de_DE", "fr_FR", "en_IN", "es_ES", "it_IT", "pt_BR", "sv_SE"] + swiss {
             let locale = Locale(identifier: identifier)
             let number = _NumberFormatting().localized(locale)
             for value in [1234.5, 1234567.891, -98765.4321, 0.5, 12.0] {

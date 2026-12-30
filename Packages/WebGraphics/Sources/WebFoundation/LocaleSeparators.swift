@@ -35,7 +35,7 @@ extension Locale {
     }
 
     private static let _separatorPairs: [(decimal: String, grouping: String)] = [
-        (".", "\u{2019}"), (",", "\u{00A0}"), (",", "\u{202F}"), (",", "."), (".", ","),
+        (".", "'"), (",", "\u{00A0}"), (",", "\u{202F}"), (",", "."), (".", ","),
     ]
 
     /// The locales writing each of `_separatorPairs`, as "language-REGION" or "language".
