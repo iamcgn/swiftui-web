@@ -8,6 +8,10 @@
 // carried; converting through them gives nil, as Foundation gives nil for text an encoding
 // cannot hold.
 
+#if !os(WASI)
+import Foundation
+#endif
+
 package enum _TextEncoding: Hashable, Sendable {
     case utf8, ascii, isoLatin1, windows1252, utf16, utf16BigEndian, utf16LittleEndian, utf32, utf32BigEndian, utf32LittleEndian
     /// The single-byte encodings that keep ASCII and give each of 0x80–0xFF one character:
@@ -48,7 +52,7 @@ package enum _TextEncoding: Hashable, Sendable {
         case .ascii:
             var bytes: [UInt8] = []
             for scalar in text.unicodeScalars {
-                if scalar.value < 0x80 { bytes.append(UInt8(scalar.value)) } else if lossy { bytes.append(0x3F) } else { return nil }
+                if scalar.value < 0x80 { bytes.append(UInt8(scalar.value)) } else if lossy { bytes.append(asciiStandIn(scalar)) } else { return nil }
             }
             return bytes
         case .isoLatin1:
@@ -115,9 +119,17 @@ package enum _TextEncoding: Hashable, Sendable {
     }
 
     /// A lossy stand-in: one question mark per UTF-16 unit, as Foundation writes for a
-    /// character outside Latin 1 or Windows-1252 (ASCII gets one per character; Foundation also
-    /// strips Latin diacritics there, a table not carried).
+    /// character outside Latin 1 or Windows-1252 (ASCII gets one per character, and a Latin
+    /// letter with marks loses them, `asciiStandIn(_:)`).
     private static func questionMarks(_ scalar: Unicode.Scalar) -> [UInt8] { Array(repeating: 0x3F, count: scalar.utf16.count) }
+
+    /// A Latin letter with marks as its plain letter ("é" as "e"), as Foundation's lossy ASCII
+    /// writes it; anything else as a question mark.
+    private static func asciiStandIn(_ scalar: Unicode.Scalar) -> UInt8 {
+        guard (0xC0...0x24F).contains(scalar.value), let base = String(scalar).decomposedStringWithCanonicalMapping.unicodeScalars.first,
+              base.isASCII, base.properties.isAlphabetic else { return 0x3F }
+        return UInt8(base.value)
+    }
 
     /// The text of `bytes`, nil when they are not valid in the encoding. `utf16` and `utf32`
     /// read a byte-order mark and default to big-endian without one, as Foundation reads them.
