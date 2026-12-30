@@ -51,13 +51,17 @@ public struct _NumberFormatting: Hashable, Sendable {
     public var percentSuffix = "%"
     /// The minus sign: "-", or U+2212 in Swedish, Norwegian, Finnish and a few others.
     public var minusSign = "-"
+    /// Where a currency's symbol goes: before the digits ("$1.50"), before them after a space
+    /// ("€ 1,50" in Dutch), or after them after a space ("1,50 €" in German).
+    public enum CurrencyPlacement: Hashable, Sendable { case before, beforeSpaced, after }
+    public var currencyPlacement = CurrencyPlacement.before
 
     public init(style: Style = .decimal) { self.style = style }
 
     /// The style in `locale`'s conventions, from CLDR: its decimal and grouping separators, its
-    /// grouping sizes and the space before a percent sign. Amounts of a currency keep the
-    /// English form (the symbol before the digits), and so do the compact and scientific
-    /// notations.
+    /// grouping sizes, its minus sign, the space before a percent sign and where a currency's
+    /// symbol goes. The symbols themselves are the English ones ("$", "€"), and the compact and
+    /// scientific notations keep the English form.
     public func localized(_ locale: Locale) -> _NumberFormatting {
         var copy = self
         #if os(WASI)
@@ -67,7 +71,6 @@ public struct _NumberFormatting: Hashable, Sendable {
         let language = locale.language.languageCode?.identifier.lowercased() ?? "en"
         let region = locale.region?.identifier.uppercased()
         #endif
-        if case .currency = style { return copy }
         let separators = Locale._separators(language, region)
         copy.decimalSeparator = separators.decimal
         copy.groupingSeparator = separators.grouping
@@ -76,6 +79,14 @@ public struct _NumberFormatting: Hashable, Sendable {
         copy.minimumGroupingDigits = language == "pl" || (language == "es" && (region == nil || region == "ES")) || (language == "pt" && region == "PT") ? 2 : 1
         let typographicMinus: Set<String> = ["sv", "nb", "nn", "no", "fi", "et", "lt", "sl", "eu", "fo", "se"]
         copy.minusSign = typographicMinus.contains(language) ? "\u{2212}" : "-"
+        let symbolAfter: Set<String> = ["de", "fr", "es", "it", "sv", "fi", "da", "pl", "cs", "sk", "ru", "uk", "el", "ro", "hu", "bg", "hr", "sl", "et", "lv", "lt"]
+        if language == "nl" || (language == "de" && (region == "AT" || region == "CH")) || (language == "pt" && region != "PT") {
+            copy.currencyPlacement = .beforeSpaced
+        } else if symbolAfter.contains(language) || (language == "pt" && region == "PT") {
+            copy.currencyPlacement = .after
+        } else {
+            copy.currencyPlacement = .before
+        }
         switch language {
         case "de", "es": copy.percentSuffix = "\u{00A0}%"
         case "fr": copy.percentSuffix = "\u{202F}%"
@@ -496,7 +507,16 @@ public struct _NumberFormatting: Hashable, Sendable {
         switch style {
         case .decimal: return sign + body
         case .percent: return sign + body + percentSuffix
-        case .currency(let code): return sign + Self.currencySymbol(code) + body
+        case .currency(let code):
+            // The English symbols end in a space where they are a code ("CHF "); here the
+            // placement gives the space.
+            var symbol = Self.currencySymbol(code)
+            if currencyPlacement != .before { while symbol.last == "\u{00A0}" || symbol.last == " " { symbol.removeLast() } }
+            switch currencyPlacement {
+            case .before: return sign + symbol + body
+            case .beforeSpaced: return symbol + "\u{00A0}" + sign + body
+            case .after: return sign + body + "\u{00A0}" + symbol
+            }
         }
     }
 
@@ -523,14 +543,15 @@ public struct _NumberFormatting: Hashable, Sendable {
         if decimalSeparator != "." || groupingSeparator != "," {
             let groupsWithSpace = groupingSeparator.allSatisfy { spaces.contains($0) }
             var english = ""
-            for character in text {
+            let characters = Array(text)
+            for (index, character) in characters.enumerated() {
+                // A separator stands between digits; a space elsewhere is a space.
+                let betweenDigits = english.last?.isNumber == true && index + 1 < characters.count && characters[index + 1].isNumber
                 if String(character) == decimalSeparator { english.append(".") }
-                else if String(character) == groupingSeparator || (groupsWithSpace && spaces.contains(character) && english.last?.isNumber == true) { english.append(",") }
+                else if betweenDigits, String(character) == groupingSeparator || (groupsWithSpace && spaces.contains(character)) { english.append(",") }
                 else if character == "." || character == "," { return nil }
                 else { english.append(character) }
             }
-            // A space read as a separator before the percent sign was the space before it.
-            while english.hasSuffix(",%") { english.removeLast(2); english += "%" }
             rest = Substring(english)
         }
         func skipSpaces() { while let first = rest.first, spaces.contains(first) { rest = rest.dropFirst() } }
@@ -569,6 +590,16 @@ public struct _NumberFormatting: Hashable, Sendable {
             rest = after.dropFirst(exponentDigits.count)
         }
         skipSpaces()
+        // A symbol after the amount, where the locale writes it there ("1.234,50 €").
+        if case .currency(let code) = style {
+            var symbol = Self.currencySymbol(code)
+            while symbol.last == "\u{00A0}" || symbol.last == " " { symbol.removeLast() }
+            for candidate in [symbol, code.uppercased()] where !candidate.isEmpty && rest.hasPrefix(candidate) {
+                rest = rest.dropFirst(candidate.count)
+                skipSpaces()
+                break
+            }
+        }
         var sawPercent = false
         if rest.first == "%" { sawPercent = true; rest = rest.dropFirst(); skipSpaces() }
         guard rest.isEmpty else { return nil }
@@ -773,6 +804,9 @@ public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
     public struct Currency: ParseableFormatStyle {
         public var core: _NumberFormatting
         public init(code: String) { core = _NumberFormatting(style: .currency(code)) }
+        public init(code: String, locale: Locale) { core = _NumberFormatting(style: .currency(code)).localized(locale) }
+        /// The style in the locale's conventions: its separators and where the symbol goes.
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
         public func format(_ value: Value) -> String { core.format(value) }
         public var parseStrategy: IntegerParseStrategy<Self> { IntegerParseStrategy(core: core) }
         public func sign(strategy: CurrencyFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core.signDisplay = strategy.display; return copy }
@@ -818,6 +852,9 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
     public struct Currency: ParseableFormatStyle {
         public var core: _NumberFormatting
         public init(code: String) { core = _NumberFormatting(style: .currency(code)) }
+        public init(code: String, locale: Locale) { core = _NumberFormatting(style: .currency(code)).localized(locale) }
+        /// The style in the locale's conventions: its separators and where the symbol goes.
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
         public func format(_ value: Value) -> String { core.format(Double(value)) }
         public var parseStrategy: FloatingPointParseStrategy<Self> { FloatingPointParseStrategy(core: core) }
         public func sign(strategy: CurrencyFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core.signDisplay = strategy.display; return copy }

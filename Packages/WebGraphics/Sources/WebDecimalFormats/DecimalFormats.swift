@@ -61,7 +61,7 @@ extension Decimal {
             public func format(_ value: Decimal) -> String { core.format(value._double) }
             public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
             public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
-            public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
+            public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; copy.core = core.localized(locale); return copy }
             public func rounded(rule: FloatingPointRoundingRule = .toNearestOrEven, increment: Int? = nil) -> Self { var copy = self; copy.core = core.rounded(rule: rule, increment: increment.map(Double.init)); return copy }
             public var parseStrategy: Decimal.ParseStrategy<Self> { Decimal.ParseStrategy(core: core) }
         }

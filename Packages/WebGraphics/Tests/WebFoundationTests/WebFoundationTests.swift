@@ -373,6 +373,14 @@ import Foundation
                 #expect(number.format(integer) == integer.formatted(.number.locale(locale)), "\(identifier) \(integer): \(number.format(integer))")
             }
         }
+        for identifier in ["en_US", "de_DE", "fr_FR", "es_ES", "it_IT", "nl_NL"] {
+            let locale = Locale(identifier: identifier)
+            let euros = _NumberFormatting(style: .currency("EUR")).localized(locale)
+            for value in [1234.5, -98765.4321, 0.5] {
+                #expect(euros.format(value) == value.formatted(.currency(code: "EUR").locale(locale)), "\(identifier) \(value): \(euros.format(value))")
+                #expect(euros.parse(euros.format(value)) == (value * 100).rounded() / 100, "\(identifier) \(value) read back")
+            }
+        }
         for identifier in ["en_US", "de_DE", "fr_FR", "es_ES"] {
             let locale = Locale(identifier: identifier)
             let percent = _NumberFormatting(style: .percent).localized(locale)
