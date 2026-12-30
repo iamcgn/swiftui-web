@@ -638,9 +638,8 @@ captured twice, identical; 9.08 % of pixels before, 0.19 % now):
 
 The effects are the canvas's filters and clip on the mark's drawing; an aligned style fills
 the plot area through the mark's outline. The clip shape and the aligned style are applied
-to bars and rectangles (the marks with a frame); shadow and blur to every mark. Not
-measured: the effects on lines, areas, points and sectors, a shadow together with a clip,
-iOS.
+to bars and rectangles (the marks with a frame); shadow and blur to every mark. See "Shadows,
+sector tips and repeated modifiers" for the other marks and iOS.
 
 The axes' own styles and scrollable axes at rest (macOS 27.0.1, `charts/axis-styles`,
 2026-12-27, nine charts, captured twice, identical; 0.78 % of pixels now; 18.65 % before on
@@ -1301,3 +1300,36 @@ pixels, `band-labels` 0.69 %, `bar-corners` 0.20 %, `continuous-bars` 0.06 %, `d
 Not measured on an iPhone: wrapped legends, annotations, a larger Dynamic Type size; where
 `band-labels` differs.
 
+## Shadows, sector tips and repeated modifiers (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+`charts/mark-shadows`, `charts/sector-tips`, `charts/repeated-modifiers`, `charts/chart-foreground`
+and their `ios/` twins, and `ios/charts/mark-effects`: two agreeing captures each, the same rules on
+both systems.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A shadow on a line, an area, points, sectors, rules and bars | as wide as a view's of its radius | half as wide on a Mac, as a canvas's |
+| A mark with `opacity` and `shadow`, in either order | a shadow as faint as the mark, seen through it | the mark over its shadow, faded together |
+| `clipShape` and `shadow`, in either order | the cut mark's shadow | the shadow cut too |
+| A shadow, then a blur, and the other way round; two shadows; two blurs | each works on what is before it | one of each, the shadow first |
+| A pie's sector of exactly half a turn with an `angularInset` | one straight edge | a bulge to the centre |
+| A sector of more than half a turn | the tip is an arc of the inset's radius round the centre (gaps of 3 to 120 degrees, macOS) | the tip at the centre |
+| A whole turn with an inset or corners | a whole disc or ring | a gap at the top |
+| `foregroundStyle` (a style or by a value), `opacity`, `cornerRadius`, `lineStyle`, `interpolationMethod`, `symbol`, `symbolSize`, `clipShape`, `position(by:)`, `zIndex`, `alignsMarkStylesWithPlotArea` given twice, on the mark or on a `Plot` round it | the one nearest the mark | the outermost; opacities multiplied |
+| `offset` given twice | their sum | the same |
+| A mark without a style in a chart with `foregroundStyle` or `accentColor` | that colour, the first if both are given | the system accent |
+| The same in a chart with `tint` | not the tint, unless the mark asks for `.tint` | the same |
+
+Pixels of ours, macOS and iOS: mark-shadows 0.10 % (2.98 before) and 0.07 % (2.97), sector-tips 1.01 %
+(the whole outline, by less than a pixel) and 0.27 %, repeated-modifiers 0.05 % and 0.00 %,
+chart-foreground 0.00 % on both, mark-effects 0.16 % (0.19) and 0.10 %.
+
+The marks of a vectorized plot follow the same rule: a key path's opacity, style or symbol size wins
+over a plain one after it (macOS). Not measured: `position` and `zIndex` given twice on iOS, a `foregroundStyle(_:)` and a `foregroundStyle(by:)` together in the legend,
+accessibility modifiers given twice (ours: the outermost), a gradient round a chart as its foreground
+style (ours: the accent).
+
+The colours of `ios/charts/` (2026-12-29): a mark without a series is the system's tint, (0, 136, 255)
+and in the dark (0, 145, 255); grid lines and ticks are the tertiary label's colour, on both systems
+and in both appearances. The seven series colours are UIColor's own on iOS 27.2, light and dark. Of
+fifteen fixtures and more with areas 5 to 31 levels off, none is left.

@@ -556,12 +556,25 @@ Not measured: whether a child of the highest priority is asked again once the pi
   vertical edges plain when either asks for anything, and neither when neither does.
 - A lazy container is a plain view whatever it holds.
 
+`layout/spacing-symbols` and `ios/layout/spacing-symbols` (two agreeing captures each; ours 0.25 %
+and 0.28 % of pixels):
+
+- A view with `position` is a plain view to its neighbours, whatever it holds: 8.
+- An empty `Text` asks for nothing above and below and stands 8 from what is beside it. It is 0 x 14
+  in any font, with its baseline at 11.
+- A symbol `Image` stands closer to a plain view than 8, by its size and its descent below the
+  baseline. The distance above it is the descent less a share of the point size, rounded to half a
+  point, and the one below is a point more. The shares are fitted: 0.08722 of the size, 0.0685 at
+  the small scale and 0.1126 at the large one, which give all 468 sizes tried on macOS and all 41
+  on iOS. Not measured: a 3x screen, symbols under redaction.
+
 Open differences, from a wider comparison without fixtures (88 cases, macOS):
 
-- `position` is a plain view to its neighbours; ours passes the text's distance on.
-- An empty `Text` stands 0 from a box; ours stands a text's distance.
-- A symbol `Image`, a `Label` and a plain `Button` have distances of their own there.
+- A `Label` and a plain `Button` have distances of their own there: 8.15 above a box and 4.74 below
+  one, as a text has.
 - A column of an empty row and a text stands 0 from its neighbour sideways; ours 8.
+- On iOS the `star` hangs half a point less below the baseline than ours at 13, 17, 28 and 34 pt
+  (`circle` and `minus` agree); the rest of the symbol table is not checked there.
 
 Not measured: padding on an edge where only the other vertical edge speaks, negative padding, and a
 frame with only a width over rows of spacers.

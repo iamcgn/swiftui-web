@@ -181,6 +181,15 @@ and three colours do it between each pair. iOS 27.2 follows the Oklab mix to 1 t
 knots nor CIELAB reproduces the Mac's curve. No fixture fails by it (`gradient/corners` reads
 0.31 % with it).
 
+A second one, measured with the cause unknown (2026-12-29): in some of the captures a gradient's flat
+end is a few levels off the colour given for it. In `ios/drawing/gradient-forms` blue is (6, 136, 254)
+to (9, 137, 253) where the colour is (0, 136, 255); in `gradient/color-gradient` the last colour of a
+purple circle is (203, 53, 224) where it is (203, 48, 224), and three more tiles differ by up to 12
+levels of one channel. The same gradients drawn by Apple's `ImageRenderer` on macOS end exactly on the
+colour, or a level off for `Color.gradient`, on rectangles, circles, capsules and rounded rectangles.
+Ours ends on the colour; nothing is fitted to the captures. The two fixtures read 0.17 % and stay
+within tolerance.
+
 Animating a mesh's points or colours, Bézier control points on mesh vertices (positions only),
 mesh gradients in text (a linear fallback), elliptical gradients on Canvas2D strokes and text
 (the horizontal circle), repeating/mirrored canvas gradients, the exact perceptual space Apple
