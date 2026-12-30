@@ -423,15 +423,6 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// inside or after the number, makes it nil, so `USD12`, `12 / 34` and `12.5 kg x 2` are not
     /// numbers (#1058). Foundation's strategies reject `abc` and accept `12.7`.
     public func parse(_ text: String) -> Double? {
-        guard let number = parsedDigits(text), var value = Double(number.digits), value.isFinite else { return nil }
-        if number.negative { value = -value }
-        return number.percent ? value / 100 : value
-    }
-
-    /// The number in `text` as plain digits ("1234.5", "12e3") with its sign, and whether it is a
-    /// percentage (the percent style's, or one with a "%" after it), or nil for text the style
-    /// can't read. Decimal's parse strategy reads the digits exactly, without a `Double`.
-    package func parsedDigits(_ text: String) -> (digits: String, negative: Bool, percent: Bool)? {
         let spaces: Set<Character> = [" ", "\u{00A0}", "\u{202F}", "\t"]
         var rest = Substring(text)
         func skipSpaces() { while let first = rest.first, spaces.contains(first) { rest = rest.dropFirst() } }
@@ -472,9 +463,10 @@ public struct _NumberFormatting: Hashable, Sendable {
         skipSpaces()
         var sawPercent = false
         if rest.first == "%" { sawPercent = true; rest = rest.dropFirst(); skipSpaces() }
-        guard rest.isEmpty else { return nil }
-        if case .percent = style { sawPercent = true }
-        return (digits, negative, sawPercent)
+        guard rest.isEmpty, var value = Double(digits), value.isFinite else { return nil }
+        if negative { value = -value }
+        if case .percent = style { return value / 100 }
+        return sawPercent ? value / 100 : value
     }
 
     // MARK: Digits
@@ -702,22 +694,6 @@ public struct FloatingPointParseStrategy<Format: FormatStyle>: ParseStrategy whe
         guard let number = core.parse(value) else { throw FormatParseError(text: value) }
         return Format.FormatInput(number)
     }
-}
-
-// Reading numbers from text with a format style (`try Double("1,234.5", format: .number)`), as
-// Foundation's initialisers do. The parser already takes text with or without grouping, a sign,
-// and the style's symbol, so `lenient: false` reads the same text.
-extension BinaryInteger {
-    public init<S: ParseStrategy>(_ value: S.ParseInput, strategy: S) throws where S.ParseOutput == Self { self = try strategy.parse(value) }
-    public init(_ value: String, format: IntegerFormatStyle<Self>, lenient: Bool = true) throws { self = try format.parseStrategy.parse(value) }
-    public init(_ value: String, format: IntegerFormatStyle<Self>.Percent, lenient: Bool = true) throws { self = try format.parseStrategy.parse(value) }
-    public init(_ value: String, format: IntegerFormatStyle<Self>.Currency, lenient: Bool = true) throws { self = try format.parseStrategy.parse(value) }
-}
-extension BinaryFloatingPoint {
-    public init<S: ParseStrategy>(_ value: S.ParseInput, strategy: S) throws where S.ParseOutput == Self { self = try strategy.parse(value) }
-    public init(_ value: String, format: FloatingPointFormatStyle<Self>, lenient: Bool = true) throws { self = try format.parseStrategy.parse(value) }
-    public init(_ value: String, format: FloatingPointFormatStyle<Self>.Percent, lenient: Bool = true) throws { self = try format.parseStrategy.parse(value) }
-    public init(_ value: String, format: FloatingPointFormatStyle<Self>.Currency, lenient: Bool = true) throws { self = try format.parseStrategy.parse(value) }
 }
 
 // `.number` hangs off the plain style, `.percent` and `.currency` off their own styles, as in
