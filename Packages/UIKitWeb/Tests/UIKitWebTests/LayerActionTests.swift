@@ -223,6 +223,8 @@ import UIKit
         unpainted.addSublayer(other)
         #expect(other.animation(forKey: kCAOnOrderIn) == nil)
 
+        // Once painted, taking it out asks onOrderOut.
+        _ = scene.render(scale: 2, background: false)
         let recorder = EventRecorder()
         badge.delegate = recorder
         badge.removeFromSuperlayer()
