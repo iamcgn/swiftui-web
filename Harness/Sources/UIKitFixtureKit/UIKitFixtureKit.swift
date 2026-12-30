@@ -59,6 +59,16 @@ public struct UIKitFixture: Sendable {
         return copy
     }
 
+    /// Captured without the focused field's blinking caret, which two captures catch in
+    /// different states.
+    public private(set) var hidesCaret = false
+
+    public func hidesCaret(_ flag: Bool = true) -> UIKitFixture {
+        var copy = self
+        copy.hidesCaret = flag
+        return copy
+    }
+
     /// A layout fixture: a root view laid out in a plain controller.
     public init(_ name: String, size: CGSize = CGSize(width: 320, height: 300), content: @escaping @MainActor @Sendable () -> UIView) {
         self.name = name

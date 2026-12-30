@@ -77,4 +77,31 @@ import UIKitFixtures
         let lines = try fills("uikit/dark/search").filter { $0.bounds.height == 0.5 && $0.bounds.width == 320 }
         #expect(lines.count == 4 && lines.allSatisfy { abs($0.color.alpha * 245 + 10 - 172) < 1 }, "\(lines)")
     }
+
+    /// The title and the message share a leading edge; the buttons are one grey, the cancel
+    /// action's too, and the fields share one pill.
+    @Test func alertsAreGreyGlass() throws {
+        let grey = AlertCardView.controlFill(for: .light)
+        #expect(try fills("uikit/alert/basic", steps: 1).filter { $0.color == grey }.map(\.bounds) == [CGRect(x: 16, y: 265.5, width: 140, height: 48), CGRect(x: 164, y: 265.5, width: 140, height: 48)])
+        #expect(try fills("uikit/alert/textfields", steps: 1).contains { $0.color == grey && $0.bounds == CGRect(x: 15, y: 135, width: 290, height: 96) })
+        let alert = UIAlertController(title: "Title", message: nil, preferredStyle: .alert)
+        let ok = UIAlertAction(title: "OK", style: .default)
+        alert.addAction(ok)
+        alert.preferredAction = ok
+        alert.view.bounds.size = alert.cardSize(width: 320)
+        alert.view.layoutIfNeeded()
+        #expect(alert.view.bounds.height == 130)
+        #expect(alert.view.subviews.compactMap { $0 as? AlertActionButton }.map(\.isPreferred) == [true])
+    }
+
+    @Test func theDarkDimIsDeeper() throws {
+        #expect(try fills("uikit/dark/alert", steps: 1).contains { $0.color == RGBA(red: 0, green: 0, blue: 0, alpha: 0.48) && $0.bounds.width == 320 })
+        #expect(try fills("uikit/alert/basic", steps: 1).contains { $0.color == RGBA(red: 0, green: 0, blue: 0, alpha: 0.2) && $0.bounds.width == 320 })
+    }
+
+    /// A disabled switch fades as one picture: its knob stays opaque inside the group.
+    @Test func aDisabledSwitchFadesWhole() throws {
+        let knobs = try fills("uikit/dark/basiccontrols").filter { $0.color == .white && $0.bounds.height < 28 && $0.bounds.height > 20 }
+        #expect(knobs.count == 3, "\(knobs.map(\.bounds))")
+    }
 }

@@ -22,10 +22,10 @@
           "y" : 16
         },
         "sheet" : {
-          "height" : 252,
-          "width" : 300,
-          "x" : 10,
-          "y" : 124
+          "height" : 242,
+          "width" : 320,
+          "x" : 0,
+          "y" : 129
         }
       },
       "name" : "present"

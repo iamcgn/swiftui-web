@@ -18,9 +18,9 @@ iOS 27.2 (simulator, 24B8117; `uikit/controls/basic`, `uikit/controls/intrinsic`
 from the frame's origin; `Docs/elements/Representable.md`) and content hugging of 750 on both
 axes. The capsule fills the 63 × 28 frame; the knob is a 37 × 24 white pill 2 pt in, with no
 shadow. On, the track is `systemGreen` (52, 199, 89; 48, 209, 88 in dark mode); off in light
-mode it is (60, 60, 67) at 30 %, the tertiary label colour; disabled, track and knob are at
-50 %. The off track in dark mode is not measured (no fixture shows one): UIKitWeb draws the
-dark tertiary label colour, (235, 235, 245) at 30 %.
+mode it is (60, 60, 67) at 30 %, the tertiary label colour; disabled, the switch fades
+to 50 % as one picture, so the track does not show through the knob. Off in dark mode it is
+(235, 235, 245) at 30 %, the dark tertiary label colour (`uikit/dark/basiccontrols`).
 
 iOS 26.0 drew a 68 × 30 switch (a 66 × 30 alignment rect) with a 38 × 25 knob 2.5 in, the off
 track `(120, 120, 128, 16 %)`. A fixture whose golden is still from iOS 26 gets that switch

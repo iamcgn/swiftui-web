@@ -84,7 +84,7 @@ public enum TextFieldFixtures {
         add(centered, y: 280, width: 120, id: "centered")
         centered.frame.origin.x = 184
         return root
-    }
+    }.hidesCaret()
 }
 
 public enum ControlFixtures {

@@ -585,7 +585,7 @@ open class UITextField: UIControl {
         case .roundedRect:
             list.append(.fillRRect(rect, cornerRadius: 4, UIColor.systemBackground.rgba(for: style)))
             list.append(.strokePath(Path(roundedRect: rect.insetBy(dx: 0.25, dy: 0.25), cornerRadius: 4, style: .circular),
-                                    style: StrokeStyle(lineWidth: 0.5), RGBA(red: 0, green: 0, blue: 0, alpha: 0.2)))
+                                    style: StrokeStyle(lineWidth: 0.5), style == .dark ? RGBA(red: 1, green: 1, blue: 1, alpha: 0.2) : RGBA(red: 0, green: 0, blue: 0, alpha: 0.2)))
         case .line:
             list.append(.strokePath(Path(rect.insetBy(dx: 0.5, dy: 0.5)), style: StrokeStyle(lineWidth: 1), UIColor.label.rgba(for: style)))
         case .bezel:

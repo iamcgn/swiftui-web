@@ -6,7 +6,7 @@ presentation container the scene puts in the window for every `present(_:animate
 dimming view and the presented view as the card its style calls for). Fixtures
 `uikit/alert/basic` (steps present and dismiss), `uikit/alert/sheet`, `uikit/sheet/page`,
 captured with the whole window (`UIKitFixture.capturesWindow()`: presentations live beside the
-root controller's view), from the iPhone SE simulator on iOS 26.
+root controller's view), from the iPhone SE simulator on iOS 27.2.
 
 ## API
 
@@ -45,59 +45,96 @@ root controller's view), from the iPhone SE simulator on iOS 26.
   PresentationControllers.swift`): `presentationController` is a `UISheetPresentationController`
   for the sheet styles (`detents` with `.medium()`, `.large()` and `.custom(resolver:)`,
   `selectedDetentIdentifier`, `prefersGrabberVisible`, `preferredCornerRadius`,
-  `animateChanges`, the delegate; `largestUndimmedDetentIdentifier` and the scrolling options
-  accepted) and a `UIPopoverPresentationController` for `popover` and action sheets
+  `animateChanges`, the delegate; `largestUndimmedDetentIdentifier` keeps the tint behind; the
+  scrolling options are accepted) and a `UIPopoverPresentationController` for `popover` and action sheets
   (`sourceView`/`sourceRect`, `barButtonItem`, `permittedArrowDirections`, `arrowDirection`,
   the delegate). A popover adapts to the page sheet on the iPhone unless its delegate answers
   `.none` from `adaptivePresentationStyle`; the adaptive delegate's `shouldDismiss`,
   `willDismiss`, `didDismiss` and `didAttemptToDismiss` run for taps outside a sheet or popover.
   `UIPresentationController` subclasses are accepted (the container lays out). The geometry is
-  measured below (`uikit/sheet/medium` approximate to a hundredth, `uikit/popover/basic`,
-  `uikit/popover/adapted`, `uikit/alert/anchored` exact). `SheetTests`. The alert `severity`
+  measured below. `SheetTests`. The alert `severity`
   badge is a Mac Catalyst look (iPhone alerts show none): accepted, not drawn.
 
-## Measured (iOS 26, iPhone SE simulator, 320 × 500 window)
+## Measured (iOS 27.2)
 
-- Medium detent (`uikit/sheet/medium`): the card is 296 tall (0.592 of the window) ending a
-  third of a point above the bottom, scaled 0.9713175 about its centre, so it floats 4.59 in
-  from the sides and the bottom (310.82 × 287.51 at (4.59, 207.91)); every corner 39, the 20 %
-  dim behind; the grabber is 34 × 5, 5.5 below the card's top, black at 25 % over the card.
-  UIKit's medium detent sits higher than SwiftUI's floating medium sheet (`ios/sheet/medium`:
-  263 tall, 6 in); the fractional geometry is fitted to a hundredth, not derived.
-- Popover kept a popover (`uikit/popover/basic`): a card of the preferred content size (240 ×
-  120) centred on the source, 13 above it, its frame spanning the 24 × 13 arrow pointing at the
-  source's centre (133 tall), 34 pt corners, no dim, a soft shadow fading out over some 60 pt
-  (approximated by the layer's shadow), the presenting view's tint dimmed (not modelled: the
-  source's blue title stays). Without a delegate (`uikit/popover/adapted`) it is the page sheet.
-- Action sheet anchored to a source (`uikit/alert/anchored`): a 240 pt card above the source
-  with the arrow under it (outside the card's 189 pt frame), the title 15 pt 24 down in a 71 pt
-  header, the actions 48 pt capsules 15.5 in, 8 apart and 14 from the bottom, no cancel action,
-  the card (244, 244, 244) over the undimmed screen.
+Frames come from UIKit's own views, read twice each on an iPhone SE, in windows from 320 × 400
+to 375 × 667 there, and on an iPhone 17 and 17 Pro Max. The fixtures are 320 × 500.
 
-- Both alert styles are one centred card 300 wide (10 in) with 34 pt corners over a 20 % black
-  dim; the card is white at 67 % over the dim ((238, 238, 238) on white).
-- Alert: the title is 17 pt semibold, 28 in, 21.5 down, 24.5 tall; the message 15 pt, 4.5 below
-  it, 23 tall per line; the header ends 10.5 under the message (84 for one line each). Two
-  actions share a row 14 in from the card's edges and bottom: 48 pt capsules 8 apart, the
-  cancel action on the left filled with the tint (white semibold title), the other in the
-  tertiary fill ((223, 223, 224) over the card) with a 17 pt title 11 down in a 26.5 pt line.
-  160 tall in all, at y 170.
-- Action sheet: the title is 15 pt (secondary), 24 down in a 64 pt header; the actions stack
-  full width (272), 48 tall, 8 apart, the cancel action last and filled; 252 tall for a title
-  and three actions, at y 124.
-- Page sheet: the presented view fills the width from 29.86875 down (a value UIKit holds after
-  the presentation settles, in a 500 pt window without a status bar; its origin elsewhere is
-  unmeasured) with 38 pt top corners over a 20 % dim; the presenting view stays as it is behind.
+**Page sheet** (`uikit/sheet/page`, `uikit/popover/adapted`, `uikit/dark/sheet`)
+- From the top safe area (62 on the iPhone 17s), 20 where there is none, to the bottom. The top
+  corners are 38 pt; the bottom ones are square on all three phones.
+- In a short window every sheet covers it. That was seen at heights of 400 to 460 and no longer
+  at 480; the switch is drawn at 470.
 
-Open: the presenting view's dimmed tint under a popover, the medium sheet's drag between
-detents, `UIActivityViewController`, `UIDocumentPickerViewController`. (Alert text fields and
-the present and dismiss animations landed: below and in the API section.)
-- Text fields (`uikit/alert/textfield`, `uikit/alert/textfields`): a block under the header,
-  34 per field and 12 below (46 for one, 80 for two), each field in a white box 270 wide 15 in
-  with 7 pt corners and a 0.5 pt white ring, the 13 pt field 7.5 in and 7 down, its text line
-  20.5 tall (19 for a secure field, whose box is 32 tall); the second row sits 33.5 lower. A
-  title alone above fields ends 18 below its line (a 64 pt header) rather than 10.5. Three or
-  more actions stack under the fields (the sign-in alert is 332 tall). Pixels 1.8 % and 1.5 %.
+**Sheet at a detent** (`uikit/sheet/medium`)
+- It floats 8 in from the sides and the bottom: laid out at the window's width and scaled by
+  (width − 16) / width.
+- Its unscaled height is the detent plus the bottom safe area. A custom detent's resolver is
+  told the window's height less the sheet's top (647 of 667; with a bottom safe area, taken as
+  less that too, not measured).
+- The medium detent is 0.63 of that room at window heights 480, 500, 560 and 568, and 0.56 at
+  570, 667, 874 and 956. Both shares are fitted; they give every height to the pixel. The
+  switch lies between 568 and 570 and does not depend on the width.
+- Corners, fitted: 37 on screen at the top; at the bottom 19 on the SE and 53 on the iPhone 17s,
+  whose display is round. We take the round ones where there is a bottom safe area.
+- The grabber is 60 × 4 before scaling, 6 below the top. Its dark colour is not measured.
+
+**Popover** (`uikit/popover/basic`, `uikit/dark/popover`)
+- The presented view is its preferred content size (240 × 120) and no longer spans the arrow,
+  which is 24 × 13 and bare glass whatever the view's background. 34 pt corners, no dim.
+
+**Grounds.** On a sheet at a detent and on a popover the system backgrounds are steps on glass,
+whichever view inside has them (`Views/PresentedGround.swift`):
+
+| | nothing | primary | secondary | tertiary |
+|---|---|---|---|---|
+| light | 227 to 231, popover 250 to 254 | 255 | 240 | 245 |
+| dark | 32 | 63 | 47 | 63 |
+| dark, inside a primary one | 63 | 94 | 78 | 94 |
+
+  The plain and the grouped family read alike; `systemGray6` and an app's own colours do not
+  change. Ours are fitted translucent colours, up to 5 levels off in the nested rows. A
+  full-height sheet takes the elevated dark backgrounds instead: 28, 44 and 58.
+- Our glass is opaque. On iOS what lies behind shows through: a dark popover over white reads
+  152 where ours is 63.
+
+**Shadow and edge**, fitted: beside a popover on white the screen reads 244, 250 above and 239
+below; around a sheet 193, 196 and 188 on the dimmed 204. The hairline round the glass darkens
+the screen by 27 to 37 % at the sides and about 10 % at the top and bottom; we draw 20 % all
+round, and nothing for the light rim the dark glass has at its top and bottom. An alert casts a
+shadow like a sheet's; ours casts none.
+
+**Dim and tint.** The dim is 20 % black, 48 % in the dark (white reads 204 and 133). Behind an
+alert, a sheet or a popover the tint turns grey: `tintAdjustmentMode` reads `.dimmed` there. The
+grey is the colour's mean at 80 %, fitted to the system blue: 155 on white as on iOS, 106 on black
+where iOS shows 112. Other tints are not measured.
+
+**Alerts** (`uikit/alert/basic`, `sheet`, `textfield`, `textfields`, `uikit/dark/alert`)
+- The card is 320 wide on every phone measured, centred, 34 pt corners; 237 over the dim on
+  white and 32 on black. Action sheets are laid out the same way.
+- A title over a message is 17 pt semibold and leading, 30 in, 23.5 down, 24.5 tall. The message
+  is 7 below it, 15 pt in the secondary label's colour, 21 tall for one line and 23 more per
+  line (ours draws the lines at the font's own pitch inside that height). The header ends 3
+  under it: 79 with one line.
+- A title alone is 17 pt regular and centred in a 50 pt header. A message alone is not measured.
+- The actions are 48 pt grey capsules, 16 in, 8 apart and 16 from the bottom, with 17 pt medium
+  titles, the cancel action like the others. Only `preferredAction` is filled with the tint,
+  under a white semibold title. Two share a row, in an action sheet too. iOS may stack two long
+  titles; that is not measured and ours stay side by side.
+- Text fields share one grey pill, 15 in, 12 under the header and 20 above the actions, 48 per
+  field with a 1 pt line between two; the 17 pt field is 35 tall, 15 in and 7 down. iOS focuses
+  the first field as the alert appears; ours waits for a tap. The goldens hide the blinking
+  caret (`UIKitFixture.hidesCaret()`).
+- Anchored to a source (`uikit/alert/anchored`) the card is 240 wide with a 48.5 pt header, on
+  the popover's ground, without the cancel action; its two actions stack.
+
+Pixels off the iOS 27.2 goldens, natively, in each fixture's worst step (against the iOS 26
+goldens before): `alert/basic` 0.44 % (1.65), `sheet` 0.53 (0.72), `textfield` 0.44 (1.80),
+`textfields` 0.75 (1.31), `anchored` 0.54 (0.61), `dark/alert` 0.55 (1.81), `sheet/page` 0.16
+(0.38), `sheet/medium` 0.27 (0.78), `dark/sheet` 0.15 (0.36), `popover/basic` 0.15 (0.28),
+`popover/adapted` 0.11 (0.25), `dark/popover` 0.24 (0.27).
+
+Open: the medium sheet's drag between detents.
 
 ## System sheets (2026-10-12, `uikit/sheets/pickers`, Phase 9 item 43)
 

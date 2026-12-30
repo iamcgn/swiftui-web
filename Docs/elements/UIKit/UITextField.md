@@ -46,7 +46,8 @@ Measured on `uikit/textfield/looks` (iOS 26 simulator, light):
   sized to the text plus 4 each side (95 for the 87 pt "Line border").
 - `bezel`: 1 pt black 50 % at the edge with an inner 1 pt black 33 % line along the top and
   left, no fill; 32 tall, text 7 in, sized to the text plus 14 each side (125 for 97).
-- `roundedRect`: as before (34 tall, 4 pt corners, 0.5 pt 20 % border, text 7 in).
+- `roundedRect`: as before (34 tall, 4 pt corners, 0.5 pt 20 % border, black, or white in the
+  dark, text 7 in).
 - The clear button is a 17 pt `xmark.circle.fill` at 80 % white (204) centred 15 from the
   right edge and half a point below the middle (ink 152.5–169.5 × 113–130 in a field at
   (16, 104, 160, 34)); the text rect ends 11 before it ("Center" centred in a 120 pt field
