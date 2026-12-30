@@ -99,6 +99,8 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         root = AnyView._makeNode(_NodeContext(view: context.view.root, parent: self, environment: contentEnvironment(large: rootLarge, subtitled: rootSubtitled)))
         lastValues = context.view.values
         _ = reconcile(with: context.view.values)
+        // A stack can start with a path (a deep link, restored state): its screens are there at once.
+        for entry in entries { refresh(entry, force: false) }
         settleBarModes(force: false)
     }
 

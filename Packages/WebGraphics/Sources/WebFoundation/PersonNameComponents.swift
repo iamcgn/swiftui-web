@@ -49,4 +49,126 @@ public struct PersonNameComponents: Hashable, Codable, Sendable, CustomStringCon
 
     public var description: String { _formatted(.long) }
 }
+
+extension PersonNameComponents {
+    /// Writes a name in one of the four lengths ("Jane", "Jane Appleseed", "Dr. Jane Q.
+    /// Appleseed Jr.", "JA"), in the English order.
+    public struct FormatStyle: WebFoundation.FormatStyle, Hashable, Codable, Sendable {
+        public enum Style: Int, Hashable, Codable, Sendable {
+            case short, medium, long, abbreviated
+            var _style: PersonNameComponents._Style {
+                switch self {
+                case .short: .short
+                case .medium: .medium
+                case .long: .long
+                case .abbreviated: .abbreviated
+                }
+            }
+        }
+        public var style: Style
+        public var locale: Locale
+        public init(style: Style = .medium, locale: Locale = .autoupdatingCurrent) {
+            self.style = style
+            self.locale = locale
+        }
+        public func format(_ value: PersonNameComponents) -> String { value._formatted(style._style) }
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
+    }
+
+    /// The name written by `style`.
+    public func formatted<S: WebFoundation.FormatStyle>(_ style: S) -> S.FormatOutput where S.FormatInput == PersonNameComponents {
+        style.format(self)
+    }
+}
+
+extension FormatStyle where Self == PersonNameComponents.FormatStyle {
+    /// A name written in `style` (`name.formatted(.name(style: .long))`).
+    public static func name(style: PersonNameComponents.FormatStyle.Style) -> PersonNameComponents.FormatStyle {
+        PersonNameComponents.FormatStyle(style: style)
+    }
+}
+
+/// Writes names and reads them back, in the English order.
+open class PersonNameComponentsFormatter: Formatter, @unchecked Sendable {
+    public enum Style: Int, Sendable {
+        case `default` = 0, short, medium, long, abbreviated
+    }
+    public struct Options: OptionSet, Hashable, Sendable {
+        public let rawValue: UInt
+        public init(rawValue: UInt) { self.rawValue = rawValue }
+        /// The phonetic spelling instead of the name.
+        public static let phonetic = Options(rawValue: 1 << 1)
+    }
+
+    open var style: Style = .default
+    /// Writes the name's phonetic representation, when it has one.
+    open var isPhonetic = false
+    open var locale: Locale! = .autoupdatingCurrent
+
+    public override init() { super.init() }
+
+    /// The name written as one line of the formatter's style.
+    open func string(from components: PersonNameComponents) -> String {
+        let name = isPhonetic ? (components.phoneticRepresentation ?? components) : components
+        switch style {
+        case .default, .medium: return name._formatted(.medium)
+        case .short: return name._formatted(.short)
+        case .long: return name._formatted(.long)
+        case .abbreviated: return name._formatted(.abbreviated)
+        }
+    }
+
+    open override func string(for obj: Any?) -> String? {
+        (obj as? PersonNameComponents).map { string(from: $0) }
+    }
+
+    /// The name written in `nameFormatStyle`.
+    open class func localizedString(from components: PersonNameComponents, style nameFormatStyle: Style, options nameOptions: Options = []) -> String {
+        let formatter = PersonNameComponentsFormatter()
+        formatter.style = nameFormatStyle
+        formatter.isPhonetic = nameOptions.contains(.phonetic)
+        return formatter.string(from: components)
+    }
+
+    /// The parts of a name written in English order: a leading title (Dr., Mr., Ms., Mrs.,
+    /// Prof.) is the prefix, a trailing Jr., Sr., II, III, IV or a degree the suffix, the first
+    /// word left the given name, the last the family name, and any between the middle name.
+    /// "Appleseed, Jane" reads family name first. Nil for text with no name in it.
+    open func personNameComponents(from string: String) -> PersonNameComponents? {
+        var text = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        var components = PersonNameComponents()
+        if let comma = text.firstIndex(of: ","), !text[text.index(after: comma)...].contains(",") {
+            let family = text[..<comma].trimmingCharacters(in: .whitespaces)
+            let rest = text[text.index(after: comma)...].trimmingCharacters(in: .whitespaces)
+            let suffixes: Set<String> = ["jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "phd", "ph.d.", "md", "m.d.", "esq", "esq."]
+            if suffixes.contains(rest.lowercased()) {
+                text = family
+                components.nameSuffix = rest
+            } else if !family.contains(" ") {
+                let given = rest.split(separator: " ").map(String.init)
+                components.familyName = family
+                components.givenName = given.first
+                if given.count > 1 { components.middleName = given.dropFirst().joined(separator: " ") }
+                return components
+            }
+        }
+        var words = text.split(separator: " ").map(String.init)
+        let prefixes: Set<String> = ["mr", "mr.", "mrs", "mrs.", "ms", "ms.", "miss", "dr", "dr.", "prof", "prof.", "sir", "dame"]
+        let suffixes: Set<String> = ["jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "phd", "ph.d.", "md", "m.d.", "esq", "esq."]
+        if words.count > 1, let first = words.first, prefixes.contains(first.lowercased()) {
+            components.namePrefix = first
+            words.removeFirst()
+        }
+        if words.count > 1, let last = words.last, suffixes.contains(last.lowercased()) {
+            components.nameSuffix = last
+            words.removeLast()
+        }
+        guard let given = words.first else { return nil }
+        components.givenName = given
+        if words.count > 1 { components.familyName = words.last }
+        if words.count > 2 { components.middleName = words.dropFirst().dropLast().joined(separator: " ") }
+        return components
+    }
+}
 #endif

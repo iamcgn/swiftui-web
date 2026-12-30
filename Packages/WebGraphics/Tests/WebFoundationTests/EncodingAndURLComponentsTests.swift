@@ -31,6 +31,68 @@ import Foundation
         }
     }
 
+    /// The single-byte encodings, held to Foundation's tables on macOS (Linux's Foundation may
+    /// not carry them all): text each can hold encodes and decodes as Foundation's does.
+    #if canImport(Darwin)
+    static let singleBytePairs: [(_TextEncoding, String.Encoding, String)] = [
+        (.macOSRoman, .macOSRoman, "café ü ß € “quotes” — ™ π √ ∞ \u{F8FF}"),
+        (.isoLatin2, .isoLatin2, "Zażółć gęślą jaźń, Příliš žluťoučký kůň"),
+        (.windows1250, .windowsCP1250, "Zażółć gęślą jaźń, Příliš žluťoučký kůň € „ok“"),
+        (.windows1251, .windowsCP1251, "Съешь же ещё этих мягких булок № € «да»"),
+        (.windows1253, .windowsCP1253, "Ξεσκεπάζω την ψυχοφθόρα βδελυγμία € …"),
+        (.windows1254, .windowsCP1254, "Pijamalı hasta yağız şoföre çabucak güvendi € ‰"),
+    ]
+
+    @Test(arguments: singleBytePairs) func singleByteEncodingsMatchFoundation(_ pair: (_TextEncoding, String.Encoding, String)) {
+        for text in Self.samples + [pair.2] {
+            let theirs = text.data(using: pair.1).map { Array($0) }
+            #expect(_TextEncoding.encode(text, as: pair.0) == theirs, "\(pair.1) encode \(text)")
+            if let bytes = theirs {
+                #expect(_TextEncoding.decode(bytes, as: pair.0) == String(data: Data(bytes), encoding: pair.1), "\(pair.1) decode \(text)")
+            }
+        }
+        // Every byte from 0x80 up that the table assigns reads as Foundation reads it.
+        for byte in UInt8(0x80)...0xFF {
+            guard let ours = _TextEncoding.decode([byte], as: pair.0) else { continue }
+            #expect(ours == String(data: Data([byte]), encoding: pair.1), "\(pair.1) byte \(byte)")
+        }
+    }
+    #endif
+
+    #if canImport(Darwin)
+    /// Non-lossy ASCII's escapes, held to Foundation's.
+    @Test func nonLossyASCIIMatchesFoundation() {
+        for text in Self.samples + ["back\\slash", "naïve – “ok”"] {
+            let theirs = text.data(using: .nonLossyASCII).map { Array($0) }
+            #expect(_TextEncoding.encode(text, as: .nonLossyASCII) == theirs, "encode \(text)")
+            if let bytes = theirs {
+                #expect(_TextEncoding.decode(bytes, as: .nonLossyASCII) == String(data: Data(bytes), encoding: .nonLossyASCII), "decode \(text)")
+            }
+        }
+    }
+    #endif
+
+    @Test func nonLossyASCIIEscapes() {
+        #expect(_TextEncoding.encode("café\\日🙂", as: .nonLossyASCII).map { String(decoding: $0, as: UTF8.self) } == "caf\\351\\\\\\u65e5\\ud83d\\ude42")
+        // Control characters escape as octal, as Foundation's do.
+        #expect(_TextEncoding.encode("\u{0}a\u{1F}", as: .nonLossyASCII).map { String(decoding: $0, as: UTF8.self) } == "\\000a\\037")
+        // Reading keeps the escapes as Foundation's reading on Apple's platforms does.
+        #expect(_TextEncoding.decode(Array("caf\\351 \\u65e5".utf8), as: .nonLossyASCII) == "caf\\351 \\u65e5")
+        #expect(_TextEncoding.decode([0xE9], as: .nonLossyASCII) == nil)
+    }
+
+    @Test func singleByteEncodingsRoundTrip() {
+        #expect(_TextEncoding.encode("café €", as: .macOSRoman) == [0x63, 0x61, 0x66, 0x8E, 0x20, 0xDB])
+        #expect(_TextEncoding.decode([0x8E, 0xDB, 0xF0], as: .macOSRoman) == "é€\u{F8FF}")
+        #expect(_TextEncoding.encode("Привет", as: .windows1251) == [0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2])
+        #expect(_TextEncoding.decode([0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2], as: .windows1251) == "Привет")
+        #expect(_TextEncoding.encode("ğış", as: .windows1254) == [0xF0, 0xFD, 0xFE])
+        #expect(_TextEncoding.encode("Łódź", as: .isoLatin2) == [0xA3, 0xF3, 0x64, 0xBC])
+        #expect(_TextEncoding.encode("日本", as: .windows1250) == nil && _TextEncoding.encode("日本", as: .windows1250, lossy: true) == [0x3F, 0x3F])
+        // An unassigned code reads as nothing.
+        #expect(_TextEncoding.decode([0x98], as: .windows1251) == nil && _TextEncoding.decode([0xAA], as: .windows1253) == nil)
+    }
+
     @Test func decodingRejectsWhatFoundationRejects() {
         let bad: [[UInt8]] = [[0xC3], [0xFF, 0xFE, 0x00], [0x80], [0xED, 0xA0, 0x80], [0xD8, 0x00]]
         for bytes in bad {

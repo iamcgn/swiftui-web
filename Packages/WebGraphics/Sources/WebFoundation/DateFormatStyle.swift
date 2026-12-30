@@ -339,6 +339,20 @@ extension Date {
             public static var hour: Field { Field(name: "hour") }
             public static var minute: Field { Field(name: "minute") }
             public static var second: Field { Field(name: "second") }
+            static let _all: Set<Field> = [.year, .month, .week, .day, .hour, .minute, .second]
+            /// The field's place, largest first (year 0 … second 6).
+            var _order: Int { ["year", "month", "week", "day", "hour", "minute", "second"].firstIndex(of: name) ?? 6 }
+            var _unit: _CalendarUnit {
+                switch name {
+                case "year": .year
+                case "month": .month
+                case "week": .weekOfYear
+                case "day": .day
+                case "hour": .hour
+                case "minute": .minute
+                default: .second
+                }
+            }
         }
 
         public var presentation: Presentation
@@ -348,6 +362,9 @@ extension Date {
         public var capitalizationContext: FormatStyleCapitalizationContext
         /// The instant "now" is measured from (the current time when nil; tests fix it).
         public var _reference: Date?
+        /// The units the text may use: a span past the largest is told in the largest allowed
+        /// ("21 days" with weeks left out), and one below the smallest as zero of it.
+        public var allowedFields: Set<Field> = Field._all
 
         public init(presentation: Presentation = .numeric, unitsStyle: UnitsStyle = .wide, locale: Locale = .autoupdatingCurrent,
                     calendar: Calendar = .autoupdatingCurrent, capitalizationContext: FormatStyleCapitalizationContext = .unknown) {
@@ -358,11 +375,62 @@ extension Date {
             self.capitalizationContext = capitalizationContext
         }
 
-        public func format(_ value: Date) -> String {
-            let now = _reference ?? Date()
+        /// A style that writes only in `allowedFields`.
+        public init(allowedFields: Set<Field>, presentation: Presentation = .numeric, unitsStyle: UnitsStyle = .wide,
+                    locale: Locale = .autoupdatingCurrent, calendar: Calendar = .autoupdatingCurrent,
+                    capitalizationContext: FormatStyleCapitalizationContext = .unknown) {
+            self.init(presentation: presentation, unitsStyle: unitsStyle, locale: locale, calendar: calendar,
+                      capitalizationContext: capitalizationContext)
+            self.allowedFields = allowedFields
+        }
+
+        public func format(_ value: Date) -> String { _text(value, from: _reference ?? Date()) }
+
+        /// `value` told relative to `now`.
+        func _text(_ value: Date, from now: Date) -> String {
             let math = Date.math(calendar: calendar, timeZone: calendar.timeZone)
-            let components = _RelativeDateText.Components(from: now.timeIntervalSince1970, to: value.timeIntervalSince1970, math: math)
-            return _RelativeDateText.text(components, presentation: presentation == .named ? .named : .numeric, unitsStyle: _RelativeDateText.UnitsStyle(unitsStyle))
+            let fields = allowedFields.isEmpty ? Field._all : allowedFields
+            let components = _RelativeDateText.Components(from: now.timeIntervalSince1970, to: value.timeIntervalSince1970, math: math,
+                                                          units: Set(fields.map(\._unit)))
+            return _RelativeDateText.text(components, presentation: presentation == .named ? .named : .numeric,
+                                          unitsStyle: _RelativeDateText.UnitsStyle(unitsStyle), smallest: fields.map(\._order).max() ?? 6,
+                                          allowed: Set(fields.map(\._order)))
+        }
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
+    }
+
+    /// A relative date with its own "now": it tells `anchor` relative to the date it formats
+    /// ("in 2 days" when the anchor is two days after it), so the text doesn't follow the clock.
+    public struct AnchoredRelativeFormatStyle: WebFoundation.FormatStyle, Hashable, Sendable, Codable {
+        public typealias Presentation = RelativeFormatStyle.Presentation
+        public typealias UnitsStyle = RelativeFormatStyle.UnitsStyle
+        public typealias Field = RelativeFormatStyle.Field
+
+        /// The date the text describes.
+        public var anchor: Date
+        public var presentation: Presentation
+        public var unitsStyle: UnitsStyle
+        public var capitalizationContext: FormatStyleCapitalizationContext
+        public var locale: Locale
+        public var calendar: Calendar
+        public var allowedFields: Set<Field>
+
+        public init(anchor: Date, presentation: Presentation = .numeric, unitsStyle: UnitsStyle = .wide,
+                    capitalizationContext: FormatStyleCapitalizationContext = .unknown, locale: Locale = .autoupdatingCurrent,
+                    calendar: Calendar = .autoupdatingCurrent, allowedFields: Set<Field> = [.year, .month, .week, .day, .hour, .minute, .second]) {
+            self.anchor = anchor
+            self.presentation = presentation
+            self.unitsStyle = unitsStyle
+            self.capitalizationContext = capitalizationContext
+            self.locale = locale
+            self.calendar = calendar
+            self.allowedFields = allowedFields
+        }
+
+        /// The anchor told relative to `input`.
+        public func format(_ input: Date) -> String {
+            RelativeFormatStyle(allowedFields: allowedFields, presentation: presentation, unitsStyle: unitsStyle, locale: locale,
+                                calendar: calendar, capitalizationContext: capitalizationContext)._text(anchor, from: input)
         }
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
     }

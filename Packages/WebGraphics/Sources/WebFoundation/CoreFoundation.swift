@@ -51,9 +51,13 @@ private let _cfEncodings: [(CFStringEncoding, UInt, String)] = [
     (0x0800_0100, 4, "utf-8"), (0x0600, 1, "us-ascii"), (0x0201, 5, "iso-8859-1"), (0x0500, 12, "windows-1252"),
     (0x0100, 10, "utf-16"), (0x1000_0100, 0x9000_0100, "utf-16be"), (0x1400_0100, 0x9400_0100, "utf-16le"),
     (0x0C00_0100, 0x8C00_0100, "utf-32"), (0x1800_0100, 0x9800_0100, "utf-32be"), (0x1C00_0100, 0x9C00_0100, "utf-32le"),
+    (0x0000, 30, "macintosh"), (0x0202, 9, "iso-8859-2"), (0x0501, 15, "windows-1250"), (0x0502, 11, "windows-1251"),
+    (0x0503, 13, "windows-1253"), (0x0504, 14, "windows-1254"),
 ]
 private let _ianaAliases: [String: String] = ["utf8": "utf-8", "ascii": "us-ascii", "latin1": "iso-8859-1", "iso_8859-1": "iso-8859-1",
-                                              "cp1252": "windows-1252", "utf16": "utf-16", "utf32": "utf-32"]
+                                              "cp1252": "windows-1252", "utf16": "utf-16", "utf32": "utf-32", "mac": "macintosh",
+                                              "macroman": "macintosh", "x-mac-roman": "macintosh", "latin2": "iso-8859-2", "iso_8859-2": "iso-8859-2",
+                                              "cp1250": "windows-1250", "cp1251": "windows-1251", "cp1253": "windows-1253", "cp1254": "windows-1254"]
 
 /// The encoding an IANA charset name (`"UTF-8"`, `"iso-8859-1"`) names, ignoring case;
 /// `kCFStringEncodingInvalidId` for a name it does not know.

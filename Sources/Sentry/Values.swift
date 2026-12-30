@@ -278,9 +278,9 @@ open class Event: NSObject, @unchecked Sendable {
     public convenience init(error: Error) {
         self.init(level: .error)
         self.error = error
-        // The web's Foundation doesn't bridge every error to NSError, so an error that isn't one is
-        // named by its type, as Swift's own bridging would name its domain.
-        #if os(WASI)
+        // The stock wasm Foundation doesn't bridge every error to NSError, so there an error that isn't one
+        // is named by its type, as Swift's own bridging would name its domain. The objc SDK bridges them all.
+        #if os(WASI) && !canImport(ObjectiveC)
         let domain: String, code: Int
         if let ns = error as? NSError { (domain, code) = (ns.domain, ns.code) } else { (domain, code) = (String(reflecting: Swift.type(of: error)), 1) }
         #else

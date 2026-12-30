@@ -177,11 +177,14 @@ import SwiftUIWebHeadless
         // The bitmap's corners carry the corner colours (device space: sRGB components).
         if case .drawBitmap(let bitmap, _) = commands(Rectangle().fill(mesh).frame(width: 50, height: 50))[2] {
             let red = Array(bitmap.pixels[0..<4]), green = Array(bitmap.pixels[(bitmap.pixels.count - 4)...])
-            #expect(red[0] == 254 && red[3] == 255 && green[1] == 199 && green[0] == 53, "\(red) \(green)")
-            // The centre of a flat 2 × 2 red/blue/yellow/green mesh averages the four in sRGB.
+            // (The last pixel is 198, as SwiftUI's is: its centre is half a pixel short of the corner.)
+            #expect(red[0] == 254 && red[3] == 255 && abs(Int(green[1]) - 199) <= 1 && green[0] == 53, "\(red) \(green)")
+            // A flat 2 × 2 red/blue/yellow/green mesh is two triangles cut from its first corner
+            // to its last: the centre is the mean of red and green (153, 128, 75 measured on
+            // macOS 27.0.1, `gradient/corners`), not of the four.
             let centre = (50 * 100 + 50) * 4
             let c = Array(bitmap.pixels[centre..<(centre + 4)])
-            #expect(abs(Int(c[0]) - 140) < 4 && abs(Int(c[1]) - 149) < 4 && abs(Int(c[2]) - 101) < 4, "\(c)")
+            #expect(abs(Int(c[0]) - 153) < 4 && abs(Int(c[1]) - 128) < 4 && abs(Int(c[2]) - 75) < 4, "\(c)")
         } else { Issue.record("no bitmap") }
         // A stroke clips to the stroked outline; a mesh in text falls back to a linear gradient.
         #expect(render(Circle().stroke(mesh, lineWidth: 4).frame(width: 50, height: 50))[1].hasPrefix("clipPath("))

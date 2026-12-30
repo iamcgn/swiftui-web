@@ -11,6 +11,7 @@ public enum FixtureFont: Hashable, Sendable {
     case style(String, weight: String? = nil, design: String? = nil, italic: Bool = false, category: String? = nil)
     case system(size: CGFloat, weight: String, design: String, italic: Bool = false)          // weight "regular"…"black", design "default"…
     case custom(String, size: CGFloat, weight: String = "regular", italic: Bool = false)      // a bundled font by PostScript name (Fixtures/Fonts)
+    case systemTabular(size: CGFloat, weight: String = "regular")                             // the system font with tabular figures (`monospacedDigit()`)
 
     public static let weights: [String: (Font.Weight, Int)] = [
         "ultraLight": (.ultraLight, 100), "thin": (.thin, 200), "light": (.light, 300), "regular": (.regular, 400),
@@ -58,6 +59,9 @@ public enum FixtureFont: Hashable, Sendable {
         case .custom(let name, let size, let weight, let italic):
             let sizeText = size == size.rounded() ? "\(Int(size))" : "\(size)"
             return "custom:\(name):\(sizeText):\(Self.weights[weight]!.1)" + (italic ? ":italic" : "")
+        case .systemTabular(let size, let weight):
+            let sizeText = size == size.rounded() ? "\(Int(size))" : "\(size)"
+            return "system:\(sizeText):\(Self.weights[weight]!.1):default:tabular"
         }
     }
 
@@ -73,6 +77,8 @@ public enum FixtureFont: Hashable, Sendable {
             var font = Font.custom(name, size: size)
             if weight != "regular" { font = font.weight(Self.weights[weight]!.0) }
             return italic ? font.italic() : font
+        case .systemTabular(let size, let weight):
+            return Font.system(size: size, weight: Self.weights[weight]!.0).monospacedDigit()
         }
     }
 }
@@ -493,6 +499,13 @@ public enum TextMetricsRequests {
             requests.append(TextMetricRequest(word, .system(size: 12, weight: "regular", design: "default")))
         }
         for word in ["A", "B", "C", "D"] { requests.append(TextMetricRequest(word, .system(size: 11, weight: "regular", design: "default"))) }
+        // gauge/ring-values, gauge/accessory: a ring's value is one line fitted to 40.5 (24 pt medium; 25 pt in a capacity ring).
+        for size: CGFloat in [24, 25] {
+            for word in ["5", "40", "30", "100", "1000", "88888", "888888888"] {
+                requests.append(TextMetricRequest(word, .system(size: size, weight: "medium", design: "default")))
+                requests.append(TextMetricRequest(word, .system(size: size, weight: "medium", design: "default"), width: 40.5, options: .init(lineLimit: 1, minimumScaleFactor: 0.1)))
+            }
+        }
         // dark/chrome: the circular gauge's 11 pt label proposed the stack's width.
         requests.append(TextMetricRequest("Battery", .system(size: 11, weight: "regular", design: "default")))
         requests.append(TextMetricRequest("Battery", .system(size: 11, weight: "regular", design: "default"), width: 360))
@@ -974,6 +987,8 @@ extension TextMetricsRequests {
             requests.append(TextMetricRequest(string, .system(size: 13, weight: "medium", design: "default")))
         }
         for string in ["Mar 15, 2025", "11:09 AM"] { requests.append(TextMetricRequest(string, seventeen)) }
+        // ios/datepicker/compact: the time pill's text has tabular figures and a narrow no-break space before AM.
+        requests.append(TextMetricRequest("11:09\u{202F}AM", .systemTabular(size: 17)))
         requests.append(TextMetricRequest("UILabel in a sheet", seventeen))
         // The sizing corners (ios/representable/measure-axes, grid): the texts beside the boxes and the grid's cells.
         requests.append(TextMetricRequest("Tx", .style("body")))
@@ -1050,6 +1065,11 @@ extension TextMetricsRequests {
         for string in ["40", "30"] { requests.append(TextMetricRequest(string, .style("caption"))) }
         for string in ["40", "0", "100"] { requests.append(TextMetricRequest(string, .system(size: 17, weight: "semibold", design: "rounded"))) }
         for string in ["40", "30"] { requests.append(TextMetricRequest(string, .system(size: 24, weight: "medium", design: "default"))) }
+        // ios/gauge/ring-values: a ring's value is one line fitted to 40.5.
+        for string in ["5", "40", "30", "100", "1000", "88888", "888888888"] {
+            requests.append(TextMetricRequest(string, .system(size: 24, weight: "medium", design: "default")))
+            requests.append(TextMetricRequest(string, .system(size: 24, weight: "medium", design: "default"), width: 40.5, options: .init(lineLimit: 1, minimumScaleFactor: 0.1)))
+        }
         for string in ["0", "100", "A", "D"] { requests.append(TextMetricRequest(string, .system(size: 11, weight: "medium", design: "default"))) }
         // ios/color/accent, ios/dark/accent: the segmented control's titles
         requests.append(TextMetricRequest("One", .system(size: 13, weight: "semibold", design: "default")))

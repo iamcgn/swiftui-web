@@ -21,7 +21,8 @@ public struct StringStyle: FormatStyle, Hashable, Sendable {
     public func format(_ value: String) -> String { value }
 }
 
-/// A type that formats lists of items with a separator and conjunction ("a, b, and c").
+/// A type that formats lists of items with a separator and conjunction ("a, b, and c"), in the
+/// locale's language where its list patterns are carried (ListPatterns.swift).
 public struct ListFormatStyle<Style: FormatStyle, Base: Sequence>: FormatStyle where Style.FormatInput == Base.Element, Style.FormatOutput == String {
     /// Whether the list joins its items with "and" or "or".
     public enum ListType: Int, Codable, Hashable, Sendable { case and, or }
@@ -36,22 +37,7 @@ public struct ListFormatStyle<Style: FormatStyle, Base: Sequence>: FormatStyle w
     public init(memberStyle: Style) { self.memberStyle = memberStyle }
 
     public func format(_ value: Base) -> String {
-        let items = value.map { memberStyle.format($0) }
-        let word: String
-        switch (listType, width) {
-        case (.or, _): word = "or"
-        case (.and, .standard): word = "and"
-        case (.and, .short): word = "&"
-        case (.and, .narrow): word = ""
-        }
-        switch items.count {
-        case 0: return ""
-        case 1: return items[0]
-        case 2: return word.isEmpty ? "\(items[0]), \(items[1])" : "\(items[0]) \(word) \(items[1])"
-        default:
-            let head = items.dropLast().joined(separator: ", ")
-            return word.isEmpty ? "\(head), \(items[items.count - 1])" : "\(head), \(word) \(items[items.count - 1])"
-        }
+        _ListPatterns.join(value.map { memberStyle.format($0) }, or: listType == .or, width: width.rawValue, localeIdentifier: locale.identifier)
     }
 
     public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
@@ -448,6 +434,70 @@ extension NSCalendar {
     public func isDate(_ date1: Date, equalTo date2: Date, toUnitGranularity unit: Unit) -> Bool {
         _webValue.isDate(date1, equalTo: date2, toGranularity: Self.component(of: unit))
     }
+    public func isDateInYesterday(_ date: Date) -> Bool { _webValue.isDateInYesterday(date) }
+    public func isDateInTomorrow(_ date: Date) -> Bool { _webValue.isDateInTomorrow(date) }
+    /// How two dates compare at the unit's granularity (the same day: orderedSame).
+    public func compare(_ date1: Date, to date2: Date, toUnitGranularity unit: Unit) -> ComparisonResult {
+        _webValue.compare(date1, to: date2, toGranularity: Self.component(of: unit))
+    }
+
+    // Matching dates: NSCalendar's options carry what Calendar takes as its matching policy,
+    // repeated-time policy and direction.
+    private static func policies(_ options: Options) -> (Calendar.MatchingPolicy, Calendar.RepeatedTimePolicy, Calendar.SearchDirection) {
+        let matching: Calendar.MatchingPolicy
+        if options.contains(.matchStrictly) { matching = .strict }
+        else if options.contains(.matchPreviousTimePreservingSmallerUnits) { matching = .previousTimePreservingSmallerComponents }
+        else if options.contains(.matchNextTimePreservingSmallerUnits) { matching = .nextTimePreservingSmallerComponents }
+        else { matching = .nextTime }
+        return (matching, options.contains(.matchLast) ? .last : .first, options.contains(.searchBackwards) ? .backward : .forward)
+    }
+
+    /// Whether the date has every value the components set.
+    public func date(_ date: Date, matchesComponents components: DateComponents) -> Bool {
+        _webValue.date(date, matchesComponents: components)
+    }
+    /// The first date after (or, with `.searchBackwards`, before) `date` that matches the components.
+    public func nextDate(after date: Date, matching comps: DateComponents, options: Options = []) -> Date? {
+        let (matching, repeated, direction) = Self.policies(options)
+        return _webValue.nextDate(after: date, matching: comps, matchingPolicy: matching, repeatedTimePolicy: repeated, direction: direction)
+    }
+    /// The first date after `date` whose value for the unit is `value`.
+    public func nextDate(after date: Date, matching unit: Unit, value: Int, options: Options = []) -> Date? {
+        var comps = DateComponents()
+        comps.setValue(value, for: Self.component(of: unit))
+        return nextDate(after: date, matching: comps, options: options)
+    }
+    /// The first date after `date` at the hour, minute and second.
+    public func nextDate(after date: Date, matchingHour hourValue: Int, minute minuteValue: Int, second secondValue: Int, options: Options = []) -> Date? {
+        nextDate(after: date, matching: DateComponents(hour: hourValue, minute: minuteValue, second: secondValue), options: options)
+    }
+    /// Calls `block` with each date after `start` that matches the components, until it sets
+    /// its stop flag; a nil date ends the search.
+    public func enumerateDates(startingAfter start: Date, matching comps: DateComponents, options: Options = [],
+                               using block: (Date?, Bool, UnsafeMutablePointer<ObjCBool>) -> Void) {
+        let (matching, repeated, direction) = Self.policies(options)
+        _webValue.enumerateDates(startingAfter: start, matching: comps, matchingPolicy: matching, repeatedTimePolicy: repeated,
+                                 direction: direction) { date, exact, stop in
+            var flag = ObjCBool(false)
+            block(date, exact, &flag)
+            if flag.boolValue { stop = true }
+        }
+    }
+    /// The date with the hour, minute and second set, in the same day.
+    public func date(bySettingHour h: Int, minute m: Int, second s: Int, of date: Date, options: Options = []) -> Date? {
+        _webValue.date(bySettingHour: h, minute: m, second: s, of: date, matchingPolicy: Self.policies(options).0,
+                       repeatedTimePolicy: Self.policies(options).1, direction: Self.policies(options).2)
+    }
+    /// The date with one unit's value set (the next such date, as Calendar's `date(bySetting:value:of:)`).
+    public func date(bySettingUnit unit: Unit, value v: Int, of date: Date, options opts: Options = []) -> Date? {
+        _webValue.date(bySetting: Self.component(of: unit), value: v, of: date)
+    }
+    /// The date of the era, year, month, day and time given.
+    public func date(era eraValue: Int, year yearValue: Int, month monthValue: Int, day dayValue: Int, hour hourValue: Int,
+                     minute minuteValue: Int, second secondValue: Int, nanosecond nanosecondValue: Int) -> Date? {
+        _webValue.date(from: DateComponents(era: eraValue, year: yearValue, month: monthValue, day: dayValue, hour: hourValue,
+                                            minute: minuteValue, second: secondValue, nanosecond: nanosecondValue))
+    }
 }
 
 /// Formats an amount of time ("1h 5m", "1:05:03", "1 hour, 5 minutes").
@@ -479,9 +529,16 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
 
     public override init() { super.init() }
 
-    /// The interval in the allowed units.
+    /// The interval in the allowed units: from the reference date in its calendar when one is
+    /// set, so months and years are the calendar's own, else at their average lengths.
     open func string(from ti: TimeInterval) -> String? {
         guard ti.isFinite else { return nil }
+        if let referenceDate, calendar != nil { return string(from: referenceDate, to: referenceDate.addingTimeInterval(ti)) }
+        return _fixedLengthString(ti)
+    }
+
+    /// The interval with every unit at its fixed or average length (months and years averaged).
+    private func _fixedLengthString(_ ti: TimeInterval) -> String? {
         var rest = abs(ti).rounded(.toNearestOrEven)
         var values: [(NSCalendar.Unit, Int)] = []
         for (unit, seconds) in Self.lengths where allowedUnits.contains(unit) {
@@ -504,8 +561,39 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
         return render(values.map { ($0.0, abs($0.1)) }, negative: negative)
     }
 
-    /// The time between two dates.
-    open func string(from startDate: Date, to endDate: Date) -> String? { string(from: endDate.timeIntervalSince(startDate)) }
+    /// The time between two dates, counted in the calendar: months and years are the calendar's
+    /// own (January 15 to March 20 is two months and five days), not average lengths.
+    open func string(from startDate: Date, to endDate: Date) -> String? {
+        guard let calendar, allowedUnits.contains(.year) || allowedUnits.contains(.month) else {
+            // Units of fixed length: the plain interval (never back through the reference date, #1440).
+            let interval = endDate.timeIntervalSince(startDate)
+            return interval.isFinite ? _fixedLengthString(interval) : nil
+        }
+        let negative = endDate < startDate
+        let (from, to) = negative ? (endDate, startDate) : (startDate, endDate)
+        var components: Set<Calendar.Component> = []
+        let pairs: [(NSCalendar.Unit, Calendar.Component)] = [(.year, .year), (.month, .month), (.day, .day), (.hour, .hour), (.minute, .minute), (.second, .second)]
+        for (unit, component) in pairs where allowedUnits.contains(unit) { components.insert(component) }
+        // Weeks come out of the days, so the days are counted whenever weeks are allowed.
+        if allowedUnits.contains(.weekOfMonth) { components.insert(.day) }
+        let counted = calendar.dateComponents(components, from: from, to: to)
+        var days = counted.day ?? 0
+        var values: [(NSCalendar.Unit, Int)] = []
+        for (unit, _) in Self.lengths where allowedUnits.contains(unit) {
+            switch unit {
+            case .year: values.append((unit, counted.year ?? 0))
+            case .month: values.append((unit, counted.month ?? 0))
+            case .weekOfMonth:
+                values.append((unit, days / 7))
+                days %= 7
+            case .day: values.append((unit, days))
+            case .hour: values.append((unit, counted.hour ?? 0))
+            case .minute: values.append((unit, counted.minute ?? 0))
+            default: values.append((unit, counted.second ?? 0))
+            }
+        }
+        return render(values, negative: negative)
+    }
 
     open override func string(for obj: Any?) -> String? {
         switch obj {
@@ -747,14 +835,39 @@ extension Locale {
             self.init(languageCode: components.languageCode, script: components.script, region: components.region)
         }
 
-        /// The language's parts, as given ("zh-Hans-CN").
-        public var minimalIdentifier: String { [languageCode?.identifier, script?.identifier, region?.identifier].compactMap { $0 }.joined(separator: "-") }
-        public var maximalIdentifier: String { minimalIdentifier }
+        /// The parts as given ("zh-Hans-CN").
+        var _givenIdentifier: String { [languageCode?.identifier, script?.identifier, region?.identifier].compactMap { $0 }.joined(separator: "-") }
+        /// The language with the script and region it most likely has filled in ("zh" is
+        /// "zh-Hans-CN", "zh-TW" "zh-Hant-TW", "en" "en-Latn-US"), by CLDR's likely subtags for
+        /// common languages; a language not in that table is written as given.
+        public var maximalIdentifier: String {
+            guard let code = languageCode?.identifier.lowercased(), let likely = Locale._likelySubtags[code] else { return _givenIdentifier }
+            var likelyScript = likely.script
+            if code == "zh", script == nil, let region = region?.identifier, ["TW", "HK", "MO"].contains(region) { likelyScript = "Hant" }
+            var likelyRegion = likely.region
+            if region == nil, let script = script?.identifier, script != likely.script, let other = Locale._likelyRegionByScript[code + "-" + script] {
+                likelyRegion = other
+            }
+            return [code, script?.identifier ?? likelyScript, region?.identifier ?? likelyRegion].joined(separator: "-")
+        }
+        /// The fewest parts that fill in to the same maximal identifier ("en-Latn-US" is "en",
+        /// "zh-Hant-TW" "zh-TW").
+        public var minimalIdentifier: String {
+            let maximal = maximalIdentifier
+            guard let code = languageCode?.identifier.lowercased(), Locale._likelySubtags[code] != nil else { return _givenIdentifier }
+            for candidate in [Language(languageCode: LanguageCode(code)), Language(languageCode: LanguageCode(code), region: region),
+                              Language(languageCode: LanguageCode(code), script: script)]
+            where candidate.maximalIdentifier == maximal {
+                return candidate._givenIdentifier
+            }
+            return _givenIdentifier
+        }
         public var components: Components { Components(languageCode: languageCode, script: script, region: region) }
         /// The language's parent: none is known here.
         public var parent: Language? { nil }
         public func hasCommonParent(with language: Language) -> Bool { languageCode == language.languageCode }
-        public func isEquivalent(to language: Language) -> Bool { self == language }
+        /// Whether the two fill in to the same language, script and region ("en" and "en-US").
+        public func isEquivalent(to language: Language) -> Bool { self == language || maximalIdentifier == language.maximalIdentifier }
         /// Which way the language's characters run: right to left for the Arabic, Hebrew, Thaana,
         /// Syriac and N'Ko scripts and the languages written in them, else left to right.
         public var characterDirection: LanguageDirection {
@@ -783,6 +896,31 @@ extension Locale {
 
     /// The locale's language, with its script and region.
     public var language: Language { Language(identifier: identifier) }
+
+    /// CLDR's likely script and region for common languages.
+    static let _likelySubtags: [String: (script: String, region: String)] = {
+        let table = """
+        af Latn ZA, am Ethi ET, ar Arab EG, az Latn AZ, be Cyrl BY, bg Cyrl BG, bn Beng BD, bs Latn BA, ca Latn ES, cs Latn CZ,
+        cy Latn GB, da Latn DK, de Latn DE, el Grek GR, en Latn US, es Latn ES, et Latn EE, eu Latn ES, fa Arab IR, fi Latn FI,
+        fil Latn PH, fr Latn FR, ga Latn IE, gl Latn ES, gu Gujr IN, he Hebr IL, hi Deva IN, hr Latn HR, hu Latn HU, hy Armn AM,
+        id Latn ID, is Latn IS, it Latn IT, ja Jpan JP, ka Geor GE, kk Cyrl KZ, km Khmr KH, kn Knda IN, ko Kore KR, lo Laoo LA,
+        lt Latn LT, lv Latn LV, mk Cyrl MK, ml Mlym IN, mn Cyrl MN, mr Deva IN, ms Latn MY, my Mymr MM, nb Latn NO, ne Deva NP,
+        nl Latn NL, no Latn NO, pa Guru IN, pl Latn PL, pt Latn BR, ro Latn RO, ru Cyrl RU, si Sinh LK, sk Latn SK, sl Latn SI,
+        sq Latn AL, sr Cyrl RS, sv Latn SE, sw Latn TZ, ta Taml IN, te Telu IN, th Thai TH, tl Latn PH, tr Latn TR, uk Cyrl UA,
+        ur Arab PK, uz Latn UZ, vi Latn VN, yue Hant HK, zh Hans CN, zu Latn ZA
+        """
+        var result: [String: (script: String, region: String)] = [:]
+        for entry in table.split(separator: ",") {
+            let parts = entry.split(separator: " ").map(String.init)
+            if parts.count == 3 { result[parts[0]] = (parts[1], parts[2]) }
+        }
+        return result
+    }()
+
+    /// Where a language written in a script other than its likely one is most likely used.
+    static let _likelyRegionByScript: [String: String] = [
+        "zh-Hant": "TW", "sr-Latn": "RS", "pa-Arab": "PK", "uz-Cyrl": "UZ", "uz-Arab": "AF", "az-Cyrl": "AZ", "ms-Arab": "MY", "bs-Cyrl": "BA",
+    ]
 
     /// Which way a language's characters or lines run, with Apple's raw values.
     public enum LanguageDirection: UInt, Sendable {
