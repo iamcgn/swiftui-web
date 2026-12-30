@@ -215,13 +215,13 @@ package struct _ChartModel {
     /// Seven, then the first again (measured, `charts/legend-wraps`: the eighth of nine series
     /// is blue, the ninth green).
     package static let palette: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow]
-    /// Marks without a series paint Swift Charts' own blue (0, 122, 255), not the system's.
-    package static let defaultColor = Color(red: 0, green: 122 / 255, blue: 1)
-    /// In the dark on an iPhone they paint the system's blue, as the first series does
-    /// (`ios/dark/charts`: bars without a series are (0, 145, 255)); on a Mac they keep
-    /// (0, 122, 255) in the dark (`dark/charts`).
+    /// Marks without a series paint the platform's accent: (0, 122, 255) on a Mac in both
+    /// appearances, (0, 136, 255) and in the dark (0, 145, 255) on an iPhone (the systems' own
+    /// `controlAccentColor` and `tintColor`, macOS 27.0.1 and iOS 27.2; `charts/bar`,
+    /// `dark/charts`, `ios/charts/bar`, `ios/dark/charts`).
     package static func defaultColor(in environment: EnvironmentValues) -> Color {
-        environment.colorScheme == .dark && environment.platformProfile.name == "iOS" ? .blue : defaultColor
+        let accent = environment.platformProfile.resolve(.accentColor, scheme: environment.colorScheme)
+        return Color(red: accent.red, green: accent.green, blue: accent.blue, opacity: accent.alpha)
     }
 
     /// The calendar the chart's dates are read in: the environment's in a view, else

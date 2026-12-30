@@ -59,8 +59,8 @@ import Charts
         #expect(rect == CGRect(x: 0, y: 41, width: 288, height: 79))
     }
 
-    /// `dark/charts`, `ios/dark/charts`: a mark without a series keeps (0, 122, 255) in the
-    /// dark on a Mac and takes the system's blue on an iPhone; the grid's dashes are 3 pt on
+    /// A mark without a series is the platform's accent: (0, 122, 255) on a Mac in the dark too,
+    /// (0, 136, 255) and (0, 145, 255) on an iPhone; the grid's dashes are 3 pt on
     /// a Mac and 2 pt on an iPhone (`ios/charts/bar`).
     @Test func plainMarksInTheDarkAndTheGridsDashes() {
         func commands(_ profile: PlatformProfile, _ scheme: ColorScheme) -> [String] {
@@ -76,8 +76,8 @@ import Charts
         func bar(_ list: [String]) -> String { list.first { $0.hasPrefix("fill") && $0.contains("#00") } ?? "" }
         let mac = commands(.macOS, .dark), phone = commands(.iOS, .dark), light = commands(.iOS, .light)
         #expect(bar(mac).contains("#007AFF"), "\(bar(mac))")
-        #expect(bar(light).contains("#007AFF"), "\(bar(light))")
-        #expect(!bar(phone).isEmpty && !bar(phone).contains("#007AFF"), "\(bar(phone))")
+        #expect(bar(light).contains("#0088FF"), "\(bar(light))")
+        #expect(bar(phone).contains("#0091FF"), "\(bar(phone))")
         #expect(mac.contains { $0.contains("dash=[3,3]") }, "\(mac.filter { $0.contains("dash") }.prefix(2))")
         #expect(phone.contains { $0.contains("dash=[2,2]") }, "\(phone.filter { $0.contains("dash") }.prefix(2))")
     }
