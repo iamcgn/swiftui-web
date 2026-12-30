@@ -1174,12 +1174,12 @@ open class CATextLayer: CALayer {
         attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length), options: []) { attributes, range, _ in
             let piece = String(decoding: utf16[range.location..<min(utf16.count, range.location + range.length)], as: UTF16.self)
             let color = attributes[.foregroundColor].flatMap { LayerKeyPath.color($0) }
-            func decoration(_ style: NSAttributedString.Key, _ colorKey: NSAttributedString.Key) -> TextRun.Decoration? {
-                TextAttributeValue.isOn(attributes[style]) ? TextRun.Decoration(color: attributes[colorKey].flatMap { LayerKeyPath.color($0) }) : nil
-            }
+            let underline = TextAttributeValue.isOn(attributes[.underlineStyle])
+                ? TextRun.Decoration(color: attributes[.underlineColor].flatMap { LayerKeyPath.color($0) }) : nil
+            let strikethrough = TextAttributeValue.isOn(attributes[.strikethroughStyle])
+                ? TextRun.Decoration(color: attributes[.strikethroughColor].flatMap { LayerKeyPath.color($0) }) : nil
             result.append(TextRun(text: piece, font: attributes[.font] as? UIFont ?? font, color: color,
-                                  underline: decoration(.underlineStyle, .underlineColor),
-                                  strikethrough: decoration(.strikethroughStyle, .strikethroughColor)))
+                                  underline: underline, strikethrough: strikethrough))
         }
         return result
     }
