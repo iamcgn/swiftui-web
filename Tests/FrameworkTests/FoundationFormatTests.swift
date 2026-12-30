@@ -35,13 +35,15 @@ extension Locale: CurrencyNaming {}
         #expect(both("de_DE") == [",", "."])
         #expect(both("fr_FR") == [",", "\u{202F}"])
         #if canImport(Darwin)
-        // macOS 26's locale data groups Swiss German with an ASCII apostrophe; earlier releases,
-        // and the wasm table, with a right single quotation mark.
+        // macOS 26's locale data groups Swiss German with an ASCII apostrophe, as the wasm table
+        // does; earlier releases, and Linux's ICU, with a right single quotation mark.
         if #available(macOS 26, *) {
             #expect(both("de_CH") == [".", "'"])
         } else {
             #expect(both("de_CH") == [".", "\u{2019}"])
         }
+        #elseif os(WASI)
+        #expect(both("de_CH") == [".", "'"])
         #else
         #expect(both("de_CH") == [".", "\u{2019}"])
         #endif
@@ -55,8 +57,8 @@ extension Locale: CurrencyNaming {}
         #expect(both("fr_CA") == [",", "\u{00A0}"])
         #expect(both("pt_PT") == [",", "\u{00A0}"])
         #expect(both("es_ES") == [",", "."])
-        #expect(both("it_CH") == [".", "\u{2019}"])
-        #expect(both("rm_CH") == [".", "\u{2019}"])
+        #expect(both("it_CH") == [".", "'"])
+        #expect(both("rm_CH") == [".", "'"])
         #expect(both("en_DE") == [",", "."])
         #endif
     }
