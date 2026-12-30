@@ -19,7 +19,7 @@ extension AttributeScopes.FoundationAttributes {
 
 extension Date {
     /// A date style's attributed form: its text with each field's run marked by `dateField`.
-    public struct AttributedStyle: FormatStyle, Codable, Hashable, Sendable {
+    public struct AttributedStyle: WebFoundation.FormatStyle, Codable, Hashable, Sendable {
         public var base: Date.FormatStyle
         public init(base: Date.FormatStyle) { self.base = base }
 
