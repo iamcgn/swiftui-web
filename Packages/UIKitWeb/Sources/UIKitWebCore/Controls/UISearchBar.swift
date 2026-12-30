@@ -223,7 +223,8 @@ open class UISearchBar: UIView {
         if searchBarStyle != .minimal {
             let band: RGBA = style == .dark ? RGBA(r: 10, g: 10, b: 10) : RGBA(r: 252, g: 252, b: 252)
             list.append(.fillRect(rect, barTintColor?.rgba(for: style) ?? band))
-            let hairline: RGBA = style == .dark ? RGBA(r: 255, g: 255, b: 255, a: 0.15) : RGBA(r: 0, g: 0, b: 0, a: 0.1)
+            // 172 over the dark bar's 10 (uikit/dark/search).
+            let hairline: RGBA = style == .dark ? RGBA(r: 255, g: 255, b: 255, a: 0.66) : RGBA(r: 0, g: 0, b: 0, a: 0.1)
             list.append(.fillRect(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: 0.5), hairline))
             list.append(.fillRect(CGRect(x: rect.minX, y: rect.maxY - 0.5, width: rect.width, height: 0.5), hairline))
         }

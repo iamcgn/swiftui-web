@@ -124,10 +124,23 @@ lens black at 7.5 % over it; the SwiftUI iOS tab bar's capsule takes the same bl
 iOS 26's refraction and highlight rim are not drawn (approximate).
 
 iOS 27's dark glass is lighter and see-through: 185 grey over white, 41 over a bar's 10 and 32
-over black. It is drawn as (80, 80, 80) at 40 %, fitted to the first and the last (it gives 38
-on the bar), under a blur of at most 6 pt: a search field 9.5 pt inside its bar shows none of
-the white beyond. The selected tab's lens is black at 70 %, 32 down to 9. Pixels: `uikit/dark/toolbar`
-0.8 %, `dark/tabs` 0.8 %, `dark/search` 2.7 % (the hairlines and the rim).
+over black. It is drawn as (80, 80, 80) at 40 %, fitted to the first and the last; on the bar it
+gives 38 where Apple's is 41. The blur is 6 pt, not measured beyond a bound: a search field
+9.5 pt inside its bar shows none of the white around the bar, which allows about 7 at most.
+The selected tab's lens is black at 70 %, 32 down to 9. Pixels: `uikit/dark/toolbar`
+0.8 %, `dark/tabs` 0.8 %, `dark/search` 2.1 %
+(1.4 the capsules' rims and ends, 0.25 the placeholder over white, 0.4 text and symbol edges).
+
+## Fixtures still on their iOS 26 goldens (2026-12-29)
+
+24 UIKit fixtures (`UIKitGoldenBaselines.previous`). Five do not hold still, so two captures
+differ (a spinner or a caret): `dark/refresh`, `scroll/refresh`, `search/basic`, `search/looks`,
+`textfield/looks`. In 19 the frames changed on iOS 27.2 and the layout is still to be measured:
+`accessibility/basic`, `alert/anchored`, `alert/basic`, `alert/sheet`, `alert/textfield`,
+`alert/textfields`, `dark/alert`, `dark/basiccontrols`, `dark/popover`, `dark/sheet`,
+`dark/textview`, `label/fonts`, `nav/search`, `nav/search-results`, `popover/adapted`,
+`popover/basic`, `sheet/medium`, `sheet/page`, `textview/basic`. A page sheet's rounded bottom
+corners are not drawn (`sheet/page` 0.4 %).
 
 ## Appearance proxies (uk-appearance, 2026-10-12)
 

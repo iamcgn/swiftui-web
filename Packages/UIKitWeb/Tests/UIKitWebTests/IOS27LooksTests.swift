@@ -71,4 +71,10 @@ import UIKitFixtures
         let capsules = try fills("uikit/dark/search").filter { $0.color == GlassPainter.darkTint && $0.bounds.minX == 8 && $0.bounds.height == 44 }
         #expect(capsules.count == 3, "\(capsules)")
     }
+
+    /// 172 over the bar's 10, at the top and bottom of both bars.
+    @Test func aDarkSearchBarsHairlinesAreBright() throws {
+        let lines = try fills("uikit/dark/search").filter { $0.bounds.height == 0.5 && $0.bounds.width == 320 }
+        #expect(lines.count == 4 && lines.allSatisfy { abs($0.color.alpha * 245 + 10 - 172) < 1 }, "\(lines)")
+    }
 }
