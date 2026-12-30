@@ -1009,9 +1009,21 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
     open var positiveSuffix: String! = ""
     /// Text after a negative number.
     open var negativeSuffix: String! = ""
-    /// The locale the formatter is for. Kept, not applied: numbers format as en_US
-    /// (decision 0017).
+    /// The locale the formatter is for: its separators, grouping, minus and percent signs and
+    /// where a currency's symbol goes (`_NumberFormatting.localized(_:)`).
     open lazy var locale: Locale = .current
+    private var _decimalSeparator: String?
+    private var _groupingSeparator: String?
+    /// The separator before the fraction: the locale's ("," for de_DE) unless one is set.
+    open var decimalSeparator: String! {
+        get { _decimalSeparator ?? _NumberFormatting().localized(locale).decimalSeparator }
+        set { _decimalSeparator = newValue }
+    }
+    /// The separator between groups of digits: the locale's ("." for de_DE) unless one is set.
+    open var groupingSeparator: String! {
+        get { _groupingSeparator ?? _NumberFormatting().localized(locale).groupingSeparator }
+        set { _groupingSeparator = newValue }
+    }
 
     private var core: _NumberFormatting {
         var core: _NumberFormatting
@@ -1038,6 +1050,9 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
             if maximumFractionDigits > 0 { core.maximumFractionDigits = maximumFractionDigits }
         }
         core.minimumFractionDigits = minimumFractionDigits
+        core = core.localized(locale)
+        if let _decimalSeparator { core.decimalSeparator = _decimalSeparator }
+        if let _groupingSeparator { core.groupingSeparator = _groupingSeparator }
         return core
     }
 
@@ -1071,14 +1086,16 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
     private func decorate(_ text: String, negative: Bool) -> String {
         var out = text
         if minimumIntegerDigits > 1, let first = out.firstIndex(where: \.isNumber) {
-            let integer = out[first...].prefix { $0.isNumber || $0 == "," }
+            let grouping = groupingSeparator ?? ","
+            let integer = out[first...].prefix { $0.isNumber || String($0) == grouping }
             let digits = integer.filter(\.isNumber).count
             if digits < minimumIntegerDigits {
                 out.insert(contentsOf: String(repeating: "0", count: minimumIntegerDigits - digits), at: first)
             }
         }
-        if alwaysShowsDecimalSeparator, !out.contains("."), let last = out.lastIndex(where: \.isNumber) {
-            out.insert(".", at: out.index(after: last))
+        let decimal = decimalSeparator ?? "."
+        if alwaysShowsDecimalSeparator, !out.contains(decimal), let last = out.lastIndex(where: \.isNumber) {
+            out.insert(contentsOf: decimal, at: out.index(after: last))
         }
         return out + ((negative ? negativeSuffix : positiveSuffix) ?? "")
     }
