@@ -161,9 +161,13 @@ let package = Package(
         ),
         .target(
             name: "CoreImage",
-            dependencies: ["CoreGraphics", .product(name: "WebCoreImage", package: "WebGraphics")],
+            // `import CoreImage.CIFilterBuiltins` resolves through this clang module of the same name
+            // (wasm only, as `os`'s submodules do).
+            dependencies: ["CoreGraphics", .product(name: "WebCoreImage", package: "WebGraphics"),
+                           .target(name: "CISubmodules", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
+        .target(name: "CISubmodules"),
         .target(
             name: "SystemConfiguration",
             // `import SystemConfiguration.CaptiveNetwork` resolves through this clang module of the
