@@ -168,17 +168,23 @@ struct _BitmapMemory: @unchecked Sendable {
 
     /// Fills `polygons` (device pixels) with a colour (straight alpha) over what is there,
     /// antialiased, inside the clip.
-    func fill(_ polygons: [[CGPoint]], evenOdd: Bool, color: RGBA, clip: [Bool]?) {
-        fill(polygons, evenOdd: evenOdd, clip: clip) { _ in color }
+    func fill(_ polygons: [[CGPoint]], evenOdd: Bool, color: RGBA, clip: [Bool]?, blend: BlendMode? = nil) {
+        fill(polygons, evenOdd: evenOdd, clip: clip, blend: blend) { _ in color }
     }
 
     /// Fills `polygons` (device pixels) over what is there, antialiased, inside the clip, with
     /// the colour (straight alpha) `shade` gives for each pixel's centre in device pixels; a
     /// pixel it gives none for is left (a gradient that does not reach it).
-    func fill(_ polygons: [[CGPoint]], evenOdd: Bool, clip: [Bool]?, shade: (CGPoint) -> RGBA?) {
+    /// In a blend mode other than normal (`blend`), the colour at full strength is blended with
+    /// the pixel and the result mixed in by the coverage (Drawing/BitmapBlend.swift).
+    func fill(_ polygons: [[CGPoint]], evenOdd: Bool, clip: [Bool]?, blend: BlendMode? = nil, shade: (CGPoint) -> RGBA?) {
         rasterize(polygons, evenOdd: evenOdd, antialias: true) { x, y, coverage in
             guard clip?[y * width + x] ?? true,
                   let color = shade(CGPoint(x: CGFloat(x) + 0.5, y: CGFloat(y) + 0.5)) else { return }
+            if let blend {
+                composite(x: x, y: y, Self.premultiplied(color), coverage: coverage, mode: blend)
+                return
+            }
             let alpha = max(0, min(1, color.alpha)) * coverage
             func channel(_ v: Double) -> UInt8 { UInt8((max(0, min(1, v)) * alpha * 255).rounded()) }
             composite(x: x, y: y, (channel(color.red), channel(color.green), channel(color.blue), UInt8((alpha * 255).rounded())),
@@ -200,7 +206,13 @@ struct _BitmapMemory: @unchecked Sendable {
 
     /// Fills a user-space rectangle with a colour (straight alpha), over what is there or, with
     /// `copy`, in its place (clearing).
-    func fill(_ rect: CGRect, transform: CGAffineTransform, color: RGBA, copy: Bool, clip: [Bool]? = nil) {
+    /// A colour (straight alpha, clamped) premultiplied, in 0…1.
+    static func premultiplied(_ color: RGBA) -> (Double, Double, Double, Double) {
+        let a = max(0, min(1, color.alpha))
+        return (max(0, min(1, color.red)) * a, max(0, min(1, color.green)) * a, max(0, min(1, color.blue)) * a, a)
+    }
+
+    func fill(_ rect: CGRect, transform: CGAffineTransform, color: RGBA, copy: Bool, clip: [Bool]? = nil, blend: BlendMode? = nil) {
         guard let range = pixelRange(of: rect, transform: transform) else {
             // A turned or skewed rectangle: its corners as a polygon (clearing included, as a copy
             // of transparent over the covered pixels).
@@ -212,7 +224,14 @@ struct _BitmapMemory: @unchecked Sendable {
                     if clip?[y * width + x] ?? true { setPixel(x: x, y: y, (0, 0, 0, 0)) }
                 }
             } else {
-                fill([corners], evenOdd: false, color: color, clip: clip)
+                fill([corners], evenOdd: false, color: color, clip: clip, blend: blend)
+            }
+            return
+        }
+        if let blend, !copy {
+            let source = Self.premultiplied(color)
+            for y in range.rows {
+                for x in range.columns where clip?[y * width + x] ?? true { composite(x: x, y: y, source, coverage: 1, mode: blend) }
             }
             return
         }
