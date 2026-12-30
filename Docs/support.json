@@ -2896,7 +2896,7 @@
         {
           "api": "NSString rangeOfCharacter(from:options:range:) / range(of:options:range:) / lineRange(for:) / paragraphRange(for:) / appendingPathComponent and the other path members / padding(toLength:withPad:startingAt:)",
           "status": "partial",
-          "notes": "Answered in UTF-16 ranges over the String forms, as Apple's Foundation does (StyledTextKit's trimming, 2026-11-14).",
+          "notes": "Answered in UTF-16 ranges over the String forms, as Apple's Foundation does (StyledTextKit's trimming, 2026-11-14). range(of:options:) also takes .diacriticInsensitive and .widthInsensitive, comparing the scalars each character folds to as compare(_:options:) does ('creme' finds 'Crème', 2026-12-30).",
           "noFixture": "NSStringMethodsTests checks Apple's documented answers and runs against Foundation on macOS and Linux as well as on wasm."
         },
         {

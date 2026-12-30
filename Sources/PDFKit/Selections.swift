@@ -188,7 +188,7 @@ open class PDFOutline: @unchecked Sendable {
 
 extension PDFDocument {
     /// Every match of `string` in the document's text, in page order (reversed with
-    /// `.backwards`), with the options String's search reads (`.caseInsensitive`).
+    /// `.backwards`), with the options String's search reads (`.caseInsensitive`, `.diacriticInsensitive`).
     public func findString(_ string: String, withOptions options: String.CompareOptions = []) -> [PDFSelection] {
         guard !string.isEmpty else { return [] }
         var matches: [PDFSelection] = []

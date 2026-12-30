@@ -118,6 +118,7 @@ private final class LineTextEngine: TextEngine {
         #expect(matches.map { $0.string } == ["c", "C"] && matches.map { $0.pages.first === first } == [true, false])
         #expect(matches[0].range(at: 0, on: first) == NSRange(location: 4, length: 1))
         #expect(document.findString("CAFÉ", withOptions: .caseInsensitive).first?.string == "Café")
+        #expect(document.findString("cafe", withOptions: [.caseInsensitive, .diacriticInsensitive]).first?.string == "Café")
         #expect(document.findString("tyre").isEmpty && document.findString("").isEmpty)
         #expect(document.findString("c", fromSelection: matches[0], withOptions: .caseInsensitive)?.pages.first === second)
         #expect(document.findString("c", fromSelection: matches[1], withOptions: [.caseInsensitive, .backwards])?.string == "c")
