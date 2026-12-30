@@ -93,7 +93,14 @@ extension Publishers {
             self.upstream = upstream
             self.range = range
         }
-        public var _pipe: _Pipe<Upstream.Output, Upstream.Failure> { upstream.output(in: range) }
+        public var _pipe: _Pipe<Upstream.Output, Upstream.Failure> {
+            // From the start, as prefix(_:): it stops a synchronous upstream once it has its values.
+            if range.lowerBound == 0 {
+                let pipe: _Pipe<Upstream.Output, Upstream.Failure> = upstream.prefix(range.upperBound)
+                return pipe
+            }
+            return upstream.output(in: range)
+        }
     }
 
     public struct DropUntilOutput<Upstream: Publisher, Other: Publisher>: _PipedPublisher where Upstream.Failure == Other.Failure {

@@ -100,28 +100,47 @@ package final class LazyContainerNode<Content: View>: LayoutNode<_LazyContainer<
     /// 32 tall where a plain stack is 31.5, and three 10.25 pt rows a lazy grid 31 (measured on
     /// macOS 27.0.1 and iOS 27.2, `lazy/fractional`). The content stays at the start.
     private func whole(_ size: CGSize) -> CGSize {
-        func up(_ length: CGFloat) -> CGFloat { length.isFinite ? (length - 1e-6).rounded(.up) : length }
+        func up(_ length: CGFloat) -> CGFloat { length.isFinite ? length > 1e-6 ? (length - 1e-6).rounded(.up) : 0 : length }
+        // Nothing across is nothing along: a lazy container has no items to show.
+        if size[view.axis.perpendicular] == 0 { return .zero }
         return view.axis == .vertical ? CGSize(width: size.width, height: up(size.height)) : CGSize(width: up(size.width), height: size.height)
     }
 
+    /// What the content is offered across the axis. A lazy stack is as wide as its offer,
+    /// however wide its children, and offered nothing it is as wide as its first child's ideal
+    /// (a 20 pt box over a 40 pt one: 20 wide), which is then what every child is offered.
+    /// Nil: no offer the content can answer. A lazy grid offered all the width there is
+    /// answers nothing at all (asked of SwiftUI's layout, macOS 27.0.1; `lazy/offers`).
+    private func resolved(_ proposal: ProposedViewSize) -> ProposedViewSize? {
+        let across = view.axis.perpendicular
+        guard view.isStack else { return proposal[across] == .infinity ? nil : proposal }
+        guard proposal[across] == nil else { return proposal }
+        var proposal = proposal
+        let stack = child.descendants(where: { $0 is _ScrollTargetContainer }).first as? _ScrollTargetContainer
+        let first = stack?.targetContent.layoutChildren.first
+        proposal[across] = first.map { $0.isSpacer ? 0 : $0.sizeThatFits(.unspecified)[across] } ?? 0
+        return proposal
+    }
+
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
-        whole(target?.sizeThatFits(proposal) ?? .zero)
+        guard let proposal = resolved(proposal) else { return .zero }
+        return whole(target?.sizeThatFits(proposal) ?? .zero)
     }
 
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {
-        guard let dims = target?.dimensions(in: proposal) else { return ViewDimensions(size: .zero) }
+        guard let proposal = resolved(proposal), let dims = target?.dimensions(in: proposal) else { return ViewDimensions(size: .zero) }
         let size = whole(dims.size)
         return size == dims.size ? dims : dims.offset(by: .zero, size: size)
     }
 
-    override package var layoutPriority: Double { target?.layoutPriority ?? 0 }
-    override package var layoutSpacing: ViewSpacing { target?.layoutSpacing ?? ViewSpacing.plain }
+    // Its distances are a plain view's and it has no priority of its own, whatever it holds
+    // (`layout/spacing-reach`): the views it has made may not be all it holds.
     /// Pinning depends on the scroll offset: a scroll frame lays the content out again.
     override package var readsGeometry: Bool { !view.pinnedViews.isEmpty }
 
     override package func layoutContents(proposal: ProposedViewSize) {
         guard let target else { return }
-        target.place(at: .zero, anchor: .topLeading, proposal: proposal, by: self)
+        target.place(at: .zero, anchor: .topLeading, proposal: resolved(proposal) ?? ProposedViewSize(frame.size), by: self)
         pin()
     }
 

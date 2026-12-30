@@ -79,12 +79,59 @@ So the pills first overlap more, up to a limit (10.25 here, 18 on iOS 27.0), and
 With four tabs on iOS 26.0 that rule gives pills 88.9 wide and 78.65 apart, which is not
 measured (no iOS 26.0 capture of four tabs). `IOSTabBarWidthTests` cover the arithmetic.
 
+### iOS 27.2 (`ios/tabs/four`, `ios/tabs/five`, `ios/tabs/badges`; two identical captures each, 2026-12-28)
+
+The goldens are iOS 27.2's since 2026-12-25 and the bar kept iOS 26.0's limit on the overlap.
+Read from the goldens at 2× in a 375 pt window (label ink centres, the selected pill's edges):
+
+| Case | iOS 27.2 | Ours before |
+|---|---|---|
+| Four tabs | the capsule 23 from the window's sides; the pills keep their 93.5 and close up: labels 77 apart (overlap 16.3), the first centred at 72 | pills 88.9, 78.65 apart |
+| Five tabs | pills 80.5 wide, labels 61 to 61.25 apart, the first centred at 65.5 | pills 73.2, 62.95 apart, the first at 61.5 |
+
+So the most the pills overlap is 19.5 on iOS 27.2 (16.3 is allowed, and five tabs give pills of
+80.6, 61.1 apart), not 10.25. Three tabs are unchanged (`ios/tabs/basic`). Not measured: a
+narrower or wider window, and six or more tabs.
+
+Tier C: `ios/tabs/badges` 0.84 % to 0.69 %; the new `ios/tabs/five` 0.48 % and `ios/tabs/four`
+0.46 % (not measured with the old limit); frames exact. No other iOS fixture moved.
+
+### iOS 27.2 badges (`ios/tabs/badges-all`, `ios/tabs/badges-three`, `ios/tabs/badges`; two identical captures each, 2026-12-29)
+
+Two new goldens put the count and the text on symbols of other widths, on the selected tab, and
+on three tabs whose pills keep their width. Read from the red (255, 59, 48) of each capsule:
+
+| | iOS 27.2 | Ours before (iOS 26.0's) |
+|---|---|---|
+| Height | 21.5; a count is a 21.5 circle | 20, 19.5 wide |
+| "New" | 34 wide | 34.5 |
+| Top | 590 in the 667 pt window for every tab, 2 below the pill's top, whatever the symbol's height (house, bell, magnifier, envelope, ellipsis) | 4.5 above the symbol's own top (588.5 to 591) |
+| Left edge | 1.5 to 3 before the symbol's right ink edge: house 1.5, bell, magnifier and envelope 2, gear and ellipsis 3; the same for a count and a text | 7.5 right of the symbol's centre |
+| "New" on the envelope of five | ends 293, 4.25 after its pill (unclamped it would end 294.5) | not limited |
+| "New" on the last of five | ends 351, a point before the bar's end | not limited |
+
+Ours puts the left edge 5.5 before the end of the symbol's frame, which is those ink offsets
+within half a point for the six symbols, and applies the two limits (each measured once).
+Open: the badge's text reads as about 12 pt medium (caps 8.5 tall, 3 % more ink than our 13 pt
+regular); it stays 13 pt regular until those strings are in the iOS text metrics.
+
+Tier C: `ios/tabs/badges` 0.69 % to 0.54 %; the new `ios/tabs/badges-all` 0.63 % (0.89 % with
+the old placement and the new sizes) and `ios/tabs/badges-three` 0.53 %. Frames exact.
+
+### iOS 27.2 label baseline (all `ios/tabs/*` goldens, 2026-12-29)
+
+The labels' ink ends at 632.5 in the 667 pt window in every tab golden (the rows' ink centroid
+0.25 to 0.5 below ours), so the baseline is 44.5 below the pill's top, not 44. Tier C:
+`ios/tabs/basic` 0.46 % to 0.36 %, `second` 0.44 % to 0.33 %, `four` 0.46 % to 0.39 %, `five`
+0.48 % to 0.37 %, `badges` 0.54 % to 0.45 %, `badges-all` 0.63 % to 0.54 %, `badges-three`
+0.53 % to 0.42 %.
+
 ## The Tab API, badges and the page style (macOS 26.6 `tabview/tab-api`; iPhone SE simulator `ios/tabs/badges`, `ios/tabs/page`; 2026-10-04)
 
 | Behaviour | Value | Fixture |
 |---|---|---|
 | macOS bar with the Tab API | the same segments and content placement as the `tabItem` form ("Home content" 86 × 16 at (137, 134), exact in Tier A); SwiftUI 7.6 paints the selected segment raised in white where 7.2 (the older goldens) filled it darker, shows no badge and does not dim the disabled title | `tabview/tab-api` |
-| iOS badges | a red (255, 59, 48) capsule 20 pt tall, at least 19.5 wide ("3"), 34.5 for "New"; its left edge 7.5 right of the symbol's centre, its top 4.5 above the symbol; the text 13 pt white centred; five tabs fill the window less 23 at each side, their pills 62.95 apart ("The iOS bar's width") | `ios/tabs/badges` |
+| iOS badges | a red (255, 59, 48) capsule 20 pt tall, at least 19.5 wide ("3"), 34.5 for "New"; on iOS 26.0 its left edge 7.5 right of the symbol's centre and its top 4.5 above the symbol (iOS 27.2: "iOS 27.2 badges" above); the text 13 pt white centred; five tabs fill the window less 23 at each side, their pills 62.95 apart ("The iOS bar's width") | `ios/tabs/badges` |
 | iOS page style | the selected page centred in the window (the 120 × 80 colour at (127.5, 293.5)); three 7 pt dots 18 apart on a row 21.5 above the bottom, the current one white and the others white at 45 % (the window behind them is clear, so over a white ground they do not show) | `ios/tabs/page` |
 
 ## Not yet covered
@@ -92,3 +139,14 @@ measured (no iOS 26.0 capture of four tabs). `IOSTabBarWidthTests` cover the ari
 The page style's slide animation and the dots' background, badges on list rows, the bar's focus
 ring, keyboard access to the bar without focusing it, the hidden tabs' retained state, the
 macOS 26.6 segment look (the raised white selection; the 26.2 goldens stay).
+
+## The selected tab's label weight (iOS 27.2, 2026-12-28)
+
+Read from the existing goldens `ios/tabs/basic` (Home selected) and `ios/tabs/second` (Search
+selected): the same 10 pt label has about 11 % more ink selected than unselected ("Home" 295
+against 266, "Search" 354 against 319, summed over the label's rows) and is half a pixel wider.
+The selected label is semibold, the others medium; ours drew every label medium. With the
+strings recorded at semibold (iOS text metrics, 12 entries), ours has the same ink as Apple's
+for both selected labels (295.3 and 353.5). Frames exact; the pixel figures, which count pixels
+off by more than 32, do not see it (0.45 % → 0.46 % and 0.44 %).
+

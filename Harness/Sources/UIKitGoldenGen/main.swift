@@ -38,10 +38,12 @@ final class Host {
     private let window: UIWindow
     private let size: CGSize
     private let capturesWindow: Bool
+    private let hidesCaret: Bool
 
     init(_ fixture: UIKitFixture) {
         size = fixture.size
         capturesWindow = fixture.capturesWindow
+        hidesCaret = fixture.hidesCaret
         UIKitProbes.reset()
         instance = fixture.instantiate()
         // A phone-sized window belongs to the app's connected scene, as GoldenGenIOS's does: on
@@ -88,7 +90,16 @@ final class Host {
         RunLoop.main.run(until: Date().addingTimeInterval(2.5))
     }
 
+    static func firstResponder(in view: UIView) -> UIView? {
+        view.isFirstResponder ? view : view.subviews.lazy.compactMap { firstResponder(in: $0) }.first
+    }
+
     func png(scale: Int) throws -> (data: Data, width: Int, height: Int) {
+        if hidesCaret, let field = Self.firstResponder(in: window) {
+            // The caret takes the field's tint; the wait lets the clear one reach the screen.
+            field.tintColor = .clear
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        }
         let bounds = root.bounds
         guard bounds.size == size else {
             throw NSError(domain: "UIKitGoldenGen", code: 1, userInfo: [NSLocalizedDescriptionKey: "root view is \(bounds.size), fixture is \(size)"])
@@ -340,9 +351,15 @@ enum Generator {
         }
         // The fixtures' bundled fonts (Fixtures/Fonts), registered as an app bundle would.
         let fontsDirectory = options.output.deletingLastPathComponent().appendingPathComponent("Fonts")
-        for file in (try? FileManager.default.contentsOfDirectory(at: fontsDirectory, includingPropertiesForKeys: nil)) ?? []
-            where ["ttf", "otf"].contains(file.pathExtension.lowercased()) {
-            CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
+        // Without them a fixture that names one is drawn in the system font and two captures still
+        // agree, so a missing folder or a font that doesn't load stops the run.
+        let fonts = ((try? FileManager.default.contentsOfDirectory(at: fontsDirectory, includingPropertiesForKeys: nil)) ?? [])
+            .filter { ["ttf", "otf"].contains($0.pathExtension.lowercased()) }
+        let unloaded = fonts.filter { !CTFontManagerRegisterFontsForURL($0 as CFURL, .process, nil) }
+        guard !fonts.isEmpty, unloaded.isEmpty else {
+            let what = fonts.isEmpty ? "no bundled fonts in \(fontsDirectory.path)" : "could not load \(unloaded.map(\.lastPathComponent))"
+            FileHandle.standardError.write("FAILED fonts: \(what)\n".data(using: .utf8)!)
+            return 1
         }
         let uikitRoot = options.output.appendingPathComponent("uikit", isDirectory: true)
         if options.filter == nil || options.filter == "uikit/text/" || options.filter == "text-metrics" {

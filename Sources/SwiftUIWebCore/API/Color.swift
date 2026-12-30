@@ -59,6 +59,11 @@ public struct Color: Hashable, Sendable, _ExpressibleByColorLiteral {
             guard let system = names[reference] else { return nil }
             self = system
         }
+        /// A list label's icon: the accent, white in a focused selected row.
+        case listIconTint
+        /// A macOS borderless button's label: the ink at half strength, white in a focused
+        /// selected row.
+        case borderlessLabel
     }
 
     package let storage: Storage

@@ -131,6 +131,19 @@ package final class LayoutContainerNode<V: View, L: Layout, Content: View>: Layo
         return withCache(subviews) { layout.spacing(subviews: subviews, cache: &$0) }
     }
 
+    /// A stack of one child has its child's priority, one of several none (`layout/priority-reach`).
+    override package var layoutPriority: Double {
+        guard L.self == VStackLayout.self || L.self == HStackLayout.self || L.self == ZStackLayout.self else { return 0 }
+        let children = child.layoutChildren
+        guard children.count == 1 else { return 0 }
+        var node = children[0].parent
+        while let current = node, current !== self {
+            if current is any _VariableContent { return 0 }
+            node = current.parent
+        }
+        return children[0].layoutPriority
+    }
+
     override package func layoutContents(proposal: ProposedViewSize) {
         let subviews = subviews
         let bounds = CGRect(origin: .zero, size: frame.size)
@@ -237,7 +250,11 @@ open class UnaryLayoutModifierNode<Content: View, Modifier: ViewModifier>:
     /// Additional explicit guides this modifier contributes (`alignmentGuide`).
     package func explicitGuides(_ child: ViewDimensions) -> [AlignmentKey: CGFloat] { [:] }
 
-    package func priority(of target: ViewNode) -> Double { target.layoutPriority }
+    /// A modifier that lays its child out (a frame, a padding, `fixedSize`, an aspect ratio, a
+    /// position, the safe area) is a view of its own, with no priority but one set on it: the
+    /// `layoutPriority` inside it counts for nothing outside (asked of SwiftUI's layout, macOS
+    /// 27.0.1; `layout/priority-reach`). Effects, backgrounds and the like pass it on.
+    package func priority(of target: ViewNode) -> Double { changesChildSize ? 0 : target.layoutPriority }
     package func spacing(of target: ViewNode) -> ViewSpacing { target.layoutSpacing }
     package func zIndex(of target: ViewNode) -> Double { target.zIndex }
     package var hidesTargets: Bool { false }
@@ -386,9 +403,7 @@ package final class FrameNode<Content: View>: UnaryLayoutModifierNode<Content, _
     /// a set width leaves them alone (layout/spacing-frames, ios/layout/spacing-frames).
     override package func spacing(of target: ViewNode) -> ViewSpacing {
         var spacing = target.layoutSpacing
-        guard modifier.height != nil else { return spacing }
-        spacing.minima = spacing.minima.filter { $0.key.edge != .top && $0.key.edge != .bottom }
-        for (key, value) in ViewSpacing.plain.minima where key.edge == .top || key.edge == .bottom { spacing.minima[key] = value }
+        if modifier.height != nil { spacing.makePlainVertically() }
         return spacing
     }
 }
@@ -396,6 +411,15 @@ package final class FrameNode<Content: View>: UnaryLayoutModifierNode<Content, _
 @MainActor
 package final class FlexFrameNode<Content: View>: UnaryLayoutModifierNode<Content, _FlexFrameLayout> {
     override package var changesChildSize: Bool { true }
+
+    /// A frame with a least, ideal or largest height is plain above and below, as one of a set
+    /// height is (`layout/spacing-reach`).
+    override package func spacing(of target: ViewNode) -> ViewSpacing {
+        var spacing = target.layoutSpacing
+        if modifier.minHeight != nil || modifier.idealHeight != nil || modifier.maxHeight != nil { spacing.makePlainVertically() }
+        return spacing
+    }
+
     private func clampedProposal(_ length: CGFloat?, min: CGFloat?, ideal: CGFloat?, max: CGFloat?) -> CGFloat? {
         (length ?? ideal)?.clamped(min, max)
     }
@@ -478,6 +502,19 @@ package final class PaddingNode<Content: View>: UnaryLayoutModifierNode<Content,
     }
     override package func childOrigin(_ child: ViewDimensions, in size: CGSize) -> CGPoint {
         CGPoint(x: insets.leading, y: insets.top)
+    }
+
+    /// An edge with padding is a plain view's: a text padded below stands 8 from what follows
+    /// and keeps its font's distance above (`layout/spacing-reach`).
+    override package func spacing(of target: ViewNode) -> ViewSpacing {
+        var spacing = target.layoutSpacing, padded: Edge.Set = []
+        let insets = insets
+        if insets.top != 0 { padded.insert(.top) }
+        if insets.bottom != 0 { padded.insert(.bottom) }
+        if insets.leading != 0 { padded.insert(.leading) }
+        if insets.trailing != 0 { padded.insert(.trailing) }
+        spacing.makePlain(padded)
+        return spacing
     }
 }
 
@@ -569,7 +606,7 @@ package final class SpacerNode: LeafNode<Spacer> {
     override package var isSpacer: Bool { true }
 
     /// A spacer declares no spacing categories, so its distance to any neighbour is 0
-    /// (fixture layout/spacer).
+    /// (fixture layout/spacer). A stack of only spacers: `StackLayoutEngine.spacing`.
     override package var layoutSpacing: ViewSpacing { ViewSpacing(minima: [:]) }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {

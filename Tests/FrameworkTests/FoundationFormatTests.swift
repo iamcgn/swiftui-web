@@ -266,6 +266,45 @@ extension Locale: CurrencyNaming {}
         #expect(formatter.string(from: 3725) == "1 hour, 2 minutes, 5 seconds")
     }
 
+    /// Spelled-out styles, Foundation's approximation and remaining phrases, and a largest unit
+    /// of one folded into the next.
+    @Test func spelledOutAndPhrasedDurations() {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.hour, .minute, .second]
+        formatter.unitsStyle = .spellOut
+        #expect(formatter.string(from: 3725) == "one hour, two minutes, five seconds")
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = [.minute, .second]
+        formatter.includesApproximationPhrase = true
+        #expect(formatter.string(from: 300) == "About 5 minutes")
+        formatter.includesApproximationPhrase = false
+        formatter.includesTimeRemainingPhrase = true
+        #expect(formatter.string(from: 300) == "5 minutes remaining")
+        formatter.includesTimeRemainingPhrase = false
+        formatter.collapsesLargestUnit = true
+        #expect(formatter.string(from: 65) == "65 seconds")
+        #expect(formatter.string(from: 125) == "2 minutes, 5 seconds")
+
+        let numbers = NumberFormatter()
+        numbers.numberStyle = .spellOut
+        #expect(numbers.string(from: 123) == "one hundred twenty-three")
+        #expect(numbers.string(from: 1_234) == "one thousand two hundred thirty-four")
+        #expect(numbers.string(from: -5) == "minus five")
+        #expect(numbers.string(from: 3.14) == "three point one four")
+        #expect(numbers.string(from: 2_000_005) == "two million five")
+    }
+    /// Numbers read back through their format styles, a decimal keeping every digit.
+    @Test func numbersParseThroughTheirFormatStyles() throws {
+        let us = Locale(identifier: "en_US")
+        #expect(try Double("1,234.5", format: .number.locale(us)) == 1234.5)
+        #expect(try Int("1,234", format: .number.locale(us)) == 1234)
+        #expect(try Double("25%", format: .percent.locale(us)) == 0.25)
+        #expect(try Decimal("$1,234.56", format: .currency(code: "USD").locale(us)) == Decimal(string: "1234.56"))
+        #expect(try Decimal("12.5%", format: .percent.locale(us)) == Decimal(string: "0.125"))
+        #expect(try Decimal("0.1", strategy: Decimal.FormatStyle(locale: us).parseStrategy) == Decimal(string: "0.1"))
+        #expect(throws: (any Error).self) { try Decimal("abc", format: .number.locale(us)) }
+    }
+
     /// Months and years between two dates are the calendar's, not average lengths.
     @Test func dateComponentsBetweenDates() {
         var calendar = Calendar(identifier: .gregorian)
@@ -293,6 +332,18 @@ extension Locale: CurrencyNaming {}
     #endif
 
     #if os(WASI)
+    /// With fractional units, what the smallest allowed unit can't hold is its fraction.
+    @Test func fractionalDurationUnits() {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.hour]
+        formatter.unitsStyle = .abbreviated
+        formatter.allowsFractionalUnits = true
+        #expect(formatter.string(from: 5_400) == "1.5h")
+        formatter.unitsStyle = .full
+        #expect(formatter.string(from: 5_400) == "1.5 hours")
+        #expect(formatter.string(from: 7_200) == "2 hours")
+    }
+
     @Test func groupContainers() {
         #expect(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.app")?.path.hasSuffix("group.app") == true)
     }
@@ -356,6 +407,35 @@ extension Locale: CurrencyNaming {}
         #expect(fever.formatted(.measurement(width: .wide, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(1))).locale(english)) == "100.4 degrees Fahrenheit")
         #expect(Measurement(value: 5, unit: UnitLength.kilometers).formatted(.measurement(width: .abbreviated, usage: .road).locale(Locale(identifier: "de_DE"))) == "5 km")
     }
+
+    /// Foundation's fuel-efficiency, electrical, light, concentration and dispersion units convert
+    /// by its factors (miles per gallon through its reciprocal).
+    @Test func theOtherDimensionsConvert() {
+        let mpg = Measurement(value: 30, unit: UnitFuelEfficiency.milesPerGallon)
+        #expect(abs(mpg.converted(to: .litersPer100Kilometers).value - 7.8405) < 0.001)
+        #expect(abs(mpg.converted(to: .milesPerImperialGallon).value - 36.028) < 0.01)
+        #expect(Measurement(value: 2, unit: UnitElectricCharge.ampereHours).converted(to: .coulombs).value == 7200)
+        #expect(Measurement(value: 1500, unit: UnitElectricCurrent.milliamperes).converted(to: .amperes).value == 1.5)
+        #expect(Measurement(value: 3, unit: UnitElectricPotentialDifference.kilovolts).converted(to: .volts).value == 3000)
+        #expect(Measurement(value: 4.7, unit: UnitElectricResistance.kiloohms).converted(to: .ohms).value == 4700)
+        #expect(Measurement(value: 90, unit: UnitConcentrationMass.milligramsPerDeciliter).converted(to: .gramsPerLiter).value == 0.9)
+        #expect(UnitIlluminance.baseUnit() == .lux && UnitDispersion.baseUnit() == .partsPerMillion)
+    }
+
+    #if os(WASI)
+    /// Areas and fuel efficiency in the locale's system, by CLDR's unit preferences.
+    @Test func areasAndFuelEfficiencyConvertToTheLocalesUnits() {
+        let plot = Measurement(value: 5000, unit: UnitArea.squareMeters)
+        #expect(plot.formatted(.measurement(width: .wide, usage: .general).locale(english)) == "1.2 acres")
+        let field = Measurement(value: 50_000, unit: UnitArea.squareMeters)
+        #expect(field.formatted(.measurement(width: .abbreviated, usage: .general).locale(Locale(identifier: "en_DE"))) == "5 ha")
+        #expect(field.formatted(.measurement(width: .wide, usage: .general).locale(english)) == "12 acres")
+        let economy = Measurement(value: 8, unit: UnitFuelEfficiency.litersPer100Kilometers)
+        #expect(economy.formatted(.measurement(width: .wide, usage: .general).locale(english)) == "29 miles per gallon")
+        #expect(economy.formatted(.measurement(width: .abbreviated, usage: .general).locale(Locale(identifier: "en_GB"))) == "35 mpg")
+        #expect(Measurement(value: 6, unit: UnitElectricPotentialDifference.volts).formatted(.measurement(width: .wide).locale(english)) == "6 volts")
+    }
+    #endif
 
     // OscarWeather picks its display units with `UnitTemperature(forLocale:)` and the rest.
     @Test func unitsForALocaleAndUsage() {

@@ -15,10 +15,13 @@ public struct PinnedScrollableViews: OptionSet, Sendable {
 public struct _LazyContainer<Content: View> {
     package let axis: Axis
     package let pinnedViews: PinnedScrollableViews
+    /// A lazy stack rather than a lazy grid (`LazyContainerNode.resolved`).
+    package let isStack: Bool
     package let content: Content
 
-    package init(axis: Axis, pinnedViews: PinnedScrollableViews, @ViewBuilder content: () -> Content) {
+    package init(axis: Axis, pinnedViews: PinnedScrollableViews, isStack: Bool = false, @ViewBuilder content: () -> Content) {
         self.axis = axis
+        self.isStack = isStack
         self.pinnedViews = pinnedViews
         self.content = content()
     }
@@ -61,7 +64,7 @@ public struct LazyVStack<Content: View>: View {
     }
 
     public var body: some View {
-        _LazyContainer(axis: .vertical, pinnedViews: pinnedViews) {
+        _LazyContainer(axis: .vertical, pinnedViews: pinnedViews, isStack: true) {
             // Along its axis a lazy stack proposes nothing: each child takes its ideal height
             // and the stack is their sum, whatever height it was proposed (a `Spacer` in one
             // takes its minimum, as in SwiftUI). A distributing `VStack` would hand every child
@@ -70,7 +73,7 @@ public struct LazyVStack<Content: View>: View {
             // that appeared, and stretched short rows to their share.
             VStack(alignment: alignment, spacing: spacing) { content }
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
         }
     }
 }
@@ -91,10 +94,10 @@ public struct LazyHStack<Content: View>: View {
     }
 
     public var body: some View {
-        _LazyContainer(axis: .horizontal, pinnedViews: pinnedViews) {
+        _LazyContainer(axis: .horizontal, pinnedViews: pinnedViews, isStack: true) {
             HStack(alignment: alignment, spacing: spacing) { content }
                 .fixedSize(horizontal: true, vertical: false)
-                .frame(maxHeight: .infinity, alignment: Alignment(horizontal: .leading, vertical: alignment))
+                .frame(minHeight: 0, maxHeight: .infinity, alignment: Alignment(horizontal: .leading, vertical: alignment))
         }
     }
 }

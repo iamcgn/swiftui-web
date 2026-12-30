@@ -22,16 +22,16 @@
           "y" : 16
         },
         "presented" : {
-          "height" : 470,
+          "height" : 480,
           "width" : 320,
           "x" : 0,
-          "y" : 29.868750000000006
+          "y" : 20
         },
         "presentedLabel" : {
           "height" : 20.5,
           "width" : 78,
           "x" : 16,
-          "y" : 45.868750000000006
+          "y" : 36
         }
       },
       "name" : "present"

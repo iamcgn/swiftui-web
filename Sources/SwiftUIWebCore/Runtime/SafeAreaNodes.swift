@@ -14,6 +14,9 @@ package final class PositionNode<Content: View>: UnaryLayoutModifierNode<Content
     override package func childOrigin(_ child: ViewDimensions, in size: CGSize) -> CGPoint {
         CGPoint(x: modifier.position.x - child.width / 2, y: modifier.position.y - child.height / 2)
     }
+
+    /// A plain view to its neighbours, whatever it holds (`layout/spacing-symbols`).
+    override package func spacing(of target: ViewNode) -> ViewSpacing { ViewSpacing.plain }
 }
 
 /// Shared by `safeAreaInset` and `safeAreaPadding`: `insets` (measured per layout) shrink a plain

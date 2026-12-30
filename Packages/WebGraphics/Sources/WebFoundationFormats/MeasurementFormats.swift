@@ -98,6 +98,7 @@ private struct _UnitNames {
         "mi²": .init("mi²", "mi²", "square mile", "square miles"),
         "ft²": .init("ft²", "ft²", "square foot", "square feet"),
         "ac": .init("ac", "ac", "acre", "acres"),
+        "in²": .init("in²", "in²", "square inch", "square inches"),
         "ha": .init("ha", "ha", "hectare", "hectares"),
         // Volume
         "L": .init("L", "L", "liter", "liters"),
@@ -132,6 +133,25 @@ private struct _UnitNames {
         "MB": .init("MB", "MB", "megabyte", "megabytes"),
         "GB": .init("GB", "GB", "gigabyte", "gigabytes"),
         "TB": .init("TB", "TB", "terabyte", "terabytes"),
+        // Fuel efficiency, electricity, light, concentration
+        "L/100km": .init("L/100km", "L/100km", "liter per 100 kilometers", "liters per 100 kilometers"),
+        "mpg": .init("mpg", "mpg", "mile per gallon", "miles per gallon"),
+        "A": .init("A", "A", "ampere", "amperes"),
+        "mA": .init("mA", "mA", "milliampere", "milliamperes"),
+        "V": .init("V", "V", "volt", "volts"),
+        "kV": .init("kV", "kV", "kilovolt", "kilovolts"),
+        "mV": .init("mV", "mV", "millivolt", "millivolts"),
+        "Ω": .init("Ω", "Ω", "ohm", "ohms"),
+        "kΩ": .init("kΩ", "kΩ", "kiloohm", "kiloohms"),
+        "MΩ": .init("MΩ", "MΩ", "megaohm", "megaohms"),
+        "C": .init("C", "C", "coulomb", "coulombs"),
+        "Ah": .init("Ah", "Ah", "ampere-hour", "ampere-hours"),
+        "mAh": .init("mAh", "mAh", "milliampere-hour", "milliampere-hours"),
+        "lx": .init("lx", "lx", "lux", "lux"),
+        "mg/dL": .init("mg/dL", "mg/dL", "milligram per deciliter", "milligrams per deciliter"),
+        "mmol/L": .init("mmol/L", "mmol/L", "millimole per liter", "millimoles per liter"),
+        "g/L": .init("g/L", "g/L", "gram per liter", "grams per liter"),
+        "ppm": .init("ppm", "ppm", "part per million", "parts per million"),
     ]
 }
 
@@ -305,6 +325,22 @@ private func _shown<UnitType: Dimension>(_ measurement: Measurement<UnitType>, u
     if let mass = measurement as? Measurement<UnitMass> {
         guard system == .us else { return to(abs(mass.converted(to: .kilograms).value) >= 1 ? UnitMass.kilograms : UnitMass.grams) }
         return to(abs(mass.converted(to: .pounds).value) >= 1 ? UnitMass.pounds : UnitMass.ounces)
+    }
+    if let area = measurement as? Measurement<UnitArea> {
+        let squareMeters = abs(area.converted(to: .squareMeters).value)
+        if system == .us {
+            return to(squareMeters >= 2_589_988 ? UnitArea.squareMiles : squareMeters >= 4046.86 ? UnitArea.acres
+                : squareMeters >= 0.092903 ? UnitArea.squareFeet : UnitArea.squareInches)
+        }
+        return to(squareMeters >= 1_000_000 ? UnitArea.squareKilometers : squareMeters >= 10_000 ? UnitArea.hectares
+            : squareMeters >= 1 ? UnitArea.squareMeters : UnitArea.squareCentimeters)
+    }
+    if measurement is Measurement<UnitFuelEfficiency> {
+        switch system {
+        case .us: return to(UnitFuelEfficiency.milesPerGallon)
+        case .uk: return to(UnitFuelEfficiency.milesPerImperialGallon)
+        case .metric: return to(UnitFuelEfficiency.litersPer100Kilometers)
+        }
     }
     if let volume = measurement as? Measurement<UnitVolume> {
         guard system == .us else { return to(abs(volume.converted(to: .liters).value) >= 1 ? UnitVolume.liters : UnitVolume.milliliters) }

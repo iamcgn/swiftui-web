@@ -10,10 +10,10 @@ import SwiftUIWebHeadless
 #if !os(WASI)
 @Suite @MainActor struct GaugeTests {
     static let system13 = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: nil)
-    static let value17 = ResolvedFont(family: "system", size: 17, weight: .semibold, italic: false, textStyle: nil)
+    static let value17 = ResolvedFont(family: "system-rounded", size: 17, weight: .semibold, italic: false, textStyle: nil)
     static let ring24 = ResolvedFont(family: "system", size: 24, weight: .medium, italic: false, textStyle: nil)
+    static let ring25 = ResolvedFont(family: "system", size: 25, weight: .medium, italic: false, textStyle: nil)
     static let small11 = ResolvedFont(family: "system", size: 11, weight: .regular, italic: false, textStyle: nil)
-    static let value12 = ResolvedFont(family: "system", size: 12, weight: .regular, italic: false, textStyle: nil)
 
     private func runtime<V: View>(_ view: V, size: CGSize = CGSize(width: 320, height: 200)) -> Runtime {
         var entries: [String: RecordedTextEngine.Entry] = [:]
@@ -24,7 +24,8 @@ import SwiftUIWebHeadless
             entries[RecordedTextEngine.key(font: Self.value17, width: nil, string: word)] = .init(width: width, height: 20, firstBaseline: 16, lastBaseline: 16)
         }
         entries[RecordedTextEngine.key(font: Self.ring24, width: nil, string: "40")] = .init(width: 30.5, height: 28, firstBaseline: 23, lastBaseline: 23)
-        entries[RecordedTextEngine.key(font: Self.value12, width: nil, string: "40")] = .init(width: 13.5, height: 15, firstBaseline: 12, lastBaseline: 12)
+        entries[RecordedTextEngine.key(font: Self.ring25, width: nil, string: "40")] = .init(width: 32, height: 29, firstBaseline: 24, lastBaseline: 24)
+        entries[RecordedTextEngine.key(font: Self.small11, width: nil, string: "40")] = .init(width: 14.5, height: 14, firstBaseline: 11, lastBaseline: 11)
         for (word, width) in [("A", 7.5), ("0", 7.0), ("100", 19.5)] {
             entries[RecordedTextEngine.key(font: Self.small11, width: nil, string: word)] = .init(width: width, height: 14, firstBaseline: 11, lastBaseline: 11)
         }
@@ -87,7 +88,7 @@ import SwiftUIWebHeadless
         // Bare: the track spans the width; bounded: between the 17 pt labels.
         #expect(painted.contains { $0.hasPrefix("fillRRect(20, 76, 280, 8) r=4") })
         #expect(painted.contains { $0.hasPrefix("fillRRect(39, 48, 222, 8) r=4") })
-        // Capacity: label, capsule and the 12 pt secondary value 6 and 7 apart, leading-aligned; 52 tall.
+        // Capacity: label, capsule and the 11 pt secondary value (in a 15 pt frame) 6 and 7 apart, leading-aligned; 52 tall.
         #expect(r.probeFrames["capacity"] == CGRect(x: 20, y: 104, width: 280, height: 52))
         #expect(r.probeFrames["capLabel"]?.origin == CGPoint(x: 20, y: 104))
         #expect(r.probeFrames["capValue"]?.origin == CGPoint(x: 20, y: 141))

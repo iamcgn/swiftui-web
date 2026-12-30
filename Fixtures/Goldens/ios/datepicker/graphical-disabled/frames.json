@@ -1,0 +1,15 @@
+{
+  "fixture" : "ios\/datepicker\/graphical-disabled",
+  "frames" : {
+    "calendar" : {
+      "height" : 373.5,
+      "width" : 320,
+      "x" : 27.5,
+      "y" : 23.25
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 375
+  }
+}

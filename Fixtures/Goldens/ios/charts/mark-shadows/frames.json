@@ -1,0 +1,51 @@
+{
+  "fixture" : "ios\/charts\/mark-shadows",
+  "frames" : {
+    "area" : {
+      "height" : 110,
+      "width" : 160,
+      "x" : 180,
+      "y" : 10
+    },
+    "line" : {
+      "height" : 110,
+      "width" : 160,
+      "x" : 10,
+      "y" : 10
+    },
+    "mixed" : {
+      "height" : 110,
+      "width" : 160,
+      "x" : 350,
+      "y" : 130
+    },
+    "point" : {
+      "height" : 110,
+      "width" : 160,
+      "x" : 350,
+      "y" : 10
+    },
+    "rule" : {
+      "height" : 110,
+      "width" : 160,
+      "x" : 180,
+      "y" : 130
+    },
+    "sector" : {
+      "height" : 110,
+      "width" : 160,
+      "x" : 10,
+      "y" : 130
+    },
+    "stack" : {
+      "height" : 250,
+      "width" : 520,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 250,
+    "width" : 520
+  }
+}

@@ -30,7 +30,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var buttonPressedFill = Color(storage: .system(.controlInk), opacityMultiplier: 50.0 / 255)   // unverified
     /// A borderless button's label: the ink at half strength (button/styles `borderless`,
     /// button/looks `destructiveBorderless`: black at 128 of 255).
-    package var buttonBorderlessLabel = Color(storage: .system(.controlInk), opacityMultiplier: 128.0 / 255)
+    package var buttonBorderlessLabel = Color(storage: .system(.borderlessLabel))   // the ink at 128 of 255
     /// A bordered button is its label plus 4 pt above and below (32 for a 24 pt Label, label/basic).
     package var buttonVerticalPadding: CGFloat = 4
     // Control sizes (button/looks, macOS 27.0.1): 13, 20, 24, 28 and 36 pt bezels for mini to
@@ -171,8 +171,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var focusRingOpacity = 0.5
     package var focusRingColor = Color(storage: .dynamic(light: RGBA(r: 0, g: 103, b: 244, a: 1), dark: RGBA(r: 26, g: 169, b: 255, a: 1)))   // NSColor.keyboardFocusIndicatorColor in Aqua and Dark Aqua (read 2026-10-11; both at 0.498, the opacity above)
     package var focusRingCornerRadius: CGFloat = 6                // unverified: the ring follows the control's own corners
-    package var listFocusedSelectionFill = RGBA(r: 52, g: 122, b: 225)   // macOS 27, measured in a key window with the list first responder: the selected row's band, its text white
-    package var listFocusedSelectionCornerRadius: CGFloat = 8     // the band's corners (its inset is the selection's 10)
+    package var listFocusedSelectionFill = RGBA(r: 0, g: 100, b: 225)     // macOS 27.0.1, a focused list's or table's selected rows: selectedContentBackgroundColor
+    package var listFocusedSelectionFillDark = RGBA(r: 0, g: 89, b: 209)
+    package var listFocusedSeparatorAlpha = 92.0 / 255                    // white, between two selected rows of a focused list
     package var menuHighlightAlpha = 0.1                          // unverified: the keyboard-highlighted menu row
     package var menuHighlightInset: CGFloat = 5
     package var menuHighlightCornerRadius: CGFloat = 4
@@ -199,7 +200,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// The separator in dark where it is not the ink at `listSeparatorAlpha` (iOS).
     package var listSeparatorDark: RGBA?
     package var listSelectionInset: CGFloat = 10
-    package var listSelectionCornerRadius: CGFloat = 7                 // approximate
+    package var listSelectionCornerRadius: CGFloat = 8                 // continuous, fitted within 0.02 of every pixel's coverage; focused too
     package var listSelectionAlpha = 35.0 / 255
     package var listPinnedHeaderHeight: CGFloat = 27
     package var listPinnedHeaderTextTop: CGFloat = 6                    // list/prominence: the pinned title's line starts 6 down
@@ -218,7 +219,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listLabelIconScale: Image.Scale? = nil                  // iOS: .large (ios/label/list)
     package var listSeparatorStartsAtText = true                        // macOS 27.0.1 and iOS 27.2: at the row's first text (list/separator-leading, ios/list/separator-leading)
     package var listLabelIsTitleHeight = false                          // iOS 27.2: the icon overflows the title's line (ios/label/list)
-    package var listIdealWidth: CGFloat = 200                           // unverified
+    package var listIdealWidth: CGFloat = 200                           // unverified along one axis; offered nothing on both, a macOS list is 0 × 0 (progress/ideal-sizes)
 
     // Controls with labels (Picker, Slider, Stepper; macOS 26.2, Docs/elements/{Picker,Slider,Stepper}.md)
     package var controlLabelSpacing: CGFloat = 8
@@ -301,7 +302,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderTickTop: CGFloat = 14
     package var sliderStepDotOffset: CGFloat = 8.75                      // iOS 26: a stepped slider's dots, their centres under the row's centre line
     package var sliderStepDotAlpha = 57.0 / 255                          // (198, 198, 200) over white
-    package var sliderIdealWidth: CGFloat = 100                          // unverified
+    package var sliderIdealWidth: CGFloat = 100                          // Apple's is 30 (macOS 27.0.1, measured 2026-12-28 under fixedSize()); not applied: a labelled slider's row shares its width from this value
 
     // Stepper (fixtures stepper/*)
     package var stepperSize = CGSize(width: 20, height: 24)                 // macOS 27 (stepper/sizes; 26.2 drew it 26 tall)
@@ -483,23 +484,23 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabPillSize: CGSize = CGSize(width: 93.5, height: 53.5)   // the selected tab's pill, 2 below the capsule's top
     package var tabPillTop: CGFloat = 2
     /// The bottom bar's width (ios/tabs/basic, ios/tabs/badges; the rule measured with one to
-    /// five tabs on iOS 27.0): the first pill starts `tabPillEdge` inside the capsule, pills are
+    /// five tabs on iOS 27.0, four and five again on iOS 27.2): the first pill starts `tabPillEdge` inside the capsule, pills are
     /// `tabPillOverlap` closer than their width, a pill holds the longest label with
     /// `tabPillLabelPadding` at each side, the capsule stays `tabBarCapsuleMinimumSideInset`
     /// off the window's edges by overlapping the pills up to `tabPillMaximumOverlap`.
     package var tabPillEdge: CGFloat = 2
     package var tabPillOverlap: CGFloat = 7.25
-    package var tabPillMaximumOverlap: CGFloat = 10.25
+    package var tabPillMaximumOverlap: CGFloat = 19.5             // iOS 27.2 (ios/tabs/four: 16.3, the pills whole; ios/tabs/five and badges: pills 80.6, 61.1 apart)
     package var tabPillLabelPadding: CGFloat = 19
     package var tabBarCapsuleMinimumSideInset: CGFloat = 23
     package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 253
     package var tabIconSize: CGFloat = 24                         // the symbol's point size (a house is 26.5 × 23.5)
     package var tabIconCentre: CGFloat = 19.5                     // the symbol's centre from the pill's top, whatever its height (an ellipsis as a house)
     package var tabLabelSize: CGFloat = 10
-    package var tabLabelBaseline: CGFloat = 44                    // from the pill's top
+    package var tabLabelBaseline: CGFloat = 44.5                  // from the pill's top (iOS 27.2: the ink ends at 632.5 in the 667 pt window)
     package var datePills = false                                 // iOS: the compact picker's values sit in tinted pills
-    package var datePillPadding: CGFloat = 13.5                   // each side of the text
-    package var datePillDatePadding: CGFloat = 11.75              // each side of the date's text (the time's pill keeps datePillPadding)
+    package var datePillPadding: CGFloat = 11.75                  // each side of the time's text, 73.5 wide with its tabular figures (13.5 while it was measured plain, 70 wide)
+    package var datePillDatePadding: CGFloat = 11.75              // each side of the date's text
     // iOS 27.2 (ios/datepicker/compact): the pills are capsules (the 38.5 pt one's edge runs 476, 448,
     // 441 … at 2x from its top; iOS 26 drew 8 pt corners) and the text sits 0.75 under the centred line.
     package var datePillCornerRadius: CGFloat = 20                // at most half the pill's height
@@ -529,7 +530,26 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listEditGripFill: RGBA = RGBA(r: 197, g: 197, b: 199)
     package var listSelectionCircleFill: RGBA = RGBA(r: 59, g: 134, b: 247)     // ios/list/multiselect (iOS 27): the checked circle; the ring is the grip grey
     package var listSelectionCircleStroke: CGFloat = 1.5
-    // Swipe actions and pull to refresh (approximate: no golden can hold a swipe or a pull).
+    // iOS swipe actions (iOS 27.2, 2026-12-29; Docs/elements/List.md, Swipe actions).
+    package var swipePillGap: CGFloat = 10                       // between the pills and at both ends of the strip
+    package var swipePillInset: CGFloat = 4                      // above and below them, at least
+    package var swipePillMaxHeight: CGFloat = 80
+    package var swipePillIconMaxHeight: CGFloat = 50             // without a plain title among them
+    package var swipePillIconMinWidth: CGFloat = 60              // an icon's pill lower than that
+    package var swipePillCornerRadius: CGFloat = 16              // with a plain title among them (else capsules)
+    package var swipePillPadding: CGFloat = 12                   // each side of the label
+    package var swipePillCapsuleExtra: CGFloat = 6               // more in all for icons with titles that share a width
+    package var swipePillSharedMaxWidth: CGFloat = 100           // the widest pill that sets the others' width
+    package var swipePillStackedMinHeight: CGFloat = 30          // titles go under the icons from here (30 or 31)
+    package var swipePillTitleSpacing: CGFloat = 4
+    package var swipePillTitleHeight: CGFloat = 19
+    package var swipePillFontSize: CGFloat = 13
+    package var swipePillIconSize: CGFloat = 18                  // fitted: a 17 pt symbol 19.5 wide is drawn 20.5
+    package var swipePillFill: RGBA = RGBA(r: 199, g: 199, b: 204)         // no tint (systemGray3)
+    package var swipePillFillDark: RGBA = RGBA(r: 72, g: 72, b: 74)
+    package var swipedRowFill: RGBA = RGBA(r: 229, g: 229, b: 234)         // the swiped row (systemGray5)
+    package var swipedRowFillDark: RGBA = RGBA(r: 44, g: 44, b: 46)
+    // macOS swipe cells and pull to refresh (approximate).
     package var swipeActionMinimumWidth: CGFloat = 74            // a cell is at least this wide
     package var swipeActionPadding: CGFloat = 16                 // each side of the label
     package var swipeFullFraction: CGFloat = 0.6                 // a swipe past this fraction of the row performs the first action
@@ -600,7 +620,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var progressCircularIsSpinner = false                      // iOS: the circular style is always the spinner
     package var progressRingRegularDiameter: CGFloat = 32
     package var progressBarHeight: CGFloat = 8
-    package var progressBarIdealWidth: CGFloat = 100                  // unverified: no fixture proposes nothing
+    package var progressBarIdealWidth: CGFloat = 0                    // macOS 27.0.1 (progress/ideal-sizes): a bar offered no width has none
     package var progressTrackAlpha = 15.0 / 255
     package var progressFillAlpha = 85.0 / 255
     package var progressFillDark = RGBA(r: 170, g: 170, b: 170)                          // opaque in the dark appearance (dark/controls)
@@ -643,12 +663,16 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var spinnerSmallSpokes: (box: CGFloat, inner: CGFloat, outer: CGFloat, width: CGFloat)?
     package var spinnerLargeSpokes: (box: CGFloat, inner: CGFloat, outer: CGFloat, width: CGFloat)?
     package var spinnerColorLight: RGBA?                              // iOS: the spokes' colour in the light appearance, at the spinner's alphas; nil: the ink
+    package var spinnerColorDark: RGBA?                               // iOS: the same in the dark appearance (ios/dark/progress); nil: the ink
     package var spinnerTintAlphaScale: Double?                        // iOS: under a tint the spokes are the tint at the spinner's alphas times this; nil: a tint changes nothing
     package var progressValueLabelStyle: Font.TextStyle?              // iOS: the linear style's current value label; nil: the environment's font
     package var spinnerMiniDiameter: CGFloat? = 10                    // nil: the ring's mini diameter
     package var progressRowHeightSmall: CGFloat? = 12                 // the bar's row at mini and small; nil: the regular row
     package var progressBarHeightSmall: CGFloat? = 6
     package var progressSmallLabelSize: CGFloat? = 11                 // a small view's label, when no font is set; nil: the environment's font
+    package var progressMiniLabelSize: CGFloat? = 9                   // a mini view's label (progress/size-labels)
+    package var gaugeIdealWidth: CGFloat = 100                        // unverified: a linear gauge offered no width
+    package var listCollapsesUnproposed = true                        // macOS: a list offered nothing on both axes is 0 × 0 (iOS unmeasured)
 
     // TabView (macOS 26.2: fixtures tabview/*, Docs/elements/TabView.md)
     package var tabBarHeight: CGFloat = 24
@@ -670,32 +694,39 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var gaugeAccessoryBarHeight: CGFloat = 8
     package var gaugeAccessorySpacing: CGFloat = 6                   // label, capsule and value in the accessory capacity style
     package var gaugeAccessoryValueSize: CGFloat = 17                // semibold, the accessory linear labels
-    package var gaugeAccessoryCapacityValueSize: CGFloat = 12        // the secondary value under the capsule
+    package var gaugeAccessoryCapacityValueSize: CGFloat = 11        // the secondary value under the capsule (macOS 27.0.1, gauge/accessory: digits 8 tall on a baseline 18 under the capsule; 12 pt digits are 8.5)
+    package var gaugeAccessoryCapacityValueHeight: CGFloat? = 15     // ... at the top of a 15 pt frame (the golden's 52 pt height); nil: the text's line
     package var gaugeAccessoryValueExtraGap: CGFloat = 1             // that value sits 7 under the capsule, not 6
     package var gaugePrimaryAlpha = 216.0 / 255                      // the primary label black (39 over white)
     package var gaugeKnobRadius: CGFloat = 4
     package var gaugeKnobHaloRadius: CGFloat = 8
     package var gaugeRingDiameter: CGFloat = 58
-    package var gaugeRingRadius: CGFloat = 26
-    package var gaugeRingStroke: CGFloat = 6
+    package var gaugeRingRadius: CGFloat = 26.25                     // the stroke's centre line: the ring spans 23.5 to 29 from the centre ...
+    package var gaugeRingStroke: CGFloat = 5.5                       // ... 5.5 wide (macOS 27.0.1 and iOS 27.2, read at 2x: 6 to 11.5 of the 58 pt frame on every side)
     package var gaugeRingTrackAlpha = 76.0 / 255                     // 179 over white
     package var gaugeRingTrimDegrees: Double = 14                    // each end, with bounds labels
     package var gaugeMarkerRadius: CGFloat = 2.5
     package var gaugeMarkerHaloRadius: CGFloat = 4.5                 // approximate
     package var gaugeRingValueSize: CGFloat = 24                     // medium, the centre value
     package var gaugeRingLabelSize: CGFloat = 11
-    package var gaugeRingValueLift: CGFloat = 1                      // the centre value sits 1 pt above the centre
-    package var gaugeRingOpenValueLift: CGFloat = 0                  // more lift for the open ring's value (not the capacity ring's)
+    package var gaugeRingValueLift: CGFloat = 0                      // the centre value's lift above the centre: none in a capacity ring (macOS 27.0.1: its ink is centred 0.5 under the centre) ...
+    package var gaugeRingOpenValueLift: CGFloat = 1                  // ... and 1 more in an open ring
+    package var gaugeRingCapacityValueSize: CGFloat = 25             // a capacity ring's value (macOS 27.0.1: "40" has 25 pt medium's ink, 29.5 × 19; iOS 27.2: 24 like the open ring's)
+    /// A ring's value shrinks to fit this width (macOS 27.0.1 and iOS 27.2, both ring styles:
+    /// "100" has the ink of 24 pt fitted to between 40 and 41, "1000" is 13 tall, nine digits
+    /// 4.5). No smallest size was reached; the factor here is below every one measured (0.25).
+    package var gaugeRingValueWidth: CGFloat = 40.5
+    package var gaugeRingValueMinimumScale: CGFloat = 0.1
     package var gaugeRingEndOffset: CGFloat = 18.385                 // 26 / √2: the arc ends' x and y from the centre
     package var gaugeRingLabelOffset: CGFloat = 18.385               // the end labels' centre under the ring's
     package var gaugeRingLabelHeight: CGFloat? = nil                 // the end labels' frame; nil: the text's line
     package var gaugeRingValueHeight: CGFloat? = nil                 // the centre value's frame; nil: the text's line
-    package var gaugeRingLabelWeight: Font.Weight = .regular
+    package var gaugeRingLabelWeight: Font.Weight = .regular         // open: macOS 27.0.1 draws it heavier (gauge/accessory: "A" has 21 % more ink, as 11 pt medium); dark/chrome's label has no medium metrics recorded yet
     package var gaugeTrackColor: RGBA? = nil                         // nil: the ink at gaugeTrackAlpha
     package var gaugeFillsWithAccent = false                         // else green, or the tint
     package var gaugeAccessoryCapacityBarHeight: CGFloat = 8
     package var gaugeAccessoryCapacityValueStyle: Font.TextStyle? = nil  // nil: gaugeAccessoryCapacityValueSize
-    package var gaugeAccessoryValueDesign: Font.Design = .default
+    package var gaugeAccessoryValueDesign: Font.Design = .rounded        // macOS 27.0.1 as iOS 27.2 (gauge/accessory: "100" ink 29 wide and 12.5 tall; the default design's is 28 and 13)
     package var listEdgeMarginGiven: CGFloat = 0                     // iOS: how much of its side margin a list set in from the window's edge gives up
     package var linkRowChevronReserve: CGFloat = 22                  // ios/picker/link: a link row's label ends 22 before the content's trailing edge
     package var pickerLinkValueSpacing: CGFloat = 8                   // not measured: the least gap between a link picker's label and value
@@ -711,6 +742,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var dateCommaWidth: CGFloat = 8                          // ", " between the date and the time
     package var datePeriodWidth: CGFloat = 17                        // the AM/PM slot
     package var datePeriodLead: CGFloat = 1                          // the period's text starts a point before its slot
+    package var dateDigitAdvance: CGFloat = 8.1123                   // drawn: a tabular digit's advance at 13 pt (datepicker/values)
+    package var dateSeparatorAdvances: [String: CGFloat] = ["/": 3.8848, ":": 3.7832, ".": 3.7832, "-": 6.0557, " ": 3.5801, ", ": 7.3633]
+    package var datePeriodGap: CGFloat = 1.752                       // the narrow space before AM/PM (U+202F at 13 pt)
+    package var datePeriodAdvances: [String: CGFloat] = ["AM": 19.9697, "PM": 19.4683]   // drawn right-aligned in the wider one's slot
+    package var dateContentLead: CGFloat = -0.5                      // where the drawn slots start after the content's start
     package var dateFieldInset: CGFloat = 3                          // the field style's content insets
     package var dateFieldTextTop: CGFloat = 1                        // the field style's text line sits 1 pt down, not centred
     package var dateCompactTextTop: CGFloat = 0                      // macOS 27.0.1 (datepicker/basic `hidden`): the digits' ink 3.5 ... 15.5 in the 20
@@ -746,6 +782,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var calendarCardEdgeAlpha = 20.0 / 255
     package var calendarCardBottomAlpha = 61.0 / 255
     package var calendarCardShadowAlpha = 31.0 / 255
+    package var calendarCardEdgeAlphaDisabled = 5.0 / 255           // a disabled calendar (datepicker/disabled-graphical, macOS 27.0.1): the card's edges fade,
+    package var calendarCardBottomAlphaDisabled = 27.0 / 255
+    package var calendarCardShadowAlphaDisabled = 16.0 / 255
+    package var calendarTitleAlphaDisabled = 63.0 / 255             // the month and year are (192),
+    package var calendarControlAlphaDisabled = 64.0 / 255           // the arrows and the dot (191); days, weekdays and the selection stay
     package var calendarRuleTop: CGFloat = 37                        // the rule under the weekdays: 37 ... 38 below the frame's top, 2.5 in from the card's edges
     package var calendarRuleInset: CGFloat = 2.5
     package var calendarNeighbourAlpha = 25.0 / 255                  // the rule under the weekdays and a neighbouring month's days outside the range (230); the neighbouring months' other days are the muted 189 on macOS 27.0.1
@@ -813,6 +854,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var clockNumeralRadius: CGFloat = 43.25                  // macOS 27.0.1 (datepicker/looks): the numerals' ink centres 42.6 … 43.6 from the dial's
     package var clockNumeralSideExtra: CGFloat = 2.1                 // but 3 and 9 sit 45.4 out
     package var clockNumeralLift: CGFloat = 0.5                      // and all of them half a point above the hands' pivot
+    package var clockNumeralWeight: Font.Weight = .light             // tabular figures, 8.0323 each at 13 pt
+    package var clockNumeralAdvance: CGFloat = 8.0323
+    package var clockNumeralInkShift: [String: CGFloat] = ["1": -0.38, "10": 0.58, "11": -0.37, "12": 0.45]   // the ink's centre from the cells' centre in that font
+    package var clockPeriodWeight: Font.Weight = .regular
     package var clockPeriodOffset: CGFloat = 17.5
     package var clockPeriodAlpha = 85.0 / 255                        // 170
     package var clockHourHandLength: CGFloat = 32                    // macOS 27.0.1: the ink reaches 33.6 from the cap's centre (ours at 36: 37.7)
@@ -823,12 +868,24 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // TextEditor (macOS 26.2: fixtures texteditor/*, Docs/elements/TextEditor.md)
     package var textEditorInset: CGFloat = 5                          // the text view's line fragment padding
-    package var textEditorLineFactor: CGFloat = 0.955                 // 13 pt → a 12 pt pitch, 22 pt → 21 (unverified)
+    package var textEditorTextKitLines = true                         // macOS: the text view's own default font, and each line the font's rounded ascent plus rounded descent and leading (TextKit); false (iOS) keeps the factors below
+    package var textEditorRoundsLines = true                          // AppKit: whole-point ascents and descents; UIKit: the font's own
+    package var textEditorStyleLines: [FontTextStyle: (baseline: CGFloat, height: CGFloat)] = [:]   // text styles whose line in the text view is not the font table's (iOS)
+    package var textEditorTopInset: CGFloat = 0                       // iOS: the text view's 8 pt container inset
+    package var textEditorDefaultFamily: String? = "Helvetica"               // macOS 27.0.1: with no font in the environment the NSTextView keeps AppKit's default, Helvetica 12 (read from the text view; texteditor/basic)
+    package var textEditorDefaultSize: CGFloat = 12
+    package var textEditorMonospacedFamily: String = "Menlo"               // ... and `monospaced()` makes that Menlo 12
+    /// A face's ascent and its descent with leading as shares of the size (Core Text, macOS 27.0.1).
+    package var textEditorFaceRatios: [String: (ascent: CGFloat, descent: CGFloat)] = [
+        "Helvetica": (0.77, 0.23), "Menlo": (0.928, 0.236),
+        "system": (0.9668, 0.2109), "system-rounded": (0.9668, 0.2109), "system-monospaced": (0.9668, 0.2109), "system-serif": (0.9521, 0.2412),
+    ]
+    package var textEditorLineFactor: CGFloat = 0.955                 // iOS only now (unverified)
     package var textEditorBaseSize: CGFloat = 13
     package var textEditorTopGap: CGFloat = 0                         // iOS: the text view's container inset and line box above the cap height
     package var textEditorTopGrowth: CGFloat = 0.944                  // the 22 pt title's cap top sits 8.5 down; 13 pt's at the top
     package var textEditorTextColor = RGBA(red: 0, green: 0, blue: 0, alpha: 1)   // pure black, unlike SwiftUI text
-    package var textEditorIdealSize = CGSize(width: 100, height: 100)  // unverified
+    package var textEditorIdealSize = CGSize(width: 100, height: 100)  // Apple's is 0 × 12 for a 13 pt editor (macOS 27.0.1, measured 2026-12-28 under fixedSize()); not applied: stacks share width from this value (texteditor/sizing)
 
     // Table (macOS 26.2: fixtures table/*, Docs/elements/Table.md)
     package var tableHeaderHeight: CGFloat = 28
@@ -837,6 +894,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tableDividerInset: CGFloat = 6                       // the dividers run from 6 to 22
     package var tableRowsTop: CGFloat = 5                            // rows start 33 down
     package var tableRowHeight: CGFloat = 24
+    package var tableSectionHeaderHeight: CGFloat = 28              // a section's header row (table/sections, macOS 27.0.1)
+    package var tableSectionSpacing: CGFloat = 20                   // above it, unless it is the table's first row
+    package var tableSectionHeaderBaseline: CGFloat = 18            // the title's baseline below the header row's top
+    package var tableSectionHeaderInset: CGFloat = 16               // the title starts where the first column's text does
     package var tableCellInset: CGFloat = 8                          // a cell's leading inset in its column
     package var tableCellTrailingInset: CGFloat = 6                  // NSTableColumn.width = the SwiftUI width + 14
     package var tableIntercellSpacing: CGFloat = 3                   // between columns; the divider is its last point
@@ -846,7 +907,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tableColumnIdealWidth: CGFloat = 100                 // automatic columns: pitch 117
     package var tableColumnMinWidth: CGFloat = 10                    // unverified (NSTableColumn's default)
     package var tableBandInset: CGFloat = 10
-    package var tableBandCornerRadius: CGFloat = 6                   // approximate
+    package var tableBandCornerRadius: CGFloat = 8                   // continuous, as a list's selection; 0 in the bordered style
     package var tableBandAlpha = 11.0 / 255                          // 244
     package var tableSelectionAlpha = 35.0 / 255                     // 220, the inactive window's selection
     package var tableChevronSize = CGSize(width: 7, height: 4)
@@ -856,6 +917,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // sw-table (macOS 27, table/corners and table/outline, 2026-10-11)
     package var tableHiddenHeadersRowsTop: CGFloat = 5               // without headers the rows start 5 down
     package var tableBorderAlpha = 63.0 / 255                        // the bordered style's 1 pt border (192)
+    package var tableBorderedColumnExtra: CGFloat = 17                // a column's pitch past its width; 2 less at the leading edge, 3 less at the trailing
     package var tableBorderedMargin: CGFloat = 1                     // its columns run from the border to the border
     package var tableBorderedHeaderTitleOffset: CGFloat = 1          // its titles a point lower
     package var tableHeaderFontSize: CGFloat = 11                    // the titles (26.2 too; drawn at 13 before sw-table)
@@ -957,6 +1019,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // Text fields' caret and selection (Docs/elements/TextField.md), painted by the scene so the
     // native and browser renders match; unverified (the goldens never focus a field).
     package var textCaretWidth: CGFloat = 1
+    /// The caret's own colour, without a tint and in light (nil: the text's or the accent), its height and whether its ends are round.
+    package var textCaretColor: RGBA? = nil
+    package var textCaretHeight: CGFloat? = nil               // nil: the line's
+    package var textCaretIsRounded = false
     package var textCaretUsesAccent = false                   // macOS: the text colour; iOS: the accent
     package var textSelectionColor = RGBA(r: 179, g: 215, b: 255, a: 1)   // NSColor.selectedTextBackgroundColor (approximate)
 
@@ -975,11 +1041,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // edge sits 7.5 right of the symbol's centre and whose top 4.5 above the symbol, at least
     // 19.5 wide, its 13 pt text centred.
     package var tabBadgeFontSize: CGFloat = 13
-    package var tabBadgeHeight: CGFloat = 20
-    package var tabBadgeMinimumWidth: CGFloat = 19.5
-    package var tabBadgePadding: CGFloat = 3.75                   // "New" at 13 pt is 27 wide in a 34.5 capsule
-    package var tabBadgeLeading: CGFloat = 7.5
-    package var tabBadgeRise: CGFloat = 4.5
+    package var tabBadgeHeight: CGFloat = 21.5                    // iOS 27.2 (ios/tabs/badges-all); 20 on iOS 26.0
+    package var tabBadgeMinimumWidth: CGFloat = 21.5
+    package var tabBadgePadding: CGFloat = 3.5                    // "New" at 13 pt is 27 wide in a 34 capsule
+    package var tabBadgeOverlap: CGFloat = 5.5                    // the capsule starts 5.5 before the symbol's frame ends (1.5 to 3 before its ink)
+    package var tabBadgeTop: CGFloat = 2                          // and 2 below the pill's top, whatever the symbol
+    package var tabBadgePillOverhang: CGFloat = 4.25              // it ends at most 4.25 after its pill ("New" on the envelope of five)
+    package var tabBadgeBarInset: CGFloat = 1                     // and a point before the bar's end ("New" on the last of five)
     package var tabBadgeFill = RGBA(red: 1, green: 59.0 / 255, blue: 48.0 / 255, alpha: 1)
 
     // The page tab view style's indicator (ios/tabs/page, 2026-10-04): 7 pt dots 18 apart on a
@@ -1154,7 +1222,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationBarGlassOutset = CGSize(width: 4.5, height: 4)   // past the 36 pt frame: 44 high, 15.5 from the window's side
     package var navigationBarItemWeight: Font.Weight = .medium             // stems 1.81 pt at 17 pt (regular 1.45, semibold 2.07)
     package var navigationBarGroupSpacing: CGFloat = 16                    // between a group's buttons, which share one capsule
-    package var navigationBarGroupItemPadding: CGFloat = 6.75              // a symbol's width at the large scale and this either side (a plus: 37)
+    package var navigationBarGroupItemPadding: CGFloat = 7.25              // a symbol's width at the large scale and this either side (a plus, 22.5: 37; a gear, 28.5: 43)
     package var navigationBarGlassRimAlpha = 18.0 / 255                    // the rim along the flat sides (237 on white)
     package var navigationBarGlassRimEndAlpha = 65.0 / 255                 // ... and where the edge is vertical (190 on white)
     package var navigationBarGlassShadowAlpha = 0.03
@@ -1213,6 +1281,19 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var searchCancelGap: CGFloat = 12                                 // between the capsule and the cancel circle
     package var searchCancelGlyphSize: CGFloat = 17
     package var searchClearDiameter: CGFloat = 17
+    /// A search too long for the resting field fades out over the first of these, ending the second before its room does, beside the clear circle (ios/search/long).
+    package var searchTextFadeWidth: CGFloat = 50
+    package var searchTextFadeTrailing: CGFloat = 0.5
+    package var searchClearShowsAtRest = true                                 // iOS 27.2: a resting field with text has its clear circle (ios/search/long `settled`)
+    /// The text an edited field keeps in sight after its caret (iOS 27.2: 9, one measured place).
+    package var textFieldScrollMargin: CGFloat = 0
+    /// macOS: a caret leaving the visible part is brought to the field's middle (AppKit's field editor, 27.0.1).
+    package var textFieldScrollCentersCaret = true
+    package var searchTextWeight: Font.Weight = .regular
+    /// How much higher than a plain text field's a search field's text and its prompt stand.
+    package var searchTextRise: CGFloat = 0
+    package var searchPromptRise: CGFloat = 0
+    package var searchClearGap: CGFloat = 0                                   // between the text's end and the clear circle
     package var searchClearTrailing: CGFloat = 15                             // the clear circle's right edge from the capsule's
     package var searchClearGlyphSize: CGFloat = 9
     package var searchTokenHeight: CGFloat = 28.5
@@ -1221,6 +1302,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var searchTokenLeading: CGFloat = 1.5                             // the first token after the text's start (iOS 27.2; 0 before)
     package var searchTokenTextGap: CGFloat = 4                               // from the last token to the text
     package var searchTokenCornerRadius: CGFloat = 6
+    package var searchEmptyCaretGap: CGFloat? = nil                         // from the caret's middle to the text's start in a field holding only tokens (nil: at the start)
+    package var searchMagnifierLead: CGFloat = 0                            // the magnifier drawn this much nearer the leading edge than its inset
+    package var searchRunTokenTextGap: CGFloat = 2.5                         // right to left: from the last token to the text
+    package var searchRunCaretGap: CGFloat = 2.5                            // right to left: from the caret's middle to the run's left end
+    package var searchRunRestInset: CGFloat = 39.5                           // right to left at rest: the first token's left edge from the capsule's
+    package var searchRunTextLeading: CGFloat = 2                            // …and text without tokens starts this much before that
     package var searchTokenFill = RGBA(r: 142, g: 142, b: 147)
     package var searchScopeBandHeight: CGFloat = 36                            // iOS 27.2 (the list starts 36 lower with scopes); 44 before
     package var searchScopeBandInk = 7.0 / 255                                // (248) over white

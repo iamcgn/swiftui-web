@@ -1,0 +1,45 @@
+{
+  "fixture" : "textfield\/long",
+  "frames" : {
+    "disabled" : {
+      "height" : 24,
+      "width" : 150,
+      "x" : 75,
+      "y" : 144
+    },
+    "plain" : {
+      "height" : 16,
+      "width" : 150,
+      "x" : 75,
+      "y" : 44
+    },
+    "prompt" : {
+      "height" : 24,
+      "width" : 150,
+      "x" : 75,
+      "y" : 108
+    },
+    "rounded" : {
+      "height" : 24,
+      "width" : 150,
+      "x" : 75,
+      "y" : 72
+    },
+    "stack" : {
+      "height" : 152,
+      "width" : 150,
+      "x" : 75,
+      "y" : 44
+    },
+    "trailing" : {
+      "height" : 16,
+      "width" : 150,
+      "x" : 75,
+      "y" : 180
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 300
+  }
+}

@@ -810,5 +810,103 @@ public enum GridFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, spacing, modifiers, alignment, flexible, growingSpans, forms, spacers, spacerPriorities, priorityPairs, flexibleRows]
+    /// `gridCellUnsizedAxes` on cells of every kind (`grid/unsized`), gaps 2. Row 0: a fixed box
+    /// wider than its column, a view of 40 to 90 with an ideal of 50 offered 160, the same
+    /// offered nothing, and beside a flexible column in 160. Row 1: a box across two columns, a
+    /// minimum across two, a fixed box taller than its row, a view of 26 to 60 tall. Row 2: a
+    /// grid offered less than a box across its columns, a spacer beside a colour with and
+    /// without a cell between, and default gaps between spacers.
+    public static let unsized = Fixture("grid/unsized", size: CGSize(width: 560, height: 330)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 20) {
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Cell(.red, 20, 20); Color.blue.frame(width: 70, height: 9).gridCellUnsizedAxes(.horizontal).probe("a1") }
+                    GridRow { Cell(.red, 10, 10); Cell(.green, 14, 10).probe("a2") }
+                }.probe("a").border(.black)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Cell(.red, 20, 20); Color.blue.frame(minWidth: 40, idealWidth: 50, maxWidth: 90, maxHeight: 9).gridCellUnsizedAxes(.horizontal).probe("b1") }
+                    GridRow { Cell(.red, 10, 10); Cell(.green, 14, 10).probe("b2") }
+                }.probe("b").border(.black).frame(width: 110, height: 40)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Cell(.red, 20, 20); Color.blue.frame(minWidth: 40, idealWidth: 50, maxWidth: 90, idealHeight: 9).gridCellUnsizedAxes(.horizontal).probe("c1") }
+                    GridRow { Cell(.red, 10, 10); Cell(.green, 14, 10).probe("c2") }
+                }.fixedSize().probe("c").border(.black)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.red.probe("d0"); Color.blue.frame(minWidth: 40, idealWidth: 50, maxWidth: 90).gridCellUnsizedAxes(.horizontal).probe("d1") }
+                    GridRow { Cell(.red, 10, 10); Cell(.green, 14, 10).probe("d2") }
+                }.probe("d").border(.black).frame(width: 130, height: 40)
+            }
+            HStack(spacing: 20) {
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Cell(.red, 20, 20).probe("e0"); Cell(.green, 30, 20).probe("e2") }
+                    Color.blue.frame(width: 90, height: 6).gridCellUnsizedAxes(.horizontal).probe("e1")
+                }.probe("e").border(.black)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Cell(.red, 20, 20).probe("f0"); Cell(.green, 30, 20).probe("f2") }
+                    Color.blue.frame(minWidth: 80, minHeight: 7).gridCellUnsizedAxes([.horizontal, .vertical]).probe("f1")
+                }.probe("f").border(.black).frame(width: 90, height: 60)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Cell(.red, 20, 20).probe("g0"); Color.blue.frame(width: 9, height: 44).gridCellUnsizedAxes(.vertical).probe("g1") }
+                    GridRow { Cell(.red, 10, 10); Cell(.green, 14, 10).probe("g2") }
+                }.probe("g").border(.black)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Cell(.red, 20, 20).probe("h0"); Color.blue.frame(width: 14).frame(minHeight: 26, idealHeight: 33, maxHeight: 60).gridCellUnsizedAxes(.vertical).probe("h1") }
+                    GridRow { Cell(.red, 10, 10); Color.green.frame(width: 14).probe("h2") }
+                }.probe("h").border(.black).frame(height: 70)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.blue.gridCellUnsizedAxes(.vertical).probe("i1"); Color.orange.gridCellUnsizedAxes(.vertical) }
+                    GridRow { Cell(.red, 20, 30).probe("i2"); Cell(.green, 14, 10) }
+                }.probe("i").border(.black).frame(width: 40, height: 60)
+            }
+            HStack(spacing: 30) {
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.red.probe("j0"); Color.green.probe("j2") }
+                    Cell(.blue, 90, 6).gridCellColumns(2).probe("j1")
+                }.probe("j").border(.black).frame(width: 50, height: 30)
+                Grid { GridRow { Cell(.red, 20, 20).probe("k0"); Spacer(minLength: 15).probe("k1"); Color.blue.probe("k2") } }.probe("k").border(.black).frame(width: 100, height: 30)
+                Grid { GridRow { Spacer(minLength: 10); Color.blue.probe("l1"); Spacer(minLength: 10) } }.probe("l").border(.black).frame(width: 80, height: 30)
+                Grid { GridRow { Cell(.red, 20, 20).probe("m0"); Spacer(); Spacer(); Cell(.green, 14, 20).probe("m1") } }.probe("m").border(.black).frame(width: 90, height: 30)
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `grid/unsized` on iOS.
+    public static let iOSUnsized = Fixture("ios/layout/grid-unsized", size: unsized.size) { unsized.content() }.platform(.iOS)
+
+    /// Growing cells with a least size in a grid offered less than they need (`grid/minimums`),
+    /// gaps 2, each in a bordered box of its own size. Row 0: beside a fixed cell, beside
+    /// another growing cell, last of three, over a fixed wider cell. Row 1: across two columns,
+    /// a fixed cell across two growing columns, rows with a least height.
+    public static let minimums = Fixture("grid/minimums", size: CGSize(width: 420, height: 170)) {
+        VStack(spacing: 30) {
+            HStack(spacing: 60) {
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) { GridRow { Cell(.red, 20, 10).probe("a0"); Color.blue.frame(minWidth: 25).probe("a1") } }.probe("a").border(.black).frame(width: 30, height: 20)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) { GridRow { Color.blue.frame(minWidth: 40).probe("b0"); Color.green.probe("b1") } }.probe("b").border(.black).frame(width: 60, height: 20)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) { GridRow { Color.red.probe("c0"); Color.green.probe("c1"); Color.blue.frame(minWidth: 40).probe("c2") } }.probe("c").border(.black).frame(width: 64, height: 20)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.blue.frame(minWidth: 15).probe("d0"); Color.green.probe("d1") }
+                    GridRow { Cell(.red, 30, 6); Cell(.orange, 3, 6) }
+                }.probe("d").border(.black).frame(width: 24, height: 20)
+            }
+            HStack(spacing: 50) {
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Cell(.red, 10, 6).probe("e0"); Cell(.orange, 10, 6).probe("e1") }
+                    GridRow { Color.blue.frame(minWidth: 50).gridCellColumns(2).probe("e2") }
+                }.probe("e").border(.black).frame(width: 30, height: 20)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.red.probe("f0"); Color.green.probe("f1") }
+                    Cell(.blue, 70, 6).gridCellColumns(2).probe("f2")
+                }.probe("f").border(.black).frame(width: 40, height: 20)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) { GridRow { Color.blue.frame(minHeight: 30).probe("g0") }; GridRow { Color.green.probe("g1") } }.probe("g").border(.black).frame(width: 40, height: 40)
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) { GridRow { Color.blue.frame(minHeight: 30).probe("h0") }; GridRow { Color.green.probe("h1") } }.probe("h").border(.black).frame(width: 40, height: 20)
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `grid/minimums` on iOS.
+    public static let iOSMinimums = Fixture("ios/layout/grid-minimums", size: minimums.size) { minimums.content() }.platform(.iOS)
+
+    public static let all: [Fixture] = [minimums, iOSMinimums, unsized, iOSUnsized, basic, spacing, modifiers, alignment, flexible, growingSpans, forms, spacers, spacerPriorities, priorityPairs, flexibleRows]
 }

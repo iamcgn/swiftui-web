@@ -23,9 +23,6 @@ public struct PaintContext {
     public var elementClips: [DisplayCommand] = []
     /// Whether an element has a mask or a clip of its own to draw inside.
     public var confinesElements: Bool { !elementMasks.isEmpty || !elementClips.isEmpty }
-    /// A colour that replaces every text's (a list's selected row in a focused list paints
-    /// its text white); nil for the texts' own.
-    public var foregroundOverride: RGBA?
     /// Whether the node is drawn by SwiftUI's own renderer rather than the window's layers: a
     /// canvas's drawing, and the views inside a `drawingGroup`. That renderer blurs the shadow
     /// of a filled rectangle, rounded rectangle or circle, and of a circle's solid stroke, half
@@ -63,7 +60,6 @@ public struct PaintContext {
         child.effects = effects
         child.elementMasks = elementMasks
         child.elementClips = elementClips
-        child.foregroundOverride = foregroundOverride
         child.rasterized = rasterized
         child.punchesShadows = punchesShadows
         return child

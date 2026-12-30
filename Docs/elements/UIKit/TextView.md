@@ -30,13 +30,14 @@ goes through the substrate's multi-line text input (`TextInputInfo.isMultiline`)
   rounded up to the pixel (20.5 for 17 pt, 15.5 for 13 pt): TextKit's line fragments sit on
   the pixel grid.
 - `sizeThatFits(size)` lays the text out in `size.width` less the insets and twice the padding,
-  and answers the text's used width plus the horizontal insets (not the padding) by the label
+  and answers the text's used width plus the padding on both sides and the horizontal insets, by the label
   height for the lines (`UIFont.labelHeight`: 13.5, 14.5, 16, 17, 18, 19.5, 20.5, 24, 29, 33.5
   for 11 … 28 pt) plus the vertical insets. `uikit/textview/heights` pins the ten heights;
   "Padded" at 15 pt in 12 pt insets is 42 tall.
 - `sizeToFit` therefore narrows the view to the text and keeps the height of the wider layout:
-  "Two lines of / text" at 17 pt proposed 200 wide becomes 90.5 × 57, re-wraps to three lines
-  in the narrower width and shows two (`fitted`). A text view that does not scroll lays out
+  "Two lines of / text" at 17 pt proposed 200 wide becomes 100.5 × 57 (`fitted`): the text's
+  90.5 and the 5 pt line fragment padding on both sides, so it keeps its two lines. iOS 26 left
+  the padding out. A text view that does not scroll lays out
   only the lines its container holds (41 pt holds two 20.5 pt lines); a scrolling one lays
   out every line and its content height is the label height for them plus the insets.
 - A non-editable text view paints the same; the simulator's capture of a scrolling text view

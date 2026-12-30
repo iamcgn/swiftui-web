@@ -93,6 +93,7 @@ import UIKit
             scene.removeAllWindows()
             scene.configureScreen(size: CGSize(width: 320, height: 300), scale: 2)
             let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
+            window.overrideUserInterfaceStyle = .light   // a dark fixture test may run in between
             let table = UITableView(frame: window.bounds, style: style)
             table.rowHeight = 44
             let source = Source()

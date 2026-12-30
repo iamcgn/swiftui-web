@@ -57,7 +57,8 @@ extension Layout {
     }
 
     public func spacing(subviews: Self.Subviews, cache: inout Self.Cache) -> ViewSpacing {
-        var spacing = ViewSpacing.zero
+        // The subviews' own, and nothing where there are none (`layout/spacing-reach`).
+        var spacing = ViewSpacing(minima: [:])
         for subview in subviews { spacing.formUnion(subview.spacing) }
         return spacing
     }

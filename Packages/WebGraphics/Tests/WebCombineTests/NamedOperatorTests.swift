@@ -156,4 +156,34 @@ private struct Boom: Error, Equatable {}
         #expect(seen["second"] == [2] && seen["middle"] == [2, 3] && seen["gated"] == [2, 3, 4])
         subscriptions.forEach { $0.cancel() }
     }
+
+    /// Merging, combining and zipping publishers, and prefix(_:), give Combine's types.
+    @Test func combiningOperatorsNameTheirTypes() {
+        typealias Ints = PassthroughSubject<Int, Never>
+        let a = Ints(), b = Ints(), c = Ints()
+        let merged: Publishers.Merge<Ints, Ints> = a.merge(with: b)
+        let merged3: Publishers.Merge3<Ints, Ints, Ints> = a.merge(with: b, c)
+        let latest: Publishers.CombineLatest<Ints, Ints> = a.combineLatest(b)
+        let summed: Publishers.Map<Publishers.CombineLatest<Ints, Ints>, Int> = a.combineLatest(b) { $0 + $1 }
+        let zipped3: Publishers.Zip3<Ints, Ints, Ints> = a.zip(b, c)
+        let products: Publishers.Map<Publishers.Zip<Ints, Ints>, Int> = a.zip(b) { $0 * $1 }
+        let firstTwo: Publishers.Output<Ints> = a.prefix(2)
+        #expect(merged.a === a && merged3.c === c && latest.b === b && firstTwo.range == 0..<2)
+        var seen: [String: [String]] = [:]
+        let subscriptions = [
+            merged.sink { seen["merge", default: []].append("\($0)") },
+            merged3.sink { seen["merge3", default: []].append("\($0)") },
+            summed.sink { seen["sum", default: []].append("\($0)") },
+            zipped3.sink { seen["zip3", default: []].append("\($0.0)\($0.1)\($0.2)") },
+            products.sink { seen["product", default: []].append("\($0)") },
+            firstTwo.sink { seen["prefix", default: []].append("\($0)") },
+        ]
+        a.send(1)
+        b.send(2)
+        c.send(3)
+        a.send(4)
+        #expect(seen["merge"] == ["1", "2", "4"] && seen["merge3"] == ["1", "2", "3", "4"])
+        #expect(seen["sum"] == ["3", "6"] && seen["product"] == ["2"] && seen["zip3"] == ["123"] && seen["prefix"] == ["1", "4"])
+        subscriptions.forEach { $0.cancel() }
+    }
 }

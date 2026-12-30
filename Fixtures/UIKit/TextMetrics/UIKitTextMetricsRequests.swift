@@ -298,6 +298,22 @@ public enum UIKitTextMetricsRequests {
         UIKitTextRequest("Cancel", .system(size: 20, weight: "semibold")),
         UIKitTextRequest("Copy Link", .system(size: 17)),
         UIKitTextRequest("Save Image", .system(size: 17)),
+        // uikit/alert/* and dark/alert on iOS 27: a 320 pt card, 17 pt medium actions, 17 pt
+        // fields; the fitted text view's 90.5 pt container (uikit/textview/basic).
+        UIKitTextRequest("Enter a new name for the file.", .system(size: 15), width: 260, lines: 0),
+        UIKitTextRequest("This cannot be undone.", .system(size: 15), width: 260, lines: 0),
+        UIKitTextRequest("Share", .system(size: 17), width: 180, lines: 0),
+        UIKitTextRequest("Share", .system(size: 17), width: 260, lines: 0),
+        UIKitTextRequest("Sign In", .system(size: 17), width: 260, lines: 0),
+        UIKitTextRequest("Two lines of\ntext", .system(size: 17), width: 90.5, lines: 0),
+        UIKitTextRequest("Delete file?", .system(size: 17, weight: "semibold"), width: 260, lines: 0),
+        UIKitTextRequest("Rename", .system(size: 17, weight: "semibold"), width: 260, lines: 0),
+        UIKitTextRequest("Copy Link", .system(size: 17, weight: "medium")),
+        UIKitTextRequest("Delete", .system(size: 17, weight: "medium")),
+        UIKitTextRequest("Forgot Password", .system(size: 17, weight: "medium")),
+        UIKitTextRequest("Save", .system(size: 17, weight: "medium")),
+        UIKitTextRequest("Save Image", .system(size: 17, weight: "medium")),
+        UIKitTextRequest("Sign In", .system(size: 17, weight: "medium")),
         // uikit/textview/basic: the container is the frame less the insets and the 5 pt line
         // fragment padding each side (278 in a 288 view)
         UIKitTextRequest("The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs.", .system(size: 17), width: 278, lines: 0),

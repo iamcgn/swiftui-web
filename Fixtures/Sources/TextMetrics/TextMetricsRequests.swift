@@ -644,6 +644,8 @@ public enum TextMetricsRequests {
         requests.append(TextMetricRequest("Loading", defaultFont))
         // progress/sizes: a small progress view's label is 11 pt.
         for word in ["Loading", "Ring"] { requests.append(TextMetricRequest(word, .system(size: 11, weight: "regular", design: "default"))) }
+        // progress/size-labels: a mini view's label is 9 pt.
+        for word in ["Loading", "Ring"] { requests.append(TextMetricRequest(word, .system(size: 9, weight: "regular", design: "default"))) }
         requests.append(TextMetricRequest("Copying", defaultFont))
         requests.append(TextMetricRequest("30%", defaultFont))
         requests.append(TextMetricRequest("Ring", defaultFont))
@@ -797,6 +799,15 @@ public enum TextMetricsRequests {
         for string in ["Water", "Fruits", "Vegetables", "Apple", "Banana", "Carrot", "Top", "Bottom", "Last"] + numbered {
             requests.append(TextMetricRequest(string, defaultFont))
             for width: CGFloat in [288, 279, 266] { requests.append(TextMetricRequest(string, defaultFont, width: width)) }
+        }
+        // table/sections and its kin: the section titles in a 328 pt row.
+        for word in ["Red", "Yellow"] { requests.append(TextMetricRequest(word, .style("subheadline", weight: "semibold"), width: 328)) }
+        // gauge: a ring's label in 11 pt medium.
+        requests.append(TextMetricRequest("Battery", .system(size: 11, weight: "medium", design: "default")))
+        requests.append(TextMetricRequest("Battery", .system(size: 11, weight: "medium", design: "default"), width: 360))
+        // texteditor/corners: the find bar's 11 pt labels.
+        for (word, width) in [("Find", nil), ("Done", 47.5), ("Replace", nil), ("Replace", 0)] as [(String, CGFloat?)] {
+            requests.append(TextMetricRequest(word, .system(size: 11, weight: "regular", design: "default"), width: width))
         }
         return requests
     }()
@@ -1101,6 +1112,23 @@ extension TextMetricsRequests {
         // ios/color/accent, ios/dark/accent: the segmented control's titles
         requests.append(TextMetricRequest("One", .system(size: 13, weight: "semibold", design: "default")))
         requests.append(TextMetricRequest("Two", .system(size: 13, weight: "medium", design: "default")))
+        // ios/datepicker/graphical-time: the time row's label.
+        for width: CGFloat? in [nil, 0] { requests.append(TextMetricRequest("Time", .system(size: 17, weight: "semibold", design: "default"), width: width)) }
+        // ios/search: the field's text and tokens are body medium.
+        for string in ["Find fruit", "an", "ch", "Check the spelling or try a new search."] { requests.append(TextMetricRequest(string, .style("body", weight: "medium"))) }
+        requests.append(TextMetricRequest("ch", .style("body", weight: "medium"), width: 0))
+        // ios/tabs/badges: a badge's text in 12 pt medium.
+        for string in ["3", "New"] { requests.append(TextMetricRequest(string, .system(size: 12, weight: "medium", design: "default"))) }
+        // ios/text/fit-sizes: the quarter-point sizes minimumScaleFactor settles on, in body.
+        for width: CGFloat in [380, 340, 300, 260, 200, 140, 100] { requests.append(TextMetricRequest(TextFixtures.fitSizesString, .style("body"), width: width, options: .init(lineLimit: 1, minimumScaleFactor: 0.1))) }
+        for factor: CGFloat in [0.9, 0.8, 0.75, 0.5] { requests.append(TextMetricRequest(TextFixtures.fitSizesString, .style("body"), width: 300, options: .init(lineLimit: 1, minimumScaleFactor: factor))) }
+        // The charts' legends and axes on an iPhone: 11 pt labels, asked for unconstrained and at 0.
+        let numberedLabels = (0...8).flatMap { ["S\($0)", "K\($0)"] } + (0...5).map { "Series number \($0)" }
+        for string in numberedLabels + ["C0", "C1", "Online", "Store", "wired", "wireless", "hall", "attic", "a", "b", "c", "first", "second"] {
+            for width: CGFloat? in [nil, 0] { requests.append(TextMetricRequest(string, .system(size: 11, weight: "regular", design: "default"), width: width)) }
+        }
+        requests.append(TextMetricRequest("Sales by kind", .system(size: 11, weight: "regular", design: "default"), width: 288))
+        for width: CGFloat? in [nil, 0] { requests.append(TextMetricRequest("Beside", .style("body"), width: width)) }
         return requests
     }()
 }

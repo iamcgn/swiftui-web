@@ -7,28 +7,11 @@
 public enum UIKitGoldenBaselines {
     public static let previous: Set<String> = [
         "uikit/accessibility/basic",
-        "uikit/alert/anchored",
-        "uikit/alert/basic",
-        "uikit/alert/sheet",
-        "uikit/alert/textfield",
-        "uikit/alert/textfields",
-        "uikit/dark/alert",
-        "uikit/dark/basiccontrols",
-        "uikit/dark/popover",
         "uikit/dark/refresh",
-        "uikit/dark/sheet",
-        "uikit/dark/textview",
-        "uikit/label/fonts",
         "uikit/nav/search",
         "uikit/nav/search-results",
-        "uikit/popover/adapted",
-        "uikit/popover/basic",
         "uikit/scroll/refresh",
         "uikit/search/basic",
         "uikit/search/looks",
-        "uikit/sheet/medium",
-        "uikit/sheet/page",
-        "uikit/textfield/looks",
-        "uikit/textview/basic",
     ]
 }

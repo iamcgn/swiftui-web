@@ -135,6 +135,10 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
 
     // MARK: Appearance
 
+    /// Set on the view a sheet or a popover presents: the ground it and its subviews paint their
+    /// system backgrounds on (Views/PresentedGround.swift).
+    var presentedGround: PresentedGround? { didSet { if presentedGround != oldValue { setNeedsDisplay() } } }
+
     open var backgroundColor: UIColor? {
         didSet { layer.backgroundColor = backgroundColor.map { $0.rgba(for: traitCollection.userInterfaceStyle).cgColor } }
     }
@@ -159,17 +163,34 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     }
     open var clearsContextBeforeDrawing = true
     open var contentMode: ContentMode = .scaleToFill { didSet { setNeedsDisplay() } }
-    /// The tint: this view's, else the nearest ancestor's, else the system blue.
+    /// The tint: this view's, else the nearest ancestor's, else the system blue; its grey while
+    /// the tint is dimmed.
     open var tintColor: UIColor! {
-        get { _tintColor ?? superview?.tintColor ?? .tintColor }
+        get { tintAdjustmentMode == .dimmed ? inheritedTint._dimmed : inheritedTint }
         set { _tintColor = newValue; tintColorDidChange() }
     }
     private var _tintColor: UIColor?
+    private var inheritedTint: UIColor { _tintColor ?? superview?.inheritedTint ?? .tintColor }
     open func tintColorDidChange() {
         setNeedsDisplay()
         for subview in subviews where subview._tintColor == nil { subview.tintColorDidChange() }
     }
-    open var tintAdjustmentMode: TintAdjustmentMode = .automatic
+    /// Whether the tint shows dimmed. Automatic (the default) reads as the superview's; a
+    /// window's content is dimmed while an alert, a sheet or a popover lies over it.
+    open var tintAdjustmentMode: TintAdjustmentMode {
+        get {
+            if _tintAdjustmentMode != .automatic { return _tintAdjustmentMode }
+            guard let superview else { return .normal }
+            if superview is UIWindow, let place = superview.subviews.firstIndex(where: { $0 === self }),
+               superview.subviews[(place + 1)...].contains(where: { ($0 as? PresentationContainerView)?.dimsTint == true }) { return .dimmed }
+            return superview.tintAdjustmentMode
+        }
+        set {
+            _tintAdjustmentMode = newValue
+            tintColorDidChange()
+        }
+    }
+    private var _tintAdjustmentMode: TintAdjustmentMode = .automatic
     open var overrideUserInterfaceStyle: UIUserInterfaceStyle = .unspecified {
         willSet { traitsBeforeOverrides = traitCollection }
         didSet {

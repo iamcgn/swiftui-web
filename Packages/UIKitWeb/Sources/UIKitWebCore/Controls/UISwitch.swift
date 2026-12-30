@@ -75,7 +75,11 @@ open class UISwitch: UIControl {
     /// knob casts a soft shadow, the iOS 27 one none.
     override func drawContent(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
         let track = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
-        let dim = isEnabled ? 1.0 : 0.5
+        // Disabled, iOS 27 fades the switch as one picture: no track shows through the knob.
+        let fades = !isEnabled && !metrics.isIOS26
+        if fades { list.append(.beginGroup(opacity: 0.5)) }
+        defer { if fades { list.append(.endGroup) } }
+        let dim = isEnabled || fades ? 1.0 : 0.5
         let offFill: RGBA = metrics.isIOS26
             ? (style == .dark ? RGBA(r: 120, g: 120, b: 128, a: 0.32) : RGBA(r: 120, g: 120, b: 128, a: 0.16))
             : (style == .dark ? RGBA(r: 235, g: 235, b: 245, a: 0.3) : RGBA(r: 60, g: 60, b: 67, a: 0.3))
@@ -92,7 +96,7 @@ open class UISwitch: UIControl {
             list.append(.fillRRect(knob, cornerRadius: knobHeight / 2, knobFill))
             list.append(.endGroup)
         } else {
-            list.append(.fillRRect(knob, cornerRadius: knobHeight / 2, knobFill.multiplyingAlpha(by: dim)))
+            list.append(.fillRRect(knob, cornerRadius: knobHeight / 2, knobFill))
         }
     }
 

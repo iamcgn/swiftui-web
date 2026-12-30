@@ -183,7 +183,7 @@ public enum PresentationFixtures {
         let controller = PresentingController()
         model.presenter = controller
         return controller
-    }).capturesWindow()
+    }).capturesWindow().hidesCaret()
 
     /// An alert with two text fields (a sign-in prompt), the second secure with text.
     public static let alertFields = UIKitFixture("uikit/alert/textfields", size: CGSize(width: 320, height: 500),
@@ -205,7 +205,7 @@ public enum PresentationFixtures {
         let controller = PresentingController()
         model.presenter = controller
         return controller
-    }).capturesWindow()
+    }).capturesWindow().hidesCaret()
 
     /// An action sheet with two actions and cancel.
     public static let actionSheet = UIKitFixture("uikit/alert/sheet", size: CGSize(width: 320, height: 500),

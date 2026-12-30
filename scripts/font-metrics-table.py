@@ -74,7 +74,8 @@ for s in styles:
     overrides = {}
     for key, e in entries.items():
         m = re.match(rf"^style:{s}:w(\d+)\|\|", key)
-        if m and (e["height"] != base or e["firstBaseline"] != baseline(f"style:{s}")):
+        # A sample of several lines has their height, not the face's.
+        if m and "\n" not in key and (e["height"] != base or e["firstBaseline"] != baseline(f"style:{s}")):
             overrides[int(m.group(1))] = (e["height"], e["firstBaseline"])
     if overrides:
         items = ", ".join(f"{w}: ({fmt(h)}, {fmt(b)})" for w, (h, b) in sorted(overrides.items()))

@@ -137,6 +137,8 @@ package final class ToolbarRemovingNode<Content: View>: UnaryLayoutModifierNode<
 struct _ToolbarBarView: View {
     let items: [_ToolbarItemData]
     let title: String?
+    /// Under the title, which is smaller above it (macOS 27.0.1, Docs/elements/Toolbar.md).
+    var subtitle: String?
     let search: SearchSource?
     let scopes: SearchScopeSource?
     /// `.editor` leads with the title.
@@ -163,9 +165,25 @@ struct _ToolbarBarView: View {
     private var titleView: some View {
         Group {
             if let title {
-                Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1).padding(.leading, 8)
+                // Baselines from the bar's top, as NSToolbar's title fields have them.
+                ZStack(alignment: .topLeading) {
+                    Color.clear.frame(width: 0, height: Runtime.toolbarHeight)
+                    if let subtitle {
+                        titleLine(title, size: 13, weight: .bold, baseline: 24)
+                        titleLine(subtitle, size: 11, weight: .regular, baseline: 38).foregroundStyle(.secondary)
+                    } else {
+                        titleLine(title, size: 15, weight: .semibold, baseline: 31.5)
+                    }
+                }
+                // 16 from the edge, 12 after a leading item.
+                .padding(.leading, role != .editor && items.contains { $0.placement.group == .leading } ? 4 : 8)
             }
         }
+    }
+
+    private func titleLine(_ string: String, size: CGFloat, weight: Font.Weight, baseline: CGFloat) -> some View {
+        Text(string).font(.system(size: size, weight: weight)).lineLimit(1)
+            .alignmentGuide(.top) { $0[.firstTextBaseline] - baseline }
     }
 
     private var bar: some View {
@@ -379,6 +397,38 @@ extension Runtime {
         paintsWindowChrome && !rootEnvironment.platformProfile.isIOS && (!toolbarItems.isEmpty || searchField != nil || hasSplitView) && !toolbarVisibility.contains { $0.node?.isMounted == true && $0.visibility == .hidden }
     }
 
+    /// The macOS window's title: the innermost `navigationTitle`, the first among siblings, of a
+    /// stack's top titled screen or a split view's detail (macOS 27.0.1).
+    package var toolbarTitle: String? {
+        func find(_ node: ViewNode) -> String? {
+            if node is PresentationNode { return nil }
+            if let stack = node as? NavigationStackNode {
+                for screen in stack.windowScreens { if let title = find(screen) { return title } }
+                return nil
+            }
+            for child in (node as? NavigationSplitViewNode).map({ [$0.detail as ViewNode] }) ?? node.structuralChildren {
+                if let title = find(child) { return title }
+            }
+            return (node as? any _NavigationTitleProviding)?._navigationTitle
+        }
+        return find(root)
+    }
+
+    /// The window's subtitle: the outermost `navigationSubtitle`, the first among siblings, of a
+    /// stack's top screen alone or a split view's detail; an empty one is none.
+    package var toolbarSubtitle: String? {
+        func find(_ node: ViewNode) -> String? {
+            if node is PresentationNode { return nil }
+            if let provider = node as? any _NavigationSubtitleProviding { return provider._navigationSubtitle }
+            if let stack = node as? NavigationStackNode { return stack.windowScreens.first.flatMap(find) }
+            for child in (node as? NavigationSplitViewNode).map({ [$0.detail as ViewNode] }) ?? node.structuralChildren {
+                if let subtitle = find(child) { return subtitle }
+            }
+            return nil
+        }
+        return find(root).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     /// The bar's frame while it shows; the content is laid out below it.
     public var toolbarFrame: CGRect? { toolbar.map(\.frame) }
 
@@ -393,7 +443,8 @@ extension Runtime {
         environment.colorScheme = root.environment.colorScheme
         var toggle: (@MainActor () -> Void)?
         if hasSplitView && !removesToolbarItem(.sidebarToggle) { toggle = { [weak self] in _ = self?.toggleSidebar() } }
-        let view = AnyView(_ToolbarBarView(items: toolbarItems, title: chromeShowsTitle && !removesToolbarItem(.title) ? navigationTitle : nil, search: searchField, scopes: activeSearchScopes, role: toolbarRole, sidebarToggle: toggle))
+        let showsTitle = chromeShowsTitle && !removesToolbarItem(.title)
+        let view = AnyView(_ToolbarBarView(items: toolbarItems, title: showsTitle ? toolbarTitle : nil, subtitle: showsTitle ? toolbarSubtitle : nil, search: searchField, scopes: activeSearchScopes, role: toolbarRole, sidebarToggle: toggle))
         if let toolbar {
             toolbar.update(view: view, environment: environment)
         } else {
@@ -513,13 +564,30 @@ struct _IOSBarItemsView: View {
                 Spacer(minLength: PlatformMetrics.navigationBarItemSpacing)
                 pills(.trailing)
             }
-            HStack(spacing: PlatformMetrics.navigationBarItemSpacing) { pills(.principal) }
-                .frame(height: PlatformMetrics.navigationBarItemHeight)
+            // A principal item's width is taken up to whole points before it is centred
+            // (ios/nav/toolbar-principal: a 66.5 pt title starts at 126.5 of 320, not 126.75).
+            _WholePointWidth {
+                HStack(spacing: PlatformMetrics.navigationBarItemSpacing) { pills(.principal) }
+            }
+            .frame(height: PlatformMetrics.navigationBarItemHeight)
         }
         .padding(.horizontal, PlatformMetrics.navigationBarItemInset)
         .padding(.top, PlatformMetrics.navigationBarItemTop)
         .frame(maxHeight: .infinity, alignment: .top)
         .font(.body)
+    }
+}
+
+/// Its content at the leading edge of the content's width rounded up to whole points.
+struct _WholePointWidth: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        let size = content.sizeThatFits(proposal)
+        return CGSize(width: size.width.rounded(.up), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: proposal)
     }
 }
 
@@ -532,7 +600,7 @@ struct _IOSBarRun: View {
         HStack(spacing: PlatformMetrics.navigationBarGroupSpacing) {
             ForEach(Array(items.enumerated()), id: \.offset) { entry in
                 entry.element.view
-                    .buttonStyle(_IOSBarButtonStyle(prominent: entry.element.placement.isProminentOnIOS, grouped: true, held: entry.element.placement == .cancellationAction))
+                    .buttonStyle(_IOSBarButtonStyle(prominent: entry.element.placement.isProminentOnIOS, grouped: true))
                     .font(.body)
                     .imageScale(.large)
                     .modifier(_ToolbarItemEnvironment(captured: entry.element.environment))
@@ -551,16 +619,15 @@ struct _IOSBarItem: View {
 
     var body: some View {
         let prominent = item.placement.isProminentOnIOS
-        let held = item.placement == .cancellationAction
         Group {
             if item.isGroup && glass {
                 HStack(spacing: PlatformMetrics.navigationBarGroupSpacing) {
-                    item.view.buttonStyle(_IOSBarButtonStyle(prominent: prominent, grouped: true, held: held))
+                    item.view.buttonStyle(_IOSBarButtonStyle(prominent: prominent, grouped: true))
                 }
                 .frame(minHeight: PlatformMetrics.navigationBarItemHeight, maxHeight: PlatformMetrics.navigationBarItemHeight)
                 .background(_IOSBarGlass(pressed: false, verticalOutset: verticalOutset))
             } else {
-                item.view.buttonStyle(_IOSBarButtonStyle(prominent: prominent, held: held, verticalOutset: verticalOutset))
+                item.view.buttonStyle(_IOSBarButtonStyle(prominent: prominent, verticalOutset: verticalOutset))
             }
         }
         .font(.body)
@@ -578,15 +645,11 @@ struct _IOSBarItem: View {
 struct _IOSBarButtonStyle: ButtonStyle {
     let prominent: Bool
     var grouped = false
-    /// A cancellation action's title is medium on iOS 27.2 too (ios/sheet/nav: stems 1.8 pt),
-    /// but stays regular here until the iOS text metrics hold its strings at that weight (the
-    /// goldens' "Dismiss" is recorded regular only; Docs/elements/Toolbar.md).
-    var held = false
     var verticalOutset = PlatformMetrics.navigationBarGlassOutset.height
     func makeBody(configuration: Configuration) -> some View {
         let height = PlatformMetrics.navigationBarItemHeight
         // A bar label is one line at its own width, whatever the row offers.
-        let label = configuration.label.fontWeight(prominent ? .semibold : held ? nil : PlatformMetrics.navigationBarItemWeight)
+        let label = configuration.label.fontWeight(prominent ? .semibold : PlatformMetrics.navigationBarItemWeight)
             .fixedSize(horizontal: true, vertical: false)
         // A title keeps 12 either side; a symbol alone is centred in the 36 pt frame, and in a
         // group takes its width and 6.75 either side; a title in a group keeps 7 either side

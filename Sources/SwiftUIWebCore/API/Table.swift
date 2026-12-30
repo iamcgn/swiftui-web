@@ -184,6 +184,7 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
         var result: [_TableRow] = []
         if let declaredRows {
             var bindings: [AnyHashable: Binding<Bool>] = [:]
+            var headers = 0
             func addDeclared(_ row: _DeclaredTableRow<Value>, level: Int) {
                 let id = AnyHashable(row.value.id)
                 var cells: [AnyView] = []
@@ -197,6 +198,12 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
                     isExpanded = binding.wrappedValue
                 } else {
                     isExpanded = expanded.contains(id)
+                }
+                if level == 0, let header = row._decoration.sectionHeader {
+                    // table/sections (macOS 27.0.1): the title is 11 pt semibold in the secondary colour.
+                    let styled = AnyView(header.font(.subheadline.weight(.semibold)).foregroundStyle(.secondary))
+                    headers += 1
+                    result.append(_TableRow(id: AnyHashable(_TableSectionHeaderID(ordinal: headers)), cells: [styled], selectable: false, isHeader: true))
                 }
                 result.append(_TableRow(id: id, cells: cells, level: level, hasChildren: row.children != nil, isExpanded: isExpanded,
                                         selectable: row._decoration.selectable))
@@ -769,6 +776,11 @@ public enum _TableColumnWidth: Equatable, Sendable {
 
 // MARK: - Primitives
 
+/// The identity of a section's header row: its place among the table's headers.
+package struct _TableSectionHeaderID: Hashable {
+    package let ordinal: Int
+}
+
 /// One row: its identity and a cell view per column; an outline row's level, whether it has
 /// children and whether it is expanded.
 public struct _TableRow {
@@ -779,7 +791,10 @@ public struct _TableRow {
     package var isExpanded = false
     /// Whether a press or the arrow keys can select the row (`selectionDisabled(_:)` on rows).
     package var selectable = true
-    package init(id: AnyHashable, cells: [AnyView], level: Int = 0, hasChildren: Bool = false, isExpanded: Bool = false, selectable: Bool = true) {
+    /// A section's header row: one view across the table, never selected or banded.
+    package var isHeader = false
+    package init(id: AnyHashable, cells: [AnyView], level: Int = 0, hasChildren: Bool = false, isExpanded: Bool = false, selectable: Bool = true, isHeader: Bool = false) {
+        self.isHeader = isHeader
         self.id = id
         self.cells = cells
         self.level = level

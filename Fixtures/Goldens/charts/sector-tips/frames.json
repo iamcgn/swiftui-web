@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/sector-tips",
+  "frames" : {
+    "stack" : {
+      "height" : 180,
+      "width" : 435,
+      "x" : 42.5,
+      "y" : 0
+    },
+    "turn180" : {
+      "height" : 160,
+      "width" : 75,
+      "x" : 52.5,
+      "y" : 10
+    },
+    "turn240" : {
+      "height" : 160,
+      "width" : 75,
+      "x" : 137.5,
+      "y" : 10
+    },
+    "turn300" : {
+      "height" : 160,
+      "width" : 75,
+      "x" : 222.5,
+      "y" : 10
+    },
+    "turn350" : {
+      "height" : 160,
+      "width" : 75,
+      "x" : 307.5,
+      "y" : 10
+    },
+    "turn360" : {
+      "height" : 160,
+      "width" : 75,
+      "x" : 392.5,
+      "y" : 10
+    }
+  },
+  "size" : {
+    "height" : 180,
+    "width" : 520
+  }
+}

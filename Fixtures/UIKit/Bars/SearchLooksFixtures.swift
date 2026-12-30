@@ -76,7 +76,7 @@ extension BarFixtures {
         root.addSubview(model.editing.probe("editing"))
         model.editing.searchTextField.probe("editingField")
         return root
-    }
+    }.hidesCaret()
 
     /// A large-titled navigation controller over a table with a search controller that presents
     /// a results controller, hides its bar on scroll and shares the bottom bar with toolbar items.
@@ -111,6 +111,6 @@ extension BarFixtures {
         model.searchController = searchController
         model.rows = rows
         return navigation
-    }.capturesWindow()
+    }.capturesWindow().hidesCaret()
 }
 #endif

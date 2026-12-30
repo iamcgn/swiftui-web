@@ -145,3 +145,24 @@ so they take what it leaves.
 
 `ios/layout/grid-flexible-rows` (iOS 27.2, two identical captures) gives the same sizes but for
 its taller text rows (24.5, so 33.5 for the colours beside or under them).
+
+## Cells that do not size their column, least sizes (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+`grid/unsized`, `grid/minimums`, `ios/layout/grid-unsized`, `ios/layout/grid-minimums` (two
+identical captures each, the same frames on both).
+
+- A cell with `gridCellUnsizedAxes` gets no share of the offer, but its column holds what it cannot
+  do without: its least width when the grid is offered a width, its ideal when offered none, all it
+  takes when offered everything. A 70 pt box makes its column 70; a view of 40 to 90 with an ideal
+  of 50 makes it 40, 50 and 90. Rows do the same with heights.
+- A growing column is at least as wide as its growing cells' least width. Of the columns that grow
+  without end, the one whose cells need most is served first, as in a stack.
+- A cell across columns holds them apart to its least width, however little the grid is offered, and
+  one that stops growing is served before the flexible columns.
+- The cells of a growing row are offered its height also when the grid was offered none: a cell with
+  an ideal height of 9 beside a 20 pt box is 20 tall under `fixedSize`.
+- Neighbours that ask for no distance get none (a spacer beside a colour). The default 8 is only for
+  a gap at which no two cells meet.
+
+Open differences: a spacer beside a flexible column over a rigid cell in another row (Apple 238,
+ours 167 at an offer of 150); a wrapping text across columns offered 30 (28 against 30).

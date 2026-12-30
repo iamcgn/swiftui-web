@@ -16,10 +16,10 @@
     {
       "frames" : {
         "alert" : {
-          "height" : 160,
-          "width" : 300,
-          "x" : 10,
-          "y" : 170
+          "height" : 159,
+          "width" : 320,
+          "x" : 0,
+          "y" : 170.5
         },
         "behind" : {
           "height" : 20.5,

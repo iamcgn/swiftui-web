@@ -16,10 +16,10 @@
     {
       "frames" : {
         "alert" : {
-          "height" : 206,
-          "width" : 300,
-          "x" : 10,
-          "y" : 147
+          "height" : 223,
+          "width" : 320,
+          "x" : 0,
+          "y" : 138.5
         },
         "behind" : {
           "height" : 20.5,
@@ -28,10 +28,10 @@
           "y" : 16
         },
         "field" : {
-          "height" : 20.5,
-          "width" : 255,
-          "x" : 32.5,
-          "y" : 238
+          "height" : 35,
+          "width" : 260,
+          "x" : 30,
+          "y" : 236.5
         }
       },
       "name" : "present"

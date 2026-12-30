@@ -101,8 +101,7 @@ blur on Tab all follow. wasm js tests pass.
 Focused look (the ring is an accent stroke, unverified), the caret and selection colours and
 widths (unverified), the rounded bezel on macOS 26.6 (21 pt; the goldens stay at 26.2),
 `lineLimit` on a horizontal field, a vertical field's ellipsis past the limit (clipped here),
-keyboard focus order between fields and buttons, text scrolling inside a narrow field (text
-is clipped), IME candidate window placement by hand, the iPhone reserved-lines rule.
+keyboard focus order between fields and buttons, IME candidate window placement by hand, the iPhone reserved-lines rule.
 
 ## Native editing (2026-10-12, pf-native-text)
 
@@ -132,3 +131,36 @@ white), its prompt black at 191/255, and disabled its text is black at 112/255. 
 measured; in dark the text is white at 249/255 (not measured; the disabled 112/255 is, on
 `dark/disabled-inputs`) and the prompt keeps its dark colour. Tier C: `textfield/vertical` 1.30 % (2.43), `textfield/styles` 0.05 %
 (0.40), `textfield/formatted` 0.35 % (0.97).
+
+## Long and aligned text (macOS 27.0.1 `textfield/long`, `textfield/aligned`; iOS 27.2 `ios/textfield/long`, `ios/textfield/aligned`, `ios/search/long`, 2026-12-29)
+
+| What | macOS | iOS |
+|---|---|---|
+| At rest, more text than room | starts at its beginning, cut off at the edge of the text rectangle, also when aligned to the end | its start and "…", aligned as the field asks |
+| A prompt with more text than room | cut off | "…" |
+| A search field at rest | not measured | no "…": the text fades out evenly over 50 pt, gone beside the clear circle, which shows at rest too when there is text |
+| While editing | focusing selects everything and stays at the start; a caret leaving the visible part comes to the middle of it, limited at the text's ends | the whole text, scrolled so that the caret shows; "…" again when the field is left |
+| `multilineTextAlignment` | places the text, the prompt and a password's bullets | places the text and the prompt (a password is left out of captures) |
+
+SwiftUI's own focus never arrives in the capture harness, so the iOS editing look was read from
+scratch captures (not committed) in which the fields' `UITextField`s became first responder. A
+caret after the text stands at the right edge, one before it at the left. A caret moved to the
+20th of 39 characters from the start stood about 9 before the right edge; ours keeps 9 pt of the
+text after the caret in sight from that one place, and scrolls no further than it must.
+
+`ios/search/long` and `ios/search/tokens` are captured once settled (`.settles()` on the fixture:
+the harness waits before the first picture as it does after a step). Without it UIKit was still
+fading the clear circle in: seven captures of the long field showed anything from no circle to a
+whole one and differed nowhere else. A presented step was left out: five captures of it never
+agreed, in the list as well as the field, cause unknown. Ours scrolls a presented search to its
+caret as other iOS fields do.
+
+macOS's scrolling was read as numbers, not from a picture: both field styles in a window that is
+never shown, the field made first responder there and its field editor's scroll position read for
+carets set by offset (142 pt visible: the caret lands 70.6 from the left in both directions; 158
+in the plain style: 77.7 going left, and going right the text's end stops it earlier). SwiftUI's
+own focus and mouse selection were not exercised.
+
+The hosts follow the painted text: `TextInputInfo.textOffset` moves the Mac host's caret and
+candidate window, and `textAlignment` aligns the browser's input. Not measured: alignment under
+a right-to-left layout, in a vertical field, and a search field's long prompt.

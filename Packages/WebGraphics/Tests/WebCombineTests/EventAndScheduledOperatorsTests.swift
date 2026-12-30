@@ -7,6 +7,8 @@ import WebFoundation
 #endif
 @testable import WebCombine
 
+private struct Boom: Error {}
+
 /// A point on the step scheduler's clock.
 private struct Step: Strideable, Hashable {
     typealias Stride = ImmediateScheduler.SchedulerTimeType.Stride
@@ -228,6 +230,40 @@ private final class StepScheduler: Scheduler, @unchecked Sendable {
         #expect(finished)
         #expect(log.events == ["subscribed", "output 1", "output -2", "output 3", "finished"])
         subscription.cancel()
+    }
+
+    /// receive(on:) hands each value and the completion to the scheduler in order; timeout fails
+    /// once the interval passes with no value; both name Combine's types.
+    @Test func receiveOnAndTimeoutGoThroughTheScheduler() {
+        let scheduler = StepScheduler()
+        let subject = PassthroughSubject<Int, Never>()
+        var events: [String] = []
+        let delivered: Publishers.ReceiveOn<PassthroughSubject<Int, Never>, StepScheduler> = subject.receive(on: scheduler)
+        let subscribed: Publishers.SubscribeOn<PassthroughSubject<Int, Never>, StepScheduler> = subject.subscribe(on: scheduler)
+        let receiving = delivered.sink(receiveCompletion: { _ in events.append("finished") }, receiveValue: { events.append("\($0)") })
+        let direct = subscribed.sink { events.append("direct \($0)") }
+        subject.send(1)
+        subject.send(2)
+        subject.send(completion: .finished)
+        #expect(events == ["direct 1", "direct 2"])
+        scheduler.advance(by: 0)
+        #expect(events == ["direct 1", "direct 2", "1", "2", "finished"])
+
+        let values = PassthroughSubject<Int, Boom>()
+        var outcome: [String] = []
+        let timed: Publishers.Timeout<PassthroughSubject<Int, Boom>, StepScheduler> =
+            values.timeout(.seconds(3), scheduler: scheduler, customError: { Boom() })
+        let timing = timed.sink(receiveCompletion: { if case .failure = $0 { outcome.append("timed out") } },
+                                receiveValue: { outcome.append("\($0)") })
+        scheduler.advance(by: 2)
+        values.send(7)
+        scheduler.advance(by: 2)
+        values.send(8)
+        #expect(outcome == ["7", "8"])
+        scheduler.advance(by: 3)
+        values.send(9)
+        #expect(outcome == ["7", "8", "timed out"])
+        [receiving, direct, timing].forEach { $0.cancel() }
     }
 }
 

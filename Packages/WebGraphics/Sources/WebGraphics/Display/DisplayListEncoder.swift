@@ -181,6 +181,9 @@ public enum DisplayListEncoder {
         case "system-rounded": family = "ui-rounded, -apple-system, system-ui, sans-serif"
         case "system-serif": family = "ui-serif, 'New York', Georgia, serif"
         case "system-monospaced": family = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+        // Helvetica is AppKit's and UIKit's default text-view font (a TextEditor without a font draws
+        // it): where it is not installed, Arial and its metric-compatible stand-ins keep the widths.
+        case "Helvetica": family = "Helvetica, Arial, 'Liberation Sans', Arimo, sans-serif"
         default: family = "'\(font.family)', -apple-system, system-ui, sans-serif"
         }
         let size = font.size == font.size.rounded() ? "\(Int(font.size))" : "\(font.size)"

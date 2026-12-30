@@ -183,14 +183,21 @@ import SwiftUIWebHeadless
         for any in Edge.allCases { #expect(edge(s[6], any) == edge(text, any)) }
     }
 
-    /// An edge no child speaks for keeps a zero in the default category: a stack of spacers and
-    /// an empty stack stand as they did.
-    @Test func anEdgeNoChildSpeaksForKeepsAZeroDefault() {
+    /// An edge no child speaks for asks for nothing, and an empty stack for nothing on any; a
+    /// stack of only spacers is a plain view across its axis (`layout/spacing-reach`).
+    @Test func anEdgeNoChildSpeaksForAsksForNothing() {
         let s = asked(iOS: false) {
             HStack { Spacer() }
+            VStack { Spacer() }
             VStack {}
         }
-        for spacing in s { for any in Edge.allCases { #expect(edge(spacing, any) == [nil: 0]) } }
+        for any in Edge.allCases {
+            let vertical = any == .top || any == .bottom
+            #expect(edge(s[0], any)[nil] == (vertical ? 8 : nil))
+            #expect(edge(s[1], any)[nil] == (vertical ? nil : 8))
+            #expect(edge(s[2], any).isEmpty)
+        }
+        #expect(edge(s[0], .leading).isEmpty && edge(s[1], .top).isEmpty)
     }
 
     /// A frame of a set height has the default values above and below and its content's at the
