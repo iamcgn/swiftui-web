@@ -654,9 +654,6 @@ extension Publisher {
 
     // MARK: Schedulers, sharing, side effects
 
-    /// The values delivered on the main actor (every delivery already is).
-    public func receive(on scheduler: Any, options: Any? = nil) -> Self { self }
-    public func subscribe(on scheduler: Any, options: Any? = nil) -> Self { self }
 
     /// One upstream subscription shared by every subscriber, made on the first.
     @_disfavoredOverload func share() -> _Pipe<Output, Failure> {

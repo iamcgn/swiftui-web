@@ -452,7 +452,4 @@ extension Publishers {
         case customError(() -> Failure)
     }
 
-    public typealias ReceiveOn<Upstream: Publisher, Context: Scheduler> = Upstream
-    public typealias SubscribeOn<Upstream: Publisher, Context: Scheduler> = Upstream
-    public typealias Timeout<Upstream: Publisher, Context: Scheduler> = _Pipe<Upstream.Output, Upstream.Failure>
 }
