@@ -291,6 +291,19 @@ public enum TableFixtures {
         .probe("table")
     }
 
+    /// Sections none of which has rows: the headers and nothing else.
+    public static let sectionAllEmpty = Fixture("table/section-all-empty", size: CGSize(width: 360, height: 260)) {
+        Table(of: TableFruit.self) {
+            TableColumn("Name", value: \.name)
+            TableColumn("Color") { fruit in Text(fruit.color) }
+            TableColumn("Count") { fruit in Text("\(fruit.count)") }
+        } rows: {
+            Section("Red") { ForEach([TableFruit]()) { TableRow($0) } }
+            Section("Yellow") { ForEach([TableFruit]()) { TableRow($0) } }
+        }
+        .probe("table")
+    }
+
     /// A disabled table with a selected row.
     public static let disabled = Fixture("table/disabled", size: CGSize(width: 360, height: 220)) {
         Table(fruits, selection: .constant(Set([2]))) {
@@ -302,7 +315,7 @@ public enum TableFixtures {
         .probe("table")
     }
 
-    public static let all: [Fixture] = [basic, widths, sized, selection, multiselect, sorting, regimes, corners, outline, sections, sectionBands, sectionRows, sectionPlain, sectionEmpty, disabled] + macOSOnly
+    public static let all: [Fixture] = [basic, widths, sized, selection, multiselect, sorting, regimes, corners, outline, sections, sectionBands, sectionRows, sectionPlain, sectionEmpty, sectionAllEmpty, disabled] + macOSOnly
     #if os(iOS)
     private static let macOSOnly: [Fixture] = []
     #else

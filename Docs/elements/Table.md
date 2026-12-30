@@ -158,14 +158,14 @@ one and three rows; rows between and after sections; and a section without a hea
 | Title | 11 pt semibold in the secondary colour ((128, 128, 128) over white): "Red" has 309.6 summed levels of ink scaled to black where Core Text's 11 pt semibold renders 308.6, "Yellow" 450.8 against 449.1; its ink starts at 17, the first column's text at 16.5; its baseline is 18 below the header row's top |
 | Rows | 24 tall as elsewhere, the cells where they are without sections |
 | Bands | the rows under the table's top header are banded from the second, as a table without sections; the rows under every later header from the first; rows that follow a section outside one stand directly under it and carry its bands on; the empty slots after the last row carry them on too |
-| A section without rows (`table/section-empty`, 2026-12-30) | its header stands as any other: 28 tall, 20 below what comes before it, a header too; the rows or the empty slots after the last header band from the first |
+| A section without rows (`table/section-empty`, `table/section-all-empty`, 2026-12-30) | its header stands as any other: 28 tall, 20 below what comes before it, a header too; the rows or the empty slots after the last header band from the first |
 | A section without a header | its rows follow the rows before them without a gap and carry their bands on (`table/section-plain`) |
 
 Ours: the table keeps a top, a height and a band for every row (`TableNode.measureRows`); a
 header row holds the section's header view in the title's font and colour, is never selected,
 and a press or the arrow keys pass over it. Tier C: all four 0.00 %. A section without rows had
 no row to carry its header and showed none; it now keeps the header on its own, also in a table
-whose sections are all empty (that case follows the same rule; it was not captured). Open: a
+whose sections are all empty. Open: a
 footer, and a custom header view's own height.
 
 ## Not yet covered

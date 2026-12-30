@@ -1,0 +1,15 @@
+{
+  "fixture" : "table\/section-all-empty",
+  "frames" : {
+    "table" : {
+      "height" : 260,
+      "width" : 360,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 360
+  }
+}
