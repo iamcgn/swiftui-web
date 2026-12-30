@@ -60,7 +60,7 @@ on iOS 26 (`scripts/gen-goldens-sim.sh uikit --dump uikit/nav/` shows UIKit's ba
   (126.75 for 66.5 wide). The large title is 34 pt bold at (16, 54), 49 tall; the inline title
   is not drawn with it.
 - Bar button items are glass platters 44 tall at the bar's top, 16 from the edges, 8 apart: 44
-  wide for an image or the back chevron, the title's width plus 24 for a title (54.5 for "Edit"
+  wide for an image or the back chevron, the title's width plus 32 for a title (62.5 for "Edit"
   in 17 pt medium, the label 12 in and 24.5 tall at 9.5). A system image is 23 × 22 at
   (10.5, 11). The platter is (252, 252, 252) with a faint wide shadow; the back button is a
   platter with a 2.5 pt label-coloured chevron 9 × 18.

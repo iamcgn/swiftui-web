@@ -224,6 +224,7 @@ final class UICollectionViewListLayout: UICollectionViewCompositionalLayout {
                 let height = supplementaryHeight(UICollectionView.elementKindSectionFooter, path, estimate: 35)
                 let attribute = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: UICollectionView.elementKindSectionFooter, with: path)
                 attribute.frame = CGRect(x: inset, y: y, width: width - 2 * inset, height: height)
+                attribute.listAppearance = listConfiguration.appearance
                 supplementary[UICollectionView.elementKindSectionFooter, default: [:]][section] = attribute
                 y += height
             }
@@ -245,8 +246,9 @@ final class UICollectionViewListLayout: UICollectionViewCompositionalLayout {
         var frame = natural.frame
         frame.origin.y = min(max(natural.frame.minY, top), end - natural.frame.height)
         attribute.frame = frame
-        attribute.zIndex = frame.minY < top ? -1 : 1
+        attribute.zIndex = 1
         attribute.listHeaderPinned = frame.minY > natural.frame.minY
+        attribute.listHeaderPush = max(0, top - frame.minY)
         attribute.listAppearance = listConfiguration.appearance
         return attribute
     }
@@ -283,9 +285,18 @@ open class UICollectionViewListCell: UICollectionViewCell {
     open var indentationLevel = 0 { didSet { setNeedsLayout() } }
     /// An outline parent's state: the disclosure chevron points down when expanded.
     var isOutlineExpanded = false { didSet { setNeedsDisplay() } }
-    /// A plain header held at the visible top: it paints the list's ground under itself and a
-    /// short fade below, where UIKit blurs the rows passing under (a scroll pocket).
+    /// A plain header held at the visible top: it paints the list's ground as a strip one header
+    /// tall, ending in a hairline, over the rows passing under (`PinnedHeaderStrip`).
     var isPinnedHeader = false { didSet { if isPinnedHeader != oldValue { setNeedsDisplay() } } }
+    /// How far the next section's header has pushed this one past the visible top. The strip
+    /// stays where it was; the header's content fades with the part of it that has left.
+    var headerPush: CGFloat = 0 {
+        didSet {
+            guard headerPush != oldValue else { return }
+            contentView.alpha = PinnedHeaderStrip.contentAlpha(height: bounds.height, push: headerPush)
+            setNeedsDisplay()
+        }
+    }
     open var indentationWidth: CGFloat = 10
     open var indentsAccessories = true
     var listPosition: (first: Bool, last: Bool) = (true, true)
@@ -336,8 +347,25 @@ open class UICollectionViewListCell: UICollectionViewCell {
         }
     }
 
+    /// The margin an inset grouped card's content keeps from the card's edges: 20 on iOS 27
+    /// (16 on iOS 26), as a table's (uikit/collection/list, listheaders, outline).
+    static let cardContentMargin: CGFloat = 20
+    /// The content's margin in this list's appearance.
+    private var contentMargin: CGFloat { listAppearance == .insetGrouped ? Self.cardContentMargin : 16 }
+
+    /// Gives a preset's content the card's margins (unless the app set its own).
+    private func adoptCardMargins() {
+        guard listAppearance == .insetGrouped, var list = contentConfiguration as? UIListContentConfiguration,
+              list.usesPresetMargins, !list.sidebar, !list.tableMetrics, list.directionalLayoutMargins.left != contentMargin else { return }
+        list.directionalLayoutMargins.left = contentMargin
+        list.directionalLayoutMargins.right = contentMargin
+        list.usesPresetMargins = true
+        contentConfiguration = list
+    }
+
     open override var contentConfiguration: (any UIContentConfiguration)? {
         didSet {
+            adoptCardMargins()
             // A sidebar preset takes the list's margins (unless the app set its own).
             if let list = contentConfiguration as? UIListContentConfiguration, list.sidebar, !list.tableMetrics, list.usesPresetMargins,
                listAppearance == .sidebar || listAppearance == .sidebarPlain {
@@ -352,15 +380,19 @@ open class UICollectionViewListCell: UICollectionViewCell {
     open override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
         super.apply(layoutAttributes)
         if let position = layoutAttributes.listPosition { listPosition = position }
-        if let appearance = layoutAttributes.listAppearance { listAppearance = appearance }
+        if let appearance = layoutAttributes.listAppearance, appearance != listAppearance {
+            listAppearance = appearance
+            adoptCardMargins()
+        }
         if let separator = layoutAttributes.listSeparatorAfter { drawsSeparator = separator }
         isPinnedHeader = layoutAttributes.listHeaderPinned
+        headerPush = layoutAttributes.listHeaderPush
         setNeedsLayout()
         setNeedsDisplay()
     }
 
-    /// The accessory's box: the disclosure chevron 10.5 × 14 in a 14 pt box ending 16 from the
-    /// trailing edge, the checkmark 19 × 18 ending 18.5 in.
+    /// The accessory's box: the disclosure chevron 10.5 × 14 in a 14 pt box ending at the
+    /// content's margin from the trailing edge, the checkmark 19 × 18 ending 2.5 further in.
     private var accessorySize: CGSize {
         guard let accessory = accessories.first(where: { $0.displayed != .whenEditing }) else { return .zero }
         switch accessory.kind {
@@ -376,8 +408,8 @@ open class UICollectionViewListCell: UICollectionViewCell {
 
     private var accessoryTrailingInset: CGFloat {
         guard let accessory = accessories.first(where: { $0.displayed != .whenEditing }) else { return 0 }
-        if case .checkmark = accessory.kind { return 18.5 }
-        return 16
+        if case .checkmark = accessory.kind { return contentMargin + 2.5 }
+        return contentMargin
     }
 
     open override func layoutSubviews() {
@@ -443,21 +475,10 @@ open class UICollectionViewListCell: UICollectionViewCell {
         }
         if isHeaderOrFooter {
             // Headers and footers: text on the ground, no card. A pinned plain header covers the
-            // rows under it with the ground and a 16 pt fade (uikit/collection/plainlist scroll).
+            // rows under it (uikit/collection/plainlist scroll).
             if isPinnedHeader {
-                // The ground under the header, then the pocket's scrim: black at 15 % at the
-                // top easing to nothing 60 pt down (the table's pinned header measures the same).
-                let ground = (listAppearance == .plain ? UIColor.systemBackground : UIColor.systemGroupedBackground).rgba(for: userStyle)
-                let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
-                list.append(.fillRect(rect, ground))
-                let fade = context.absoluteRect(CGRect(x: 0, y: bounds.height, width: bounds.width, height: 16))
-                let fadeGradient = DisplayGradient(kind: .linear(start: CGPoint(x: fade.minX, y: fade.minY), end: CGPoint(x: fade.minX, y: fade.maxY)),
-                                                   stops: [DisplayGradient.Stop(location: 0, color: ground), DisplayGradient.Stop(location: 1, color: ground.multiplyingAlpha(by: 0))])
-                list.append(.fillGradient(Path(fade), fadeGradient))
-                let top = context.absoluteRect(CGRect(x: 0, y: 0, width: bounds.width, height: 60))
-                let ink: RGBA = userStyle == .dark ? RGBA(r: 255, g: 255, b: 255) : RGBA(r: 0, g: 0, b: 0)
-                let stops = [(0.0, 0.15), (0.25, 0.106), (0.5, 0.065), (0.75, 0.028), (1.0, 0.0)].map { DisplayGradient.Stop(location: $0.0, color: ink.multiplyingAlpha(by: $0.1)) }
-                list.append(.fillGradient(Path(top), DisplayGradient(kind: .linear(start: CGPoint(x: top.minX, y: top.minY), end: CGPoint(x: top.minX, y: top.maxY)), stops: stops)))
+                let ground = listAppearance == .plain ? UIColor.systemBackground : UIColor.systemGroupedBackground
+                PinnedHeaderStrip.draw(into: &list, context: context, size: bounds.size, push: headerPush, ground: ground, style: userStyle)
             }
             return
         }
@@ -515,14 +536,33 @@ open class UICollectionViewListCell: UICollectionViewCell {
             default: break
             }
         }
-        // The separator: 1 pt at the bottom, 16 in from both edges of the card (an indented
-        // outline child's starts with its content: 42 in the card at one level), between rows;
+        // The separator: 1 pt at the bottom, the content's margin in from both edges (an indented
+        // outline child's starts with its content), between rows;
         // a plain section's last row keeps its separator (uikit/collection/plainlist).
         if drawsSeparator {
-            let left = 16 + CGFloat(indentationLevel) * indentationWidth
-            let line = context.absoluteRect(CGRect(x: left, y: bounds.height - 1, width: bounds.width - left - 16, height: 1))
+            let left = contentMargin + CGFloat(indentationLevel) * indentationWidth
+            let line = context.absoluteRect(CGRect(x: left, y: bounds.height - 1, width: bounds.width - left - contentMargin, height: 1))
             list.append(.fillRect(line, UIColor.separator.rgba(for: userStyle)))
         }
+    }
+}
+
+/// What a plain header held at the visible top draws on iOS 27, in a table and in a collection
+/// list: the list's ground over one header's height and a half-point hairline along its bottom
+/// (230 grey on white, `separator`'s black at 10 %). iOS 26 blurred the rows there instead. The
+/// faint blur of a row's text that iOS 27 still lets through is not drawn.
+@preconcurrency @MainActor
+enum PinnedHeaderStrip {
+    /// The strip stays at the visible top while the header is pushed `push` up out of it.
+    static func draw(into list: inout DisplayList, context: PaintContext, size: CGSize, push: CGFloat, ground: UIColor, style: UIUserInterfaceStyle) {
+        list.append(.fillRect(context.absoluteRect(CGRect(x: 0, y: push, width: size.width, height: size.height)), ground.rgba(for: style)))
+        list.append(.fillRect(context.absoluteRect(CGRect(x: 0, y: push + size.height - 0.5, width: size.width, height: 0.5)), UIColor.separator.rgba(for: style)))
+    }
+
+    /// A pushed header's opacity: the part of it still inside the visible bounds (14 of 30 pt
+    /// left draws at 0.47, uikit/collection/pinned push).
+    static func contentAlpha(height: CGFloat, push: CGFloat) -> CGFloat {
+        height > 0 ? max(0, min(1, (height - push) / height)) : 1
     }
 }
 

@@ -1,0 +1,69 @@
+{
+  "fixture" : "ios\/charts\/label-options",
+  "frames" : {
+    "aligned" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 10,
+      "y" : 10
+    },
+    "automatic" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 10,
+      "y" : 240
+    },
+    "extended" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 180,
+      "y" : 10
+    },
+    "inset" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 350,
+      "y" : 10
+    },
+    "level" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 350,
+      "y" : 240
+    },
+    "spaced" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 350,
+      "y" : 125
+    },
+    "stack" : {
+      "height" : 355,
+      "width" : 520,
+      "x" : 0,
+      "y" : 0
+    },
+    "unspaced" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 180,
+      "y" : 240
+    },
+    "upright" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 10,
+      "y" : 125
+    },
+    "uprightReversed" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 180,
+      "y" : 125
+    }
+  },
+  "size" : {
+    "height" : 355,
+    "width" : 520
+  }
+}

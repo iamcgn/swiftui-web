@@ -544,5 +544,32 @@ public enum LazyPinnedFixtures {
         }
     }
 
-    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, pinnedPush, pinnedPushHeaders, pinnedPushForms, laziness, gridSections, gridAlignment, gridTracks, hgridTracks, gridLeftovers, gridUnbounded, gridUnboundedSections, gridAdaptiveUnbounded]
+    /// Lazy containers whose content is not a whole number of points long (`lazy/fractional`):
+    /// a lazy stack of three 10.5 pt rows, a lazy grid of three 10.25 pt rows in one column, a
+    /// lazy row of three 10.5 pt columns, and a plain stack of the first for comparison.
+    public static let fractional = Fixture("lazy/fractional", size: CGSize(width: 320, height: 120)) {
+        HStack(alignment: .top, spacing: 20) {
+            ScrollView {
+                LazyVStack(spacing: 0) { ForEach(0..<3, id: \.self) { index in Color.red.frame(height: 10.5).probe("s\(index)") } }
+                    .background(Color.gray).probe("stack")
+            }
+            .frame(width: 60, height: 100).probe("stackScroll")
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.fixed(40))], spacing: 0) { ForEach(0..<3, id: \.self) { index in Color.blue.frame(height: 10.25).probe("g\(index)") } }
+                    .background(Color.gray).probe("grid")
+            }
+            .frame(width: 60, height: 100).probe("gridScroll")
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) { ForEach(0..<3, id: \.self) { index in Color.green.frame(width: 10.5, height: 30).probe("r\(index)") } }
+                    .background(Color.gray).probe("row")
+            }
+            .frame(width: 60, height: 100).probe("rowScroll")
+            VStack(spacing: 0) { ForEach(0..<3, id: \.self) { _ in Color.red.frame(width: 40, height: 10.5) } }
+                .background(Color.gray).probe("plain")
+        }
+        .probe("all")
+    }
+    public static let iOSFractional = Fixture("ios/lazy/fractional", size: fractional.size) { fractional.content() }.platform(.iOS)
+
+    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, pinnedPush, pinnedPushHeaders, pinnedPushForms, laziness, gridSections, gridAlignment, gridTracks, hgridTracks, gridLeftovers, gridUnbounded, gridUnboundedSections, gridAdaptiveUnbounded, fractional, iOSFractional]
 }

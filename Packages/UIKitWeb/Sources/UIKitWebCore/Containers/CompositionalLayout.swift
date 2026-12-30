@@ -511,9 +511,10 @@ open class UICollectionViewCompositionalLayout: UICollectionViewLayout {
             frame.origin.x = min(max(natural.frame.minX, top), header.sectionEnd - natural.frame.width)
         }
         // A pinned header rides above the cells; one being pushed away by the next section
-        // slips under them (uikit/collection/pinned push: the last row covers it).
-        let pushed = (vertical ? frame.minY : frame.minX) < top
-        attribute.zIndex = pushed ? -1 : 1
+        // fades with the part of it that has left the bounds (uikit/collection/pinned push).
+        let push = max(0, top - (vertical ? frame.minY : frame.minX))
+        attribute.alpha = PinnedHeaderStrip.contentAlpha(height: vertical ? frame.height : frame.width, push: push)
+        attribute.zIndex = 1
         attribute.frame = frame
         return attribute
     }

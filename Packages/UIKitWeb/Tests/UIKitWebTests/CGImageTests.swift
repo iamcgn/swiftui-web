@@ -419,6 +419,90 @@ import Foundation
         #expect(alphaAt(stretched, 32, 7, 7) == 0 && alphaAt(stretched, 32, 24, 8) == 0)
     }
 
+    /// Gradients paint into caller memory, each pixel taking the colour at its centre: a
+    /// linear one across four pixels steps from red to blue, inside the clip and only between
+    /// its ends unless the options extend it; a radial one is solid at its middle and absent
+    /// past its end circle; the context's alpha fades it.
+    @Test func callerMemoryPaintsGradients() throws {
+        func pixel(_ bytes: [UInt8], _ width: Int, _ x: Int, _ y: Int) -> [UInt8] {
+            let i = (y * width + x) * 4
+            return Array(bytes[i..<(i + 4)])
+        }
+        let space = CGColorSpaceCreateDeviceRGB()
+        let redToBlue = try #require(CGGradient(colorsSpace: space, colors: [UIColor(red: 1, green: 0, blue: 0, alpha: 1).cgColor,
+                                                                             UIColor(red: 0, green: 0, blue: 1, alpha: 1).cgColor] as CFArray,
+                                                locations: [0, 1]))
+
+        // Centres at 0.5 … 3.5 of 4: an eighth, three eighths, five and seven eighths along.
+        var linear = [UInt8](repeating: 0, count: 4 * 2 * 4)
+        try linear.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 4, height: 2))
+            ctx.drawLinearGradient(redToBlue, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 4, y: 0), options: [])
+        }
+        #expect(pixel(linear, 4, 0, 0) == [223, 0, 32, 255])
+        #expect(pixel(linear, 4, 1, 1) == [159, 0, 96, 255])
+        #expect(pixel(linear, 4, 3, 0) == [32, 0, 223, 255])
+
+        // Between x 1 and 3 only, clipped to the bottom row (memory row 1); the options carry
+        // the end colours past both ends.
+        var banded = [UInt8](repeating: 0, count: 4 * 2 * 4)
+        try banded.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 4, height: 2))
+            ctx.clip(to: CGRect(x: 0, y: 0, width: 4, height: 1))
+            ctx.drawLinearGradient(redToBlue, start: CGPoint(x: 1, y: 0), end: CGPoint(x: 3, y: 0), options: [])
+        }
+        #expect(pixel(banded, 4, 0, 1) == [0, 0, 0, 0] && pixel(banded, 4, 3, 1) == [0, 0, 0, 0])
+        #expect(pixel(banded, 4, 1, 1) == [191, 0, 64, 255] && pixel(banded, 4, 2, 1) == [64, 0, 191, 255])
+        #expect((0..<4).allSatisfy { pixel(banded, 4, $0, 0) == [0, 0, 0, 0] })
+        var extended = [UInt8](repeating: 0, count: 4 * 1 * 4)
+        try extended.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 4, height: 1))
+            ctx.drawLinearGradient(redToBlue, start: CGPoint(x: 1, y: 0), end: CGPoint(x: 3, y: 0),
+                                   options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+        #expect(pixel(extended, 4, 0, 0) == [255, 0, 0, 255] && pixel(extended, 4, 3, 0) == [0, 0, 255, 255])
+
+        // A radial gradient from white at the centre of an 8 × 8 buffer to black at radius 3:
+        // the middle pixels are nearly white, the corners untouched; at half alpha it is half
+        // as strong.
+        let whiteToBlack = try #require(CGGradient(colorsSpace: space, colors: [UIColor(white: 1, alpha: 1).cgColor,
+                                                                                UIColor(white: 0, alpha: 1).cgColor] as CFArray,
+                                                   locations: nil))
+        var radial = [UInt8](repeating: 0, count: 8 * 8 * 4)
+        try radial.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 8, height: 8))
+            ctx.drawRadialGradient(whiteToBlack, startCenter: CGPoint(x: 4, y: 4), startRadius: 0,
+                                   endCenter: CGPoint(x: 4, y: 4), endRadius: 3, options: [])
+        }
+        let middle = pixel(radial, 8, 3, 3)   // its centre 0.71 from the gradient's
+        #expect(middle[3] == 255 && middle[0] > 185 && middle[0] < 200 && middle[0] == middle[2])
+        #expect(pixel(radial, 8, 0, 0) == [0, 0, 0, 0] && pixel(radial, 8, 7, 7) == [0, 0, 0, 0])
+        var faint = [UInt8](repeating: 0, count: 8 * 8 * 4)
+        try faint.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 8, height: 8))
+            ctx.setAlpha(0.5)
+            ctx.drawRadialGradient(whiteToBlack, startCenter: CGPoint(x: 4, y: 4), startRadius: 0,
+                                   endCenter: CGPoint(x: 4, y: 4), endRadius: 3, options: [])
+        }
+        let half = pixel(faint, 8, 3, 3)
+        #expect(half[3] == 128 && abs(Int(half[0]) - Int(middle[0]) / 2) <= 1)
+    }
+
+    /// A two-circle gradient's colour at a point is the largest circle through it.
+    @Test func twoCircleGradientsPickTheOuterCircle() {
+        let gradient = DisplayGradient(kind: .focalRadial(startCenter: CGPoint(x: 0, y: 0), startRadius: 0,
+                                                          endCenter: CGPoint(x: 10, y: 0), endRadius: 10),
+                                       stops: [.init(location: 0, color: RGBA(red: 0, green: 0, blue: 0)),
+                                               .init(location: 1, color: RGBA(red: 1, green: 1, blue: 1))])
+        // On the axis at x 10 the circle of t 0.5 (centre 5, radius 5) passes through it.
+        #expect(abs((gradient.position(of: CGPoint(x: 10, y: 0)) ?? 0) - 0.5) < 1e-9)
+        // At the end circle's top, t is 1.
+        #expect(abs((gradient.position(of: CGPoint(x: 10, y: 10)) ?? 0) - 1) < 1e-9)
+        #expect(gradient.color(at: CGPoint(x: 10, y: 0))?.red == 0.5)
+        let linear = DisplayGradient(kind: .linear(start: .zero, end: CGPoint(x: 0, y: 10)), stops: gradient.stops)
+        #expect(linear.position(of: CGPoint(x: 7, y: 2.5)) == 0.25)
+    }
+
     /// Caller memory in CoreGraphics's other layouts: BGRA (32-bit little-endian, alpha first),
     /// skipped alpha, an 8-bit grey and an 8-bit alpha; straight alpha is refused, as
     /// CoreGraphics refuses it.

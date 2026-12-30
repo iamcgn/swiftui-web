@@ -48,7 +48,8 @@ iOS 26 (`scripts/gen-goldens-sim.sh uikit --dump uikit/table/` lists UIKit's cel
 - Inset grouped: the ground is (242, 242, 247); cards 16 in (288 wide in 320) with 26 pt corners
   on a section's first and last rows; the first header is 55.5 tall (title 17 pt semibold at
   (32, 27)), later headers 38 (title at 9.5); a footer is a 13 pt secondary label 4.5 down,
-  21 tall for one line (30 in all).
+  21 tall for one line (30 in all). Ours paints the cards since 2026-12-29 (below, "Faults the
+  pixel tier could not see"); until then the rows stood on the grey ground.
 - Selection fills the row with `systemGray4` (209, 209, 214).
 
 ## Recycling
@@ -180,10 +181,12 @@ section's end: at offset 260 the first header sits at -14 with its rows ending a
 second header at 36); `headerView(forSection:)` / `footerView(forSection:)` return the views on
 show. Grouped styles do not pin. Every titled plain header, not only the first, sits 22 below
 what precedes it (the second section's header at 296 after rows ending at 274). A pinned header
-draws a scrim over the rows passing under it: black at 15 % at its top easing to nothing 60 pt
-down (the golden's grey 217, 230, 238, 247, 254 at 0, 20, 30, 45 and 60 pt; `(1 - t)^1.2`),
-and the scrim rides with a header being pushed away. Pixels: 0.8 % at rest, 1.2 % scrolled,
-1.0 % pushed.
+on iOS 27 covers the rows with the ground, one header tall, ending in a hairline (230 grey on
+white, half a point at 27.5). The strip stays at the visible top while the next header pushes
+the first one out, and the title fades with the part of it still inside (`PinnedHeaderStrip`,
+shared with the collection list). iOS 26 blurred the rows under a scrim there. Pixels: 0.3 % at
+rest, 0.4 % scrolled and pushed. Not measured: the next header while it crosses the strip, and
+the dark strip (drawn in the separator colour).
 
 ## The rest (2026-10-12, `uikit/table/rest`, `uikit/table/rtl`, Phase 9 item 39)
 
@@ -206,8 +209,8 @@ slides do not (`BatchUpdateTests.rowAnimationKinds`). Right-to-left (`semanticCo
 content view and accessory swap sides, labels right-align, the image and the chevron mirror,
 separator insets swap, header and footer labels mirror; the measured RTL label insets are
 irregular (42.5 / 56 on the dump) so the mirrored layout is an approximation (Tier C 0.74 %).
-Pixels for `rest`: frames exact, 2.00 % (the symbol glyphs). iOS 27 draws plain-style headers in
-secondary grey; the model keeps iOS 26's label colour with the rest of the table model.
+Pixels for `rest`: frames exact, 2.00 % (the symbol glyphs). Plain-style headers are in the
+secondary label colour, as iOS 27 draws them.
 
 Open: swipe button widths and fonts, the lifted row's shadow, the tracking background while
 touched, catalog images in list content (the UIKit harness has no asset catalog).
@@ -223,7 +226,15 @@ scene (see below).
 | `rest` (non-inset grouped) | identical to its iOS 27.0 golden |
 | `grouped` (inset grouped) | frames identical; inside the card everything sits 4 pt further in on both sides: header and footer text start at x 36 (was 32), row text at 36, the detail text and chevron end 20 before the card's edge (was 16), and the separator runs from 36.5 to 20 before the edge. `UITableView.cardMargin` is that 4 pt, read when the table is made; fixtures on the iOS 26 baseline keep 16. Ours against it: 0.82 % of pixels (2.47 % without the margin) |
 | `rtl` | recaptured: its first iOS 27.2 golden was taken outside a scene |
-| `pinned` | left on iOS 26: captured on its own it is identical to the golden, captured in a run of every fixture it differs by 3.6 % with identical frames, the same in both runs; not explained yet |
+| `pinned` | moved 2026-12-29, 3.6 % from the previous golden with identical frames: iOS 27 draws the header's strip with a hard edge (above). A second simulator draws the same. The first capture after a simulator starts is slightly off and is not used |
+
+**Faults the pixel tier could not see** (2026-12-29, iOS 27.2, `UITableView`s of 44, 80 and 100 pt
+rows on an iPhone SE simulator). Grouped rows painted no card: white on (242, 242, 247), and
+(28, 28, 30) on black, differ by less than the tier's threshold of 32. `EditingTests` holds the card
+now. A separator in a grouped section ran to the row's end instead of 16 before it, a list content's
+text was not centred in a row of a fixed height, a plain grouped section had no line across at its
+ends, and a one-line footer stood 2.5 pt high in its 21 pt. `uikit/table/grouped` 0.82 to 0.56 %,
+`uikit/table/rest` 2.00 to 1.55 %, `uikit/dark/table` 1.18 to 0.86 %, no other picture changed.
 
 **The harness and the scene.** `UIKitGoldenGen` used to put its window outside any scene. On
 iOS 26.0 and 27.0 that changes nothing. On iOS 27.2 such a window loses its layout margins: an
@@ -233,7 +244,5 @@ simulator draws the tables as iOS 26 did, which is what an app's windows get. Ph
 fixtures are attached now; the wide iPad split fixtures are not, because inside the scene a
 split view follows the scene's size and `uikit/split/triple` differed between two captures.
 
-Not measured on iOS 27.2: an inset grouped row without an accessory that is not last in its
-section (where its separator ends), the editing and reordering controls inside a card, and the
-dark appearance of the 20 pt margin (`uikit/dark/table` stays on iOS 26).
+Not measured on iOS 27.2: the editing and reordering controls inside a card.
 

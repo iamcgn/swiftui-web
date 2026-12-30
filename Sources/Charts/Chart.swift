@@ -769,6 +769,12 @@ package struct _ChartPainter {
         func measured(_ model: inout _ChartModel) -> _ChartGeometry {
             var found = unblocked(&model)
             if phone { found.insideBlock = 20.5 }
+            // An iPhone does not lower the plot under presets or turned labels
+            // (`ios/charts/label-options`).
+            if phone, found.lowered {
+                found.plot.origin.y -= 0.25
+                found.lowered = false
+            }
             return found
         }
         func unblocked(_ model: inout _ChartModel) -> _ChartGeometry {
@@ -963,7 +969,7 @@ package struct _ChartPainter {
                 positions = model.y.ticks.enumerated().map { (plot.maxY - $0.element.fraction * plot.height, gridPart(yParts(for: $0.element, index: $0.offset, count: model.y.ticks.count))) }
             }
             // Extended marks' lines run on under their labels to the chart's edge.
-            let extended = Self.labelOptions(configuration.yAxis).preset == .extended && geometry.yLabelsVisible && !model.y.isNominal
+            let extended = Self.labelOptions(configuration.yAxis).preset == .extended && geometry.yLabelsVisible && !model.y.isNominal && !phone
             for (y, part) in positions {
                 guard let part else { continue }
                 var line = Path()
@@ -1228,7 +1234,10 @@ package struct _ChartPainter {
                     // 12 pt up, and one that would start above the plot is left out; inset
                     // ones are inside the plot, ending 4.5 pt from its edge (measured,
                     // `charts/label-options`).
-                    if options.preset == .extended || options.preset == .inset || options.inside {
+                    // On an iPhone the presets' labels stay centred on their lines, the top
+                    // one too (measured, `ios/charts/label-options`).
+                    let lifted = options.inside || (!phone && (options.preset == .extended || options.preset == .inset))
+                    if lifted {
                         y -= 12
                         guard y - _ChartGeometry.labelBox / 2 >= plot.minY - 0.5 else { continue }
                     } else if options.below {

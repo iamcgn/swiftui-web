@@ -264,3 +264,20 @@ them. It reads as a defect of the capture or of the grid, so ours stays.
 
 On an iPhone (iOS 27.2, `ios/lazy/grid-unbounded-sections`, the same views, 2026-12-28,
 captured twice, identical): the same frames and pixels as ours drew them, exact and 0.00 %.
+
+## Measured (macOS 27.0.1 and iOS 27.2, `lazy/fractional`, `ios/lazy/fractional`, 2026-12-28)
+
+A lazy stack or grid is a whole number of points long along its axis: the length of its content
+rounded up. The same on a Mac and an iPhone, each captured twice.
+
+| container | content | length |
+|---|---|---|
+| `LazyVStack`, three 10.5 pt rows | 31.5 | 32 |
+| `LazyVGrid`, three 10.25 pt rows | 30.75 | 31 |
+| `LazyHStack`, three 10.5 pt columns | 31.5 | 32 (wide) |
+| `VStack`, three 10.5 pt rows | 31.5 | 31.5 |
+
+The content stays at the start; the extra part of a point is at the end, and a scroll view
+around the container scrolls over the rounded length. Across the axis nothing is rounded.
+`LazyContainerNode` rounds what its layout reports. Not measured: a container with pinned views
+or sections of fractional heights, and scale factors other than 2.

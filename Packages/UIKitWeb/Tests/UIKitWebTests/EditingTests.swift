@@ -85,6 +85,37 @@ import UIKit
         #expect(cell.swipeOffset == 0)
     }
 
+    /// Grouped rows paint their card (the pixel tier cannot see white against (242, 242, 247)), a
+    /// plain grouped section has a line across at both ends.
+    @Test func groupedRowsPaintTheirCard() {
+        func painted(_ style: UITableView.Style) -> [DisplayCommand] {
+            let scene = UIKitScene.shared
+            scene.removeAllWindows()
+            scene.configureScreen(size: CGSize(width: 320, height: 300), scale: 2)
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
+            window.overrideUserInterfaceStyle = .light   // a dark fixture test may run in between
+            let table = UITableView(frame: window.bounds, style: style)
+            table.rowHeight = 44
+            let source = Source()
+            source.rows = Array(source.rows.prefix(3))
+            table.dataSource = source
+            table.delegate = source
+            window.addSubview(table)
+            window.makeKeyAndVisible()
+            scene.layout(in: window.bounds.size)
+            return withExtendedLifetime(source) { scene.render(scale: 2).commands }
+        }
+        func paths(_ commands: [DisplayCommand], _ color: RGBA) -> [CGRect] {
+            commands.compactMap { if case .fillPath(let path, let fill, _) = $0, fill == color { path.boundingRect } else { nil } }
+        }
+        let white = RGBA(r: 255, g: 255, b: 255), line = UIColor.separator.rgba(for: .light)
+        let cards = paths(painted(.insetGrouped), white)
+        #expect(cards.count == 3 && cards.first == CGRect(x: 16, y: 35, width: 288, height: 44), "\(cards)")
+        var lines: [CGFloat] = []
+        for case .fillRect(let rect, let fill) in painted(.grouped) where fill == line && rect.width == 320 { lines.append(rect.minY) }
+        #expect(lines == [35, 166], "\(lines)")
+    }
+
     @Test func shortSwipeClosesAndVerticalPanScrolls() {
         let (table, source) = table()
         defer { withExtendedLifetime(source) {} }

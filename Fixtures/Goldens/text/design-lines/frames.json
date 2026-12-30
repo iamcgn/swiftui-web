@@ -1,0 +1,57 @@
+{
+  "fixture" : "text\/design-lines",
+  "frames" : {
+    "roundedBody5s2" : {
+      "height" : 100,
+      "width" : 24,
+      "x" : 218.75,
+      "y" : 90.5
+    },
+    "roundedBody5s2Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 244.75,
+      "y" : 182
+    },
+    "roundedTitle3x3" : {
+      "height" : 70,
+      "width" : 27,
+      "x" : 260.75,
+      "y" : 90.5
+    },
+    "roundedTitle3x3Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 289.75,
+      "y" : 151.5
+    },
+    "title3bold5" : {
+      "height" : 119,
+      "width" : 29,
+      "x" : 171.75,
+      "y" : 90.5
+    },
+    "title3bold5Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 202.75,
+      "y" : 199.5
+    },
+    "title3s3" : {
+      "height" : 47.5,
+      "width" : 27.5,
+      "x" : 126.25,
+      "y" : 90.5
+    },
+    "title3s3Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 155.75,
+      "y" : 129
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 420
+  }
+}

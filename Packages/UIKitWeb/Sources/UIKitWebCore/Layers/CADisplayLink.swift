@@ -130,9 +130,20 @@ public func CACurrentMediaTime() -> Double {
 }
 #endif
 
+/// A clock a test drives in place of the real one, bound with `DrivenMediaClock.$current` around
+/// the test: layer time reads it, and each of the scene's frames moves it on by that frame's
+/// elapsed time. A layer's clock (read when its speed or offset changes) and its animations
+/// (moved by frames) then agree, however long the machine takes between two frames.
+final class DrivenMediaClock: @unchecked Sendable {
+    var time: Double
+    init(time: Double = 1000) { self.time = time }
+    @TaskLocal static var current: DrivenMediaClock?
+}
+
 /// The layer time a Core Animation's beginTime is given in: CACurrentMediaTime()'s (on Apple's
-/// platforms Core Animation's own, which counts the system's uptime).
+/// platforms Core Animation's own, which counts the system's uptime), or a test's driven clock.
 func layerMediaTime() -> Double {
+    if let driven = DrivenMediaClock.current { return driven.time }
     #if canImport(QuartzCore) && canImport(Darwin)
     return ProcessInfo.processInfo.systemUptime
     #else

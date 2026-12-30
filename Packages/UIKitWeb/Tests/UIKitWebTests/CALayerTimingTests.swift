@@ -6,7 +6,7 @@ import Testing
 import UIKit
 @testable import UIKitWebCore
 
-@Suite @MainActor struct CALayerTimingTests {
+@Suite(.drivenMediaClock) @MainActor struct CALayerTimingTests {
     final class Stops: CAAnimationDelegate {
         var stops: [Bool] = []
         func animationDidStop(_ anim: CAAnimation, finished flag: Bool) { stops.append(flag) }
@@ -176,7 +176,7 @@ import UIKit
 // A negative speed runs an animation's own time backwards from its timeOffset (CAAnimation.makeGroup,
 // UIViewAnimationGroup.playsBackwards): the usual reverse is a speed of -1 with a timeOffset of
 // the duration, and the run ends when its time reaches the start.
-@Suite @MainActor struct NegativeAnimationSpeedTests {
+@Suite(.drivenMediaClock) @MainActor struct NegativeAnimationSpeedTests {
     final class Stops: CAAnimationDelegate {
         var stops: [Bool] = []
         func animationDidStop(_ anim: CAAnimation, finished flag: Bool) { stops.append(flag) }
@@ -273,7 +273,7 @@ import UIKit
 // its last frame plays back from its end, and back before its start an animation shows the
 // model (or its first frame, filling backwards) and stays on the layer. Modelled on Core
 // Animation's clock arithmetic, not measured.
-@Suite @MainActor struct NegativeLayerSpeedTests {
+@Suite(.drivenMediaClock) @MainActor struct NegativeLayerSpeedTests {
     final class Stops: CAAnimationDelegate {
         var stops: [Bool] = []
         func animationDidStop(_ anim: CAAnimation, finished flag: Bool) { stops.append(flag) }

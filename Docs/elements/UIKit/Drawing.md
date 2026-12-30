@@ -140,9 +140,14 @@ renders within 0.96 % of the simulator's pixels, the blend modes and `clear` exa
   background: the modes composite against the background and the earlier drawing, as
   CoreGraphics composites in the layer's backing store, not against what lies beneath the view
   (a red circle multiplied over the view's half-transparent yellow ground is (255, 50, 30) on
-  the simulator and here). CoreGraphics's `.clear` is the display list's `destinationOut`;
-  `.copy`, `.sourceIn`, `.sourceOut`, `.destinationIn`, `.destinationAtop` and `.xor` composite
-  normally (the display list has no group for them), and `.plusDarker` only natively (Canvas2D
+  the simulator and here). CoreGraphics's `.clear` is the display list's `destinationOut`
+  with an opaque ink, so it erases the whole shape whatever the colour's alpha. `.copy`,
+  `.sourceIn`, `.sourceOut`, `.destinationIn`, `.destinationAtop` and `.xor` are the display
+  list's Porter-Duff groups, the view's own painting being the destination; the five that
+  change the destination where the source is clear are confined to the fill's or stroke's shape
+  by a clip around their group, as CoreGraphics composites inside the shape only (the rule the
+  Canvas measured on macOS 27, canvas/porter-duff), except under a shadow, whose group
+  composites over its bounds. `.plusDarker` composites only natively (Canvas2D
   has no plus-darker operation: the browser composites it normally). `UIRectFill` and `UIRectFrame` composite
   normally whatever the context's mode, as UIKit's do (the simulator's orange rectangle under
   `setBlendMode(.multiply)` is the plain orange).
@@ -270,9 +275,20 @@ scaled to 48 with the simulator's interpolation, the badge through `pngData()` a
 view sized to its image (`tints`, 0.72 %). The real-UIKit fixture kit loads catalog images
 from disk (`UIKitFixtureImage.named`), since the SwiftPM harness has no compiled catalog.
 
-Open: `UIImage(contentsOfFile:)`, `resizableImage` cap insets on image views (the drawing
-side has them), `preferredSymbolConfiguration` on the view, HEIC and other formats (the header
-parser knows PNG, JPEG, GIF and WebP).
+`UIImage(contentsOfFile:)` reads the file and takes the scale from an `@2x` or `@3x` name.
+Resizable images (2026-12-30, modelled on UIKit's documented behaviour, not measured):
+`resizableImage(withCapInsets:resizingMode:)` keeps `capInsets` (points) and `resizingMode`,
+and image views, `draw(in:)` and controls draw the image in nine parts, the caps at their size
+and the edges and middle tiled (`resizableImage(withCapInsets:)`'s default) or stretched;
+copies such as `withTintColor` keep them. `stretchableImage(withLeftCapWidth:topCapHeight:)`
+gives the right and bottom caps as the rest of the image but one point, stretched, and a zero
+cap stretches that way whole. A catalog image the catalog slices draws in nine parts as it
+comes, though its `capInsets` reads zero. Caps apply to bitmap images (data and catalog
+files); symbols and recorded drawings are scaled whole.
+
+Open: `preferredSymbolConfiguration` on the view, HEIC and other formats (the header parser
+knows PNG, JPEG, GIF and WebP), caps on symbols and recorded drawings, the catalog's slicing
+in `capInsets`.
 
 ## CGImage, image sources and orientation (2026-11-03)
 
@@ -300,8 +316,11 @@ alpha): rectangles fill and clear, paths fill (nonzero or even-odd) and stroke (
 as CoreGraphics strokes), antialiased by a scanline pass sampled on four lines per pixel row, a
 turned rectangle fills as a polygon, bitmap images draw in scaled through an axis-aligned
 transform, all inside the clip (a pixel paints when its centre is inside every clip path, by
-its fill rule), and `makeImage()` is the memory's pixels. Text, gradients, shadows, blend modes
-and image files (which only the browser decodes) do not reach the memory. A layer's `contents` CGImage is painted in place of the view's own
+its fill rule), and `makeImage()` is the memory's pixels. Linear and radial gradients paint into
+it too, each covered pixel taking the gradient's colour at its centre, blended between the stops
+component by component as CoreGraphics blends them, with the context's alpha (a two-circle
+gradient takes the largest circle through the pixel). Text, shadows, blend modes and image files
+(which only the browser decodes) do not reach the memory. A layer's `contents` CGImage is painted in place of the view's own
 drawing, honouring `contentsRect`, `contentsScale` and `contentsGravity` (with iOS's top and
 bottom swapped). `display(_:)` on the layer's view runs when the layer needs display.
 
@@ -329,6 +348,14 @@ importer gives. Blocks end their line, `br` breaks one, list items take a tab, a
 number and a tab, white space collapses outside `pre`, and `head`, `script` and `display:none`
 are not text. `documentAttributes` receives the type, the encoding and the title. RTF and RTFD
 throw.
+
+Paragraphs (2026-12-30, modelled on CSS and UIKit's documented attributes, not measured) take an
+`NSParagraphStyle` built on the default attributes' one: `text-align` (or `<center>`, or an
+`align` attribute on a block or cell) gives the alignment, `text-indent` the first line's indent,
+`line-height` a multiple when it is a number or percentage and a fixed height (minimum and
+maximum) when it is a length, and `direction` or `dir` the writing direction. They inherit into
+the blocks inside, as in CSS, and each paragraph, its closing line break included, takes the
+style of its first character. Margins and padding don't indent the text.
 
 `AttributeScopes.UIKitAttributes` (`\.uiKit`) names UIKit's keys for `AttributedString`: font,
 foreground and background colour, underline and strikethrough styles and colours, kern and

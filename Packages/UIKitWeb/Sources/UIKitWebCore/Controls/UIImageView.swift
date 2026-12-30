@@ -130,11 +130,31 @@ open class UIImage: UIObjectBase, @unchecked Sendable {
         case stretch = 1
     }
 
-    /// The image, to be stretched or tiled between caps. The painters scale the whole image
-    /// into the rectangle it's drawn in, so the caps stretch with the rest.
-    public func resizableImage(withCapInsets capInsets: UIEdgeInsets, resizingMode: ResizingMode) -> UIImage { self }
-    public func resizableImage(withCapInsets capInsets: UIEdgeInsets) -> UIImage { self }
-    public func stretchableImage(withLeftCapWidth leftCapWidth: Int, topCapHeight: Int) -> UIImage { self }
+    /// The image, drawn in nine parts when it's drawn at another size: the caps (in points)
+    /// keep their size, the edges between them stretch or tile along their edge, and the middle
+    /// both ways. Zero caps leave the whole image to stretch or tile.
+    public func resizableImage(withCapInsets capInsets: UIEdgeInsets, resizingMode: ResizingMode) -> UIImage {
+        let copy = withRenderingMode(renderingMode)
+        copy.capInsets = capInsets
+        copy.resizingMode = resizingMode
+        copy.isResizable = true
+        return copy
+    }
+    /// A resizable image whose middle and edges tile, as UIKit's default is.
+    public func resizableImage(withCapInsets capInsets: UIEdgeInsets) -> UIImage {
+        resizableImage(withCapInsets: capInsets, resizingMode: .tile)
+    }
+    /// The older form: the left and top caps given, the right and bottom ones the rest of the
+    /// image but one point, which stretches; a zero cap stretches the whole image that way.
+    public func stretchableImage(withLeftCapWidth leftCapWidth: Int, topCapHeight: Int) -> UIImage {
+        let left = CGFloat(max(0, leftCapWidth)), top = CGFloat(max(0, topCapHeight))
+        let right = left > 0 ? max(0, size.width - left - 1) : 0
+        let bottom = top > 0 ? max(0, size.height - top - 1) : 0
+        return resizableImage(withCapInsets: UIEdgeInsets(top: top, left: left, bottom: bottom, right: right), resizingMode: .stretch)
+    }
+    /// The left and top caps, as `stretchableImage(withLeftCapWidth:topCapHeight:)` names them.
+    public var leftCapWidth: Int { Int(capInsets.left) }
+    public var topCapHeight: Int { Int(capInsets.top) }
 
     /// The page file the image's pixels load from (SceneKit's textures): its bytes as a data
     /// URL, or the catalog's largest variant; nil for drawings and symbols.
@@ -272,6 +292,13 @@ open class UIImage: UIObjectBase, @unchecked Sendable {
     /// here lay out left to right, so it draws as it is).
     public private(set) var flipsForRightToLeftLayoutDirection = false
 
+    /// The caps a resizable image keeps at their size (zero for an image made without them),
+    /// and how the parts between them fill: tiled or stretched.
+    public private(set) var capInsets = UIEdgeInsets.zero
+    public private(set) var resizingMode: ResizingMode = .tile
+    /// Whether the image was made resizable, so it's drawn in parts at another size.
+    private(set) var isResizable = false
+
     /// The same image with these alignment insets.
     public func withAlignmentRectInsets(_ alignmentInsets: UIEdgeInsets) -> UIImage {
         let copy = withRenderingMode(renderingMode)
@@ -291,6 +318,9 @@ open class UIImage: UIObjectBase, @unchecked Sendable {
         alignmentRectInsets = source.alignmentRectInsets
         flipsForRightToLeftLayoutDirection = source.flipsForRightToLeftLayoutDirection
         _shownMirror = source._shownMirror
+        capInsets = source.capInsets
+        resizingMode = source.resizingMode
+        isResizable = source.isResizable
         return self
     }
 
@@ -571,6 +601,7 @@ open class UIImageView: UIView, ClockAnimating, UIAccessibilityContentSizeCatego
         if image.data != nil {
             var draw = ImageDraw(file: image.name, scale: image.scale, pixelSize: image.pixelSize, rect: rect)
             draw.tint = tint
+            image.applyCaps(to: &draw, catalog: nil)
             list.append(.drawImage(draw))
             return
         }
@@ -579,7 +610,22 @@ open class UIImageView: UIView, ClockAnimating, UIAccessibilityContentSizeCatego
               let variant = resource.variants.first(where: { $0.scale == scale }) ?? resource.variants.max(by: { $0.scale < $1.scale }) else { return }
         var draw = ImageDraw(file: variant.file, scale: variant.scale, pixelSize: CGSize(width: variant.pixelWidth, height: variant.pixelHeight), rect: rect)
         draw.tint = tint
+        image.applyCaps(to: &draw, catalog: resource)
         list.append(.drawImage(draw))
+    }
+}
+
+extension UIImage {
+    /// Draws a resizable image in nine parts: its own caps and mode, else the slicing its
+    /// catalog entry gives (a sliced catalog image is resizable as it comes, as in UIKit).
+    func applyCaps(to draw: inout ImageDraw, catalog resource: CatalogImage?) {
+        if isResizable {
+            draw.capInsets = EdgeInsets(top: capInsets.top, leading: capInsets.left, bottom: capInsets.bottom, trailing: capInsets.right)
+            draw.tiles = resizingMode == .tile
+        } else if let resource, let insets = resource.capInsets {
+            draw.capInsets = insets
+            draw.tiles = resource.tilesCenter
+        }
     }
 }
 

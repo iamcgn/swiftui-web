@@ -215,7 +215,7 @@ public final class UIColor: UIObjectBase, @unchecked Sendable {
     public static let systemBackground = UIColor(_light: .white, _dark: .black)
     public static let secondarySystemBackground = UIColor(_light: RGBA(r: 242, g: 242, b: 247), _dark: RGBA(r: 28, g: 28, b: 30))
     public static let tertiarySystemBackground = UIColor(_light: .white, _dark: RGBA(r: 44, g: 44, b: 46))
-    public static let systemGroupedBackground = UIColor(_light: RGBA(r: 235, g: 236, b: 236), _dark: .black)
+    public static let systemGroupedBackground = UIColor(_light: RGBA(r: 242, g: 242, b: 247), _dark: .black)
     public static let secondarySystemGroupedBackground = UIColor(_light: .white, _dark: RGBA(r: 28, g: 28, b: 30))
     public static let tertiarySystemGroupedBackground = UIColor(_light: RGBA(r: 242, g: 242, b: 247), _dark: RGBA(r: 44, g: 44, b: 46))
     public static let systemFill = UIColor(_light: RGBA(r: 120, g: 120, b: 128, a: 0.2), _dark: RGBA(r: 120, g: 120, b: 128, a: 0.36))

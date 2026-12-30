@@ -278,11 +278,12 @@ open class Event: NSObject, @unchecked Sendable {
     public convenience init(error: Error) {
         self.init(level: .error)
         self.error = error
-        // The web's Foundation doesn't bridge every error to NSError, so an error that isn't one is
-        // named by its type, as Swift's own bridging would name its domain.
+        // The web doesn't always bridge errors to NSError, so an error that isn't one is named by its
+        // type, as Swift's own bridging would name its domain. Casting through Any keeps the check
+        // where a Foundation does bridge (the cast would otherwise warn that it always succeeds).
         #if os(WASI)
         let domain: String, code: Int
-        if let ns = error as? NSError { (domain, code) = (ns.domain, ns.code) } else { (domain, code) = (String(reflecting: Swift.type(of: error)), 1) }
+        if let ns = (error as Any) as? NSError { (domain, code) = (ns.domain, ns.code) } else { (domain, code) = (String(reflecting: Swift.type(of: error)), 1) }
         #else
         let ns = error as NSError
         let (domain, code) = (ns.domain, ns.code)

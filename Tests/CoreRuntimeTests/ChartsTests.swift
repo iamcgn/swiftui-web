@@ -82,6 +82,27 @@ import Charts
         #expect(phone.contains { $0.contains("dash=[2,2]") }, "\(phone.filter { $0.contains("dash") }.prefix(2))")
     }
 
+    /// `charts/label-options`, `ios/charts/label-options`: under extended marks a Mac lifts the
+    /// y labels over their lines and leaves the top one out; an iPhone keeps them on their
+    /// lines, the top one too.
+    @Test func extendedMarksLabelsOnAMacAndAnIPhone() {
+        func commands(_ profile: PlatformProfile) -> [String] {
+            var environment = EnvironmentValues()
+            environment.platformProfile = profile
+            let runtime = Runtime(environment: environment)
+            runtime.textEngine = MetricsTextEngine()
+            runtime.mount(Chart {
+                LineMark(x: .value("X", 0), y: .value("Y", 0))
+                LineMark(x: .value("X", 4), y: .value("Y", 100))
+            }.chartYAxis { AxisMarks(preset: .extended) })
+            runtime.layout(in: CGSize(width: 160, height: 105))
+            return runtime.render(scale: 2).commands.map(\.description)
+        }
+        let mac = commands(.macOS), phone = commands(.iOS)
+        #expect(!mac.contains { $0.contains("\"100\"") }, "\(mac.filter { $0.contains("100") })")
+        #expect(phone.contains { $0.contains("\"100\"") }, "\(phone.filter { $0.contains("text") }.prefix(3))")
+    }
+
     /// `ios/charts/sideways-bands`, `ios/charts/legends`: on an iPhone a band's label inside
     /// the plot takes 20.5 pt of the band (20 on a Mac), so the bar in what is left is thinner,
     /// and the x labels under a plot that ends between pixels are set down to the next one.

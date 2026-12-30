@@ -989,13 +989,17 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
     /// under them, and the next section's header pushes them up (uikit/table/pinned).
     private func pinHeaders() {
         guard !isGrouped else { return }
-        for (section, header) in headerViews {
+        // In section order, so the header pushing another lies over it.
+        for (section, header) in headerViews.sorted(by: { $0.key < $1.key }) {
             guard let natural = headerNaturalFrames[section] else { continue }
             var y = max(natural.minY, contentOffset.y + contentInset.top)
             if let end = sectionEnds[section] { y = min(y, end - natural.height) }
             y = max(y, natural.minY)
             if header.frame.minY != y { header.frame = CGRect(x: natural.minX, y: y, width: natural.width, height: natural.height) }
-            (header as? UITableViewHeaderFooterView)?.isPinned = y > natural.minY
+            if let header = header as? UITableViewHeaderFooterView {
+                header.isPinned = y > natural.minY
+                header.push = header.isPinned ? max(0, contentOffset.y + contentInset.top - y) : 0
+            }
             bringSubviewToFront(header)
         }
     }
@@ -1107,14 +1111,23 @@ open class UITableViewHeaderFooterView: UIView {
         didSet {
             // The fonts before the first layout, so the table can measure the title.
             textLabel?.font = isHeader ? .systemFont(ofSize: 17, weight: .semibold) : .systemFont(ofSize: 13)
-            textLabel?.textColor = isHeader && style == .plain ? .label : .secondaryLabel
+            textLabel?.textColor = .secondaryLabel
         }
     }
     var style: UITableView.Style = .plain
     var inset: CGFloat = 0
-    /// A plain header held at the visible top by scrolling (uikit/table/pinned): it draws a
-    /// scrim, black at 15 % fading over 60 pt from its top, over the rows passing under it.
+    /// A plain header held at the visible top by scrolling (uikit/table/pinned): it draws the
+    /// ground over the rows passing under it (`PinnedHeaderStrip`).
     var isPinned = false { didSet { if isPinned != oldValue { setNeedsDisplay() } } }
+    /// How far the next section's header has pushed this one past the visible top: its content
+    /// fades with it, the strip stays.
+    var push: CGFloat = 0 {
+        didSet {
+            guard push != oldValue else { return }
+            contentView.alpha = PinnedHeaderStrip.contentAlpha(height: bounds.height, push: push)
+            setNeedsDisplay()
+        }
+    }
 
     #if canImport(ObjectiveC)
     /// Exposed to the runtime, so a registered subclass is made through its own override, as
@@ -1152,9 +1165,9 @@ open class UITableViewHeaderFooterView: UIView {
         guard let label = textLabel else { return }
         if isHeader {
             label.font = .systemFont(ofSize: 17, weight: .semibold)
-            // A grouped header's title is in the secondary label colour (133 grey on the light
-            // ground, 141 on black), a plain one's in the label colour.
-            label.textColor = style == .plain ? .label : .secondaryLabel
+            // The title is in the secondary label colour (133 grey on the light grouped ground,
+            // 141 on black, 138 on white; iOS 26 drew a plain header in the label colour).
+            label.textColor = .secondaryLabel
             let size = label.sizeThatFits(CGSize(width: contentView.bounds.width - 32, height: .greatestFiniteMagnitude))
             let y: CGFloat = style == .plain ? 2 : (bounds.height > 40 ? 27 : 9.5)
             label.frame = CGRect(x: 16, y: y, width: size.width, height: style == .plain ? 25 : 24.5)
@@ -1162,7 +1175,8 @@ open class UITableViewHeaderFooterView: UIView {
             label.font = .systemFont(ofSize: 13)
             label.textColor = .secondaryLabel
             let size = label.sizeThatFits(CGSize(width: contentView.bounds.width - 32, height: .greatestFiniteMagnitude))
-            label.frame = CGRect(x: 16, y: 4.5, width: size.width, height: size.height)
+            // One line is centred in 21 pt (uikit/table/grouped).
+            label.frame = CGRect(x: 16, y: 4.5, width: size.width, height: max(21, size.height))
         }
         // Right-to-left: the title at the trailing (right) edge.
         if effectiveUserInterfaceLayoutDirection == .rightToLeft {
@@ -1175,13 +1189,8 @@ open class UITableViewHeaderFooterView: UIView {
 
     override func drawContent(into list: inout DisplayList, context: PaintContext, style userStyle: UIUserInterfaceStyle) {
         if isPinned, isHeader, style == .plain {
-            // The scrim: 0.15 at the header's top easing to nothing 60 pt down ((1 - t)^1.2,
-            // sampled from the golden: 217, 230, 238, 247, 254 grey at 0, 20, 30, 45, 60 pt).
-            let top = context.absoluteRect(CGRect(x: 0, y: 0, width: bounds.width, height: 60))
-            let ink: RGBA = userStyle == .dark ? RGBA(r: 255, g: 255, b: 255) : RGBA(r: 0, g: 0, b: 0)
-            let stops = [(0.0, 0.15), (0.25, 0.106), (0.5, 0.065), (0.75, 0.028), (1.0, 0.0)].map { DisplayGradient.Stop(location: $0.0, color: ink.multiplyingAlpha(by: $0.1)) }
-            let gradient = DisplayGradient(kind: .linear(start: CGPoint(x: top.minX, y: top.minY), end: CGPoint(x: top.minX, y: top.maxY)), stops: stops)
-            list.append(.fillGradient(Path(top), gradient))
+            let ground = (superview as? UITableView)?.backgroundColor ?? .systemBackground
+            PinnedHeaderStrip.draw(into: &list, context: context, size: bounds.size, push: push, ground: ground, style: userStyle)
         }
     }
 
@@ -1637,6 +1646,10 @@ open class UITableViewCell: UIView {
 
     override func drawContent(into list: inout DisplayList, context: PaintContext, style userStyle: UIUserInterfaceStyle) {
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
+        // A grouped row's card: its layer has no colour, since only the section's ends are round.
+        if tableStyle != .plain, let color = backgroundColor?.rgba(for: userStyle), color.alpha > 0 {
+            list.append(tableStyle == .insetGrouped ? .fillPath(cardPath(rect), color) : .fillRect(rect, color))
+        }
         // The selection: a grey fill over the row (the default selection style).
         if isSelected || isHighlighted, selectionStyle != .none {
             let fill = UIColor.systemGray4.rgba(for: userStyle)
@@ -1694,13 +1707,19 @@ open class UITableViewCell: UIView {
         default:
             break
         }
-        // The separator: 1 pt at the bottom, from the content's leading inset (16) to the row's
-        // right (the plain style keeps 16 on the right too); a grouped section's last row has none.
+        // A grouped (not inset) section has a line across at both ends (iOS 27.2).
+        if tableStyle == .grouped, !UIKitScene.shared._usesIOS26Metrics {
+            let line = UIColor.separator.rgba(for: userStyle)
+            if isFirstInSection { list.append(.fillRect(context.absoluteRect(CGRect(x: 0, y: 0, width: bounds.width, height: 1)), line)) }
+            if isLastInSection { list.append(.fillRect(context.absoluteRect(CGRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1)), line)) }
+        }
+        // The separator: 1 pt at the bottom, from the content's leading inset (16) to 16 before
+        // the right; a grouped section's last row has none.
         if !(tableStyle != .plain && isLastInSection) {
             let separatorColor = UIColor.separator.rgba(for: userStyle)
             // The separator starts where the content's text does (56 after a list content symbol).
             var left = max(separatorInset.left, (configuredContent?.view as? UIListContentView)?.textLeading ?? 0)
-            var right: CGFloat = tableStyle == .plain ? 16 : (accessorySize.width > 0 ? 16 : 0)
+            var right: CGFloat = tableStyle == .plain || accessorySize.width > 0 || !UIKitScene.shared._usesIOS26Metrics ? 16 : 0
             left += cardMargin
             if right > 0 { right += cardMargin }
             if rightToLeft { swap(&left, &right) }
