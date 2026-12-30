@@ -19,8 +19,9 @@ package enum _ListPatterns {
     /// 2 narrow) in the language of `localeIdentifier`.
     private static func patterns(_ localeIdentifier: String, or: Bool, width: Int) -> Patterns {
         let language = localeIdentifier.split(whereSeparator: { $0 == "_" || $0 == "-" }).first.map(String.init)?.lowercased() ?? "en"
-        func words(_ and: String, _ or: String) -> Patterns {
-            let word = or ? or : and
+        let isOr = or
+        func words(_ andWord: String, _ orWord: String) -> Patterns {
+            let word = isOr ? orWord : andWord
             return Patterns(two: " \(word) ", middle: ", ", end: " \(word) ")
         }
         switch language {
