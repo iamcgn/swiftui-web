@@ -346,7 +346,7 @@ struct _FrameLight {
         var amount = 1.0
         if attenuation.end > attenuation.start {
             let left = min(1, max(0, (attenuation.end - distance) / (attenuation.end - attenuation.start)))
-            amount = left > 0 ? _pow(left, attenuation.falloff) : 0
+            amount = left >= 1 ? 1 : (left > 0 ? _pow(left, attenuation.falloff) : 0)
         }
         if let cone {
             let along = -Double(toLight.dot(direction))
