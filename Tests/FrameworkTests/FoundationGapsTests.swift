@@ -135,10 +135,30 @@ private final class ReleasedCount: @unchecked Sendable {
     #endif
 
     #if os(WASI)
+    /// Phone numbers and dates in running text, with their values.
+    @Test func dataDetectorPhoneNumbersAndDates() throws {
+        let kinds = NSTextCheckingResult.CheckingType.phoneNumber.rawValue | NSTextCheckingResult.CheckingType.date.rawValue
+        let detector = try NSDataDetector(types: kinds)
+        let text = "Call +1 (555) 123-4567 or 555-765-4321 before January 5, 2027 at 3:30 PM, not on 2026-12-30."
+        let found = detector.matches(in: text, range: NSRange(location: 0, length: text.utf16.count))
+        #expect(found.compactMap(\.phoneNumber) == ["+1 (555) 123-4567", "555-765-4321"])
+        let dates = found.filter { $0.resultType == .date }
+        #expect(dates.count == 2)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let meeting = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: try #require(dates.first?.date))
+        #expect(meeting.year == 2027 && meeting.month == 1 && meeting.day == 5 && meeting.hour == 15 && meeting.minute == 30)
+        #expect((text as NSString).substring(with: try #require(dates.first?.range)) == "January 5, 2027 at 3:30 PM")
+        let day = calendar.dateComponents([.year, .month, .day, .hour], from: try #require(dates.last?.date))
+        #expect(day.year == 2026 && day.month == 12 && day.day == 30 && day.hour == 12)
+        #expect(detector.matches(in: "Room 12 holds 3 people.", range: NSRange(location: 0, length: 23)).isEmpty)
+    }
+
     @Test func dataDetectorKinds() throws {
-        // A detector for kinds it does not find makes no matches; one for no detectable kind throws.
+        // A date detector finds the date and not the link; one for no detectable kind throws.
         let dates = try NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
-        #expect(dates.numberOfMatches(in: "https://example.com tomorrow", range: NSRange(location: 0, length: 27)) == 0)
+        let tomorrow = dates.matches(in: "https://example.com tomorrow", range: NSRange(location: 0, length: 27))
+        #expect(tomorrow.count == 1 && tomorrow.first?.resultType == .date && tomorrow.first?.range == NSRange(location: 20, length: 8))
         #expect(throws: (any Error).self) { try NSDataDetector(types: NSTextCheckingResult.CheckingType.spelling.rawValue) }
         let links = try NSDataDetector(types: NSTextCheckingAllTypes)
         let text = "github.com/apple and file:///tmp/x but not README.md or e.g. this"

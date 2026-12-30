@@ -369,20 +369,47 @@ public final class NSTextCheckingResult: @unchecked Sendable {
         type = .link
     }
 
+    private init(range: NSRange, type: CheckingType, phoneNumber: String? = nil, date: Date? = nil, timeZone: TimeZone? = nil,
+                 duration: TimeInterval = 0) {
+        ranges = [range]
+        regularExpression = nil
+        url = nil
+        self.type = type
+        self.phoneNumber = phoneNumber
+        self.date = date
+        self.timeZone = timeZone
+        self.duration = duration
+    }
+
+    /// A phone-number result over `range` (Foundation's `phoneNumberCheckingResult(range:phoneNumber:)`).
+    public class func phoneNumberCheckingResult(range: NSRange, phoneNumber: String) -> NSTextCheckingResult {
+        NSTextCheckingResult(range: range, type: .phoneNumber, phoneNumber: phoneNumber)
+    }
+
+    /// A date result over `range` (Foundation's `dateCheckingResult(range:date:)`).
+    public class func dateCheckingResult(range: NSRange, date: Date) -> NSTextCheckingResult {
+        NSTextCheckingResult(range: range, type: .date, date: date)
+    }
+
+    /// A date result with its zone and length.
+    public class func dateCheckingResult(range: NSRange, date: Date, timeZone: TimeZone, duration: TimeInterval) -> NSTextCheckingResult {
+        NSTextCheckingResult(range: range, type: .date, date: date, timeZone: timeZone, duration: duration)
+    }
+
     public var range: NSRange { ranges[0] }
     public var numberOfRanges: Int { ranges.count }
     public func range(at idx: Int) -> NSRange { idx < ranges.count ? ranges[idx] : .notFound }
     public func range(withName name: String) -> NSRange { .notFound }
     public var resultType: CheckingType { type }
 
-    /// The date a data detector found (`.date` results); detectors here find links only, so nil.
-    public var date: Date? { nil }
-    /// The time zone of a found date; nil, as `date` is.
-    public var timeZone: TimeZone? { nil }
-    /// The duration of a found date range; 0, as `date` is nil.
-    public var duration: TimeInterval { 0 }
-    /// The phone number a data detector found; detectors here find links only, so nil.
-    public var phoneNumber: String? { nil }
+    /// The date a data detector found (`.date` results).
+    public private(set) var date: Date?
+    /// The time zone of a found date, when the text named one.
+    public private(set) var timeZone: TimeZone?
+    /// The length of a found date range; 0 for one date.
+    public private(set) var duration: TimeInterval = 0
+    /// The phone number a data detector found (`.phoneNumber` results), as written.
+    public private(set) var phoneNumber: String?
 
     /// The kinds of result, by Foundation's raw values (`NSTextCheckingTypes` is the raw type).
     public struct CheckingType: OptionSet, Hashable, Sendable {
