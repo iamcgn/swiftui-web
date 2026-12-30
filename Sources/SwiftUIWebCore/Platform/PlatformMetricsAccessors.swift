@@ -94,7 +94,12 @@ extension PlatformMetrics {
     package static var textFieldLineCornerRadius: CGFloat? { current.textFieldLineCornerRadius }
     package static var textFieldBorderWidth: CGFloat { current.textFieldBorderWidth }
     package static var textFieldBorderAlpha: Double { current.textFieldBorderAlpha }
+    package static var textFieldBezelRadius: CGFloat { current.textFieldBezelRadius }
+    package static var textFieldBezelBorderRadius: CGFloat { current.textFieldBezelBorderRadius }
+    package static var textFieldBorderAlphaDark: Double { current.textFieldBorderAlphaDark }
     package static var textFieldDisabledFillAlpha: Double { current.textFieldDisabledFillAlpha }
+    package static var textFieldFill: RGBA { current.textFieldFill }
+    package static var textFieldFillDark: RGBA { current.textFieldFillDark }
     package static var textFieldPlainTextAlpha: Double? { current.textFieldPlainTextAlpha }
     package static var textFieldPlainPlaceholderAlpha: Double? { current.textFieldPlainPlaceholderAlpha }
     package static var textFieldPlainDisabledTextAlpha: Double { current.textFieldPlainDisabledTextAlpha }
@@ -144,6 +149,7 @@ extension PlatformMetrics {
     package static var listPinnedHeaderHeight: CGFloat { current.listPinnedHeaderHeight }
     package static var listPinnedHeaderTextTop: CGFloat { current.listPinnedHeaderTextTop }
     package static var listAlternateRowFill: RGBA { current.listAlternateRowFill }
+    package static var listAlternateRowFillDark: RGBA { current.listAlternateRowFillDark }
     package static var listOutlineIndent: CGFloat { current.listOutlineIndent }
     package static var listOutlineLevelIndent: CGFloat { current.listOutlineLevelIndent }
     package static var listOutlineChevronCentre: CGFloat { current.listOutlineChevronCentre }
@@ -174,6 +180,10 @@ extension PlatformMetrics {
     package static var popUpDisabledFill: Double { current.popUpDisabledFill }
     package static var popUpDisabledTextAlpha: Double { current.popUpDisabledTextAlpha }
     package static var popUpGeometries: [ControlSize: PopUpGeometry] { current.popUpGeometries }
+    package static var roundPopUpSizes: [ControlSize: CGSize] { current.roundPopUpSizes }
+    package static var roundPopUpTrailing: CGFloat { current.roundPopUpTrailing }
+    package static var roundPopUpQuietAlpha: Double { current.roundPopUpQuietAlpha }
+    package static var roundPopUpQuietAlphaDark: Double { current.roundPopUpQuietAlphaDark }
     package static var segmentPadding: CGFloat { current.segmentPadding }
     package static var segmentImagePadding: CGFloat { current.segmentImagePadding }
     package static var segmentedHeight: CGFloat { current.segmentedHeight }
@@ -256,6 +266,8 @@ extension PlatformMetrics {
     package static var formSliderLabelTop: CGFloat { current.formSliderLabelTop }
     package static var formSliderTrackTop: CGFloat { current.formSliderTrackTop }
     package static var formGroupedInset: CGFloat { current.formGroupedInset }
+    package static var formGroupedValueGap: CGFloat { current.formGroupedValueGap }
+    package static var formGroupedValueSpacing: CGFloat { current.formGroupedValueSpacing }
     package static var formGroupedSliderFraction: CGFloat { current.formGroupedSliderFraction }
     package static var formGroupedPrompt: RGBA? { current.formGroupedPrompt }
     package static var formGroupedPromptDark: RGBA? { current.formGroupedPromptDark }
@@ -358,7 +370,8 @@ extension PlatformMetrics {
     package static var datePillDatePadding: CGFloat { current.datePillDatePadding }
     package static var datePillCornerRadius: CGFloat { current.datePillCornerRadius }
     package static var datePillTextDrop: CGFloat { current.datePillTextDrop }
-    package static var datePillAlpha: Double { current.datePillAlpha }
+    package static var datePillFill: RGBA { current.datePillFill }
+    package static var datePillFillDark: RGBA { current.datePillFillDark }
     package static var datePillGap: CGFloat { current.datePillGap }
     package static var datePillLeadingExtra: CGFloat { current.datePillLeadingExtra }
     package static var datePillHeight: CGFloat { current.datePillHeight }
@@ -384,7 +397,6 @@ extension PlatformMetrics {
     package static var swipePillIconMinWidth: CGFloat { current.swipePillIconMinWidth }
     package static var swipePillCornerRadius: CGFloat { current.swipePillCornerRadius }
     package static var swipePillPadding: CGFloat { current.swipePillPadding }
-    package static var swipePillCapsuleExtra: CGFloat { current.swipePillCapsuleExtra }
     package static var swipePillSharedMaxWidth: CGFloat { current.swipePillSharedMaxWidth }
     package static var swipePillStackedMinHeight: CGFloat { current.swipePillStackedMinHeight }
     package static var swipePillTitleSpacing: CGFloat { current.swipePillTitleSpacing }

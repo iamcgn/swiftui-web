@@ -111,6 +111,12 @@ list. A press on a neighbouring row selects it; a vertical drag turns the column
 31.4 pt. The capture shows the time in the simulator's own zone (the wheel ignores
 `environment(\.timeZone)` on iOS).
 
+## The pill's fill on iOS (27.2, 2026-12-29)
+
+`tertiarySystemFill`: (118, 118, 128) at 0.12, (238, 238, 239) over white, and at 0.24 in the dark
+appearance, (28, 28, 31) over black (`ios/dark/datepicker-graphical`). Ours was the ink at 16/255,
+(16, 16, 16) in dark. `IOSSmallLooksTests` holds it.
+
 ## Verification (2026-09-04; 2026-10-04 for the looks)
 
 Tier A: all 5 fixtures exact, `datepicker/steps` steps included. Tier B, frames exact in

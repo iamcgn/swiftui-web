@@ -1272,7 +1272,11 @@ open class UITableViewCell: UIView {
     private var swipeTrailing = true
     private var swipeConfiguration: UISwipeActionsConfiguration?
     private var swipeStartOffset: CGFloat = 0
-    var swipeActionsWidth: CGFloat { swipeButtons.reduce(0) { $0 + $1.preferredWidth } }
+    private var swipeLook: SwipeStripLook { SwipeStripLook(actions: swipeButtons.map(\.action), rowHeight: bounds.height) }
+    /// The grey row that slides; there while the strip is, until the row has closed.
+    private var swipedSlab: SwipedRowSlab?
+    private var clippedBeforeSwipe = false
+    var swipeActionsWidth: CGFloat { swipeLook.width }
     var isSwipeOpen: Bool { swipeConfiguration != nil && abs(swipeOffset) >= swipeActionsWidth - 0.5 }
 
     func installSwipeActions(_ configuration: UISwipeActionsConfiguration, trailing: Bool, table: UITableView, indexPath: IndexPath) {
@@ -1280,11 +1284,23 @@ open class UITableViewCell: UIView {
         for button in swipeButtons { button.removeFromSuperview() }
         swipeConfiguration = configuration
         swipeTrailing = trailing
+        let look = SwipeStripLook(actions: configuration.actions, rowHeight: bounds.height)
         swipeButtons = configuration.actions.map { action in
-            let button = SwipeActionButton(action: action)
+            let button = SwipeActionButton(action: action, look: look)
             button.addAction(UIAction { [weak table] _ in table?.perform(action, at: indexPath) }, for: .primaryActionTriggered)
             insertSubview(button, at: 0)
             return button
+        }
+        if swipedSlab == nil {
+            let slab = SwipedRowSlab(cell: self)
+            slab.clip.layer.cornerRadius = tableStyle == .insetGrouped ? UITableView.cardCornerRadius : 0
+            slab.clip.layer.cornerCurve = .continuous
+            slab.clip.layer.maskedCorners = [isFirstInSection ? [.layerMinXMinYCorner, .layerMaxXMinYCorner] : [], isLastInSection ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : []]
+            insertSubview(slab.clip, at: 0)
+            swipedSlab = slab
+            clippedBeforeSwipe = clipsToBounds
+            clipsToBounds = true
+            setNeedsDisplay()
         }
         swipeStartOffset = swipeOffset
         setNeedsLayout()
@@ -1332,11 +1348,16 @@ open class UITableViewCell: UIView {
 
     func closeSwipe(animated: Bool) {
         guard swipeConfiguration != nil else { return }
-        let buttons = swipeButtons
-        let finish = {
-            for button in buttons { button.removeFromSuperview() }
+        // The strip and the slab ease shut with the row, then go (unless the row was swiped again).
+        let finish = { [weak self] in
+            guard let self, self.swipeConfiguration == nil, let slab = self.swipedSlab else { return }
+            for button in self.swipeButtons { button.removeFromSuperview() }
+            self.swipeButtons = []
+            slab.clip.removeFromSuperview()
+            self.swipedSlab = nil
+            self.clipsToBounds = self.clippedBeforeSwipe
+            self.setNeedsDisplay()
         }
-        swipeButtons = []
         swipeConfiguration = nil
         swipeStartOffset = 0
         if animated {
@@ -1575,22 +1596,20 @@ open class UITableViewCell: UIView {
         contentView.frame = CGRect(x: contentLeft + swipeOffset, y: 0, width: contentWidth, height: bounds.height)
         if let accessoryView {
             accessoryView.isHidden = isEditing
-            accessoryView.frame = CGRect(x: contentWidth, y: (bounds.height - accessoryView.frame.height) / 2, width: accessoryView.frame.width, height: accessoryView.frame.height)
+            accessoryView.frame = CGRect(x: contentWidth + swipeOffset, y: (bounds.height - accessoryView.frame.height) / 2, width: accessoryView.frame.width, height: accessoryView.frame.height)
         }
-        // Swipe action buttons fill the room the content leaves, from the row's edge inward.
+        // The swipe actions' strip follows the row's end, the first action outermost.
+        swipedSlab?.clip.frame = CGRect(origin: .zero, size: bounds.size)
+        swipedSlab?.frame = CGRect(x: swipeOffset, y: 0, width: bounds.width, height: bounds.height)
+        swipedSlab?.setNeedsDisplay()
         if !swipeButtons.isEmpty {
-            let total = swipeActionsWidth
-            let revealed = abs(swipeOffset)
-            var edge: CGFloat = swipeTrailing ? width : 0
-            for button in swipeButtons {
-                let share = total > 0 ? button.preferredWidth / total * revealed : 0
-                if swipeTrailing {
-                    button.frame = CGRect(x: edge - share, y: 0, width: share, height: bounds.height)
-                    edge -= share
-                } else {
-                    button.frame = CGRect(x: edge, y: 0, width: share, height: bounds.height)
-                    edge += share
-                }
+            let look = swipeLook
+            var edge = swipeTrailing ? width + 2 * cardMargin + swipeOffset + look.width : swipeOffset - look.width
+            for (button, pill) in zip(swipeButtons, look.widths) {
+                button.look = look
+                edge += swipeTrailing ? -SwipeStripLook.gap - pill : SwipeStripLook.gap
+                button.frame = CGRect(x: edge, y: 0, width: pill, height: bounds.height)
+                if !swipeTrailing { edge += pill }
             }
         }
         var x: CGFloat = 16
@@ -1645,13 +1664,33 @@ open class UITableViewCell: UIView {
     }
 
     override func drawContent(into list: inout DisplayList, context: PaintContext, style userStyle: UIUserInterfaceStyle) {
+        guard swipedSlab == nil else {
+            // A swiped row shows the table's ground where it was; its slab draws the row.
+            let ground = (superview as? UITableView)?.backgroundColor ?? .systemBackground
+            list.append(.fillRect(context.absoluteRect(CGRect(origin: .zero, size: bounds.size)), ground.rgba(for: userStyle)))
+            return
+        }
+        drawRow(into: &list, context: context, style: userStyle)
+    }
+
+    /// The slab of a swiped row (iOS 27.2): systemGray5, rounded like a card at the end the
+    /// actions come from; the clip around it has the card's own corners.
+    func drawSwipedRow(into list: inout DisplayList, context: PaintContext, style userStyle: UIUserInterfaceStyle) {
+        let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
+        let round = min(UITableView.cardCornerRadius, bounds.height / 2)
+        let radii = swipeTrailing ? RectangleCornerRadii(bottomTrailing: round, topTrailing: round) : RectangleCornerRadii(topLeading: round, bottomLeading: round)
+        list.append(.fillPath(Path(roundedRect: rect, cornerRadii: radii, style: .continuous), UIColor.systemGray5.rgba(for: userStyle)))
+        drawRow(into: &list, context: context, style: userStyle)
+    }
+
+    private func drawRow(into list: inout DisplayList, context: PaintContext, style userStyle: UIUserInterfaceStyle) {
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         // A grouped row's card: its layer has no colour, since only the section's ends are round.
-        if tableStyle != .plain, let color = backgroundColor?.rgba(for: userStyle), color.alpha > 0 {
+        if tableStyle != .plain, swipedSlab == nil, let color = backgroundColor?.rgba(for: userStyle), color.alpha > 0 {
             list.append(tableStyle == .insetGrouped ? .fillPath(cardPath(rect), color) : .fillRect(rect, color))
         }
         // The selection: a grey fill over the row (the default selection style).
-        if isSelected || isHighlighted, selectionStyle != .none {
+        if isSelected || isHighlighted, selectionStyle != .none, swipedSlab == nil {
             let fill = UIColor.systemGray4.rgba(for: userStyle)
             if tableStyle == .insetGrouped {
                 list.append(.fillPath(cardPath(rect), fill))

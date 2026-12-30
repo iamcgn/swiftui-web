@@ -124,8 +124,8 @@ a plus for an insert row; a movable row with `showsReorderControl` ends its cont
 right behind a 27 pt grip of three grey lines, and its title ends 8 before the content's edge
 (as it does before an accessory) rather than 16; a row that cannot be edited stays put. Swipes:
 a horizontal pan on a row with actions on that side (a plain editable row offers "Delete")
-slides the content sideways and reveals the buttons from the edge (17 pt white titles on the
-action colour, at least 74 wide, rubber-banding past their width); the row settles open past
+slides the row sideways and reveals the buttons behind it (rubber-banding past their width; their
+look is below); the row settles open past
 half the buttons' width or on a flick, else closed; a swipe past the row's midpoint performs
 the first action when the configuration allows; a tap on a button runs its handler and closes
 the row; a tap elsewhere closes it; vertical pans scroll. The delete control reveals the Delete
@@ -133,8 +133,25 @@ button, the insert control commits an insert. `EditingTests` drive the scene's p
 all of it. Reordering: a pan that starts on a movable row's grip lifts the row (it follows
 the finger within its section, above the others), the rows whose middles it crosses make way
 over 0.2 s, and on release the data source's `moveRowAt` runs and the rows settle into the new
-order through the batch-update path. Not measured: the buttons' widths and font (UIKit's are
-approximated), the leading side's look, the lifted row's shadow (none is drawn).
+order through the batch-update path. Not measured: the lifted row's shadow (none is drawn).
+
+The opened row on iOS 27.2 (2026-12-29: a real `UITableViewController` on an iPhone SE simulator,
+swiped by synthesized touches; plain, grouped and inset grouped, rows of 44, 80 and 100 pt, 18
+rows captured twice, pixel for pixel the same): the pills of a SwiftUI `List`
+(`Docs/elements/List.md`, Swipe actions) with these differences:
+
+- The strip is half a point short of the row at each end, so a pill in a 44 pt row is 35 high.
+- An image is drawn as given: a symbol keeps its outline, a bitmap its colours and its size,
+  clipped to the pill. Beside a title a symbol is drawn at 13 pt instead of 18.
+- The row's own separator slides with the grey slab, which is clipped to the card.
+- A `.normal` action without a colour of its own is `systemGray3`.
+
+`EditingTests` holds the pills of 11 of the rows. In a one-off comparison (not a test in the
+repository) our native renders of the 11 rows without bitmaps were within 0.15 % of the pixels of
+Apple's screenshots. A symbol's box is ours (21 for the flag, Apple's 20.5), so pills that share a
+width can be half a point wider. Not measured: the pills while the finger is down or in a full
+swipe, the easing, the leading side, right to left, the accessory in a swiped row, iOS 26 (it gets
+the same look: an assumption).
 
 Open: the grouped (non-inset) style's exact geometry. (Content configurations, the section
 index, `UICollectionView` and the dark appearance landed: the sections below and
@@ -212,7 +229,7 @@ irregular (42.5 / 56 on the dump) so the mirrored layout is an approximation (Ti
 Pixels for `rest`: frames exact, 2.00 % (the symbol glyphs). Plain-style headers are in the
 secondary label colour, as iOS 27 draws them.
 
-Open: swipe button widths and fonts, the lifted row's shadow, the tracking background while
+Open: the lifted row's shadow, the tracking background while
 touched, catalog images in list content (the UIKit harness has no asset catalog).
 
 ## iOS 27.2 (simulator 24B8117, 2026-12-25)

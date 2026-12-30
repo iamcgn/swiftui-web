@@ -85,12 +85,13 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .foregroundStyle(.secondary)
                 }
             }
-        } else if formStyle == .grouped {
-            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)),
+        } else if formStyle == .grouped, !labelsHidden {
+            _FormLabeledRow(label: AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)),
                             content: AnyView(_PickerHost(label: nil, content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue)),
                             // macOS (form/grouped-controls): a segmented control sits on the label's baseline.
                             mode: style._kind == .segmented && !profile.isIOS ? .groupedBaseline : .grouped)
         } else {
+            // Also a grouped form's picker without its label: it leads in the row (macOS 27.0.1).
             _PickerHost(label: labelsHidden ? nil : AnyView(label), content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue)
         }
     }

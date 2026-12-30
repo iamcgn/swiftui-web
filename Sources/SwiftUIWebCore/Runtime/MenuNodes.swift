@@ -27,6 +27,10 @@ package final class MenuButtonNode: LayoutNode<_MenuHost>, _Interactive {
 
     private var plainLabel: Bool { environment.platformProfile.metrics.menuIsPlainLabel }
 
+    /// In a grouped form a bordered menu is its bare title with a round chevron button; a split
+    /// button keeps its box, and without an indicator only the quieter title is left.
+    private var isRound: Bool { view.bordered && view.primaryAction == nil && !plainLabel && environment._roundPopUps }
+
     private func labelEnvironment() -> EnvironmentValues {
         var environment = environment
         if plainLabel {
@@ -37,6 +41,7 @@ package final class MenuButtonNode: LayoutNode<_MenuHost>, _Interactive {
         }
         environment.font = .system(size: PlatformMetrics.buttonLabelSize)
         if !enabled { environment.foregroundColor = Color.black.opacity(PlatformMetrics.popUpDisabledTextAlpha) }
+        else if isRound && !view.indicator { environment.foregroundColor = environment._quietPopUpInk }
         return environment
     }
 
@@ -113,15 +118,18 @@ package final class MenuButtonNode: LayoutNode<_MenuHost>, _Interactive {
             if let target { target.paint(into: &list, context: context.child(at: target.presentedFrame)) }
             return
         }
-        if view.bordered {
+        let round = isRound && view.indicator ? environment._roundPopUpFrame(in: bounds) : nil
+        if let round {
+            list.append(.fillRRect(round, cornerRadius: round.width / 2, black(enabled ? PlatformMetrics.popUpFill : PlatformMetrics.popUpDisabledFill)))
+        } else if view.bordered && !isRound {
             list.append(.fillRRect(bounds, cornerRadius: PlatformMetrics.popUpCornerRadius,
                                    black(enabled ? PlatformMetrics.popUpFill : PlatformMetrics.popUpDisabledFill)))
         }
         if isOpen {
             // The active look while the menu is open: the indicator part of a split button, the
             // whole box of a pull-down, darkened (approximate: no golden shows an open menu).
-            let active = dividerX.map { CGRect(x: bounds.minX + $0, y: bounds.minY, width: bounds.width - $0, height: bounds.height) } ?? bounds
-            list.append(.fillRRect(active, cornerRadius: PlatformMetrics.popUpCornerRadius, black(PlatformMetrics.menuOpenFillAlpha)))
+            let active = dividerX.map { CGRect(x: bounds.minX + $0, y: bounds.minY, width: bounds.width - $0, height: bounds.height) } ?? round ?? bounds
+            list.append(.fillRRect(active, cornerRadius: round.map { $0.width / 2 } ?? PlatformMetrics.popUpCornerRadius, black(PlatformMetrics.menuOpenFillAlpha)))
         }
         if let target { target.paint(into: &list, context: context.child(at: target.presentedFrame)) }
         let chevronAlpha = enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.popUpDisabledTextAlpha
@@ -132,7 +140,7 @@ package final class MenuButtonNode: LayoutNode<_MenuHost>, _Interactive {
             appendChevron(into: &list, centerX: bounds.maxX - PlatformMetrics.menuSplitChevronTrailing, midY: bounds.midY,
                           stroke: PlatformMetrics.menuSplitChevronStroke, alpha: chevronAlpha)
         } else if view.indicator {
-            appendChevron(into: &list, centerX: bounds.maxX - PlatformMetrics.pullDownChevronTrailing, midY: bounds.midY,
+            appendChevron(into: &list, centerX: round?.midX ?? bounds.maxX - PlatformMetrics.pullDownChevronTrailing, midY: round?.midY ?? bounds.midY,
                           stroke: PlatformMetrics.popUpChevronStroke, alpha: chevronAlpha)
         }
     }
@@ -428,4 +436,20 @@ package protocol _ListRowIdentifying: AnyObject {
     /// The row identifiers a context menu applies to at `point` (the list's coordinates): the
     /// selection when the row under the point is selected, else that row alone, else none.
     func contextSelection(at point: CGPoint) -> Set<AnyHashable>
+}
+
+extension EnvironmentValues {
+    /// The round button in a pop-up's frame: 3.5 pt before its trailing edge, on the half-point grid.
+    @MainActor package func _roundPopUpFrame(in control: CGRect) -> CGRect {
+        let sizes = platformProfile.metrics.roundPopUpSizes
+        let size = sizes[controlSize] ?? sizes[.regular] ?? CGSize(width: 20, height: 20)
+        let trailing = PlatformMetrics.roundPopUpTrailing
+        let y = ((control.midY - size.height / 2) * 2).rounded(.toNearestOrAwayFromZero) / 2
+        return CGRect(x: layoutDirection == .rightToLeft ? control.minX + trailing : control.maxX - trailing - size.width, y: y,
+                      width: size.width, height: size.height)
+    }
+
+    @MainActor package var _quietPopUpInk: Color {
+        (_isDark ? Color.white : Color.black).opacity(_isDark ? PlatformMetrics.roundPopUpQuietAlphaDark : PlatformMetrics.roundPopUpQuietAlpha)
+    }
 }

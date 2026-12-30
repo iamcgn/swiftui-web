@@ -19,6 +19,33 @@ import SwiftUIWebHeadless
         return runtime.render(scale: 2).commands.map(\.description)
     }
 
+    // The next three are too close to Apple's old values for the pixel tier (threshold 32), so
+    // they are held here (iOS 27.2 goldens, 2026-12-29).
+
+    /// `tertiarySystemFill`: (28, 28, 31) over black in ios/dark/datepicker-graphical.
+    @Test func theDatePillWearsTheTertiarySystemFill() {
+        let picker = DatePicker("", selection: .constant(Date(timeIntervalSince1970: 0)), displayedComponents: .date).labelsHidden()
+        #expect(commands(picker).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#767680@0.12") })
+        #expect(commands(picker, dark: true).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#767680@0.24") })
+    }
+
+    /// Disabled, the capsule and the pill are the enabled ones at half opacity together: 255 over
+    /// white, (45, 45, 48) over black (ios/controls/disabled-more and its dark twin).
+    @Test func aDisabledSegmentedControlFadesAsOne() throws {
+        let picker = Picker("", selection: .constant(1)) { Text("One").tag(1); Text("Two").tag(2) }.pickerStyle(.segmented)
+        for dark in [false, true] {
+            let enabled = commands(picker, dark: dark).filter { $0.hasPrefix("fillRRect") }, all = commands(picker.disabled(true), dark: dark)
+            let start = try #require(all.firstIndex { $0.hasPrefix("beginGroup") && $0.contains("0.5") }), end = try #require(all.firstIndex { $0.hasPrefix("endGroup") })
+            #expect(enabled.count == 2 && Array(all[(start + 1)..<end]) == enabled, "\(all)")
+        }
+    }
+
+    /// systemRed, (255, 56, 60) (ios/tabs/badges-all).
+    @Test func aTabsBadgeIsSystemRed() {
+        let tabs = TabView { Tab("Home", systemImage: "house") { Text("Content") }.badge(3); Tab("Mail", systemImage: "envelope") { Text("Content") } }
+        #expect(commands(tabs).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#FF383C") })
+    }
+
     @Test func theLinkChevronIsTheTertiaryLabelColour() {
         let list = commands(NavigationStack { List { NavigationLink("Go") { Text("There") } } })
         #expect(list.contains { $0.hasPrefix("strokePath(") && $0.contains("#3C3C43@0.3") })

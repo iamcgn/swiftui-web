@@ -85,6 +85,86 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["toggle"] == CGRect(x: 80 + (200 - 70) / 2, y: 100 + (100 - 18.5) / 2, width: 70, height: 18.5))
     }
 
+    /// The title is a form row's label, so an empty field draws its prompt or nothing
+    /// (macOS 27.0.1); the title stays its accessible name.
+    @Test func anEmptyFieldShowsOnlyItsPrompt() throws {
+        func field<S: FormStyle>(_ style: S, prompt: Text?, hidden: Bool = false) throws -> (drawn: [(String, CGFloat)], node: SemanticsNode) {
+            let field = TextField("Name", text: .constant(""), prompt: prompt)
+            let r = runtime(Form { if hidden { field.labelsHidden() } else { field } }.formStyle(style))
+            let drawn = r.render(scale: 2).commands.compactMap { if case .drawText(let text, _, let origin, _) = $0 { (text, origin.x) } else { nil } }
+            return (drawn, try #require(r.semanticsTree().first { $0.role == .textField }))
+        }
+        for hidden in [false, true] {
+            let label = hidden ? [] : ["Name"]
+            #expect(try field(.columns, prompt: nil, hidden: hidden).drawn.map(\.0) == label)
+            #expect(try field(.grouped, prompt: nil, hidden: hidden).drawn.map(\.0) == label)
+            #expect(try field(.columns, prompt: Text("Name"), hidden: hidden).drawn.map(\.0) == label + ["Name"])
+        }
+        // A grouped field fills the row after its label, so an empty one can be clicked; its
+        // prompt trails, and leads without the label.
+        let empty = try field(.grouped, prompt: nil).node, bare = try field(.grouped, prompt: Text("Name"), hidden: true)
+        #expect(empty.label == "Name" && empty.frame.maxX == 330 && empty.frame.width > 200)
+        #expect(bare.drawn.map(\.1) == [30])
+        #expect(try field(.grouped, prompt: Text("Name")).drawn[1].1 > 250)
+    }
+
+    /// A grouped form's pop-ups and menus (macOS 27.0.1, twice from a hidden window): the bare
+    /// title and a 20 pt round button that ends 3.5 pt before the row's edge (306.5 to 326.5),
+    /// as wide as the selected option needs. Headers, footers and split menus keep the grey box.
+    @Test func groupedPopUpsHaveARoundButton() {
+        func grey<V: View>(_ view: V, dark: Bool = false) -> [(CGRect, RGBA)] {
+            runtime(Form { view }.formStyle(.grouped).environment(\.colorScheme, dark ? .dark : .light)).render(scale: 2).commands.compactMap {
+                if case .fillRRect(let rect, _, let color) = $0, rect.width < 200 { (rect, color) } else { nil }
+            }
+        }
+        func pick(_ selected: Int) -> some View {
+            Picker("Fruit", selection: .constant(selected)) { Text("Apple").tag(1); Text("Banana").tag(2) }
+        }
+        let button = grey(pick(2))
+        #expect(button.count == 1 && button[0].0 == CGRect(x: 306.5, y: 29.5, width: 20, height: 20) && button[0].1 == RGBA(r: 0, g: 0, b: 0, a: 20.0 / 255))
+        #expect(grey(pick(2).disabled(true)).map(\.1.alpha) == [10.0 / 255])
+        #expect(grey(pick(2), dark: true).map(\.1) == [RGBA(r: 255, g: 255, b: 255, a: 20.0 / 255)])
+        #expect(grey(pick(2).controlSize(.mini)).map(\.0.size) == [CGSize(width: 12, height: 16)])
+        // Without its label the picker leads in the row, its button right after the option.
+        #expect(grey(pick(2).labelsHidden())[0].0.minX - grey(pick(1).labelsHidden())[0].0.minX == 10)
+        let menu = Menu("Name") { Button("Save") {} }
+        #expect(grey(menu).map(\.0.size) == [CGSize(width: 20, height: 20)])
+        #expect(grey(menu.menuIndicator(.hidden)).isEmpty)
+        #expect(grey(Menu("Name") { Button("Save") {} } primaryAction: {}).map(\.0.height) == [24])
+        #expect(grey(Section { Text("Plain") } header: { pick(1) } footer: { pick(1) }).map(\.0.height) == [24, 24])
+    }
+
+    /// A grouped `LabeledContent` row (macOS 27.0.1, 38 rows read twice; Docs/elements/Form.md):
+    /// one line while label and value fit with 20 pt between them, a flexible value on 55 % of it.
+    @Test func aLabeledValueTakesItsShareOfTheRow() {
+        func value<V: View>(label: CGFloat, width: CGFloat = 360, _ value: V) -> (label: CGRect, value: CGRect) {
+            let row = LabeledContent { value.frame(height: 10)._probe("value") } label: { Color.red.frame(width: label, height: 10)._probe("label") }
+            let frames = runtime(Form { row }.formStyle(.grouped), size: CGSize(width: width, height: 300)).probeFrames
+            return (frames["label"]!, frames["value"]!)
+        }
+        // Label width, the form's width, the value's start and end.
+        for (label, width, start, end) in [(120.0, 360.0, 170.0, 330.0), (130, 360, 175, 330), (200, 360, 175, 330), (150, 500, 228, 470), (200, 500, 238, 470)] {
+            let r = value(label: label, width: width, Color.blue)
+            #expect(abs(r.value.minX - start) < 0.01 && abs(r.value.maxX - end) < 0.01 && r.value.minY == r.label.minY, "\(label) in \(width): \(r)")
+        }
+        // A fixed value keeps its width, and goes under the label when the two do not fit.
+        let fits = value(label: 28, Color.blue.frame(width: 240)), falls = value(label: 28, Color.blue.frame(width: 262))
+        #expect(fits.value.minX == 90 && fits.value.minY == fits.label.minY)
+        #expect(falls.value.minX == 68 && falls.value.minY == falls.label.maxY + 8)
+        // One that would like more than its share gets all the label leaves.
+        let wants = Color.blue.frame(minWidth: 10, idealWidth: 290, maxWidth: .infinity)
+        #expect(value(label: 28, width: 500, wants).value.width == 392)
+        #expect(value(label: 28, wants).value.width == 300)
+    }
+
+    /// A text field in such a row keeps a label of its own and still shows only its prompt.
+    @Test func aFieldInALabeledRowKeepsItsLabel() throws {
+        let r = runtime(Form { LabeledContent("Name") { TextField("Hello", text: .constant(""))._probe("field") } }.formStyle(.grouped))
+        let texts = r.render(scale: 2).commands.compactMap { if case .drawText(let text, _, let origin, _) = $0 { (text, origin.x) } else { nil } }
+        #expect(texts.map(\.0) == ["Name", "Hello"] && texts.last?.1 == 165)
+        #expect(r.probeFrames["field"]!.minX == 165 && r.probeFrames["field"]!.width == 165)
+    }
+
     @Test func groupedCardsAndRows() {
         let r = runtime(Form {
             TextField("Name", text: .constant("Hello"))._probe("field")

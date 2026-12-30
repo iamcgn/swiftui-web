@@ -58,13 +58,13 @@ and the host focuses the element. The semantics tree carries a `textField` node 
 |---|---|---|
 | Rounded-border field (default) | 24 pt tall, flexible width (fills 320, two share 156 each, `frame(width:)` honoured) | `empty`, `halves`, `narrow` |
 | Text line | 6 pt from the leading edge, 16 pt line on a 17 pt baseline (4 pt above and below): a bordered button and a text label in a baseline row share it | `rowLabel` (y + 4), `rowButton` |
-| Bezel | white fill with 5 pt corners (approximate, from the ramp), a 1 pt border of black at 23/255 drawn *outside* the frame | pixels of `empty`, `narrow` |
+| Bezel | white fill (249/255), a 1 pt border of black at 38/255 (macOS 26: 23/255) drawn *outside* the frame; continuous corners, 7 pt outside and 5.75 pt inside (fitted to the 20 × 20 pixels of a corner, mean error 0.9 of 255; the circular 6 and 5 we had: 7.3) | pixels of `empty`, `narrow` |
 | `.squareBorder` | identical to the rounded style on macOS 26 | `square` |
 | `.plain` | the bare text line: 16 tall, text at x = 0, no bezel | `plain`, `plainEmpty` |
 | Placeholder | the title in the secondary colour (black at 50 %), same position | `empty`, `secureEmpty` |
 | Text colour | primary (black at 85 %) | `filled` |
 | Secure bullets | 5.5 pt discs, 8 pt pitch, the first 7.5 pt in, centred 5 pt above the baseline; the placeholder shows when empty | `secureFilled` |
-| Disabled | fill white at 192/255, text at about 30 % (approximate), border unchanged | `disabled` |
+| Disabled | text at about 30 % (approximate); fill and border as enabled (macOS 26 filled with white at 192/255) | `disabled` |
 | Model changes | the field repaints and its neighbours re-lay out (`On`/`Off` echo) | `textfield/steps` |
 | Ideal width | text or placeholder width plus the insets (assumed; no golden) | — |
 
@@ -164,3 +164,13 @@ own focus and mouse selection were not exercised.
 The hosts follow the painted text: `TextInputInfo.textOffset` moves the Mac host's caret and
 candidate window, and `textAlignment` aligns the browser's input. Not measured: alignment under
 a right-to-left layout, in a vertical field, and a search field's long prompt.
+
+2026-12-29, macOS 27.0.1, bezels: `.automatic`, `.roundedBorder`, `.squareBorder`, secure and vertical
+fields at the small, regular and large sizes, enabled and disabled, light and dark, drawn twice by
+AppKit in hidden windows with identical pictures. Every one has the same two colours: a border of
+black at 38/255 (dark: white at 23/255) and a fill of white at 249/255 (dark: (23, 23, 23) at
+249/255). Disabling a field changes only its text. The numbers are read from pixels: the field's own
+`backgroundColor` is `textBackgroundColor`, opaque white or (30, 30, 30), which is not what the bezel
+draws, and no named `NSColor` tried has the border's alpha (`separatorColor` is 0.098).
+`ListStripesTests.aDisabledFieldIsDrawnAsAnEnabledOne` holds them: the differences from the macOS 26
+values are under the pixel tier's threshold.

@@ -97,7 +97,7 @@ The filled part is the progress bar's opaque (170, 170, 170) in dark as in light
 progress bar's track (white at 20/255). Ours drew the ink at 85/255, which reads 170 over
 white and 85 over the dark window. `dark/disabled-more` 1.03 % → 0.21 %.
 
-## Ring values and the accessory texts (macOS 27.0.1 and iOS 27.2, `gauge/ring-values`, `gauge/accessory`, 2026-12-28)
+## Ring values and the accessory texts (macOS 27.0.1 and iOS 27.2, `gauge/ring-values`, `ios/gauge/ring-values`, `gauge/accessory`, 2026-12-28)
 
 Two identical captures of `gauge/ring-values` on macOS and of the same view on iOS. Read from the goldens at 2× and from a scratch capture
 that set the same strings beside the rings in boxes of 39 to 44 pt with `minimumScaleFactor`.
@@ -108,7 +108,7 @@ that set the same strings beside the rings in boxes of 39 to 44 pt with `minimum
 | The macOS capacity ring's value | 25 pt medium ("40": ink 29.5 × 19, the open ring's 28 × 18), its ink centred 0.5 under the ring's centre (the open ring's 0.5 above) | 24 pt, 0.5 above |
 | The iOS capacity ring's value | 24 pt like the open ring's | the same |
 | A ring's stroke (both systems, both styles) | 5.5 wide, from 23.5 to 29 off the centre (6 to 11.5 of the 58 pt frame on every side) | 6 wide, from 23 |
-| The macOS ring's label and end labels | heavier than 11 pt regular, as iOS's medium ("A" has 21 % more ink, "D" 12 %) | regular; left open: `dark/chrome`'s label needs its medium metrics recorded first (measured with medium: `gauge/ring-values` 1.93 % to 1.88 %) |
+| The macOS ring's label and end labels | heavier than 11 pt regular, as iOS's medium ("A" has 21 % more ink, "D" 12 %) | regular; medium since 2026-12-30 (`gauge/ring-values` 0.93 % to 0.88 %, `gauge/accessory` 0.26 % to 0.25 %) |
 | macOS accessory linear labels | the rounded design as on iOS ("100": ink 29 × 12.5; the default design's is 28 × 13) | the default design |
 | The macOS accessory capacity bar's value | 11 pt (digits 8 tall, "40" 12.5 wide) on a baseline 18 under the bar, the gauge still 52 tall | 12 pt (8.5 tall, 13 wide), baseline 19 under the bar |
 
@@ -123,13 +123,8 @@ pixels and the 52 pt height are the same.
 
 Tier C: `gauge/accessory` 0.92 % to 0.26 %, `ios/gauge/accessory` 0.45 % to 0.20 %,
 `ios/dark/gauge-accessory` 0.46 % to 0.21 %; the new `gauge/ring-values` 1.93 %
-(3.51 % before the stroke's width). The same view on iOS measures 1.98 % here and 3.10 % in
-Chromium, over the browser tier's 3 %, so its golden is not in the repository yet: it comes
-with the fitted text's rule. What is left there is the fitted text: our search for the scale takes five halvings between the factor and 1 and
-lands up to 3 % under Apple's size ("100" 867 to 895 summed levels of ink against 906), where
-Apple's result did not change with the factor. The rule for a fitted text (the largest
-quarter-point size that fits by its unrounded width, and a shrunk text style's own line) is
-measured and lands separately in the text layouter; these two fixtures are to be measured again
-once it is on main. `dark/chrome`, `dark/disabled-more`,
+(3.51 % before the stroke's width). With the fitted text's own rule (batch 36, 2026-12-30) it is
+0.93 %, and `ios/gauge/ring-values`, held back until then because Chromium was 3.10 % off, is
+0.93 % natively, 2.61 % on Canvas2D and 2.68 % on WebGL. `dark/chrome`, `dark/disabled-more`,
 `button/disabled-more` unchanged; frames exact.
 

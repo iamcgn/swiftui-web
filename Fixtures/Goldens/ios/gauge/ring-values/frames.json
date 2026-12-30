@@ -1,0 +1,21 @@
+{
+  "fixture" : "ios\/gauge\/ring-values",
+  "frames" : {
+    "capacity" : {
+      "height" : 58,
+      "width" : 388,
+      "x" : 6,
+      "y" : 22
+    },
+    "open" : {
+      "height" : 58,
+      "width" : 388,
+      "x" : 6,
+      "y" : 90
+    }
+  },
+  "size" : {
+    "height" : 170,
+    "width" : 400
+  }
+}

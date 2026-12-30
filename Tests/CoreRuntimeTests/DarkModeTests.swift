@@ -42,8 +42,8 @@ import SwiftUIWebHeadless
         let dark = render(Toggle("", isOn: .constant(false)).labelsHidden(), scheme: .dark)
         #expect(light.contains { $0.hasPrefix("fillPath") && $0.contains("#000000@") })
         #expect(dark.contains { $0.hasPrefix("fillPath") && $0.contains("#FFFFFF@") })
-        // Text fields fill with the control background.
-        #expect(render(TextField("", text: .constant("")), scheme: .dark).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#1E1E1E") })
+        // A text field's bezel is darker than the control background (macOS 27.0.1, dark/disabled-inputs).
+        #expect(render(TextField("", text: .constant("")), scheme: .dark).contains { $0.hasPrefix("fillPath") && $0.contains("#171717@\(249.0 / 255)") })
         // Text draws in the dark label colour.
         #expect(render(Text("Hi"), scheme: .dark).contains { $0.hasPrefix("drawText") && $0.contains("#FFFFFF@") })
     }

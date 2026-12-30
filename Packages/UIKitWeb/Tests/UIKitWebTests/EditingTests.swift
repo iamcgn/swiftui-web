@@ -74,7 +74,7 @@ import UIKit
         #expect(table.swipedRow == IndexPath(row: 1, section: 0))
         #expect(cell.isSwipeOpen)
         #expect(cell.swipeOffset == -cell.swipeActionsWidth)
-        #expect(cell.swipeActionsWidth >= 74)
+        #expect(cell.swipeActionsWidth == cell.subviews.compactMap { $0 as? SwipeActionButton }.map(\.frame.width).reduce(20, +))
         #expect(cell.contentView.frame.minX == cell.swipeOffset)
         #expect(table.contentOffset.y == 0)
         // A tap elsewhere closes it.
@@ -85,10 +85,51 @@ import UIKit
         #expect(cell.swipeOffset == 0)
     }
 
+    /// The strips of iOS 27.2's `UITableView` (Docs/elements/UIKit/TableView.md): 11 rows of
+    /// 44, 80 and 100 pt, first action first. `+` is a symbol with a title, `*` a symbol, `#n` an
+    /// n pt bitmap (`#n/title` with one).
+    @Test func pillsFollowTheMeasuredRules() {
+        func actions(_ titles: [String]) -> [UIContextualAction] {
+            titles.map { raw in
+                var title: String? = raw, image: UIImage?
+                if raw.hasPrefix("+") { title = String(raw.dropFirst()); image = UIImage(systemName: "flag") }
+                if raw == "*" { title = nil; image = UIImage(systemName: "flag") }
+                if raw.hasPrefix("#") {
+                    let parts = raw.dropFirst().split(separator: "/"), side = CGFloat(Double(String(parts[0]))!)
+                    title = parts.count > 1 ? String(parts[1]) : nil
+                    image = UIImage(name: "x", isSystemSymbol: false, size: CGSize(width: side, height: side))
+                }
+                let action = UIContextualAction(style: .normal, title: title) { _, _, done in done(true) }
+                action.image = image
+                return action
+            }
+        }
+        func text(_ title: String) -> CGFloat { UILabel.measuredWidth(of: title, font: .systemFont(ofSize: 13)) }
+        func check(_ height: CGFloat, _ titles: [String], pill: CGFloat, radius: CGFloat, widths: [CGFloat], stacked: Bool = false) {
+            let look = SwipeStripLook(actions: actions(titles), rowHeight: height)
+            #expect(look.pillHeight == pill && look.cornerRadius == radius && look.isStacked == stacked, "\(titles) in \(height): \(look)")
+            #expect(zip(look.widths, widths).allSatisfy { abs($0 - $1) < 0.01 } && look.widths.count == widths.count, "\(titles) in \(height): \(look.widths)")
+        }
+        let delete = text("Delete"), wide = text("Mark as unread")
+        check(44, ["Delete", "More"], pill: 35, radius: 16, widths: [delete + 24, delete + 24])
+        check(100, ["Delete", "More"], pill: 80, radius: 16, widths: [delete + 24, delete + 24])
+        check(80, ["Delete"], pill: 71, radius: 16, widths: [delete + 24])
+        if wide + 24 > 100 { check(44, ["Delete", "Mark as unread"], pill: 35, radius: 16, widths: [delete + 24, wide + 24]) }
+        check(44, ["*"], pill: 35, radius: 17.5, widths: [60])
+        check(80, ["+Delete", "+Flag"], pill: 48, radius: 24, widths: [60, 60], stacked: true)
+        check(44, ["#60"], pill: 35, radius: 17.5, widths: [60])
+        check(80, ["#60"], pill: 50, radius: 25, widths: [50])
+        check(44, ["#12/Delete"], pill: 35, radius: 17.5, widths: [12 + 4 + delete + 24])
+        check(44, ["#60/Delete"], pill: 35, radius: 17.5, widths: [60 + 4 + delete + 24])
+        // A symbol counts at its full size (Apple's flag 20.5, ours 21) when the pills share a width.
+        let flag = UIImage(systemName: "flag")!.size.width
+        check(44, ["+Delete", "+Flag"], pill: 35, radius: 17.5, widths: [flag + 4 + delete + 24, flag + 4 + delete + 24])
+    }
+
     /// Grouped rows paint their card (the pixel tier cannot see white against (242, 242, 247)), a
-    /// plain grouped section has a line across at both ends.
+    /// plain grouped section has a line across at both ends, and a swiped row turns grey.
     @Test func groupedRowsPaintTheirCard() {
-        func painted(_ style: UITableView.Style) -> [DisplayCommand] {
+        func painted(_ style: UITableView.Style, swiped: Bool = false) -> [DisplayCommand] {
             let scene = UIKitScene.shared
             scene.removeAllWindows()
             scene.configureScreen(size: CGSize(width: 320, height: 300), scale: 2)
@@ -103,17 +144,21 @@ import UIKit
             window.addSubview(table)
             window.makeKeyAndVisible()
             scene.layout(in: window.bounds.size)
+            if swiped { drag(from: CGPoint(x: 250, y: 57), to: CGPoint(x: 150, y: 57)) }
             return withExtendedLifetime(source) { scene.render(scale: 2).commands }
         }
         func paths(_ commands: [DisplayCommand], _ color: RGBA) -> [CGRect] {
             commands.compactMap { if case .fillPath(let path, let fill, _) = $0, fill == color { path.boundingRect } else { nil } }
         }
-        let white = RGBA(r: 255, g: 255, b: 255), line = UIColor.separator.rgba(for: .light)
+        let white = RGBA(r: 255, g: 255, b: 255), grey = RGBA(r: 229, g: 229, b: 234), line = UIColor.separator.rgba(for: .light)
         let cards = paths(painted(.insetGrouped), white)
         #expect(cards.count == 3 && cards.first == CGRect(x: 16, y: 35, width: 288, height: 44), "\(cards)")
         var lines: [CGFloat] = []
         for case .fillRect(let rect, let fill) in painted(.grouped) where fill == line && rect.width == 320 { lines.append(rect.minY) }
         #expect(lines == [35, 166], "\(lines)")
+        let swiped = painted(.insetGrouped, swiped: true)
+        #expect(paths(swiped, white).count == 2)
+        #expect(paths(swiped, grey).count == 1)
     }
 
     @Test func shortSwipeClosesAndVerticalPanScrolls() {

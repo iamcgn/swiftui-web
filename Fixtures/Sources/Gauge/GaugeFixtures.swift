@@ -62,6 +62,7 @@ public enum GaugeFixtures {
     }
 
     public static let ringValues = Fixture("gauge/ring-values", size: CGSize(width: 400, height: 170)) { ringValuesBody() }
+    public static let ringValuesIOS = Fixture("ios/gauge/ring-values", size: CGSize(width: 400, height: 170)) { ringValuesBody() }.platform(.iOS)
 
-    public static let all: [Fixture] = [basic, accessory, ringValues]
+    public static let all: [Fixture] = [basic, accessory, ringValues, ringValuesIOS]
 }

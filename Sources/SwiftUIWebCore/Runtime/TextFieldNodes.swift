@@ -129,9 +129,8 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         // 34.95, the unrounded width plus 4; our widths are rounded to the half point).
         let shownText = displayText.isEmpty ? view.placeholder : displayText
         let ideal = textWidth(shownText) + insets.leading + insets.trailing + 2 * PlatformMetrics.textFieldIdealInset
-        if view.fitsText {
-            let shown = displayText.isEmpty ? view.placeholder : displayText
-            let width = textWidth(shown) + insets.leading + insets.trailing
+        if view.inGroupedForm, isVertical, !shownText.isEmpty {
+            let width = textWidth(shownText) + insets.leading + insets.trailing
             return CGSize(width: width, height: height(lineHeight: lineHeight, insets: insets, lines: lineCount(width: width - insets.leading - insets.trailing)))
         }
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? ideal
@@ -204,11 +203,12 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             }
         } else if bezel != .plain {
             let outer = bounds.insetBy(dx: -PlatformMetrics.textFieldBorderWidth, dy: -PlatformMetrics.textFieldBorderWidth)
-            // Dark: a mid-grey ring at the same alpha over the opaque control background (dark/controls).
-            list.append(.fillRRect(outer, cornerRadius: PlatformMetrics.textFieldCornerRadius + PlatformMetrics.textFieldBorderWidth,
-                                   environment._isDark ? RGBA(r: 128, g: 128, b: 128, a: PlatformMetrics.textFieldBorderAlpha) : environment._ink(PlatformMetrics.textFieldBorderAlpha)))
-            list.append(.fillRRect(bounds, cornerRadius: PlatformMetrics.textFieldCornerRadius,
-                                   environment._controlBackground.multiplyingAlpha(by: enabled || environment._isDark ? 1 : PlatformMetrics.textFieldDisabledFillAlpha)))
+            // macOS 27.0.1: a disabled field is drawn as an enabled one (textfield/basic, dark/disabled-inputs).
+            let dark = environment._isDark
+            list.append(.fillPath(Path(roundedRect: outer, cornerRadius: PlatformMetrics.textFieldBezelBorderRadius, style: .continuous),
+                                  environment._ink(dark ? PlatformMetrics.textFieldBorderAlphaDark : PlatformMetrics.textFieldBorderAlpha)))
+            list.append(.fillPath(Path(roundedRect: bounds, cornerRadius: PlatformMetrics.textFieldBezelRadius, style: .continuous),
+                                  dark ? PlatformMetrics.textFieldFillDark : PlatformMetrics.textFieldFill))
             if runtime.focusedTextFieldIdentifier == identifier {
                 let ring = bounds.insetBy(dx: -PlatformMetrics.focusRingWidth / 2, dy: -PlatformMetrics.focusRingWidth / 2)
                 list.append(.strokePath(Path(roundedRect: ring, cornerRadius: PlatformMetrics.textFieldCornerRadius + PlatformMetrics.focusRingWidth / 2, style: .circular),
@@ -275,11 +275,11 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             if !view.placeholder.isEmpty, !environment._textFieldHidesPrompt {
                 // macOS: a plain field's prompt is the ink at 191/255 in the light appearance
                 // (textfield/styles `plainEmpty`, textfield/vertical `reserved`).
-                let plainPrompt = bezel == .plain && !view.fitsText && !environment._isDark && view.searchSubmit == nil
+                let plainPrompt = bezel == .plain && !view.inGroupedForm && !environment._isDark && view.searchSubmit == nil
                     ? PlatformMetrics.textFieldPlainPlaceholderAlpha.map { environment._ink($0) } : nil
                 let clipsPrompt = singleLine && textWidth(shownPrompt) > clip.width
                 if clipsPrompt { list.append(.save); list.append(.clipRect(clip)) }
-                list.append(.drawText(shownPrompt, DisplayFont(font), origin: baseline, plainPrompt ?? ((view.fitsText && !environment.platformProfile.isIOS ? (environment._isDark ? PlatformMetrics.formGroupedPromptDark : PlatformMetrics.formGroupedPrompt) : nil) ?? (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (view.searchSubmit != nil ? PlatformMetrics.searchPlaceholder : nil)) ?? (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
+                list.append(.drawText(shownPrompt, DisplayFont(font), origin: baseline, plainPrompt ?? ((view.inGroupedForm && !environment.platformProfile.isIOS ? (environment._isDark ? PlatformMetrics.formGroupedPromptDark : PlatformMetrics.formGroupedPrompt) : nil) ?? (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (view.searchSubmit != nil ? PlatformMetrics.searchPlaceholder : nil)) ?? (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
                 if clipsPrompt { list.append(.restore) }
             }
         } else if view.isSecure {
@@ -513,7 +513,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             let end = utf16.distance(from: utf16.startIndex, to: min(range.upperBound, text.endIndex))
             if selection != start..<end { info.selection = TextRange(start: start, end: end) }
         }
-        return SemanticsNode(role: .textField, label: view.placeholder, frame: absolute, identifier: identifier, textInput: info)
+        return SemanticsNode(role: .textField, label: view.placeholder.isEmpty ? view.title : view.placeholder, frame: absolute, identifier: identifier, textInput: info)
     }
 
     /// The host's input changed: push the text into the binding, or hold it until the value

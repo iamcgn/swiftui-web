@@ -197,11 +197,11 @@ extension View {
     }
 }
 
-/// The find navigator's bar over an editor (macOS 27, measured on `texteditor/corners`): a
-/// 32 pt band ending in a soft shadow, its controls 17 pt tall 8 pt from the top: the search
-/// field 8.5 → 126, previous/next 135 → 171.5, Done 180 → 221.5, the Replace checkbox from 230.
-/// Looks are the runtime's default-size controls in those frames (small controls are not
-/// modelled); a Replace row repeats the band below with the replacement field and a button.
+/// The find navigator's bar over an editor (macOS 27.0.1, read from `texteditor/corners`): a
+/// 32 pt band ending in a soft shadow, its controls 20 pt tall, 8 pt from the top, with 11 pt
+/// text: a capsule search field 8 → 118 inside a 1 pt border, previous/next 126 → 168.5, Done
+/// 176.5 → 224, the Replace checkbox from 232. A Replace row repeats the band below with the
+/// replacement field and a button (not measured).
 package struct _FindBar: View {
     package static let height: CGFloat = 32
     @Binding var query: String
@@ -213,12 +213,19 @@ package struct _FindBar: View {
     let replace: @MainActor @Sendable (String) -> Void
     @Environment(\._replaceDisabled) private var replaceDisabled
 
-    /// A small bordered control's ground: white with a light grey hairline and a soft shadow.
-    static var bordered: some View {
-        RoundedRectangle(cornerRadius: 5, style: .continuous)
-            .fill(Color.white)
-            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Color(white: 0.7), lineWidth: 0.5))
-            .shadow(color: Color.black.opacity(0.1), radius: 0.5, y: 0.5)
+    private static let edge: [(height: CGFloat, alpha: Double)] = [(1.5, 1), (2, 3), (1, 7), (0.5, 15), (0.5, 34), (0.5, 26)]
+
+    /// The small grey buttons' ground: black at 20/255 (235 over white), no edge.
+    static var ground: some View {
+        RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.black.opacity(20.0 / 255))
+    }
+
+    /// The capsule field: a 1 pt border of the same grey outside a 20 pt white one.
+    static func field(_ title: String, text: Binding<String>, leading: CGFloat) -> some View {
+        TextField(title, text: text, prompt: Text(title).foregroundStyle(.secondary)).textFieldStyle(.plain).font(.system(size: 11))
+            .padding(.leading, leading).padding(.trailing, 8)
+            .frame(width: 110, height: 20)
+            .background(Capsule().inset(by: -0.5).stroke(Color.black.opacity(20.0 / 255), lineWidth: 1))
     }
 
     /// The ranges of `query` in `text` (case-insensitive, as the text view finds; stdlib only,
@@ -246,38 +253,49 @@ package struct _FindBar: View {
         VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 Color.white
-                TextField("Find", text: $query).textFieldStyle(.roundedBorder).frame(width: 117.5, height: 17).offset(x: 8.5, y: 8)
+                Self.field("Find", text: $query, leading: 24).offset(x: 8, y: 8)
+                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary).frame(width: 12, height: 20).offset(x: 13, y: 8)
+                Image(systemName: "chevron.down").font(.system(size: 6, weight: .semibold)).foregroundStyle(.secondary).frame(width: 6, height: 20).offset(x: 23.5, y: 8)
                 HStack(spacing: 0) {
                     Button(action: { if matchCount > 0 { match = (match - 1 + matchCount) % matchCount } }) {
-                        Image(systemName: "chevron.left").foregroundStyle(.secondary).frame(width: 18.25, height: 17)
+                        Image(systemName: "chevron.left").font(.system(size: 11)).foregroundStyle(.tertiary).frame(width: 21.25, height: 20)
                     }
                     .buttonStyle(.plain)
-                    Rectangle().fill(Color(white: 0.8)).frame(width: 0.5, height: 17)
                     Button(action: { if matchCount > 0 { match = (match + 1) % matchCount } }) {
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary).frame(width: 18, height: 17)
+                        Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(.tertiary).frame(width: 21.25, height: 20)
                     }
                     .buttonStyle(.plain)
                 }
-                .background(Self.bordered)
-                .offset(x: 135, y: 8)
-                Button(action: done) { Text("Done").frame(width: 41.5, height: 17) }
+                .background(Rectangle().fill(Color.black.opacity(55.0 / 235)).frame(width: 1, height: 12).offset(x: 0.75))
+                .background(Self.ground)
+                .offset(x: 126, y: 8)
+                Button(action: done) { Text("Done").font(.system(size: 11)).frame(width: 47.5, height: 20) }
                     .buttonStyle(.plain)
-                    .background(Self.bordered)
-                    .offset(x: 180, y: 8)
+                    .background(Self.ground)
+                    .offset(x: 176.5, y: 8)
                 if !replaceDisabled {
-                    Toggle("Replace", isOn: $replacing).toggleStyle(.checkbox).offset(x: 230, y: 8)
+                    Toggle("Replace", isOn: $replacing).toggleStyle(.checkbox).font(.system(size: 11)).controlSize(.small).offset(x: 232, y: 11)
                 }
             }
             .frame(height: Self.height)
-            .background(alignment: .bottom) {
-                // The band's soft bottom edge (26.5 → 31.5: white to a light grey).
-                LinearGradient(colors: [Color.white.opacity(0), Color(white: 0.87)], startPoint: .top, endPoint: .bottom).frame(height: 5)
+            .overlay(alignment: .top) {
+                // The band's soft bottom edge, 28.5 → 34.5: greys read from texteditor/corners.
+                VStack(spacing: 0) {
+                    ForEach(Self.edge.indices, id: \.self) { i in
+                        Rectangle().fill(Color.black.opacity(Self.edge[i].alpha / 255)).frame(height: Self.edge[i].height)
+                    }
+                }
+                .offset(y: 28.5)
+                .allowsHitTesting(false)
             }
             if replacing && !replaceDisabled {
                 ZStack(alignment: .topLeading) {
                     Color.white
-                    TextField("Replace", text: $replacement).textFieldStyle(.roundedBorder).frame(width: 117.5, height: 17).offset(x: 8.5, y: 8)
-                    Button("Replace", action: { replace(replacement) }).frame(height: 17).offset(x: 135, y: 8)
+                    Self.field("Replace", text: $replacement, leading: 8).offset(x: 8, y: 8)
+                    Button(action: { replace(replacement) }) { Text("Replace").font(.system(size: 11)).padding(.horizontal, 10).frame(height: 20) }
+                        .buttonStyle(.plain)
+                        .background(Self.ground)
+                        .offset(x: 126, y: 8)
                 }
                 .frame(height: Self.height)
             }

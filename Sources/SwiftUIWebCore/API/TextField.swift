@@ -240,8 +240,11 @@ public struct TextField<Label: View>: View {
 
     @Environment(\.textFieldStyle) private var style
 
-    @Environment(\._formStyle) private var formStyle
+    @Environment(\._formStyle) private var ownFormStyle
+    @Environment(\._fieldFormStyle) private var rowFormStyle
+    private var formStyle: _FormStyleKind? { ownFormStyle ?? rowFormStyle }
     @Environment(\.labelsHidden) private var labelsHidden
+    @Environment(\.multilineTextAlignment) private var textAlignment
 
     /// The field an app's style is handed: it draws with the system style.
     package var isStyleConfiguration: Bool {
@@ -273,7 +276,10 @@ public struct TextField<Label: View>: View {
     }
 
     @ViewBuilder private func _fieldBody(style: any TextFieldStyle) -> some View {
-        let core = _TextFieldCore(text: text, placeholder: prompt?.resolvedString ?? _labelString, isSecure: isSecure, style: style,
+        // A macOS form's row shows the title as its label, so an empty field shows its prompt or
+        // nothing, also under `labelsHidden()` (macOS 27.0.1, both form styles).
+        let core = _TextFieldCore(text: text, placeholder: prompt?.resolvedString ?? (formStyle == nil ? _labelString : ""), title: _labelString,
+                                  isSecure: isSecure, style: formStyle == .grouped ? PlainTextFieldStyle() : style, inGroupedForm: formStyle == .grouped,
                                   axis: axis, commitsOnSubmit: commitsOnSubmit, onEditingChanged: onEditingChanged, onCommit: onCommit,
                                   selection: selection, searchSubmit: searchSubmit)
         switch formStyle {
@@ -282,17 +288,17 @@ public struct TextField<Label: View>: View {
         case .columns:
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)), content: AnyView(core), mode: .firstTextBaseline)
         case .grouped:
+            // The field fills the row after its label, its text at the trailing edge; without a
+            // label the text starts at the leading one.
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)),
-                            content: AnyView(_TextFieldCore(text: text, placeholder: prompt?.resolvedString ?? _labelString, isSecure: isSecure,
-                                                            style: PlainTextFieldStyle(), fitsText: true, axis: axis, commitsOnSubmit: commitsOnSubmit,
-                                                            onEditingChanged: onEditingChanged, onCommit: onCommit, selection: selection,
-                                                            searchSubmit: searchSubmit)),
+                            content: AnyView(core.environment(\.multilineTextAlignment, !labelsHidden && textAlignment == .leading ? .trailing : textAlignment)),
                             mode: .grouped)
         }
     }
 
     private var _labelString: String {
         if let text = label as? Text { return text.resolvedString }
+        if let label = label as? SwiftUIWebCore.Label<Text, Image> { return label.title.resolvedString }
         if let label = label as? _TextFieldStyleLabel { return label.text }
         return ""
     }
@@ -614,10 +620,12 @@ extension EnvironmentValues {
 public struct _TextFieldCore: View {
     package let text: Binding<String>
     package let placeholder: String
+    /// The label's text: the accessible name of a field without a placeholder.
+    package let title: String
     package let isSecure: Bool
     package let style: any TextFieldStyle
-    /// Sized to its text (the placeholder when empty) instead of the proposal: grouped form rows.
-    package let fitsText: Bool
+    /// A row of a macOS grouped form: the prompt in the form's ink, a vertical field sized to its text.
+    package let inGroupedForm: Bool
     package let axis: Axis?
     package let commitsOnSubmit: Bool
     package let onEditingChanged: ((Bool) -> Void)?
@@ -627,14 +635,15 @@ public struct _TextFieldCore: View {
     /// A searchable's field: Return runs these `.search` actions (TextField.searchSubmit).
     package let searchSubmit: _SubmitHandlers?
 
-    package init(text: Binding<String>, placeholder: String, isSecure: Bool, style: any TextFieldStyle, fitsText: Bool = false,
+    package init(text: Binding<String>, placeholder: String, title: String = "", isSecure: Bool, style: any TextFieldStyle, inGroupedForm: Bool = false,
                  axis: Axis? = nil, commitsOnSubmit: Bool = false, onEditingChanged: ((Bool) -> Void)? = nil, onCommit: (() -> Void)? = nil,
                  selection: Binding<TextSelection?>? = nil, searchSubmit: _SubmitHandlers? = nil) {
         self.text = text
         self.placeholder = placeholder
         self.isSecure = isSecure
         self.style = style
-        self.fitsText = fitsText
+        self.title = title
+        self.inGroupedForm = inGroupedForm
         self.axis = axis
         self.commitsOnSubmit = commitsOnSubmit
         self.onEditingChanged = onEditingChanged

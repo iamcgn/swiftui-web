@@ -2,7 +2,7 @@
 // on a row or item highlights it, asking the delegate first and telling it after; lifting the
 // finger (or moving it away) takes the highlight off before the selection; a row the delegate
 // keeps from highlighting is not selected by touch. Also the pasteboard's change notification
-// and a swipe action's image (Containers/SwipeActions.swift, App/UIPasteboard.swift).
+// (App/UIPasteboard.swift).
 import Testing
 import UIKit
 @testable import UIKitWebCore
@@ -146,13 +146,5 @@ import UIKit
     @MainActor final class Changes {
         var added: [[String]] = []
         var removed: [[String]] = []
-    }
-
-    @Test func swipeActionsWidenForTheirImage() {
-        let action = UIContextualAction(style: .normal, title: nil) { _, _, done in done(true) }
-        action.image = UIImage(systemName: "star")
-        let button = SwipeActionButton(action: action)
-        #expect(button.preferredWidth == SwipeActionButton.minimumWidth)
-        #expect(SwipeActionButton.imageSize(action.image!).width > 0)
     }
 }
