@@ -107,9 +107,15 @@ if [[ ${#RESOURCE_DIRS[@]} == 0 ]] && grep -q 'resources:' Package.swift 2>/dev/
 fi
 for RES in ${RESOURCE_DIRS[@]+"${RESOURCE_DIRS[@]}"}; do
   [[ -d "$RES" ]] || continue
-  (cd "$RES" && find . -type f ! -path '*.xcassets/*' ! -name '*.xcstrings' ! -name 'Info.plist' | while read -r f; do
+  # A bundle laid out as Apple's (`Contents/Resources/…`) keeps its files under that folder;
+  # they are copied from there, as `Bundle` finds them beside the assets.
+  ROOT_IN="$RES"
+  for inner in "$RES/Contents/Resources" "$RES/Resources"; do [[ -d "$inner" ]] && { ROOT_IN="$inner"; break; }; done
+  (cd "$ROOT_IN" && find . -type f ! -path '*.xcassets/*' ! -name '*.xcstrings' ! -name 'Info.plist' | while read -r f; do
     mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"; done)
+  echo "package resources: ${RES##*/}: $(find "$RES" -type f | sed "s|^$RES/||" | head -20 | tr '\n' ' ')"
 done
+echo "package resources: listed $(grep -c . "$RESOURCE_LIST" || true) file(s)"
 python3 -I - "$RESOURCE_LIST" "$BUNDLE/assets/manifest.js" <<'PY'
 import json, sys
 paths = sorted(set(line.strip() for line in open(sys.argv[1], encoding="utf-8") if line.strip()))
