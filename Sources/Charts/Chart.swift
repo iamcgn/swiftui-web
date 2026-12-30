@@ -341,7 +341,8 @@ struct _ChartBody: View {
                     let diameter = 2 * (entry.element.area / .pi).squareRoot()
                     HStack(spacing: 5) {
                         Circle().fill(plain).frame(width: diameter, height: diameter)
-                        Text(entry.element.label).font(labelFont).foregroundStyle(.secondary)
+                        // Its own width: what the circle leaves of the entry's can round to less.
+                        Text(entry.element.label).font(labelFont).foregroundStyle(.secondary).fixedSize()
                     }
                 }
             }
