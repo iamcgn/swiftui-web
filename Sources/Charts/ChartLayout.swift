@@ -1023,6 +1023,8 @@ package struct _ChartGeometry {
     package var yAxisLeading: Bool
     /// Nominal y labels are drawn inside the band's top (leading position).
     package var yLabelsInside: Bool
+    /// The column of a y axis of names, its gap included.
+    package var nameColumn: CGFloat = 0
     /// The axis titles and the strips they took.
     package var titles: [_AxisTitleSlot] = []
     /// The height of the x labels' block below the plot.

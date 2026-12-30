@@ -911,6 +911,54 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// A y axis of names sent to the trailing side, over cells, bars and points, with ticks,
+    /// presets, thin rows and no x axis, and the presets and ticks at the leading side
+    /// (`charts/trailing-names`).
+    public static let trailingNames = Fixture("charts/trailing-names", size: CGSize(width: 560, height: 510)) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 50) {
+                TrailingNames(form: .cells).chartYAxis { AxisMarks(position: .trailing) }.frame(width: 126, height: 106).probe("cells")
+                TrailingNames(form: .bars).chartYAxis { AxisMarks(position: .trailing) }.frame(width: 126, height: 106).probe("bars")
+                TrailingNames(form: .points).chartYAxis { AxisMarks(position: .trailing) }.frame(width: 126, height: 106).probe("points")
+            }
+            HStack(alignment: .top, spacing: 50) {
+                TrailingNames(form: .bars).chartYAxis { AxisMarks(position: .trailing) { AxisGridLine(); AxisTick(); AxisValueLabel() } }.frame(width: 126, height: 106).probe("ticks")
+                TrailingNames(form: .bars).chartYAxis { AxisMarks(preset: .inset, position: .trailing) }.frame(width: 126, height: 106).probe("inset")
+                TrailingNames(form: .bars).chartYAxis { AxisMarks(preset: .extended, position: .trailing) }.frame(width: 126, height: 106).probe("extended")
+            }
+            HStack(alignment: .top, spacing: 50) {
+                TrailingNames(form: .bars).chartYAxis { AxisMarks(position: .trailing) }.chartXAxis(.hidden).frame(width: 126, height: 106).probe("bare")
+                TrailingNames(form: .bars, names: ["North", "South", "East", "West", "Up", "Down"]).chartYAxis { AxisMarks(position: .trailing) }.frame(width: 126, height: 106).probe("thin")
+                TrailingNames(form: .bars).chartYAxis { AxisMarks(preset: .aligned, position: .trailing) }.frame(width: 126, height: 106).probe("aligned")
+            }
+            HStack(alignment: .top, spacing: 50) {
+                TrailingNames(form: .bars).chartYAxis { AxisMarks(preset: .extended, position: .leading) }.frame(width: 126, height: 106).probe("leadingExtended")
+                TrailingNames(form: .bars).chartYAxis { AxisMarks(preset: .aligned) }.frame(width: 126, height: 106).probe("automaticAligned")
+                TrailingNames(form: .bars).chartYAxis { AxisMarks { AxisGridLine(); AxisTick(); AxisValueLabel() } }.frame(width: 126, height: 106).probe("automaticTicks")
+            }
+        }
+        .padding(20)
+        .probe("stack")
+    }
+    public static let iOSTrailingNames = Fixture("ios/charts/trailing-names", size: trailingNames.size) { trailingNames.content() }.platform(.iOS)
+
+    struct TrailingNames: View {
+        enum Form { case cells, bars, points }
+        let form: Form
+        var names = ["North", "South", "East"]
+        var body: some View {
+            Chart(0..<names.count, id: \.self) { i in
+                switch form {
+                case .cells:
+                    RectangleMark(x: .value("X", "P"), y: .value("Y", names[i]))
+                    RectangleMark(x: .value("X", "Q"), y: .value("Y", names[i]))
+                case .bars: BarMark(x: .value("X", Double(i % 3 * 2 + 3)), y: .value("Y", names[i]))
+                case .points: PointMark(x: .value("X", Double(i % 3 * 2 + 3)), y: .value("Y", names[i]))
+                }
+            }
+        }
+    }
+
     /// Function plots that are steep at the ends of their domain, and ones without a domain:
     /// alone, beside points, beside another function and over a fixed axis
     /// (`charts/function-ends`).
@@ -3126,7 +3174,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [functionEnds, iOSFunctionEnds, dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, iOSMarkEffects, markShadows, iOSMarkShadows, sectorTips, iOSSectorTips, repeatedModifiers, iOSRepeatedModifiers, chartForeground, iOSChartForeground, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSLabelOptions, iOSLabelAnchors, iOSBandLabelOptions, iOSLabelCollisions, iOSDodgeMore, iOSDodgeSpans, iOSContinuousSizes, iOSMoreMarkForms, iOSDateForms, iOSIntAxis, iOSLegendWraps, iOSLegendMixes, iOSLegendScales, iOSLegendSides, legendCrowded, iOSLegendCrowded, symbolSizes, iOSSymbolSizes, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [trailingNames, iOSTrailingNames, functionEnds, iOSFunctionEnds, dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, iOSMarkEffects, markShadows, iOSMarkShadows, sectorTips, iOSSectorTips, repeatedModifiers, iOSRepeatedModifiers, chartForeground, iOSChartForeground, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSLabelOptions, iOSLabelAnchors, iOSBandLabelOptions, iOSLabelCollisions, iOSDodgeMore, iOSDodgeSpans, iOSContinuousSizes, iOSMoreMarkForms, iOSDateForms, iOSIntAxis, iOSLegendWraps, iOSLegendMixes, iOSLegendScales, iOSLegendSides, legendCrowded, iOSLegendCrowded, symbolSizes, iOSSymbolSizes, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

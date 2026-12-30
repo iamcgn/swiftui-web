@@ -203,8 +203,8 @@ which it did not know. The rule above came from that and gave 94 of the next 95 
 down (centred and trailing titles, padding, cells, leading y axes, dates, numbers, lines, points, y
 labels alone, tops under plot styles). The one it misses is bars of a fixed width over numbers
 without axes, by 0.3 of a pixel. The last seven could not be compared: four had bars too low to
-see, and in three, cells with their names at the trailing side, Apple draws flatter cells in a
-wider plot than ours (open).
+see, and three were cells with their names at the trailing side, which ours laid out otherwise until
+`charts/trailing-names` (below).
 
 31 chart pictures come closer and none moves away: `charts/stack-corners` 0.94 to 0.20 %, `plot-styles`
 0.79 to 0.00 %, `axis-styles` 0.78 to 0.39 %, `chart-sizes` 0.70 to 0.30 %, `dodge-spans` 0.69 to 0.24 %,
@@ -1165,6 +1165,29 @@ the wider line half hid. That offset is not explained and not reproduced.
 Not measured:
 why the two kinds of bar differ, dodged bars, bars with a width of their own in these bands,
 iOS.
+
+## Where a y axis of names stands (macOS 27.0.1 and iOS 27.2, `charts/trailing-names`, 2026-12-30)
+
+Twelve charts (cells, bars, points, ticks, presets, thin rows, no x axis), and the same as
+`ios/charts/trailing-names`, each captured twice, the captures agree. 0.29 % and 0.37 % of pixels.
+Ours gave names sent to the trailing side a column and centred them on their bands, unmeasured.
+
+| Marks | Apple's |
+|---|---|
+| `AxisMarks(position: .trailing)`, `preset: .inset` too | no column: the plot keeps the chart's width and the names stand 4 pt past it, outside the chart's frame, at the height they have inside the bands; bars and cells still keep below the 20 pt block |
+| `preset: .extended` | a column as wide as the widest name and 4 pt, bars at 70 % of their band, names at the column's outer edge and centred on their bands; the lines run on to the chart's edge |
+| `preset: .aligned` | the same column, the names ending 4 pt before the plot's edge at their side: at the leading side in the column, at the trailing side inside the plot, under the bars |
+| No position | the leading side |
+| `AxisTick()` | 4 pt off the plot at the names' side, and the tick runs into the plot |
+| On an iPhone | the same across; the names centred on their bands' upper edges |
+
+A Mac moves a chart with a column of names down or up to where the first name's 14 pt line starts on
+a whole pixel. That was read from one height and predicted right for 20 more charts (3 to 7
+names, 95 to 188 pt high, extended and aligned). Open: on an iPhone the names of an automatic axis
+whose marks are given in parts (`AxisGridLine`, `AxisTick`, `AxisValueLabel`) are cut short ("No…"),
+ours are whole; an iPhone's aligned names stand half a pixel higher than ours; bars thicker than
+about 10 pt are 0.2 pt taller than ours, on older charts too (`charts/sideways-bands`). Not measured:
+such axes together with titles, and ticks beside a column of names.
 
 ## The plot beside its labels and over its bands (macOS 27.0.1, `charts/label-columns`, 2026-12-26)
 
