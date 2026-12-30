@@ -2530,7 +2530,7 @@
         {
           "api": "UIView.draw(_:), UIGraphicsGetCurrentContext, UIBezierPath, CGPath / CGMutablePath, UIColor.setFill / setStroke, UIRectFill",
           "status": "full",
-          "notes": "A recording context replayed into the display list and kept until setNeedsDisplay, a size change or another appearance: paths, fills, strokes, clips, dashes, blend modes composited against the view's own painting (clear included), CGMutablePath on both platforms; open: the antialiasing switches (always on), the copy / source-in / source-out / destination-in / destination-atop / xor modes (composited normally), stretching a cached drawing on a size change (it redraws)",
+          "notes": "A recording context replayed into the display list and kept until setNeedsDisplay, a size change or another appearance: paths, fills, strokes, clips, dashes, blend modes composited against the view's own painting (clear included), CGMutablePath on both platforms; the Porter-Duff modes (copy, sourceIn, sourceOut, destinationIn, destinationAtop, xor) composite with the view's own painting as the destination, those that change it where the source is clear inside the fill's or stroke's shape only, and clear erases the whole shape whatever the colour's alpha, the same rule the Canvas row measured on macOS 27 (canvas/porter-duff; DrawingRestTests.porterDuffModesCompositeInsideTheShape checks the structure, 2026-12-30); open: the antialiasing switches (always on), stretching a cached drawing on a size change (it redraws)",
           "fixtures": [
             "uikit/draw/basic",
             "uikit/draw/rest"

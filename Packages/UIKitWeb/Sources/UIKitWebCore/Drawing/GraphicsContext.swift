@@ -23,6 +23,9 @@ public final class UIGraphicsRecordingContext {
         var shadow: (color: RGBA, radius: CGFloat, offset: CGSize)?
         /// The display list's blend mode for what follows; nil composites normally.
         var blend: BlendMode?
+        /// Whether the blend mode is `.clear`, which erases under the whole shape whatever the
+        /// colour's alpha (its source is opaque).
+        var clearsShape = false
         /// For a context over caller memory: which of its pixels the clip leaves paintable
         /// (row-major, a pixel paints when its centre is inside every clip); nil when unclipped.
         var memoryClip: [Bool]?
@@ -122,10 +125,13 @@ public final class UIGraphicsRecordingContext {
     public func setMiterLimit(_ limit: CGFloat) { state.miterLimit = limit }
     public func setLineDash(phase: CGFloat, lengths: [CGFloat]) { state.dash = lengths; state.dashPhase = phase }
     public func setAlpha(_ alpha: CGFloat) { state.alpha = alpha }
-    /// The blend mode for what follows until the state is restored (`.copy`, `.sourceIn`,
-    /// `.sourceOut`, `.destinationIn`, `.destinationAtop` and `.xor` composite normally: the
-    /// display list has no group for them).
-    public func setBlendMode(_ mode: CGBlendMode) { state.blend = Self.blendMode(mode) }
+    /// The blend mode for what follows until the state is restored. The Porter-Duff operators
+    /// composite with the view's own painting as the destination, as in a layer's backing
+    /// store; those that change it where the source is clear (`.copy`, `.sourceIn`,
+    /// `.sourceOut`, `.destinationIn`, `.destinationAtop`) do so inside the fill's or stroke's
+    /// shape only, and `.clear` erases the whole shape whatever the colour's alpha, as Core
+    /// Graphics composites.
+    public func setBlendMode(_ mode: CGBlendMode) { state.blend = Self.blendMode(mode); state.clearsShape = mode == .clear }
     /// Accepted: the painters always antialias.
     public func setShouldAntialias(_ flag: Bool) {}
     public func setAllowsAntialiasing(_ flag: Bool) {}
@@ -140,7 +146,13 @@ public final class UIGraphicsRecordingContext {
 
     static func blendMode(_ mode: CGBlendMode) -> BlendMode? {
         switch mode {
-        case .normal, .copy, .sourceIn, .sourceOut, .destinationIn, .destinationAtop, .xor: return nil
+        case .normal: return nil
+        case .copy: return .copy
+        case .sourceIn: return .sourceIn
+        case .sourceOut: return .sourceOut
+        case .destinationIn: return .destinationIn
+        case .destinationAtop: return .destinationAtop
+        case .xor: return .xor
         case .multiply: return .multiply
         case .screen: return .screen
         case .overlay: return .overlay
@@ -167,10 +179,11 @@ public final class UIGraphicsRecordingContext {
 
     /// Runs `body` with `mode` as the blend mode (the `with:alpha:` drawing forms).
     func withBlendMode(_ mode: CGBlendMode, _ body: () -> Void) {
-        let previous = state.blend
+        let previous = (state.blend, state.clearsShape)
         state.blend = Self.blendMode(mode)
+        state.clearsShape = mode == .clear
         body()
-        state.blend = previous
+        (state.blend, state.clearsShape) = previous
     }
 
     /// A shadow for what follows until the state is restored.
@@ -357,13 +370,25 @@ public final class UIGraphicsRecordingContext {
 
     /// Wraps one painted operation over `bounds` (absolute) in a blend group when a blend mode
     /// is set, the shadow group inside it.
-    private func withBlend(_ bounds: CGRect, _ body: () -> Void) {
+    ///
+    /// `coverage` is the shape a fill or stroke covers (absolute, filled by the given rule). A
+    /// blend group in a mode that changes the destination where the source is clear composites
+    /// over its whole bounds, while Core Graphics composites a fill or stroke inside its shape
+    /// only, so the shape is a clip around the group. Not under a shadow, which reaches past
+    /// the shape.
+    private func withBlend(_ bounds: CGRect, coverage: (path: Path, evenOdd: Bool)? = nil, _ body: () -> Void) {
         if let blend = state.blend {
             usesBlending = true
+            let confined = blend._changesDestinationUnderClearSource && state.shadow == nil ? coverage : nil
+            if let confined {
+                commands.append(.save)
+                commands.append(.clipPath(confined.path, eoFill: confined.evenOdd))
+            }
             let shadow = state.shadow.map { max($0.radius * 3, abs($0.offset.width), abs($0.offset.height)) } ?? 0
             commands.append(.beginBlend(blend, bounds: bounds.insetBy(dx: -shadow, dy: -shadow)))
             withShadow(body)
             commands.append(.endGroup)
+            if confined != nil { commands.append(.restore) }
         } else {
             withShadow(body)
         }
@@ -371,18 +396,18 @@ public final class UIGraphicsRecordingContext {
 
     private func paintFill(_ path: Path, evenOdd: Bool, alpha: CGFloat) {
         guard !path.isEmpty else { return }
-        let color = state.fill.multiplyingAlpha(by: Double(state.alpha * alpha))
+        let color = state.clearsShape && bitmapMemory == nil ? RGBA(red: 0, green: 0, blue: 0, alpha: 1) : state.fill.multiplyingAlpha(by: Double(state.alpha * alpha))
         let absolute = path.applying(state.ctm)
         if let bitmapMemory {
             bitmapMemory.fill(absolute.flattenedPolygons(), evenOdd: evenOdd, color: color, clip: state.memoryClip)
             return
         }
-        withBlend(absolute.boundingRect) { commands.append(.fillPath(absolute, color, eoFill: evenOdd)) }
+        withBlend(absolute.boundingRect, coverage: (absolute, evenOdd)) { commands.append(.fillPath(absolute, color, eoFill: evenOdd)) }
     }
 
     private func paintStroke(_ path: Path, style: StrokeStyle, alpha: CGFloat) {
         guard !path.isEmpty else { return }
-        let color = state.stroke.multiplyingAlpha(by: Double(state.alpha * alpha))
+        let color = state.clearsShape && bitmapMemory == nil ? RGBA(red: 0, green: 0, blue: 0, alpha: 1) : state.stroke.multiplyingAlpha(by: Double(state.alpha * alpha))
         if let bitmapMemory {
             // The stroke's outline is made in user space, where the line width is measured, and
             // then transformed, so a nonuniform scale or a skew shapes it as Core Graphics does.
@@ -399,7 +424,8 @@ public final class UIGraphicsRecordingContext {
         scaled.dashPhase = style.dashPhase * magnitude
         let absolute = path.applying(state.ctm)
         let reach = scaled.lineWidth * max(1, scaled.miterLimit / 2)
-        withBlend(absolute.boundingRect.insetBy(dx: -reach, dy: -reach)) { commands.append(.strokePath(absolute, style: scaled, color)) }
+        let coverage = state.blend?._changesDestinationUnderClearSource == true ? (path.strokedPath(style).applying(state.ctm), false) : nil
+        withBlend(absolute.boundingRect.insetBy(dx: -reach, dy: -reach), coverage: coverage) { commands.append(.strokePath(absolute, style: scaled, color)) }
     }
 
     /// The current alpha, for text and image drawing.
