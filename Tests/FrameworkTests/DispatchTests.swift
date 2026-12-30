@@ -62,10 +62,12 @@ private final class Box: @unchecked Sendable {
         item.perform()
         #expect(!coordinator.isInteracting)
         #expect(coordinator.ended == 1)
-        let cancelled = WorkItemCoordinator().debouncedEnd()
+        let kept = WorkItemCoordinator()
+        let cancelled = kept.debouncedEnd()
         cancelled.cancel()
         cancelled.perform()
         #expect(cancelled.isCancelled)
+        #expect(kept.isInteracting && kept.ended == 0)
     }
     #endif
 
