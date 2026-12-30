@@ -334,7 +334,7 @@ extension Publisher {
         }
     }
     /// The first `count` values, then finished (the upstream subscription is cancelled).
-    public func prefix(_ count: Int) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func prefix(_ count: Int) -> _Pipe<Output, Failure> {
         _Pipe { receive, complete in
             let seen = _State(0)
             let upstream = _State<AnyCancellable?>(nil)
@@ -456,75 +456,75 @@ extension Publisher {
 
     // MARK: Combining
 
-    public func merge<P: Publisher>(with other: P) -> _Pipe<Output, Failure> where P.Output == Output, P.Failure == Failure {
+    @_disfavoredOverload func merge<P: Publisher>(with other: P) -> _Pipe<Output, Failure> where P.Output == Output, P.Failure == Failure {
         Publishers.Merge(self, other).pipe
     }
-    public func combineLatest<P: Publisher>(_ other: P) -> _Pipe<(Output, P.Output), Failure> where P.Failure == Failure {
+    @_disfavoredOverload func combineLatest<P: Publisher>(_ other: P) -> _Pipe<(Output, P.Output), Failure> where P.Failure == Failure {
         Publishers.CombineLatest(self, other).pipe
     }
-    public func combineLatest<P: Publisher, T>(_ other: P, _ transform: @escaping (Output, P.Output) -> T) -> _Pipe<T, Failure> where P.Failure == Failure {
+    @_disfavoredOverload func combineLatest<P: Publisher, T>(_ other: P, _ transform: @escaping (Output, P.Output) -> T) -> _Pipe<T, Failure> where P.Failure == Failure {
         combineLatest(other).map(transform)
     }
-    public func combineLatest<P: Publisher, Q: Publisher>(_ p: P, _ q: Q) -> _Pipe<(Output, P.Output, Q.Output), Failure>
+    @_disfavoredOverload func combineLatest<P: Publisher, Q: Publisher>(_ p: P, _ q: Q) -> _Pipe<(Output, P.Output, Q.Output), Failure>
         where P.Failure == Failure, Q.Failure == Failure {
         Publishers.CombineLatest3(self, p, q).pipe
     }
-    public func combineLatest<P: Publisher, Q: Publisher, T>(_ p: P, _ q: Q, _ transform: @escaping (Output, P.Output, Q.Output) -> T) -> _Pipe<T, Failure>
+    @_disfavoredOverload func combineLatest<P: Publisher, Q: Publisher, T>(_ p: P, _ q: Q, _ transform: @escaping (Output, P.Output, Q.Output) -> T) -> _Pipe<T, Failure>
         where P.Failure == Failure, Q.Failure == Failure {
         combineLatest(p, q).map(transform)
     }
-    public func combineLatest<P: Publisher, Q: Publisher, R: Publisher>(_ p: P, _ q: Q, _ r: R) -> _Pipe<(Output, P.Output, Q.Output, R.Output), Failure>
+    @_disfavoredOverload func combineLatest<P: Publisher, Q: Publisher, R: Publisher>(_ p: P, _ q: Q, _ r: R) -> _Pipe<(Output, P.Output, Q.Output, R.Output), Failure>
         where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
         Publishers.CombineLatest4(self, p, q, r).pipe
     }
-    public func combineLatest<P: Publisher, Q: Publisher, R: Publisher, T>(_ p: P, _ q: Q, _ r: R, _ transform: @escaping (Output, P.Output, Q.Output, R.Output) -> T) -> _Pipe<T, Failure>
+    @_disfavoredOverload func combineLatest<P: Publisher, Q: Publisher, R: Publisher, T>(_ p: P, _ q: Q, _ r: R, _ transform: @escaping (Output, P.Output, Q.Output, R.Output) -> T) -> _Pipe<T, Failure>
         where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
         combineLatest(p, q, r).map(transform)
     }
-    public func zip<P: Publisher, T>(_ other: P, _ transform: @escaping (Output, P.Output) -> T) -> _Pipe<T, Failure> where P.Failure == Failure {
+    @_disfavoredOverload func zip<P: Publisher, T>(_ other: P, _ transform: @escaping (Output, P.Output) -> T) -> _Pipe<T, Failure> where P.Failure == Failure {
         zip(other).map(transform)
     }
-    public func zip<P: Publisher, Q: Publisher>(_ p: P, _ q: Q) -> _Pipe<(Output, P.Output, Q.Output), Failure>
+    @_disfavoredOverload func zip<P: Publisher, Q: Publisher>(_ p: P, _ q: Q) -> _Pipe<(Output, P.Output, Q.Output), Failure>
         where P.Failure == Failure, Q.Failure == Failure {
         zip(p).zip(q).map { ($0.0.0, $0.0.1, $0.1) }
     }
-    public func zip<P: Publisher, Q: Publisher, T>(_ p: P, _ q: Q, _ transform: @escaping (Output, P.Output, Q.Output) -> T) -> _Pipe<T, Failure>
+    @_disfavoredOverload func zip<P: Publisher, Q: Publisher, T>(_ p: P, _ q: Q, _ transform: @escaping (Output, P.Output, Q.Output) -> T) -> _Pipe<T, Failure>
         where P.Failure == Failure, Q.Failure == Failure {
         zip(p, q).map(transform)
     }
-    public func zip<P: Publisher, Q: Publisher, R: Publisher>(_ p: P, _ q: Q, _ r: R) -> _Pipe<(Output, P.Output, Q.Output, R.Output), Failure>
+    @_disfavoredOverload func zip<P: Publisher, Q: Publisher, R: Publisher>(_ p: P, _ q: Q, _ r: R) -> _Pipe<(Output, P.Output, Q.Output, R.Output), Failure>
         where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
         zip(p).zip(q).zip(r).map { ($0.0.0.0, $0.0.0.1, $0.0.1, $0.1) }
     }
-    public func zip<P: Publisher, Q: Publisher, R: Publisher, T>(_ p: P, _ q: Q, _ r: R, _ transform: @escaping (Output, P.Output, Q.Output, R.Output) -> T) -> _Pipe<T, Failure>
+    @_disfavoredOverload func zip<P: Publisher, Q: Publisher, R: Publisher, T>(_ p: P, _ q: Q, _ r: R, _ transform: @escaping (Output, P.Output, Q.Output, R.Output) -> T) -> _Pipe<T, Failure>
         where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
         zip(p, q, r).map(transform)
     }
-    public func merge<P: Publisher, Q: Publisher>(with p: P, _ q: Q) -> _Pipe<Output, Failure>
+    @_disfavoredOverload func merge<P: Publisher, Q: Publisher>(with p: P, _ q: Q) -> _Pipe<Output, Failure>
         where P.Output == Output, P.Failure == Failure, Q.Output == Output, Q.Failure == Failure {
         Publishers.MergeMany([eraseToAnyPublisher(), p.eraseToAnyPublisher(), q.eraseToAnyPublisher()]).pipe
     }
-    public func merge<P: Publisher, Q: Publisher, R: Publisher>(with p: P, _ q: Q, _ r: R) -> _Pipe<Output, Failure>
+    @_disfavoredOverload func merge<P: Publisher, Q: Publisher, R: Publisher>(with p: P, _ q: Q, _ r: R) -> _Pipe<Output, Failure>
         where P.Output == Output, P.Failure == Failure, Q.Output == Output, Q.Failure == Failure, R.Output == Output, R.Failure == Failure {
         Publishers.MergeMany([eraseToAnyPublisher(), p.eraseToAnyPublisher(), q.eraseToAnyPublisher(), r.eraseToAnyPublisher()]).pipe
     }
-    public func merge<P: Publisher, Q: Publisher, R: Publisher, S: Publisher>(with p: P, _ q: Q, _ r: R, _ s: S) -> _Pipe<Output, Failure>
+    @_disfavoredOverload func merge<P: Publisher, Q: Publisher, R: Publisher, S: Publisher>(with p: P, _ q: Q, _ r: R, _ s: S) -> _Pipe<Output, Failure>
         where P.Output == Output, P.Failure == Failure, Q.Output == Output, Q.Failure == Failure, R.Output == Output, R.Failure == Failure, S.Output == Output, S.Failure == Failure {
         Publishers.MergeMany([eraseToAnyPublisher(), p.eraseToAnyPublisher(), q.eraseToAnyPublisher(), r.eraseToAnyPublisher(), s.eraseToAnyPublisher()]).pipe
     }
-    public func merge<P: Publisher, Q: Publisher, R: Publisher, S: Publisher, T: Publisher>(with p: P, _ q: Q, _ r: R, _ s: S, _ t: T) -> _Pipe<Output, Failure>
+    @_disfavoredOverload func merge<P: Publisher, Q: Publisher, R: Publisher, S: Publisher, T: Publisher>(with p: P, _ q: Q, _ r: R, _ s: S, _ t: T) -> _Pipe<Output, Failure>
         where P.Output == Output, P.Failure == Failure, Q.Output == Output, Q.Failure == Failure, R.Output == Output, R.Failure == Failure, S.Output == Output, S.Failure == Failure, T.Output == Output, T.Failure == Failure {
         Publishers.MergeMany([eraseToAnyPublisher(), p.eraseToAnyPublisher(), q.eraseToAnyPublisher(), r.eraseToAnyPublisher(), s.eraseToAnyPublisher(), t.eraseToAnyPublisher()]).pipe
     }
-    public func merge<P: Publisher, Q: Publisher, R: Publisher, S: Publisher, T: Publisher, U: Publisher>(with p: P, _ q: Q, _ r: R, _ s: S, _ t: T, _ u: U) -> _Pipe<Output, Failure>
+    @_disfavoredOverload func merge<P: Publisher, Q: Publisher, R: Publisher, S: Publisher, T: Publisher, U: Publisher>(with p: P, _ q: Q, _ r: R, _ s: S, _ t: T, _ u: U) -> _Pipe<Output, Failure>
         where P.Output == Output, P.Failure == Failure, Q.Output == Output, Q.Failure == Failure, R.Output == Output, R.Failure == Failure, S.Output == Output, S.Failure == Failure, T.Output == Output, T.Failure == Failure, U.Output == Output, U.Failure == Failure {
         Publishers.MergeMany([eraseToAnyPublisher(), p.eraseToAnyPublisher(), q.eraseToAnyPublisher(), r.eraseToAnyPublisher(), s.eraseToAnyPublisher(), t.eraseToAnyPublisher(), u.eraseToAnyPublisher()]).pipe
     }
-    public func merge<P: Publisher, Q: Publisher, R: Publisher, S: Publisher, T: Publisher, U: Publisher, V: Publisher>(with p: P, _ q: Q, _ r: R, _ s: S, _ t: T, _ u: U, _ v: V) -> _Pipe<Output, Failure>
+    @_disfavoredOverload func merge<P: Publisher, Q: Publisher, R: Publisher, S: Publisher, T: Publisher, U: Publisher, V: Publisher>(with p: P, _ q: Q, _ r: R, _ s: S, _ t: T, _ u: U, _ v: V) -> _Pipe<Output, Failure>
         where P.Output == Output, P.Failure == Failure, Q.Output == Output, Q.Failure == Failure, R.Output == Output, R.Failure == Failure, S.Output == Output, S.Failure == Failure, T.Output == Output, T.Failure == Failure, U.Output == Output, U.Failure == Failure, V.Output == Output, V.Failure == Failure {
         Publishers.MergeMany([eraseToAnyPublisher(), p.eraseToAnyPublisher(), q.eraseToAnyPublisher(), r.eraseToAnyPublisher(), s.eraseToAnyPublisher(), t.eraseToAnyPublisher(), u.eraseToAnyPublisher(), v.eraseToAnyPublisher()]).pipe
     }
-    public func zip<P: Publisher>(_ other: P) -> _Pipe<(Output, P.Output), Failure> where P.Failure == Failure {
+    @_disfavoredOverload func zip<P: Publisher>(_ other: P) -> _Pipe<(Output, P.Output), Failure> where P.Failure == Failure {
         _Pipe { receive, complete in
             // A finished side ends the stream once its waiting values are paired; a failure ends
             // it at once, cancelling the other side, with nothing after (#1033, #1034).
@@ -1022,7 +1022,9 @@ public enum Publishers {
         public init(_ a: A, _ b: B) { self.a = a; self.b = b }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            a.zip(b).subscribe(receive, complete)
+            let pipe: _Pipe<Output, Failure> = a.zip(b)
+
+            return pipe.subscribe(receive, complete)
         }
     }
 
@@ -1037,7 +1039,9 @@ public enum Publishers {
         public init(_ a: A, _ b: B, _ c: C) { self.a = a; self.b = b; self.c = c }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            a.zip(b, c).subscribe(receive, complete)
+            let pipe: _Pipe<Output, Failure> = a.zip(b, c)
+
+            return pipe.subscribe(receive, complete)
         }
     }
 
@@ -1053,7 +1057,9 @@ public enum Publishers {
         public init(_ a: A, _ b: B, _ c: C, _ d: D) { self.a = a; self.b = b; self.c = c; self.d = d }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            a.zip(b, c, d).subscribe(receive, complete)
+            let pipe: _Pipe<Output, Failure> = a.zip(b, c, d)
+
+            return pipe.subscribe(receive, complete)
         }
     }
 
@@ -1068,7 +1074,9 @@ public enum Publishers {
         public init(_ a: A, _ b: B, _ c: C) { self.a = a; self.b = b; self.c = c }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            a.merge(with: b, c).subscribe(receive, complete)
+            let pipe: _Pipe<Output, Failure> = a.merge(with: b, c)
+
+            return pipe.subscribe(receive, complete)
         }
     }
 
@@ -1085,7 +1093,9 @@ public enum Publishers {
         public init(_ a: A, _ b: B, _ c: C, _ d: D) { self.a = a; self.b = b; self.c = c; self.d = d }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            a.merge(with: b, c, d).subscribe(receive, complete)
+            let pipe: _Pipe<Output, Failure> = a.merge(with: b, c, d)
+
+            return pipe.subscribe(receive, complete)
         }
     }
 
@@ -1103,7 +1113,9 @@ public enum Publishers {
         public init(_ a: A, _ b: B, _ c: C, _ d: D, _ e: E) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            a.merge(with: b, c, d, e).subscribe(receive, complete)
+            let pipe: _Pipe<Output, Failure> = a.merge(with: b, c, d, e)
+
+            return pipe.subscribe(receive, complete)
         }
     }
 
@@ -1122,7 +1134,9 @@ public enum Publishers {
         public init(_ a: A, _ b: B, _ c: C, _ d: D, _ e: E, _ f: F) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e; self.f = f }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            a.merge(with: b, c, d, e, f).subscribe(receive, complete)
+            let pipe: _Pipe<Output, Failure> = a.merge(with: b, c, d, e, f)
+
+            return pipe.subscribe(receive, complete)
         }
     }
 
@@ -1142,7 +1156,9 @@ public enum Publishers {
         public init(_ a: A, _ b: B, _ c: C, _ d: D, _ e: E, _ f: F, _ g: G) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e; self.f = f; self.g = g }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            a.merge(with: b, c, d, e, f, g).subscribe(receive, complete)
+            let pipe: _Pipe<Output, Failure> = a.merge(with: b, c, d, e, f, g)
+
+            return pipe.subscribe(receive, complete)
         }
     }
 
@@ -1163,7 +1179,9 @@ public enum Publishers {
         public init(_ a: A, _ b: B, _ c: C, _ d: D, _ e: E, _ f: F, _ g: G, _ h: H) { self.a = a; self.b = b; self.c = c; self.d = d; self.e = e; self.f = f; self.g = g; self.h = h }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            a.merge(with: b, c, d, e, f, g, h).subscribe(receive, complete)
+            let pipe: _Pipe<Output, Failure> = a.merge(with: b, c, d, e, f, g, h)
+
+            return pipe.subscribe(receive, complete)
         }
     }
 

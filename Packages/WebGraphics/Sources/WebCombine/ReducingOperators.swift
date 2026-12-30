@@ -389,13 +389,13 @@ extension Publisher {
 
     // MARK: Mapping key paths
 
-    public func map<T0, T1>(_ keyPath0: KeyPath<Output, T0>, _ keyPath1: KeyPath<Output, T1>) -> _Pipe<(T0, T1), Failure> {
+    @_disfavoredOverload func map<T0, T1>(_ keyPath0: KeyPath<Output, T0>, _ keyPath1: KeyPath<Output, T1>) -> _Pipe<(T0, T1), Failure> {
         nonisolated(unsafe) let keyPath0 = keyPath0
         nonisolated(unsafe) let keyPath1 = keyPath1
         return map { ($0[keyPath: keyPath0], $0[keyPath: keyPath1]) }
     }
 
-    public func map<T0, T1, T2>(_ keyPath0: KeyPath<Output, T0>, _ keyPath1: KeyPath<Output, T1>,
+    @_disfavoredOverload func map<T0, T1, T2>(_ keyPath0: KeyPath<Output, T0>, _ keyPath1: KeyPath<Output, T1>,
                                 _ keyPath2: KeyPath<Output, T2>) -> _Pipe<(T0, T1, T2), Failure> {
         nonisolated(unsafe) let keyPath0 = keyPath0
         nonisolated(unsafe) let keyPath1 = keyPath1
@@ -452,8 +452,6 @@ extension Publishers {
         case customError(() -> Failure)
     }
 
-    public typealias MapKeyPath2<Upstream: Publisher, Output0, Output1> = _Pipe<(Output0, Output1), Upstream.Failure>
-    public typealias MapKeyPath3<Upstream: Publisher, Output0, Output1, Output2> = _Pipe<(Output0, Output1, Output2), Upstream.Failure>
     public typealias ReceiveOn<Upstream: Publisher, Context: Scheduler> = Upstream
     public typealias SubscribeOn<Upstream: Publisher, Context: Scheduler> = Upstream
     public typealias Timeout<Upstream: Publisher, Context: Scheduler> = _Pipe<Upstream.Output, Upstream.Failure>
