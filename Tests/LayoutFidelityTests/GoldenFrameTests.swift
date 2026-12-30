@@ -137,10 +137,6 @@ enum Goldens {
         "ios/nav/list-scroll/row1": ["row0", "row1", "row2", "row3", "row4", "row5", "row6", "row7", "row8", "row9", "row10", "row11", "row12", "row13", "row14", "row15", "row16", "row17", "row18", "row19"],
     ]
 
-    /// Fixtures whose probes are allowed three points: the symbol table extrapolates iOS's
-    /// larger styles within 1.5 pt (Docs/elements/iOS.md), and a label row grows to its icon.
-    static let approximatePrefixes = ["ios/symbol/", "ios/label/"]
-
     /// Fixtures whose lazy stack lays out only the rows in view on Apple's side: ours may carry
     /// more probes than the golden.
     static let lazyFixtures = ["scroll/position", "ios/scroll/position", "lazy/pinned-headers", "lazy/pinned-footers", "lazy/pinned-both", "lazy/pinned-push", "lazy/pinned-push-headers", "lazy/pinned-push-forms", "lazy/laziness",
@@ -148,14 +144,13 @@ enum Goldens {
                                "ios/list/section-index-alphabet", "ios/list/section-index-crowded"]
 
     private func compare(_ ours: [String: CGRect], to golden: [String: GoldenFrames.Rect], label: String) throws {
-        let approximateFixture = Self.approximatePrefixes.contains { label.hasPrefix($0) }
-        let approximate = approximateFixture ? Set(golden.keys) : (Self.approximateProbes[label] ?? [])
+        let approximate = Self.approximateProbes[label] ?? []
         let ignored = Self.ignoredProbes[label] ?? []
         for (id, expected) in golden.sorted(by: { $0.key < $1.key }) where !ignored.contains(id) {
             let actual = try #require(ours[id], "\(label): probe \(id) not recorded")
             let expectedRect = CGRect(x: expected.x, y: expected.y, width: expected.width, height: expected.height)
             // Exact up to floating-point summation order (Apple's frames carry 1-ulp noise).
-            let tolerance = approximate.contains(id) ? (approximateFixture ? 3 : 2) + 1e-9 : 1e-9
+            let tolerance = approximate.contains(id) ? 2 + 1e-9 : 1e-9
             let close = abs(actual.minX - expectedRect.minX) < tolerance && abs(actual.minY - expectedRect.minY) < tolerance
                 && abs(actual.width - expectedRect.width) < tolerance && abs(actual.height - expectedRect.height) < tolerance
             #expect(close, "\(label)/\(id): \(actual) != \(expectedRect)")

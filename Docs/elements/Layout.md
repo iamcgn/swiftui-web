@@ -644,8 +644,6 @@ Open differences, from a wider comparison without fixtures (88 cases, macOS):
 - A `Label` and a plain `Button` have distances of their own there: 8.15 above a box and 4.74 below
   one, as a text has.
 - A column of an empty row and a text stands 0 from its neighbour sideways; ours 8.
-- On iOS the `star` hangs half a point less below the baseline than ours at 13, 17, 28 and 34 pt
-  (`circle` and `minus` agree); the rest of the symbol table is not checked there.
 
 Not measured: padding on an edge where only the other vertical edge speaks, negative padding, and a
 frame with only a width over rows of spacers.
