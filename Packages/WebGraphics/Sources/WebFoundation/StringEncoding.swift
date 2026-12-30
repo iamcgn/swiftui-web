@@ -14,6 +14,10 @@ package enum _TextEncoding: Hashable, Sendable {
     /// Mac OS Roman, ISO Latin 2 and the Windows Central European, Cyrillic, Greek and Turkish
     /// code pages.
     case macOSRoman, isoLatin2, windows1250, windows1251, windows1253, windows1254
+    /// ASCII that keeps every character: a backslash doubled, Latin 1's upper half as a
+    /// backslash and three octal digits ("\\351"), and the rest as "\\u" and four hex digits
+    /// per UTF-16 unit.
+    case nonLossyASCII
 
     /// A single-byte encoding's characters for 0x80–0xFF (0xFFFD where a code is unassigned).
     private var highTable: [UInt32]? {
@@ -72,6 +76,21 @@ package enum _TextEncoding: Hashable, Sendable {
                 } else if scalar.value != 0xFFFD, let index = high.firstIndex(of: scalar.value) {
                     bytes.append(UInt8(0x80 + index))
                 } else if lossy { bytes += questionMarks(scalar) } else { return nil }
+            }
+            return bytes
+        case .nonLossyASCII:
+            var bytes: [UInt8] = []
+            for unit in text.utf16 {
+                if unit == 0x5C {
+                    bytes += [0x5C, 0x5C]
+                } else if unit < 0x80 {
+                    bytes.append(UInt8(unit))
+                } else if unit < 0x100 {
+                    bytes += Array("\\" + String(repeating: "0", count: 3 - String(unit, radix: 8).count) + String(unit, radix: 8)).compactMap(\.asciiValue)
+                } else {
+                    let hex = String(unit, radix: 16)
+                    bytes += Array("\\u" + String(repeating: "0", count: 4 - hex.count) + hex).compactMap(\.asciiValue)
+                }
             }
             return bytes
         case .utf16, .utf16LittleEndian, .utf16BigEndian:
@@ -144,6 +163,44 @@ package enum _TextEncoding: Hashable, Sendable {
                     let value = high[Int(byte - 0x80)]
                     guard value != 0xFFFD, let scalar = Unicode.Scalar(value) else { return nil }
                     scalars.append(scalar)
+                }
+            }
+            return String(scalars)
+        case .nonLossyASCII:
+            guard bytes.allSatisfy({ $0 < 0x80 }) else { return nil }
+            var units: [UInt16] = []
+            var index = 0
+            func digits(_ count: Int, radix: Int) -> UInt16? {
+                guard index + count <= bytes.count else { return nil }
+                let text = String(decoding: bytes[index..<(index + count)], as: UTF8.self)
+                guard let value = UInt16(text, radix: radix) else { return nil }
+                index += count
+                return value
+            }
+            while index < bytes.count {
+                let byte = bytes[index]
+                guard byte == 0x5C else { units.append(UInt16(byte)); index += 1; continue }
+                index += 1
+                guard index < bytes.count else { return nil }
+                if bytes[index] == 0x5C {
+                    units.append(0x5C); index += 1
+                } else if bytes[index] == 0x75 {
+                    index += 1
+                    guard let unit = digits(4, radix: 16) else { return nil }
+                    units.append(unit)
+                } else {
+                    guard let unit = digits(3, radix: 8) else { return nil }
+                    units.append(unit)
+                }
+            }
+            var decoder = UTF16()
+            var iterator = units.makeIterator()
+            var scalars = String.UnicodeScalarView()
+            loop: while true {
+                switch decoder.decode(&iterator) {
+                case .scalarValue(let scalar): scalars.append(scalar)
+                case .emptyInput: break loop
+                case .error: return nil
                 }
             }
             return String(scalars)
@@ -278,7 +335,8 @@ extension String.Encoding {
     var _core: _TextEncoding? {
         switch self {
         case .utf8: return .utf8
-        case .ascii, .nonLossyASCII: return .ascii
+        case .ascii: return .ascii
+        case .nonLossyASCII: return .nonLossyASCII
         case .isoLatin1: return .isoLatin1
         case .windowsCP1252: return .windows1252
         case .utf16: return .utf16
@@ -311,6 +369,7 @@ extension String.Encoding {
         case .utf32BigEndian: return "Unicode (UTF-32BE)"
         case .utf32LittleEndian: return "Unicode (UTF-32LE)"
         case .macOSRoman: return "Western (Mac OS Roman)"
+        case .nonLossyASCII: return "Non-lossy ASCII"
         case .isoLatin2: return "Central European (ISO Latin 2)"
         case .windowsCP1250: return "Central European (Windows Latin 2)"
         case .windowsCP1251: return "Cyrillic (Windows)"
@@ -324,7 +383,7 @@ extension String.Encoding {
 extension String {
     public static var defaultCStringEncoding: Encoding { .utf8 }
     public static var availableStringEncodings: [Encoding] { [.utf8, .ascii, .isoLatin1, .windowsCP1252, .utf16, .utf16BigEndian, .utf16LittleEndian, .utf32, .utf32BigEndian, .utf32LittleEndian,
-                                                                .macOSRoman, .isoLatin2, .windowsCP1250, .windowsCP1251, .windowsCP1253, .windowsCP1254] }
+                                                                .macOSRoman, .isoLatin2, .windowsCP1250, .windowsCP1251, .windowsCP1253, .windowsCP1254, .nonLossyASCII] }
 
     /// The string the bytes spell in `encoding`, nil when they are not valid in it.
     public init?(data: Data, encoding: Encoding) {
@@ -412,6 +471,7 @@ extension String {
         case .utf16, .utf16BigEndian, .utf16LittleEndian: return utf16.count * 2 + 2
         case .utf32, .utf32BigEndian, .utf32LittleEndian: return unicodeScalars.count * 4 + 4
         case let core? where core.isSingleByte: return unicodeScalars.count
+        case .nonLossyASCII?: return utf16.count * 6
         default: return 0
         }
     }

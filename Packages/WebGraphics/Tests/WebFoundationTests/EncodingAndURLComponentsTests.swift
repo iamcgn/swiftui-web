@@ -59,6 +59,25 @@ import Foundation
     }
     #endif
 
+    #if canImport(Darwin)
+    /// Non-lossy ASCII's escapes, held to Foundation's.
+    @Test func nonLossyASCIIMatchesFoundation() {
+        for text in Self.samples + ["back\\slash", "naïve – “ok”"] {
+            let theirs = text.data(using: .nonLossyASCII).map { Array($0) }
+            #expect(_TextEncoding.encode(text, as: .nonLossyASCII) == theirs, "encode \(text)")
+            if let bytes = theirs {
+                #expect(_TextEncoding.decode(bytes, as: .nonLossyASCII) == String(data: Data(bytes), encoding: .nonLossyASCII), "decode \(text)")
+            }
+        }
+    }
+    #endif
+
+    @Test func nonLossyASCIIEscapes() {
+        #expect(_TextEncoding.encode("café\\日🙂", as: .nonLossyASCII).map { String(decoding: $0, as: UTF8.self) } == "caf\\351\\\\\\u65e5\\ud83d\\ude42")
+        #expect(_TextEncoding.decode(Array("caf\\351 \\u65e5\\\\".utf8), as: .nonLossyASCII) == "café 日\\")
+        #expect(_TextEncoding.decode(Array("bad \\u12".utf8), as: .nonLossyASCII) == nil && _TextEncoding.decode([0xE9], as: .nonLossyASCII) == nil)
+    }
+
     @Test func singleByteEncodingsRoundTrip() {
         #expect(_TextEncoding.encode("café €", as: .macOSRoman) == [0x63, 0x61, 0x66, 0x8E, 0x20, 0xDB])
         #expect(_TextEncoding.decode([0x8E, 0xDB, 0xF0], as: .macOSRoman) == "é€\u{F8FF}")
