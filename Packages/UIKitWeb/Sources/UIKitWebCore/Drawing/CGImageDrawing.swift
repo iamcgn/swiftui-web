@@ -46,6 +46,7 @@ extension UIGraphicsRecordingContext {
         let inverse = transform.inverted()
         let opacity = max(0, min(1, Double(currentAlpha)))
         let clip = memoryClip
+        let blend = memoryBlend
         typealias Texel = (Double, Double, Double, Double)
         func texel(_ x: Int, _ y: Int) -> Texel {
             let i = ((min(max(y, 0), h - 1) + cropY) * rowLength + min(max(x, 0), w - 1) + cropX) * 4
@@ -68,6 +69,14 @@ extension UIGraphicsRecordingContext {
                     sample = mix(mix(texel(x0, y0), texel(x0 + 1, y0), tx), mix(texel(x0, y0 + 1), texel(x0 + 1, y0 + 1), tx), ty)
                 } else {
                     sample = texel(Int(u.rounded(.down)), Int(v.rounded(.down)))
+                }
+                if let mode = blend.mode {
+                    // In a blend mode the sample (premultiplied, at the context's alpha) is
+                    // blended with the pixel; `.clear` erases the image's rectangle.
+                    let source = blend.clears ? (0.0, 0.0, 0.0, 1.0)
+                        : (sample.0 * opacity / 255, sample.1 * opacity / 255, sample.2 * opacity / 255, sample.3 * opacity / 255)
+                    memory.composite(x: px, y: py, source, coverage: 1, mode: mode)
+                    continue
                 }
                 memory.composite(x: px, y: py, (byte(sample.0), byte(sample.1), byte(sample.2), byte(sample.3)), copy: false)
             }

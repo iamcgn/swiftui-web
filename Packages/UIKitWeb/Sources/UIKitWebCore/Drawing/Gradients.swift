@@ -147,7 +147,10 @@ extension UIGraphicsRecordingContext {
         let display = DisplayGradient(kind: kind, stops: stops)
         if let bitmapMemory {
             // Caller memory: each covered pixel takes the gradient's colour at its centre.
-            bitmapMemory.fill(absolute.flattenedPolygons(), evenOdd: evenOdd, clip: memoryClip) { display.color(at: $0) }
+            let blend = memoryBlend
+            bitmapMemory.fill(absolute.flattenedPolygons(), evenOdd: evenOdd, clip: memoryClip, blend: blend.mode) {
+                blend.clears ? Self.clearingSource : display.color(at: $0)
+            }
             return
         }
         recordShadowed(.fillGradient(absolute, display, eoFill: evenOdd), bounds: absolute.boundingRect)

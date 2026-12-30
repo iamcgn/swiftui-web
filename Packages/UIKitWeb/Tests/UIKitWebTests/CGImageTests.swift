@@ -488,6 +488,82 @@ import Foundation
         #expect(half[3] == 128 && abs(Int(half[0]) - Int(middle[0]) / 2) <= 1)
     }
 
+    /// Blend modes reach caller memory: what is painted is combined with the pixel there by
+    /// the mode's formula, the Porter-Duff operators replacing or erasing it, `.clear` erasing
+    /// whatever the colour, antialiased edges mixing the result in by their coverage, and images
+    /// blending as fills do.
+    @Test func callerMemoryBlendsInEachMode() throws {
+        /// One pixel: the backdrop filled normally, then the source in `mode`.
+        func paint(_ mode: CGBlendMode, over backdrop: (CGFloat, CGFloat, CGFloat, CGFloat),
+                   _ source: (CGFloat, CGFloat, CGFloat, CGFloat)) throws -> [UInt8] {
+            var bytes = [UInt8](repeating: 0, count: 4)
+            try bytes.withUnsafeMutableBytes { raw in
+                let ctx = try #require(Self.context(over: raw, width: 1, height: 1))
+                ctx.setFillColor(red: backdrop.0, green: backdrop.1, blue: backdrop.2, alpha: backdrop.3)
+                ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+                ctx.setBlendMode(mode)
+                ctx.setFillColor(red: source.0, green: source.1, blue: source.2, alpha: source.3)
+                ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            }
+            return bytes
+        }
+        let grey = (CGFloat(0.5), CGFloat(0.5), CGFloat(0.5), CGFloat(1))
+        let green = (CGFloat(0), CGFloat(1), CGFloat(0), CGFloat(1))
+        // Separable blends.
+        #expect(try paint(.multiply, over: grey, (1, 0, 0, 1)) == [128, 0, 0, 255])
+        #expect(try paint(.screen, over: grey, (0, 0, 1, 1)) == [128, 128, 255, 255])
+        #expect(try paint(.difference, over: (0.25, 0.25, 0.25, 1), (1, 1, 1, 1)) == [191, 191, 191, 255])
+        #expect(try paint(.darken, over: grey, (1, 0, 1, 1)) == [128, 0, 128, 255])
+        // A non-separable one: red at the grey's luminosity, brought back inside the colour range.
+        let coloured = try paint(.color, over: grey, (1, 0, 0, 1))
+        #expect(coloured[0] == 255 && (72...75).contains(coloured[1]) && coloured[1] == coloured[2] && coloured[3] == 255)
+        #expect(try paint(.luminosity, over: (1, 0, 0, 1), (1, 1, 1, 1)) == [255, 255, 255, 255])
+        // Porter-Duff operators.
+        #expect(try paint(.copy, over: green, (1, 0, 0, 0.5)) == [128, 0, 0, 128])
+        #expect(try paint(.sourceIn, over: (0, 0, 0, 0), (1, 0, 0, 1)) == [0, 0, 0, 0])
+        #expect(try paint(.sourceIn, over: green, (1, 0, 0, 0.5)) == [128, 0, 0, 128])
+        #expect(try paint(.destinationOver, over: (0, 1, 0, 0.5), (1, 0, 0, 1)) == [127, 128, 0, 255])
+        #expect(try paint(.xor, over: green, (1, 0, 0, 1)) == [0, 0, 0, 0])
+        #expect(try paint(.clear, over: green, (1, 0, 0, 0.2)) == [0, 0, 0, 0])
+        #expect(try paint(.plusLighter, over: green, (0.5, 0, 0, 1)) == [128, 255, 0, 255])
+        #expect(try paint(.plusDarker, over: grey, (1, 1, 1, 1)) == [128, 128, 128, 255])
+        #expect(try paint(.normal, over: green, (1, 0, 0, 1)) == [255, 0, 0, 255])
+
+        // A copy across the triangle's diagonal replaces half of each pixel it halves.
+        var edge = [UInt8](repeating: 0, count: 4 * 4 * 4)
+        try edge.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 4, height: 4))
+            ctx.setFillColor(red: 0, green: 1, blue: 0, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+            ctx.setBlendMode(.copy)
+            ctx.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+            ctx.move(to: CGPoint(x: 0, y: 0))
+            ctx.addLine(to: CGPoint(x: 4, y: 0))
+            ctx.addLine(to: CGPoint(x: 0, y: 4))
+            ctx.closePath()
+            ctx.fillPath()
+        }
+        #expect(Array(edge[((2 * 4 + 2) * 4)..<((2 * 4 + 2) * 4 + 4)]) == [0, 128, 128, 255])
+        #expect(Array(edge[((3 * 4 + 0) * 4)..<((3 * 4 + 0) * 4 + 4)]) == [0, 0, 255, 255])
+        #expect(Array(edge[((0 * 4 + 3) * 4)..<((0 * 4 + 3) * 4 + 4)]) == [0, 255, 0, 255])   // outside: kept
+
+        // An image in multiply over grey.
+        let red: [UInt8] = [255, 0, 0, 255]
+        let pixels = try #require(CGDataProvider(data: Data(red)))
+        let solid = try #require(CGImage(width: 1, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4,
+                                         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(alphaInfo: .premultipliedLast),
+                                         provider: pixels, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        var imaged = [UInt8](repeating: 0, count: 4)
+        try imaged.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 1, height: 1))
+            ctx.setFillColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            ctx.setBlendMode(.multiply)
+            ctx.draw(solid, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        #expect(imaged == [128, 0, 0, 255])
+    }
+
     /// A two-circle gradient's colour at a point is the largest circle through it.
     @Test func twoCircleGradientsPickTheOuterCircle() {
         let gradient = DisplayGradient(kind: .focalRadial(startCenter: CGPoint(x: 0, y: 0), startRadius: 0,

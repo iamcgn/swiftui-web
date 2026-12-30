@@ -95,6 +95,11 @@ public final class UIGraphicsRecordingContext {
     public var ctm: CGAffineTransform { state.ctm }
     /// The pixels of the caller's memory the clip leaves paintable (nil when unclipped).
     var memoryClip: [Bool]? { state.memoryClip }
+    /// The blend mode painting into caller memory uses (nil for normal), and whether it is
+    /// `.clear`, which paints as an opaque source erasing what it covers.
+    var memoryBlend: (mode: BlendMode?, clears: Bool) { (state.blend, state.clearsShape) }
+    /// The opaque source `.clear` erases with.
+    static let clearingSource = RGBA(red: 0, green: 0, blue: 0, alpha: 1)
     public func translateBy(x: CGFloat, y: CGFloat) { state.ctm = CGAffineTransform(translationX: x, y: y).concatenating(state.ctm) }
     public func scaleBy(x: CGFloat, y: CGFloat) { state.ctm = CGAffineTransform(scaleX: x, y: y).concatenating(state.ctm) }
     public func rotate(by angle: CGFloat) { state.ctm = CGAffineTransform(rotationAngle: angle).concatenating(state.ctm) }
@@ -246,8 +251,8 @@ public final class UIGraphicsRecordingContext {
 
     public func fill(_ rect: CGRect) {
         if let bitmapMemory {
-            bitmapMemory.fill(rect, transform: state.ctm, color: state.fill.multiplyingAlpha(by: Double(state.alpha)), copy: false,
-                              clip: state.memoryClip)
+            let color = state.clearsShape ? Self.clearingSource : state.fill.multiplyingAlpha(by: Double(state.alpha))
+            bitmapMemory.fill(rect, transform: state.ctm, color: color, copy: false, clip: state.memoryClip, blend: state.blend)
             return
         }
         paintFill(Path(rect), evenOdd: false, alpha: 1)
@@ -396,10 +401,10 @@ public final class UIGraphicsRecordingContext {
 
     private func paintFill(_ path: Path, evenOdd: Bool, alpha: CGFloat) {
         guard !path.isEmpty else { return }
-        let color = state.clearsShape && bitmapMemory == nil ? RGBA(red: 0, green: 0, blue: 0, alpha: 1) : state.fill.multiplyingAlpha(by: Double(state.alpha * alpha))
+        let color = state.clearsShape ? Self.clearingSource : state.fill.multiplyingAlpha(by: Double(state.alpha * alpha))
         let absolute = path.applying(state.ctm)
         if let bitmapMemory {
-            bitmapMemory.fill(absolute.flattenedPolygons(), evenOdd: evenOdd, color: color, clip: state.memoryClip)
+            bitmapMemory.fill(absolute.flattenedPolygons(), evenOdd: evenOdd, color: color, clip: state.memoryClip, blend: state.blend)
             return
         }
         withBlend(absolute.boundingRect, coverage: (absolute, evenOdd)) { commands.append(.fillPath(absolute, color, eoFill: evenOdd)) }
@@ -407,13 +412,13 @@ public final class UIGraphicsRecordingContext {
 
     private func paintStroke(_ path: Path, style: StrokeStyle, alpha: CGFloat) {
         guard !path.isEmpty else { return }
-        let color = state.clearsShape && bitmapMemory == nil ? RGBA(red: 0, green: 0, blue: 0, alpha: 1) : state.stroke.multiplyingAlpha(by: Double(state.alpha * alpha))
+        let color = state.clearsShape ? Self.clearingSource : state.stroke.multiplyingAlpha(by: Double(state.alpha * alpha))
         if let bitmapMemory {
             // The stroke's outline is made in user space, where the line width is measured, and
             // then transformed, so a nonuniform scale or a skew shapes it as Core Graphics does.
             // It is filled by the nonzero rule (its own windings overlap).
             let outline = path.strokedPath(style).applying(state.ctm)
-            bitmapMemory.fill(outline.flattenedPolygons(), evenOdd: false, color: color, clip: state.memoryClip)
+            bitmapMemory.fill(outline.flattenedPolygons(), evenOdd: false, color: color, clip: state.memoryClip, blend: state.blend)
             return
         }
         // The stroke width scales with the transform (uniformly, as far as it is uniform).
