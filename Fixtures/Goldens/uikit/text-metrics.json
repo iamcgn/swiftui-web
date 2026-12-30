@@ -1962,6 +1962,18 @@
       "lastBaseline" : 14.2822265625,
       "width" : 161.5
     },
+    "system:15:400:default|260.0|Enter a new name for the file." : {
+      "firstBaseline" : 14.2822265625,
+      "height" : 18,
+      "lastBaseline" : 14.2822265625,
+      "width" : 200
+    },
+    "system:15:400:default|260.0|This cannot be undone." : {
+      "firstBaseline" : 14.2822265625,
+      "height" : 18,
+      "lastBaseline" : 14.2822265625,
+      "width" : 161.5
+    },
     "system:15:400:default|264.0|A longer note that runs past the width of the collection view and wraps onto a second line." : {
       "firstBaseline" : 14.2822265625,
       "height" : 54,
@@ -2916,6 +2928,12 @@
       "lastBaseline" : 56.7607421875,
       "width" : 55
     },
+    "system:17:400:default|90.5|Two lines of\ntext" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 41,
+      "lastBaseline" : 36.4736328125,
+      "width" : 90.5
+    },
     "system:17:400:default|120.0;l1|The quick brown fox jumps over the lazy dog" : {
       "firstBaseline" : 16.1865234375,
       "height" : 20.5,
@@ -2927,6 +2945,12 @@
       "height" : 81.5,
       "lastBaseline" : 77.0478515625,
       "width" : 117
+    },
+    "system:17:400:default|180.0|Share" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 20.5,
+      "lastBaseline" : 16.1865234375,
+      "width" : 44
     },
     "system:17:400:default|190.0|Centred" : {
       "firstBaseline" : 16.1865234375,
@@ -3000,6 +3024,18 @@
       "lastBaseline" : 16.1865234375,
       "width" : 91
     },
+    "system:17:400:default|260.0|Share" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 20.5,
+      "lastBaseline" : 16.1865234375,
+      "width" : 44
+    },
+    "system:17:400:default|260.0|Sign In" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 20.5,
+      "lastBaseline" : 16.1865234375,
+      "width" : 52
+    },
     "system:17:400:default|264.0|Blue" : {
       "firstBaseline" : 16.1865234375,
       "height" : 20.5,
@@ -3060,11 +3096,29 @@
       "lastBaseline" : 16.1865234375,
       "width" : 54
     },
+    "system:17:500:default|;l1|Copy Link" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 20.5,
+      "lastBaseline" : 16.1865234375,
+      "width" : 77.5
+    },
+    "system:17:500:default|;l1|Delete" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 20.5,
+      "lastBaseline" : 16.1865234375,
+      "width" : 51
+    },
     "system:17:500:default|;l1|Edit" : {
       "firstBaseline" : 16.1865234375,
       "height" : 20.5,
       "lastBaseline" : 16.1865234375,
       "width" : 30.5
+    },
+    "system:17:500:default|;l1|Forgot Password" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 20.5,
+      "lastBaseline" : 16.1865234375,
+      "width" : 131.5
     },
     "system:17:500:default|;l1|Minimal" : {
       "firstBaseline" : 16.1865234375,
@@ -3077,6 +3131,12 @@
       "height" : 20.5,
       "lastBaseline" : 16.1865234375,
       "width" : 38
+    },
+    "system:17:500:default|;l1|Save Image" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 20.5,
+      "lastBaseline" : 16.1865234375,
+      "width" : 90
     },
     "system:17:500:default|;l1|Search" : {
       "firstBaseline" : 16.1865234375,
@@ -3095,6 +3155,12 @@
       "height" : 20.5,
       "lastBaseline" : 16.1865234375,
       "width" : 96
+    },
+    "system:17:500:default|;l1|Sign In" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 20.5,
+      "lastBaseline" : 16.1865234375,
+      "width" : 53
     },
     "system:17:500:default|;l1|Swift" : {
       "firstBaseline" : 16.1865234375,
@@ -3317,6 +3383,18 @@
       "height" : 20.5,
       "lastBaseline" : 16.1865234375,
       "width" : 54
+    },
+    "system:17:600:default|260.0|Delete file?" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 20.5,
+      "lastBaseline" : 16.1865234375,
+      "width" : 89
+    },
+    "system:17:600:default|260.0|Rename" : {
+      "firstBaseline" : 16.1865234375,
+      "height" : 20.5,
+      "lastBaseline" : 16.1865234375,
+      "width" : 64.5
     },
     "system:17:600:default|288.0|A" : {
       "firstBaseline" : 16.1865234375,
