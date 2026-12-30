@@ -116,6 +116,8 @@ extension CALayer {
         guard let image = contents as? CGImage else { return false }
         var shown = image
         let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+        // A running animation's part (a sprite sheet stepping through its frames), else the model's.
+        let contentsRect = animatingGroups.isEmpty ? self.contentsRect : presented(.contentsRect, model: .rect(self.contentsRect)).rect
         if contentsRect != unit {
             let w = CGFloat(image.width), h = CGFloat(image.height)
             let part = contentsRect.intersection(unit)

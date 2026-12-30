@@ -70,8 +70,9 @@ enum AnimatableValue {
     }
 
     /// A weighted sum of values of one kind, component by component (a colour's channels kept
-    /// in 0…1), or nil for values of mixed kinds or an absent colour.
-    static func combination(_ terms: [(Double, AnimatableValue)]) -> AnimatableValue? {
+    /// in 0…1 unless `clampsColors` is false, as for a spline's signed tangents, issue 1257),
+    /// or nil for values of mixed kinds or an absent colour.
+    static func combination(_ terms: [(Double, AnimatableValue)], clampsColors: Bool = true) -> AnimatableValue? {
         guard var first = terms.first?.1 else { return nil }
         // Any transform with depth or parts makes the sum one of those (an affine one joins it).
         if terms.contains(where: { if case .transform3D = $0.1 { return true } else { return false } }) {
@@ -104,7 +105,10 @@ enum AnimatableValue {
             return sum { if case .numbers(let v) = $0, v.count == head.count { return v } else { return nil } }.map { .numbers($0) }
         case .color:
             return sum { if case .color(let c?) = $0 { return [c.red, c.green, c.blue, c.alpha] } else { return nil } }
-                .map { c in .color(RGBA(red: min(1, max(0, c[0])), green: min(1, max(0, c[1])), blue: min(1, max(0, c[2])), alpha: min(1, max(0, c[3])))) }
+                .map { c in
+                    func unit(_ v: Double) -> Double { clampsColors ? min(1, max(0, v)) : v }
+                    return .color(RGBA(red: unit(c[0]), green: unit(c[1]), blue: unit(c[2]), alpha: unit(c[3])))
+                }
         }
     }
 }
@@ -129,7 +133,7 @@ struct KeyframeSpline {
             let t = parameter(tension, i), c = parameter(continuity, i), b = parameter(bias, i)
             let before = outgoing ? (1 - t) * (1 + c) * (1 + b) / 2 : (1 - t) * (1 - c) * (1 + b) / 2
             let after = outgoing ? (1 - t) * (1 - c) * (1 - b) / 2 : (1 - t) * (1 + c) * (1 - b) / 2
-            return AnimatableValue.combination([(before, point(i)), (-before, point(i - 1)), (after, point(i + 1)), (-after, point(i))])
+            return AnimatableValue.combination([(before, point(i)), (-before, point(i - 1)), (after, point(i + 1)), (-after, point(i))], clampsColors: false)
         }
         guard let leaving = tangent(index, outgoing: true), let arriving = tangent(index + 1, outgoing: false) else { return nil }
         let s2 = s * s, s3 = s2 * s
@@ -147,6 +151,9 @@ enum AnimatableProperty: Hashable {
     case path, shadowRadius, shadowOffset, shadowColor
     /// A gradient layer's colours, their locations and its start and end points.
     case colors, locations, startPoint, endPoint
+    /// A shape layer's dash phase, dash lengths and miter limit; a layer's depth, anchor point,
+    /// the part of its contents it shows and its shadow's shape.
+    case lineDashPhase, lineDashPattern, miterLimit, zPosition, anchorPoint, contentsRect, shadowPath
     /// A transition's progress from its old picture to the new content (Layers/CATransition.swift).
     case transitionProgress
 }

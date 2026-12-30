@@ -268,14 +268,65 @@ open class CASpringAnimation: CABasicAnimation {
         return ratio <= 1 ? 1 - ratio : 1 / ratio - 1
     }
 
-    /// The time until the spring comes within a thousandth of its target.
+    /// The time until the spring comes within a thousandth of its target, from its mass,
+    /// stiffness, damping and initial velocity (issue 1070).
     open var settlingDuration: Double {
         guard stiffness > 0, mass > 0 else { return 0 }
         let omega = (Double(stiffness) / Double(mass)).squareRoot()
         let zeta = max(0.01, dampingRatio)
-        // The envelope e^(−ζω t) (or the slow root's decay when overdamped) reaches 0.001.
+        // The envelope e^(−ζω t) (or the slow root's decay when overdamped) reaches 0.001 for a
+        // spring let go at rest; a starting velocity changes how far the motion swings, and so
+        // the time its swing takes to shrink within the thousandth.
         let rate = zeta <= 1 ? zeta * omega : omega * (zeta - (zeta * zeta - 1).squareRoot())
-        return -_log(0.001) / max(0.0001, rate)
+        let atRest = -_log(0.001) / max(0.0001, rate)
+        let velocity = Double(initialVelocity)
+        guard velocity != 0 else { return atRest }
+        if zeta < 0.999 {
+            // Underdamped: the displacement from the target is e^(−ζω t) (A cos ω_d t + B sin ω_d t)
+            // with A = −1 and B = (v − ζω) / ω_d (a velocity towards the target is positive), so its
+            // envelope's height is √(A² + B²): the time moves by the log of the heights' ratio.
+            let damped = omega * (1 - zeta * zeta).squareRoot()
+            func height(_ v: Double) -> Double { (1 + ((v - zeta * omega) / damped) * ((v - zeta * omega) / damped)).squareRoot() }
+            return max(0, atRest + _log(height(velocity) / height(0)) / rate)
+        }
+        // Critically or over-damped: no swing to take an envelope of, so the last time the motion
+        // is a thousandth or more from the target is found on its curve, with and without the
+        // velocity, and the time moves by the difference.
+        let last = Self.lastTimeOutside(0.001, omega: omega, zeta: zeta, velocity: velocity, near: atRest)
+        let still = Self.lastTimeOutside(0.001, omega: omega, zeta: zeta, velocity: 0, near: atRest)
+        return max(0, atRest + last - still)
+    }
+
+    /// The last time a critically or over-damped spring let go one distance from its target at
+    /// `velocity` (distances a second, positive towards the target) is `epsilon` or more from it.
+    private static func lastTimeOutside(_ epsilon: Double, omega: Double, zeta: Double, velocity: Double, near guess: Double) -> Double {
+        func displacement(_ t: Double) -> Double {
+            if zeta < 1.001 {
+                // (A + B t) e^(−ω t) with A = −1, B = v − ω.
+                return (-1 + (velocity - omega) * t) * _exp(-omega * t)
+            }
+            let root = (zeta * zeta - 1).squareRoot()
+            let r1 = -omega * (zeta - root), r2 = -omega * (zeta + root)
+            // C1 e^(r1 t) + C2 e^(r2 t) with C1 + C2 = −1 and r1 C1 + r2 C2 = v.
+            let c1 = (velocity + r2) / (r1 - r2), c2 = -1 - c1
+            return c1 * _exp(r1 * t) + c2 * _exp(r2 * t)
+        }
+        // Far enough out that the tail has fallen inside: the curve's tail only falls.
+        var end = max(guess, 0.01)
+        var doublings = 0
+        while abs(displacement(end)) >= epsilon / 2, doublings < 40 { end *= 2; doublings += 1 }
+        let steps = 4000
+        let step = end / Double(steps)
+        var index = steps
+        while index > 0, abs(displacement(Double(index) * step)) < epsilon { index -= 1 }
+        guard index > 0 else { return 0 }
+        // Narrow the crossing between the last step outside and the next one inside.
+        var low = Double(index) * step, high = low + step
+        for _ in 0..<40 {
+            let middle = (low + high) / 2
+            if abs(displacement(middle)) >= epsilon { low = middle } else { high = middle }
+        }
+        return low
     }
 
     override var curve: AnimationCurve {
@@ -329,7 +380,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
         let model = property.value(of: layer)
         let base = isAdditive ? model.zero : model
         if let path, property.property == .position, property.component == .whole,
-           let track = Self.track(path, keyTimes: keyTimes, paced: paced), !track.isEmpty {
+           let track = Self.track(path, keyTimes: keyTimes, paced: paced, endpointsOnly: calculationMode == .discrete), !track.isEmpty {
             var entries = [entry(layer: layer, property: property.property, window: window,
                                  keyframes: track.map { ($0.time, AnimatableValue.point($0.point)) })]
             if let rotationMode, let turn = LayerKeyPath("transform.rotation") {
@@ -412,7 +463,9 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
     /// The path as timed samples: each segment (line, curve, or a subpath's close) takes an equal
     /// share of the time, or the share of the given key times (one per segment end, the start
     /// included), or its share of the length when `paced`. Nil for a path with no segment.
-    static func track(_ path: Path, keyTimes: [Double]?, paced: Bool) -> [PathSample]? {
+    /// `endpointsOnly` keeps just each segment's ends (the discrete mode, which jumps from one
+    /// segment end to the next and never shows a point inside a curve; issue 1093).
+    static func track(_ path: Path, keyTimes: [Double]?, paced: Bool, endpointsOnly: Bool = false) -> [PathSample]? {
         // Each segment as its points, the segment's start first.
         var segments: [[CGPoint]] = []
         var current: CGPoint?
@@ -469,6 +522,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
             var walked = 0.0
             for (step, point) in segment.enumerated() {
                 if step > 0 { walked += distance(segment[step - 1], point) }
+                if endpointsOnly, step > 0, step < segment.count - 1 { continue }
                 // A segment's start repeats the previous one's end at the same time, with the new
                 // direction, so a turn at a corner is sudden as Core Animation's is.
                 // Within a segment: by length when paced, else along the curve's parameter.
@@ -503,11 +557,14 @@ open class CAAnimationGroup: CAAnimation {
 
 /// A layer property an animation names: `opacity`, `position`, `position.x` / `.y`, `bounds`,
 /// `bounds.size.width` / `.height`, `transform`, `transform.scale`, `transform.rotation` (`.z`),
-/// `cornerRadius`, `borderWidth`, `backgroundColor`, `borderColor`, `shadowOpacity`, and a shape
-/// layer's `strokeStart`, `strokeEnd`, `lineWidth`, `fillColor` and `strokeColor`.
+/// `cornerRadius`, `borderWidth`, `backgroundColor`, `borderColor`, `shadowOpacity`, a shape
+/// layer's `strokeStart`, `strokeEnd`, `lineWidth`, `fillColor` and `strokeColor`, and the keys
+/// in Docs/elements/UIKit/Animation.md ("More layer keys").
 struct LayerKeyPath {
     enum Component {
         case whole, x, y, width, height, scale, rotation
+        /// A rectangle's origin or size as a whole, or its origin's x or y.
+        case origin, size, originX, originY
         /// The transform's parts a key path names alone (turns about x and y, scale and
         /// translation along one axis, translation in the plane).
         case rotationX, rotationY, scaleX, scaleY, scaleZ, translationX, translationY, translationZ, translation
@@ -554,6 +611,21 @@ struct LayerKeyPath {
         case "locations": property = .locations; component = .whole
         case "startPoint": property = .startPoint; component = .whole
         case "endPoint": property = .endPoint; component = .whole
+        case "lineDashPhase": property = .lineDashPhase; component = .whole
+        case "lineDashPattern": property = .lineDashPattern; component = .whole
+        case "miterLimit": property = .miterLimit; component = .whole
+        case "zPosition": property = .zPosition; component = .whole
+        case "anchorPoint": property = .anchorPoint; component = .whole
+        case "anchorPoint.x": property = .anchorPoint; component = .x
+        case "anchorPoint.y": property = .anchorPoint; component = .y
+        case "contentsRect": property = .contentsRect; component = .whole
+        case "shadowPath": property = .shadowPath; component = .whole
+        case "bounds.origin": property = .bounds; component = .origin
+        case "bounds.size": property = .bounds; component = .size
+        case "bounds.origin.x": property = .bounds; component = .originX
+        case "bounds.origin.y": property = .bounds; component = .originY
+        case "shadowOffset.width": property = .shadowOffset; component = .x
+        case "shadowOffset.height": property = .shadowOffset; component = .y
         default: return nil
         }
     }
@@ -571,7 +643,7 @@ struct LayerKeyPath {
     var namesTransformPart: Bool {
         switch component {
         case .scale, .rotation, .rotationX, .rotationY, .scaleX, .scaleY, .scaleZ, .translationX, .translationY, .translationZ, .translation: return true
-        case .whole, .x, .y, .width, .height: return false
+        case .whole, .x, .y, .width, .height, .origin, .size, .originX, .originY: return false
         }
     }
 
@@ -586,27 +658,25 @@ struct LayerKeyPath {
     /// An animation value (a number, point, rect, colour or transform) as the property's value,
     /// a component (`position.x`, `transform.scale`) applied to the model.
     @MainActor func value(from any: Any, model: AnimatableValue) -> AnimatableValue? {
-        let number: Double? = {
-            switch any {
-            case let value as Double: return value
-            case let value as CGFloat: return Double(value)
-            case let value as Float: return Double(value)
-            case let value as Int: return Double(value)
-            default: return nil
-            }
-        }()
+        let number = Self.number(any)
+        let point = Self.point(any), size = Self.size(any)
         switch component {
         case .whole:
             switch property {
-            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth, .transitionProgress, .shadowRadius:
+            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth, .transitionProgress, .shadowRadius,
+                 .lineDashPhase, .miterLimit, .zPosition:
                 return number.map { .scalar($0) }
             case .shadowOffset:
-                if let size = any as? CGSize { return .point(CGPoint(x: size.width, y: size.height)) }
-                return (any as? CGPoint).map { .point($0) }
-            case .path:
+                if let size { return .point(CGPoint(x: size.width, y: size.height)) }
+                return point.map { .point($0) }
+            case .path, .shadowPath:
                 return Self.path(any).map { .path($0) }
-            case .position, .startPoint, .endPoint:
-                return (any as? CGPoint).map { .point($0) }
+            case .position, .startPoint, .endPoint, .anchorPoint:
+                return point.map { .point($0) }
+            case .lineDashPattern:
+                guard let list = any as? [Any] else { return nil }
+                let numbers = list.compactMap(Self.number)
+                return numbers.count == list.count ? .numbers(numbers) : nil
             case .colors:
                 guard let list = any as? [Any] else { return nil }
                 let colors = list.compactMap { Self.color($0) }
@@ -615,11 +685,11 @@ struct LayerKeyPath {
                 guard let list = any as? [Any] else { return nil }
                 let numbers = list.compactMap(Self.number)
                 return numbers.count == list.count ? .numbers(numbers) : nil
-            case .bounds:
-                return (any as? CGRect).map { .rect($0) }
+            case .bounds, .contentsRect:
+                return Self.rect(any).map { .rect($0) }
             case .transform:
-                if let transform = any as? CATransform3D { return .layerTransform(transform) }
-                return (any as? CGAffineTransform).map { .transform($0) }
+                if let transform = Self.transform3D(any) { return .layerTransform(transform) }
+                return Self.affineTransform(any).map { .transform($0) }
             case .backgroundColor, .borderColor, .fillColor, .strokeColor, .shadowColor:
                 return Self.color(any).map { .color($0) }
             }
@@ -627,6 +697,10 @@ struct LayerKeyPath {
         case .y: return number.map { .point(CGPoint(x: model.point.x, y: CGFloat($0))) }
         case .width: return number.map { .rect(CGRect(origin: model.rect.origin, size: CGSize(width: CGFloat($0), height: model.rect.height))) }
         case .height: return number.map { .rect(CGRect(origin: model.rect.origin, size: CGSize(width: model.rect.width, height: CGFloat($0)))) }
+        case .origin: return point.map { .rect(CGRect(origin: $0, size: model.rect.size)) }
+        case .size: return size.map { .rect(CGRect(origin: model.rect.origin, size: $0)) }
+        case .originX: return number.map { .rect(CGRect(x: CGFloat($0), y: model.rect.minY, width: model.rect.width, height: model.rect.height)) }
+        case .originY: return number.map { .rect(CGRect(x: model.rect.minX, y: CGFloat($0), width: model.rect.width, height: model.rect.height)) }
         case .scale, .rotation, .rotationX, .rotationY, .scaleX, .scaleY, .scaleZ, .translationX, .translationY, .translationZ:
             // The part as a number on the model's transform, so it interpolates as one.
             guard let number else { return nil }
@@ -647,7 +721,7 @@ struct LayerKeyPath {
             return .transform3D(parts.reduce(base) { $0.setting($1, to: number) })
         case .translation:
             let base = split(model).layerTransform ?? LayerTransform(base: CATransform3DIdentity)
-            let offset: CGSize? = (any as? CGSize) ?? (any as? CGPoint).map { CGSize(width: $0.x, height: $0.y) }
+            let offset: CGSize? = size ?? point.map { CGSize(width: $0.x, height: $0.y) }
             guard let offset else { return nil }
             return .transform3D(base.setting(LayerTransform.translationX, to: Double(offset.width)).setting(LayerTransform.translationY, to: Double(offset.height)))
         }
@@ -680,6 +754,14 @@ extension LayerKeyPath {
         default: return nil
         }
     }
+
+    /// A point, size, rectangle or affine transform, bare or boxed in an `NSValue`
+    /// (`NSValue(cgPoint:)`), as apps written for Foundation pass them.
+    static func point(_ any: Any) -> CGPoint? { (any as? CGPoint) ?? (any as? NSValue)?.boxed(CGPoint.self) }
+    static func size(_ any: Any) -> CGSize? { (any as? CGSize) ?? (any as? NSValue)?.boxed(CGSize.self) }
+    static func rect(_ any: Any) -> CGRect? { (any as? CGRect) ?? (any as? NSValue)?.boxed(CGRect.self) }
+    static func affineTransform(_ any: Any) -> CGAffineTransform? { (any as? CGAffineTransform) ?? (any as? NSValue)?.boxed(CGAffineTransform.self) }
+    static func transform3D(_ any: Any) -> CATransform3D? { any as? CATransform3D }
 
     /// A path value: the substrate's `Path` (`UIBezierPath.cgPath`), a `UIBezierPath`, or a
     /// `CGPath` (a CoreFoundation type on Apple platforms, tested by its type id).
@@ -891,5 +973,22 @@ public enum CATransaction {
             transaction.completion = nil
             UIKitScene.shared.schedule(after: 0) { completion() }
         }
+    }
+}
+
+extension NSValue {
+    /// The geometry value the box holds when it is a `T`, nil for a box of another kind.
+    func boxed<T>(_ type: T.Type) -> T? {
+        #if os(WASI)
+        return _webGeometry as? T
+        #else
+        let kind = String(cString: objCType)
+        switch type {
+        case is CGPoint.Type: return kind.hasPrefix("{CGPoint") || kind.hasPrefix("{_NSPoint") ? pointValue as? T : nil
+        case is CGSize.Type: return kind.hasPrefix("{CGSize") || kind.hasPrefix("{_NSSize") ? sizeValue as? T : nil
+        case is CGRect.Type: return kind.hasPrefix("{CGRect") || kind.hasPrefix("{_NSRect") ? rectValue as? T : nil
+        default: return nil
+        }
+        #endif
     }
 }

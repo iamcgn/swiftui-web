@@ -18,6 +18,18 @@ public final class NSValue: Hashable, @unchecked Sendable, CustomStringConvertib
     /// A value another framework boxes (AVFoundation's `NSValue(time:)`), and that value.
     public init(_webValue value: AnyHashable) { stored = .other(value) }
     public var _webValue: AnyHashable? { if case .other(let value) = stored { return value }; return nil }
+    /// The geometry value the box holds (a rect, point, size, vector or affine transform), nil
+    /// for a range, a number or another framework's value.
+    public var _webGeometry: Any? {
+        switch stored {
+        case .rect(let r): return r
+        case .point(let p): return p
+        case .size(let s): return s
+        case .vector(let v): return v
+        case .transform(let t): return t
+        case .range, .double, .other: return nil
+        }
+    }
     public var cgRectValue: CGRect { if case .rect(let r) = stored { return r }; return .zero }
     public var cgPointValue: CGPoint { if case .point(let p) = stored { return p }; return .zero }
     public var cgSizeValue: CGSize { if case .size(let s) = stored { return s }; return .zero }

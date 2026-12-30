@@ -152,4 +152,70 @@ import UIKit
         field.keyboardType = .default
         #expect(scene.semanticsTree().first(where: { $0.textInput != nil })?.textInput?.inputType == "password")
     }
+
+    /// A scene measuring with the synthetic engine: these texts aren't in the recordings.
+    private func syntheticScene() -> UIKitScene {
+        let scene = scene()
+        scene.textEngine = SyntheticTextEngine()
+        return scene
+    }
+
+    private func drawn(_ field: UITextField) -> [(text: String, font: CGFloat, color: RGBA, origin: CGPoint)] {
+        field.removeFromSuperview()
+        let scene = syntheticScene()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        let root = UIViewController()
+        window.rootViewController = root
+        window.overrideUserInterfaceStyle = .light
+        window.makeKeyAndVisible()
+        root.view.addSubview(field)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        return scene.render(scale: 2).commands.compactMap { command in
+            if case .drawText(let text, let font, let origin, let color) = command { return (text, font.size, color, origin) } else { return nil }
+        }
+    }
+
+    @Test func attributedTextDrawsItsRuns() {
+        _ = syntheticScene()
+        // Two runs, each in its own font and colour, on one baseline; plain text set afterwards
+        // drops the runs.
+        let field = UITextField(frame: CGRect(x: 16, y: 16, width: 280, height: 34))
+        let text = NSMutableAttributedString(string: "Bold ", attributes: [.font: UIFont.boldSystemFont(ofSize: 17), .foregroundColor: UIColor.systemRed])
+        text.append(NSAttributedString(string: "plain", attributes: [.font: UIFont.systemFont(ofSize: 13)]))
+        field.attributedText = text
+        #expect(field.text == "Bold plain" && field.attributedText?.length == 10)
+        let runs = drawn(field)
+        #expect(runs.count >= 2)
+        let red = UIColor.systemRed.rgba(for: .light), label = UIColor.label.rgba(for: .light)
+        #expect(runs.contains { $0.text.hasPrefix("Bold") && $0.font == 17 && $0.color == red })
+        #expect(runs.contains { $0.text == "plain" && $0.font == 13 && $0.color == label })
+        #expect(Set(runs.map(\.origin.y)).count == 1)
+        // Wider than one run in the field's font, so it sizes by its runs.
+        #expect(field.sizeThatFits(.zero).width > UITextField().sizeThatFits(.zero).width)
+        field.text = "Plain again"
+        #expect(field.attributedText?.attributes(at: 0, effectiveRange: nil).isEmpty == true)
+        #expect(drawn(field).allSatisfy { $0.font == 17 && $0.color == label })
+    }
+
+    @Test func adjustingTheFontSizeShrinksTextToFit() {
+        _ = syntheticScene()
+        let long = "A rather long line of text for a narrow field"
+        let field = UITextField(frame: CGRect(x: 16, y: 16, width: 120, height: 34))
+        field.text = long
+        // Off: the text keeps its size (and is cut at the line's end).
+        #expect(drawn(field).allSatisfy { $0.font == 17 })
+        field.adjustsFontSizeToFitWidth = true
+        let scale = field.fittedTextScale(width: field.textRect(forBounds: field.bounds).width)
+        #expect(scale < 1 && scale > 0)
+        let shrunk = drawn(field)
+        #expect(!shrunk.isEmpty && shrunk.allSatisfy { abs($0.font - 17 * scale) < 0.01 })
+        // The host's input takes the shrunk font too.
+        #expect(abs((UIKitScene.shared.semanticsTree().first { $0.textInput != nil }?.textInput?.font.size ?? 0) - 17 * scale) < 0.01)
+        // A floor: never below minimumFontSize.
+        field.minimumFontSize = 14
+        #expect(field.fittedTextScale(width: 120) == 14.0 / 17)
+        // Short text fits and keeps its size.
+        field.text = "Hi"
+        #expect(field.fittedTextScale(width: 120) == 1)
+    }
 }
