@@ -440,6 +440,25 @@ wherever it stands, as though "without end" were one large length the least size
 Children of the same bounded flexibility are served in order, whatever their least sizes.
 `StackLayoutEngine.distributeWithOffers` breaks the tie that way.
 
+## Children that answer less to more (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+`layout/stack-shrinking-order` and `ios/layout/stack-shrinking-order` (two identical captures each,
+the same frames on both). A lazy grid offered everything across its tracks answers nothing, less
+than it answers to an offer of nothing. A stack counts such a child as one of a fixed size, not as
+less flexible than those: it is served where it stands among them, and before any that can grow.
+Measured with a layout that takes its offer, at least 20, and answers 0 to an endless one, in 100:
+
+| Case (spacing 0) | Apple | Ours before |
+|---|---|---|
+| before, between and after two 10 pt boxes | 33.33, 45, 80 | 33.33 each |
+| after a view of 5 to 15 | 50 | same |
+| beside a colour, either side | 50 | same |
+| at least 30, a box, at least 20 | 33.33, 10, 56.67 | 33.33, 10, 33.33 |
+
+Open: a child that answers the same to nothing and to everything but more in between (no view of
+SwiftUI's own is known to) is offered its share there (20, 20 and 90 beside a 10 pt box); ours
+takes the first answer without asking again.
+
 ## containerRelativeFrame in an iOS sheet (iOS 27.2, 2026-12-28)
 
 `ios/sheet/container-relative` (a medium detent) and `ios/sheet/container-relative-large`,
@@ -503,3 +522,59 @@ right and a field's Latin text stays at the left, which is what ours draws there
 Not covered: the caret, the selection and typing in a right-to-left macOS field (the browser's
 own input does the editing), wrapping fields, and the toolbar search field.
 
+## What `layoutPriority` passes on (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+`layout/priority-reach`, `ios/layout/priority-reach` (two identical captures each, the same frames
+on both): a view of priority 1 inside each container or modifier, beside a colour in 100 pt.
+
+- A modifier that lays its child out has no priority of its own: `padding`, `frame`, `fixedSize`,
+  `position`, `safeAreaPadding`. `border`, `background`, `offset` and `opacity` pass it on. A second
+  `layoutPriority` outside wins.
+- A stack of one child has that child's priority, one of several children none.
+- `Group` and `AnyView` pass it on. `AnyLayout`, `Grid`, `ViewThatFits`, `GeometryReader`, a lazy
+  stack and a stack of a `ForEach`, even of one element, do not.
+
+## A pile's priorities (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+`layout/pile-priority`, `ios/layout/pile-priority` (two identical captures each, the same frames on
+both). A `ZStack` is as large as its children of the highest `layoutPriority`; the others are only
+lined up with them. Those of the highest priority are offered what the pile is offered, the others
+the size it came out at: a colour under a 30 x 20 box of priority 1 is 30 x 20 in a 60 x 40 frame.
+Not measured: whether a child of the highest priority is asked again once the pile's size is known.
+
+## Default distances around containers (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+`layout/spacing-reach`, `layout/spacing-mixed` and their `ios/` twins (two agreeing captures each).
+
+- An edge nothing speaks for asks for nothing and gets nothing: an empty stack, pile, grid or custom
+  layout touches its neighbours.
+- A stack of only spacers stands the default 8 from anything across its axis. Beside another child
+  its spacers say nothing: a row of a text and a spacer is a text to its neighbours.
+- What both sides say of a text goes before the plain distance. A row of a text and a box stands the
+  text's distance from a box above or below, not 8 (body on macOS: 4.74).
+- A padded edge is a plain view's, the other edges keep theirs. A frame with a height makes both
+  vertical edges plain when either asks for anything, and neither when neither does.
+- A lazy container is a plain view whatever it holds.
+
+`layout/spacing-symbols` and `ios/layout/spacing-symbols` (two agreeing captures each; ours 0.25 %
+and 0.28 % of pixels):
+
+- A view with `position` is a plain view to its neighbours, whatever it holds: 8.
+- An empty `Text` asks for nothing above and below and stands 8 from what is beside it. It is 0 x 14
+  in any font, with its baseline at 11.
+- A symbol `Image` stands closer to a plain view than 8, by its size and its descent below the
+  baseline. The distance above it is the descent less a share of the point size, rounded to half a
+  point, and the one below is a point more. The shares are fitted: 0.08722 of the size, 0.0685 at
+  the small scale and 0.1126 at the large one, which give all 468 sizes tried on macOS and all 41
+  on iOS. Not measured: a 3x screen, symbols under redaction.
+
+Open differences, from a wider comparison without fixtures (88 cases, macOS):
+
+- A `Label` and a plain `Button` have distances of their own there: 8.15 above a box and 4.74 below
+  one, as a text has.
+- A column of an empty row and a text stands 0 from its neighbour sideways; ours 8.
+- On iOS the `star` hangs half a point less below the baseline than ours at 13, 17, 28 and 34 pt
+  (`circle` and `minus` agree); the rest of the symbol table is not checked there.
+
+Not measured: padding on an edge where only the other vertical edge speaks, negative padding, and a
+frame with only a width over rows of spacers.

@@ -180,5 +180,21 @@ private struct Bar: View {
         #expect(Animation.easeIn(duration: 1).repeatForever(autoreverses: false).debugDescription == "timingCurve(0.42, 0.0, 1.0, 1.0, duration: 1.0).repeatForever(autoreverses: false)")
         #expect(Animation.spring(response: 0.5, dampingFraction: 0.8).description == "spring(response: 0.5, dampingFraction: 0.8)")
     }
+
+    @Test func circularCurvesAreArcs() {
+        // Asked of SwiftUI at 0, 0.1, 0.25, 0.5, 0.75, 0.9 and 1 (macOS 27.0.1).
+        let ts: [Double] = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1]
+        func close(_ a: [Double], _ b: [Double]) -> Bool { zip(a, b).allSatisfy { $0 == $1 || abs($0 - $1) < 0.0001 } }
+        #expect(close(ts.map { UnitCurve.circularEaseIn.value(at: $0) }, [0, 0.0050, 0.0318, 0.1340, 0.3386, 0.5641, 1]))
+        #expect(close(ts.map { UnitCurve.circularEaseOut.value(at: $0) }, [0, 0.4359, 0.6614, 0.8660, 0.9682, 0.9950, 1]))
+        #expect(close(ts.map { UnitCurve.circularEaseInOut.value(at: $0) }, [0, 0.0101, 0.0670, 0.5, 0.9330, 0.9899, 1]))
+        #expect(close(ts.map { UnitCurve.circularEaseIn.velocity(at: $0) }, [0, 0.1005, 0.2582, 0.5774, 1.1339, 2.0647, .infinity]))
+        #expect(close(ts.map { UnitCurve.circularEaseOut.velocity(at: $0) }, [.infinity, 2.0647, 1.1339, 0.5774, 0.2582, 0.1005, 0]))
+        #expect(close(ts.map { UnitCurve.circularEaseInOut.velocity(at: $0) }, [0, 0.2041, 0.5774, .infinity, 0.5774, 0.2041, 0]))
+        // The inverse undoes the curve.
+        for curve in [UnitCurve.circularEaseIn, .circularEaseOut, .circularEaseInOut] {
+            for t in [0.1, 0.3, 0.5, 0.8] { #expect(abs(curve.inverse.value(at: curve.value(at: t)) - t) < 1e-9) }
+        }
+    }
 }
 #endif

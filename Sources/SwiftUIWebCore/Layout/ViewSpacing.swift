@@ -73,6 +73,22 @@ public struct ViewSpacing: Sendable, Equatable {
         return spacing
     }
 
+    /// Spacing of a system symbol: a text's categories, with distances of its own and none for a
+    /// text beside it. The one below a view is how far the symbol hangs below the baseline less
+    /// 0.08722 of the point size, the one above a point more; the image scales have factors of
+    /// their own. All four numbers are fitted: 468 sizes on macOS 27.0.1 (to whole points, a
+    /// window at 1x) and 41 on iOS 27.2 at 2x, to the half points kept here.
+    package static func symbol(descent: CGFloat, pointSize: CGFloat, scale: Image.Scale) -> ViewSpacing {
+        let factor: CGFloat = scale == .small ? 0.0685 : scale == .large ? 0.1126 : 0.08722
+        let above = descent - (pointSize * factor * 2).rounded() / 2
+        var spacing = ViewSpacing(minima: [:])
+        spacing[nil, .leading] = Self.defaultDistance
+        spacing[nil, .trailing] = Self.defaultDistance
+        spacing[.edgeAboveText, .top] = above
+        spacing[.edgeBelowText, .bottom] = above + 1
+        return spacing
+    }
+
     package init(minima: [Key: CGFloat]) {
         self.minima = minima
     }
@@ -101,13 +117,20 @@ public struct ViewSpacing: Sendable, Equatable {
         if nextFixed != nil, ownFixed == nil, let kept = minima[Key(category: .keepsOwn, edge: selfEdge)] { return kept }
         if let ownFixed, nextFixed != nil || next.minima[Key(category: nil, edge: nextEdge)] != nil { return max(ownFixed, nextFixed ?? 0) }
         if let nextFixed, minima[Key(category: nil, edge: selfEdge)] != nil { return nextFixed }
+        // What both sides say of a text goes before the default distance: a row of a text and a
+        // box stands the text's 4.74 below another box, not 8 (macOS 27.0.1 and iOS 27.2,
+        // `layout/spacing-mixed`: 5.94 below one with a caption on iOS).
         var result: CGFloat?
-        for (key, value) in minima where key.edge == selfEdge {
+        for (key, value) in minima where key.edge == selfEdge && key.category != nil {
             guard let other = next.minima[Key(category: key.category, edge: nextEdge)] else { continue }
-            let candidate = max(value, other)
+            // A plain view's zero gives way to any distance, one below zero too: a minus sign
+            // reaches 4 over the box above it (`layout/spacing-symbols`).
+            let candidate = value == 0 ? other : other == 0 ? value : max(value, other)
             result = result.map { max($0, candidate) } ?? candidate
         }
-        return result ?? 0
+        if let result { return result }
+        guard let own = minima[Key(category: nil, edge: selfEdge)], let other = next.minima[Key(category: nil, edge: nextEdge)] else { return 0 }
+        return max(own, other)
     }
 
     /// Merges the spacing preferences of another spacing instance with this instance for a
@@ -120,6 +143,24 @@ public struct ViewSpacing: Sendable, Equatable {
         for edge in Edge.allCases where edges.contains(edge) && other.minima[Key(category: .unset, edge: edge)] == nil {
             minima[Key(category: .unset, edge: edge)] = nil
         }
+    }
+
+    /// Gives `edges` a plain view's distances, whatever was asked for there; an edge that asks
+    /// for nothing still does (a framed pile of spacers touches its neighbours).
+    package mutating func makePlain(_ edges: Edge.Set) {
+        for edge in Edge.allCases where edges.contains(edge) && minima.keys.contains(where: { $0.edge == edge }) {
+            minima = minima.filter { $0.key.edge != edge }
+            for (key, value) in Self.plain.minima where key.edge == edge { minima[key] = value }
+        }
+    }
+
+    /// What a frame of some height does: both edges above and below become a plain view's when
+    /// either asks for anything (a column of a text over a spacer stands 8 from what follows it
+    /// in a frame), and neither does when neither did (a column of only a spacer).
+    package mutating func makePlainVertically() {
+        guard minima.keys.contains(where: { $0.edge == .top || $0.edge == .bottom }) else { return }
+        minima = minima.filter { $0.key.edge != .top && $0.key.edge != .bottom }
+        for (key, value) in Self.plain.minima where key.edge == .top || key.edge == .bottom { minima[key] = value }
     }
 
     /// Gets a new value that merges the spacing preferences of another spacing instance with

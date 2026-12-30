@@ -59,8 +59,8 @@ import Charts
         #expect(rect == CGRect(x: 0, y: 41, width: 288, height: 79))
     }
 
-    /// `dark/charts`, `ios/dark/charts`: a mark without a series keeps (0, 122, 255) in the
-    /// dark on a Mac and takes the system's blue on an iPhone; the grid's dashes are 3 pt on
+    /// A mark without a series is the platform's accent: (0, 122, 255) on a Mac in the dark too,
+    /// (0, 136, 255) and (0, 145, 255) on an iPhone; the grid's dashes are 3 pt on
     /// a Mac and 2 pt on an iPhone (`ios/charts/bar`).
     @Test func plainMarksInTheDarkAndTheGridsDashes() {
         func commands(_ profile: PlatformProfile, _ scheme: ColorScheme) -> [String] {
@@ -76,8 +76,13 @@ import Charts
         func bar(_ list: [String]) -> String { list.first { $0.hasPrefix("fill") && $0.contains("#00") } ?? "" }
         let mac = commands(.macOS, .dark), phone = commands(.iOS, .dark), light = commands(.iOS, .light)
         #expect(bar(mac).contains("#007AFF"), "\(bar(mac))")
-        #expect(bar(light).contains("#007AFF"), "\(bar(light))")
-        #expect(!bar(phone).isEmpty && !bar(phone).contains("#007AFF"), "\(bar(phone))")
+        #expect(bar(light).contains("#0088FF"), "\(bar(light))")
+        #expect(bar(phone).contains("#0091FF"), "\(bar(phone))")
+        // The grid is the tertiary label's colour.
+        let grid = { (list: [String]) in list.first { $0.contains("dash=") } ?? "" }
+        #expect(grid(light).contains("#3C3C43"), "\(grid(light))")
+        #expect(grid(phone).contains("#EBEBF5"), "\(grid(phone))")
+        #expect(grid(mac).contains("#FFFFFF"), "\(grid(mac))")
         #expect(mac.contains { $0.contains("dash=[3,3]") }, "\(mac.filter { $0.contains("dash") }.prefix(2))")
         #expect(phone.contains { $0.contains("dash=[2,2]") }, "\(phone.filter { $0.contains("dash") }.prefix(2))")
     }
@@ -323,6 +328,65 @@ import Charts
         let aligned = kinds(bar.foregroundStyle(LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)).alignsMarkStylesWithPlotArea())
         let own = kinds(bar.foregroundStyle(LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)))
         #expect(aligned.count > own.count, "\(aligned) \(own)")
+    }
+
+    /// A mark's shadow is a full one on a Mac, not a canvas's half one, and falls from the mark
+    /// after it is faded and cut (`charts/mark-shadows`, `charts/mark-effects`).
+    @Test func markShadowsFallFromTheFadedMark() {
+        let bar = BarMark(x: .value("X", "a"), y: .value("Y", 1)).opacity(0.5).clipShape(Circle()).shadow(color: .black, radius: 4)
+        let (_, commands) = render(Chart { bar }.chartXAxis(.hidden).chartYAxis(.hidden), size: CGSize(width: 120, height: 100))
+        let faded = commands.map(\.description)
+        let shadow = faded.firstIndex { $0.contains("beginShadow") }, fade = faded.firstIndex { $0.contains("beginGroup") }, clip = faded.lastIndex { $0.contains("clipPath") }
+        #expect(shadow != nil && fade != nil && clip != nil, "\(faded)")
+        #expect((shadow ?? 0) < (fade ?? 0) && (shadow ?? 0) < (clip ?? 0), "\(faded)")
+        #expect(faded.contains { $0.contains("beginShadow") && $0.contains("r=4 ") }, "\(faded)")
+        // Each effect works on those before it.
+        let blurred = render(Chart { BarMark(x: .value("X", "a"), y: .value("Y", 1)).shadow(radius: 1).blur(radius: 3) }.chartXAxis(.hidden).chartYAxis(.hidden), size: CGSize(width: 120, height: 100)).1.map(\.description)
+        let blur = blurred.firstIndex { $0.contains("beginFilter") }, under = blurred.firstIndex { $0.contains("beginShadow") }
+        #expect(blur != nil && under != nil && (blur ?? 0) < (under ?? 0), "\(blurred)")
+    }
+
+    /// The tip of a pie's sector of half a turn is on one straight line, of more it stops the
+    /// inset short of the centre; a whole turn has no gap (`charts/sector-tips`).
+    @Test func sectorTips() {
+        let c = CGPoint(x: 100, y: 100)
+        func pie(_ degrees: Double, corner: CGFloat = 0) -> Path {
+            _sectorPath(center: c, inner: 0, outer: 100, start: -.pi / 2, end: -.pi / 2 + degrees * .pi / 180, inset: 5, cornerRadius: corner)
+        }
+        for corner in [0, 6] as [CGFloat] {
+            #expect(!pie(180, corner: corner).contains(CGPoint(x: 104, y: 100)) && pie(180, corner: corner).contains(CGPoint(x: 106, y: 100)))
+            // 350 degrees: the gap's middle points up and to the left; opposite it the tip.
+            let most = pie(350, corner: corner), down = CGPoint(x: 0.0872, y: 0.9962)
+            #expect(!most.contains(CGPoint(x: 100 + 4 * down.x, y: 100 + 4 * down.y)) && most.contains(CGPoint(x: 100 + 6 * down.x, y: 100 + 6 * down.y)))
+            #expect(pie(360, corner: corner).contains(CGPoint(x: 100, y: 50)) && pie(360, corner: corner).contains(CGPoint(x: 101, y: 99)))
+        }
+    }
+
+    /// Given twice, the modifier nearest the mark wins, on the mark and round it in a `Plot`;
+    /// offsets add up, shadows and blurs follow one another (`charts/repeated-modifiers`).
+    @Test func theNearestModifierWins() {
+        let bar = BarMark(x: .value("X", 1), y: .value("Y", 1))
+        func one(_ content: some ChartContent) -> _MarkRecord { records { content }[0] }
+        #expect(one(bar.opacity(0.2).opacity(0.6)).opacity == 0.2)
+        #expect(one(Plot { bar.opacity(0.6) }.opacity(0.2)).opacity == 0.6)
+        #expect(one(Plot { bar }.opacity(0.3)).opacity == 0.3)
+        #expect(one(bar.cornerRadius(10).cornerRadius(1)).cornerRadius == 10)
+        #expect(one(bar.foregroundStyle(.red).foregroundStyle(by: .value("K", "A"))).series == nil)
+        #expect(one(bar.foregroundStyle(by: .value("K", "A")).foregroundStyle(.red)).style == nil)
+        #expect(one(bar.symbolSize(150).symbolSize(20)).symbolSize == 150)
+        #expect(one(bar.zIndex(1).zIndex(-1)).zIndex == 1)
+        #expect(one(bar.offset(x: 4).offset(x: 6, y: -5)).offset == CGSize(width: 10, height: -5))
+        #expect(one(bar.shadow(radius: 1).blur(radius: 2).shadow(radius: 3)).effects.count == 3)
+    }
+
+    /// A mark without a style takes the `foregroundStyle` or `accentColor` round the chart, not
+    /// its `tint` (`charts/chart-foreground`).
+    @Test func plainMarksTakeTheForegroundStyle() {
+        func green(_ view: some View) -> Bool {
+            render(view, size: CGSize(width: 120, height: 100)).1.contains { $0.description.hasPrefix("fill") && $0.description.contains("#34C759") }
+        }
+        let chart = Chart { BarMark(x: .value("X", "a"), y: .value("Y", 1)) }.chartXAxis(.hidden).chartYAxis(.hidden)
+        #expect(green(chart.foregroundStyle(.green)) && green(chart.accentColor(.green)) && !green(chart.tint(.green)))
     }
 
     /// The x labels' block and the labels' options (`charts/label-options`): a label's box

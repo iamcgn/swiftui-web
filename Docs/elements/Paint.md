@@ -34,7 +34,7 @@ painters consume the same list (decision 0002); the flat `Float64` encoding for 
 | gray | 142, 142, 147 |
 | primary (text, shape default) | black at 85 % (216/255) |
 | secondary | black at 50 % (127/255) |
-| `Color(red:green:blue:)` | component × 255, rounded |
+| `Color(red:green:blue:)` | component × 255, rounded (see "How a component becomes a byte") |
 | `.opacity(x)` | multiplies alpha (`red.opacity(0.5)` → alpha 128/255) |
 
 ## Confirmed layout behaviours
@@ -364,8 +364,25 @@ Tier A exact.
 Not measured: a gradient with translucent stops under a drop shadow (ours: as an opaque one),
 a translucent base under an inner shadow or on a stroke or symbol, a gradient with both kinds
 of shadow in a canvas (ours draws both). On an iPhone (iOS 27.2, `ios/drawing/shadow-bases`,
-the same views, 2026-12-28, captured twice, identical) ours differs in 0.76 % of pixels with
-nothing changed, within tolerance; where it differs is not looked into.
+the same views, 2026-12-28, captured twice, identical) ours differed in 0.76 % of pixels and now in
+0.01 %: a translucent fill hides its shadow there too, and a gradient's inner shadow is drawn in a
+canvas, as a fill's (a Mac's canvas leaves it out). Left: under a drop, an inner and a drop shadow
+together, the outermost halo is up to 11 levels lighter on an iPhone than ours.
+
+### How a component becomes a byte (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+1001 greys from 0 to 1 by a thousandth, and as many opacities of black over white, in a window,
+captured twice on each system, identical (a scratch capture, not kept as a golden).
+
+- macOS rounds component × 255. That gives all but 2 of the 1001 greys (0.1 is 25 and 0.3 is 76, where
+  it gives 26 and 77) and every opacity.
+- iOS rounds the component as a half-precision number × 255: that gives all 1001 greys and all 1001
+  opacities. The plain rounding is one level off in 24 greys and 25 opacities (0.9 is 229, not 230).
+- A picture made by the renderer on its own, as `effects/blend` is, has the half-precision bytes on
+  macOS too (0.1, 0.3, 0.5, 0.7 and 0.9 were read). There the background's 0.9 is 229, and
+  `colorBurn` makes the one level five: (0, 0, 125), ours (0, 0, 130), in a 44 pt square.
+
+Not followed: ours draws the plain rounding everywhere.
 
 ## Blend modes of a style (macOS 27.0.1, `paint/style-blends`, 2026-12-27)
 

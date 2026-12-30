@@ -1,0 +1,405 @@
+{
+  "fixture" : "layout\/spacing-reach",
+  "frames" : {
+    "column" : {
+      "height" : 26.7421875,
+      "width" : 12,
+      "x" : 166.5,
+      "y" : 171.811279296875
+    },
+    "columnAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 166.5,
+      "y" : 206.704345703125
+    },
+    "columnSpacer" : {
+      "height" : 30,
+      "width" : 9,
+      "x" : 184,
+      "y" : 263.446533203125
+    },
+    "columnSpacerAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 182.5,
+      "y" : 301.446533203125
+    },
+    "columnSpacerText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 184,
+      "y" : 312.188720703125
+    },
+    "columnText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 168,
+      "y" : 217.446533203125
+    },
+    "emptyGrid" : {
+      "height" : 0,
+      "width" : 0,
+      "x" : 182,
+      "y" : 97.811279296875
+    },
+    "emptyGridAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 176,
+      "y" : 97.811279296875
+    },
+    "emptyGridH" : {
+      "height" : 0,
+      "width" : 0,
+      "x" : 224.5,
+      "y" : 138.811279296875
+    },
+    "emptyGridHAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 224.5,
+      "y" : 135.811279296875
+    },
+    "emptyLayout" : {
+      "height" : 5,
+      "width" : 5,
+      "x" : 251.5,
+      "y" : 97.811279296875
+    },
+    "emptyLayoutAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 248,
+      "y" : 102.811279296875
+    },
+    "emptyLayoutH" : {
+      "height" : 5,
+      "width" : 5,
+      "x" : 346.5,
+      "y" : 136.311279296875
+    },
+    "emptyLayoutHAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 351.5,
+      "y" : 135.811279296875
+    },
+    "emptyLazy" : {
+      "height" : 0,
+      "width" : 10,
+      "x" : 213,
+      "y" : 105.811279296875
+    },
+    "emptyLazyAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 212,
+      "y" : 113.811279296875
+    },
+    "emptyLazyH" : {
+      "height" : 0,
+      "width" : 10,
+      "x" : 280.5,
+      "y" : 138.811279296875
+    },
+    "emptyLazyHAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 298.5,
+      "y" : 135.811279296875
+    },
+    "emptyPile" : {
+      "height" : 0,
+      "width" : 0,
+      "x" : 146,
+      "y" : 97.811279296875
+    },
+    "emptyPileAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 140,
+      "y" : 97.811279296875
+    },
+    "emptyPileH" : {
+      "height" : 0,
+      "width" : 0,
+      "x" : 176.5,
+      "y" : 138.811279296875
+    },
+    "emptyPileHAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 176.5,
+      "y" : 135.811279296875
+    },
+    "emptyRow" : {
+      "height" : 0,
+      "width" : 0,
+      "x" : 110,
+      "y" : 97.811279296875
+    },
+    "emptyRowAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 104,
+      "y" : 97.811279296875
+    },
+    "emptyRowH" : {
+      "height" : 0,
+      "width" : 0,
+      "x" : 128.5,
+      "y" : 138.811279296875
+    },
+    "emptyRowHAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 128.5,
+      "y" : 135.811279296875
+    },
+    "grid" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 204,
+      "y" : 168.553466796875
+    },
+    "gridAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 202.5,
+      "y" : 192.704345703125
+    },
+    "gridColour" : {
+      "height" : 26.7421875,
+      "width" : 12,
+      "x" : 238.5,
+      "y" : 171.811279296875
+    },
+    "gridColourAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 238.5,
+      "y" : 206.704345703125
+    },
+    "gridColourText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 240,
+      "y" : 217.446533203125
+    },
+    "gridLayout" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 276,
+      "y" : 168.553466796875
+    },
+    "gridLayoutAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 274.5,
+      "y" : 192.704345703125
+    },
+    "gridLayoutText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 276,
+      "y" : 203.446533203125
+    },
+    "gridText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 204,
+      "y" : 203.446533203125
+    },
+    "growing" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 331,
+      "y" : 263.446533203125
+    },
+    "growingAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 329.5,
+      "y" : 287.446533203125
+    },
+    "growingText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 331,
+      "y" : 298.188720703125
+    },
+    "lazy" : {
+      "height" : 16,
+      "width" : 20,
+      "x" : 346.5,
+      "y" : 171.811279296875
+    },
+    "lazyAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 350.5,
+      "y" : 195.811279296875
+    },
+    "lazyGrid" : {
+      "height" : 16,
+      "width" : 20,
+      "x" : 138.5,
+      "y" : 263.446533203125
+    },
+    "lazyGridAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 142.5,
+      "y" : 287.446533203125
+    },
+    "lazyGridText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 144,
+      "y" : 298.188720703125
+    },
+    "lazyText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 352,
+      "y" : 206.553466796875
+    },
+    "one" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 312,
+      "y" : 168.553466796875
+    },
+    "oneAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 310.5,
+      "y" : 192.704345703125
+    },
+    "oneText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 312,
+      "y" : 203.446533203125
+    },
+    "padBottom" : {
+      "height" : 19,
+      "width" : 9,
+      "x" : 220,
+      "y" : 260.188720703125
+    },
+    "padBottomAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 218.5,
+      "y" : 287.188720703125
+    },
+    "padBottomText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 220,
+      "y" : 297.930908203125
+    },
+    "padSides" : {
+      "height" : 16,
+      "width" : 15,
+      "x" : 254.5,
+      "y" : 260.188720703125
+    },
+    "padSidesAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 256,
+      "y" : 284.339599609375
+    },
+    "padSidesText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 257.5,
+      "y" : 295.081787109375
+    },
+    "row" : {
+      "height" : 16,
+      "width" : 29,
+      "x" : 113.5,
+      "y" : 168.553466796875
+    },
+    "rowAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 122,
+      "y" : 192.704345703125
+    },
+    "rowText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 123.5,
+      "y" : 203.446533203125
+    },
+    "spacerColumn" : {
+      "height" : 12,
+      "width" : 0,
+      "x" : 334,
+      "y" : 97.811279296875
+    },
+    "spacerColumnAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 328,
+      "y" : 109.811279296875
+    },
+    "spacerPile" : {
+      "height" : 12,
+      "width" : 12,
+      "x" : 364,
+      "y" : 97.811279296875
+    },
+    "spacerPileAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 364,
+      "y" : 109.811279296875
+    },
+    "spacerRow" : {
+      "height" : 0,
+      "width" : 20,
+      "x" : 284,
+      "y" : 105.811279296875
+    },
+    "spacerRowAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 288,
+      "y" : 113.811279296875
+    },
+    "stack" : {
+      "height" : 236.37744140625,
+      "width" : 272,
+      "x" : 104,
+      "y" : 91.811279296875
+    },
+    "tall" : {
+      "height" : 24,
+      "width" : 9,
+      "x" : 295,
+      "y" : 263.446533203125
+    },
+    "tallAfter" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 293.5,
+      "y" : 295.446533203125
+    },
+    "tallText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 295,
+      "y" : 306.188720703125
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 480
+  }
+}

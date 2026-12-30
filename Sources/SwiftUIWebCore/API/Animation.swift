@@ -118,6 +118,12 @@ public struct Animation: Hashable, Sendable {
         switch curve.kind {
         case .linear: return .linear(duration: duration)
         case .bezier(let x1, let y1, let x2, let y2): return .timingCurve(x1, y1, x2, y2, duration: duration)
+        // An animation along a circular curve runs on the nearest Bézier (the driver's curves
+        // are Béziers); `UnitCurve.value(at:)` and keyframes use the arc itself.
+        case .circular(let form):
+            let points: [(Double, Double, Double, Double)] = [(0.55, 0, 1, 0.45), (0, 0.55, 0.45, 1), (0.85, 0, 0.15, 1), (0, 0.85, 1, 0.15)]
+            let p = points[min(max(form, 0), 3)]
+            return .timingCurve(p.0, p.1, p.2, p.3, duration: duration)
         }
     }
 

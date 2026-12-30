@@ -1129,6 +1129,11 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     }
 
     package func textLayout(width: CGFloat?) -> TextLayout {
+        // An empty text is 0 by 14 with its baseline at 11 in any font, on both platforms: the
+        // line of an attributed string without a font, 12 pt Helvetica (`layout/spacing-symbols`).
+        if isEmptyText, layoutOptions.minimumLines <= 1 {
+            return TextLayout(size: CGSize(width: 0, height: 14), firstBaseline: 11, lastBaseline: 11, lines: [])
+        }
         if environment._usesPlaceholderLayout { return placeholderLayout(width: width) }
         return runtime.layoutText(styledRuns.runs, options: layoutOptions, width: width)
     }
@@ -1684,7 +1689,13 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
 
     /// Text declares no default category vertically: its distances to neighbours come from the
     /// font (fixtures text/vstack-spacing*). Horizontally it behaves like any view (8 points).
+    private var isEmptyText: Bool { styledRuns.runs.allSatisfy { $0.string.isEmpty && $0.inlineWidth == nil } }
+
+    /// An empty text asks for nothing above or below, in any font (`layout/spacing-symbols`).
     override package var layoutSpacing: ViewSpacing {
+        if isEmptyText {
+            return .text(FontMetrics(lineHeight: 0, spacingBelow: 0, spacingAbove: 0, textToText: 0))
+        }
         var metrics = runtime.textEngine.metrics(for: styledRuns.runs.first?.font ?? resolvedFont)
         // A text of several fonts, whatever lines they are on: the font with the lowest first
         // baseline gives the distances to views, moved by how much further the deepest descent

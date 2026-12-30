@@ -159,6 +159,13 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
         return proposal.replacingUnspecifiedDimensions(by: size)
     }
 
+    /// A symbol keeps distances of its own above and below; an image, and a symbol made
+    /// resizable, are plain views (`layout/spacing-symbols`).
+    override package var layoutSpacing: ViewSpacing {
+        guard let symbolSize, view.resizing == nil, !environment._usesPlaceholderLayout else { return ViewSpacing.plain }
+        return .symbol(descent: symbolSize.descent, pointSize: environment._resolvedFont.size, scale: environment.imageScale)
+    }
+
     /// A symbol sits on the text baseline like a glyph: its baselines are its bottom less the
     /// measured descent (scaled with the frame when resizable).
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {
