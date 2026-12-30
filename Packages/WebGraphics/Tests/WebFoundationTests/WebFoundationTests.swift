@@ -359,6 +359,21 @@ import Foundation
         }
     }
 
+    // Significant digits and a rounding increment together: the increment is the precision.
+    @Test func significantDigitsWithAnIncrementMatchFoundation() {
+        let locale = Locale(identifier: "en_US")
+        for value in [12345.0, 7.3, 0.123, 99.96, -2.5] {
+            for increment in [0.5, 5.0, 0.05] {
+                var core = _NumberFormatting()
+                core.minimumSignificantDigits = 3
+                core.maximumSignificantDigits = 3
+                core.roundingIncrement = increment
+                let theirs = value.formatted(.number.precision(.significantDigits(3)).rounded(increment: increment).locale(locale))
+                #expect(core.format(value) == theirs, "\(value) by \(increment): \(core.format(value))")
+            }
+        }
+    }
+
     // Dime's chart labels: `.number.notation(.compactName)` with and without a precision, and
     // the scientific notation, written as Foundation's ICU styles write them.
     @Test func notationsMatchFoundation() {

@@ -88,6 +88,10 @@ public struct _NumberFormatting: Hashable, Sendable {
             let shown = steps * increment
             var plain = self
             plain.roundingIncrement = nil
+            // An increment is ICU's precision, so it takes the place of significant digits
+            // (Foundation's skeleton puts the increment after them, and the last one counts).
+            plain.minimumSignificantDigits = nil
+            plain.maximumSignificantDigits = nil
             // The rule was applied to the increment; the digits that are left round to nearest.
             plain.roundingRule = .toNearestOrEven
             // ICU shows as many fraction digits as the increment has, so 7 in quarters is "7.00".
