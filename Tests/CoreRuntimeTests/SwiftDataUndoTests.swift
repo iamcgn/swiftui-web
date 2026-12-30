@@ -91,7 +91,9 @@ extension SwiftDataHostSuites {
 
     /// Fetches that name the properties and relationships to load answer whole models.
     @Test func fetchesNamingWhatToLoad() throws {
-        let (context, _) = try makeContext()
+        // No undo manager here: Foundation's throws when a change comes outside an undo group.
+        let container = try ModelContainer(for: UndoShelf.self, UndoBook.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(container)
         let shelf = UndoShelf(name: "Poetry")
         context.insert(shelf)
         context.insert(UndoBook(title: "Ariel", pages: 96, shelf: shelf))
