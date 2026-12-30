@@ -61,6 +61,32 @@ private func sorted(_ rects: [CGRect]) -> [CGRect] {
         #expect(tiled.tiles.count == 4, "kept tiles are not drawn again")
     }
 
+    /// A new contentsScale makes a new grid: every tile is drawn again at the new size and
+    /// nothing drawn on the old grid is kept (issue 1381).
+    @Test func aNewScaleDrawsANewGrid() {
+        let host = hostWindow()
+        let tiled = NotingTiledLayer()
+        tiled.contentsScale = 1
+        tiled.tileSize = CGSize(width: 200, height: 200)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        tiled.frame = CGRect(x: 0, y: 0, width: 200, height: 200)
+        host.layer.addSublayer(tiled)
+        CATransaction.commit()
+        render()
+        #expect(tiled.tiles == [CGRect(x: 0, y: 0, width: 200, height: 200)])
+        tiled.contentsScale = 2
+        render()
+        #expect(sorted(Array(tiled.tiles.dropFirst())) == [CGRect(x: 0, y: 0, width: 100, height: 100), CGRect(x: 100, y: 0, width: 100, height: 100),
+                                                         CGRect(x: 0, y: 100, width: 100, height: 100), CGRect(x: 100, y: 100, width: 100, height: 100)])
+        // What is kept is the four new tiles alone, each clipped to the same size.
+        let clips = (tiled.drawnContent?.commands ?? []).compactMap { command -> CGSize? in
+            if case .clipPath(let path, _) = command { return path.boundingRect.size }
+            return nil
+        }
+        #expect(clips.count == 4 && Set(clips.map { "\($0)" }).count == 1, "\(clips)")
+    }
+
     /// Only the tiles inside the clipping host are drawn; scrolling the host brings others
     /// into view, which are added while the drawn ones are kept; setNeedsDisplay draws the
     /// visible ones again.
