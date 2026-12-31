@@ -48,7 +48,7 @@ OURS = {
 # built, and what depends on it builds against SwiftUIWeb's.
 PORTS = {"MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "Sentry", "SentrySwiftUI",
          "TTProgressHUD", "AlertKit", "DeprecatedAPI", "Firebase", "FirebaseCore", "FirebaseAuth", "FirebaseFirestore",
-         "FirebaseAnalytics", "FirebaseFirestoreSwift"}
+         "FirebaseAnalytics", "FirebaseFirestoreSwift", "MailCore2"}
 OURS |= PORTS
 # Web versions built on the pinned package's own dependencies (swift-nio-ssl's NIOSSL needs the
 # app's NIOCore, which the sweep builds from source, so SwiftUIWeb's product would bring a second
@@ -1984,6 +1984,10 @@ WEB_PRODUCTS = [
     ("FirebaseAnalytics", "SwiftUIWeb"),
     ("FirebaseFirestoreSwift", "SwiftUIWeb"),
     ("Firebase", "SwiftUIWeb"),
+    ("MailCore2", "SwiftUIWeb"),
+    ("iCarousel", "SwiftUIWeb"),
+    ("XBCurlView", "SwiftUIWeb"),
+    ("DALinedTextView", "SwiftUIWeb"),
     ("MediaPlayer", "SwiftUIWeb"),
     ("CoreTelephony", "SwiftUIWeb"),
     ("WatchConnectivity", "SwiftUIWeb"),
@@ -2263,6 +2267,41 @@ def names_foundation_without_importing(text, ios=False):
         return False
     calls_c = CALLS_PTHREAD.search(text) or (math_from_glibc and CALLS_C_MATH.search(text))
     return bool(FOUNDATION_QUALIFIED.search(text)) or (bool(calls_c) and not SEES_WASILIBC.search(text))
+
+
+# Objective-C classes an app vendors as source and reaches through its bridging header (OldOS's
+# iCarousel, XBCurlView, DALinedTextView): Swift sees them with no `import`, and the sweep builds
+# no Objective-C, so SwiftUIWeb has a web version of each, a module the app target imports
+# implicitly when its bridging header names the class's header.
+BRIDGED_PORTS = {"iCarousel": "iCarousel", "XBCurlView": "XBCurlView", "DALinedTextView": "DALinedTextView"}
+OURS |= set(BRIDGED_PORTS.values())
+
+
+def bridged_ports(folder: Path, extra=()):
+    """The web versions an app's bridging headers reach: the modules of BRIDGED_PORTS whose
+    header (`#import "iCarousel.h"`, `#import <XBCurlView/XBCurlView.h>`) a `*-Bridging-Header.h`
+    in `folder` names, directly or through another header of the app's."""
+    headers = {p.name: p for p in folder.rglob("*.h")
+               if ".build" not in p.parts and not excluded(p.relative_to(folder), extra)}
+    found, seen = set(), set()
+    todo = [p for p in headers.values() if p.name.endswith("Bridging-Header.h")]
+    while todo:
+        header = todo.pop()
+        if header in seen:
+            continue
+        seen.add(header)
+        for m in re.finditer(r'^\s*#\s*(?:import|include)\s*[<"]([^>"]+)[>"]', header.read_text(errors="replace"), re.M):
+            name = Path(m.group(1)).name
+            stem = Path(name).stem
+            if stem in BRIDGED_PORTS:
+                found.add(BRIDGED_PORTS[stem])
+            elif name in headers:
+                todo.append(headers[name])
+    return sorted(found)
+
+
+def implicit_import(module):
+    return f'.unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", "{module}"], .when(platforms: [.wasi]))'
 
 
 def names_core_text_without_importing(text, ios=False):
@@ -2766,6 +2805,8 @@ def cmd_prepare(args):
                 settings.append(IMPLICIT_FOUNDATION)
             if core_text_name:
                 settings.append(IMPLICIT_CORE_TEXT)
+            if t.get("app"):
+                settings += [implicit_import(m) for m in bridged_ports(clone_dir, app.get("exclude", ()))]
             extra = [json.dumps(d) for d in t["deps"]]
             if t.get("syntax"):
                 uses_syntax = True

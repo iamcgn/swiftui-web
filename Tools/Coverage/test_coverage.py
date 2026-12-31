@@ -235,6 +235,25 @@ class ImplicitCLibrary(unittest.TestCase):
         self.assertFalse(sweep.names_foundation_without_importing("import SwiftUI\nlet r = sqrt(2.0)\n"))
 
 
+class BridgedPorts(unittest.TestCase):
+    """Objective-C classes an app vendors and reaches through its bridging header (OldOS)."""
+
+    def test_headers_the_bridging_header_reaches_name_their_web_versions(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "OldOS").mkdir()
+            (root / "OldOS" / "OldOS-Bridging-Header.h").write_text(
+                '#import "iCarousel.h"\n#import "Vendored.h"\n#import <UIKit/UIKit.h>\n')
+            (root / "OldOS" / "Vendored.h").write_text('#include <XBCurlView/XBCurlView.h>\n')
+            (root / "OldOS" / "DALinedTextView.h").write_text("@interface DALinedTextView : UITextView\n@end\n")
+            self.assertEqual(sweep.bridged_ports(root), ["XBCurlView", "iCarousel"])
+
+    def test_an_app_without_a_bridging_header_gets_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "iCarousel.h").write_text("")
+            self.assertEqual(sweep.bridged_ports(Path(d)), [])
+
+
 class Batches(unittest.TestCase):
     def test_an_app_with_a_64_bit_int_shares_no_batch_with_the_others(self):
         def app(name, **more):

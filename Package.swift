@@ -83,6 +83,10 @@ let package = Package(
         // Metal's types and descriptors on wasm, with no device (Shadows' `Metal` re-exports it).
         .library(name: "WebMetal", targets: ["WebMetal"]),
         .library(name: "Sentry", targets: ["Sentry"]),
+        .library(name: "MailCore2", targets: ["MailCore2"]),
+        .library(name: "iCarousel", targets: ["iCarousel"]),
+        .library(name: "XBCurlView", targets: ["XBCurlView"]),
+        .library(name: "DALinedTextView", targets: ["DALinedTextView"]),
         .library(name: "SentrySwiftUI", targets: ["SentrySwiftUI"]),
         .library(name: "FirebaseCore", targets: ["FirebaseCore"]),
         .library(name: "FirebaseAuth", targets: ["FirebaseAuth"]),
@@ -344,6 +348,18 @@ let package = Package(
         // Sentry (decision 0029): sentry-cocoa's API, sending events to the DSN with fetch.
         .target(name: "Sentry", dependencies: ["SwiftUI", .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // MailCore2 (decision 0029): OldOS's mail library, its messages built and parsed for real,
+        // its IMAP and SMTP operations ending in the connection error a page without sockets gets.
+        .target(name: "MailCore2", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
+        // Objective-C views OldOS vendors and reaches through its bridging header (decision 0029):
+        // the sweep imports them into the app target implicitly (BRIDGED_PORTS).
+        .target(name: "iCarousel", dependencies: [.product(name: "UIKit", package: "UIKitWeb")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "XBCurlView", dependencies: [.product(name: "UIKit", package: "UIKitWeb")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "DALinedTextView", dependencies: [.product(name: "UIKit", package: "UIKitWeb")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
         // sentry-cocoa 8's SwiftUI module, whose view tracing Sentry 9 moved into Sentry itself.
         .target(name: "SentrySwiftUI", dependencies: ["Sentry"], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Firebase (decision 0029): Core, Auth, Firestore and Analytics under their module names.
@@ -482,7 +498,7 @@ let package = Package(
         // to load it. Disable overlay lookup for those test builds.
         .testTarget(
             name: "CoreRuntimeTests",
-            dependencies: ["SwiftUI", "MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "SentrySwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
+            dependencies: ["SwiftUI", "MapLibre", "iCarousel", "XBCurlView", "DALinedTextView", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "SentrySwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
             // MemberImportVisibility: on macOS the tests' modules load AppKit, which loads Apple's
             // SwiftUICore, and under Swift 6.4's build system its extension members reached these
@@ -568,7 +584,7 @@ let package = Package(
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
             name: "FrameworkTests",
-            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", "FirebaseCore", "FirebaseAuth", "FirebaseFirestore", "FirebaseAnalytics", "Firebase", .target(name: "WebMetal", condition: .when(platforms: [.wasi])),  "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
+            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "MailCore2", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", "FirebaseCore", "FirebaseAuth", "FirebaseFirestore", "FirebaseAnalytics", "Firebase", .target(name: "WebMetal", condition: .when(platforms: [.wasi])),  "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),
