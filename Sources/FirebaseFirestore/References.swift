@@ -143,7 +143,7 @@ public enum FirestoreSource: Int, Sendable {
 }
 
 /// A collection of documents.
-public final class CollectionReference: Query {
+public final class CollectionReference: Query, @unchecked Sendable {
     init(firestore: Firestore, path: _Path) {
         super.init(firestore: firestore, parent: path.parent, collectionID: path.last, allDescendants: false)
     }

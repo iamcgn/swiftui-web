@@ -48,7 +48,7 @@ public class DocumentSnapshot: NSObject, @unchecked Sendable {
 }
 
 /// A document a query returned, which always exists.
-public final class QueryDocumentSnapshot: DocumentSnapshot {
+public final class QueryDocumentSnapshot: DocumentSnapshot, @unchecked Sendable {
     public override func data() -> [String: Any] { fields ?? [:] }
     public override func data(with serverTimestampBehavior: ServerTimestampBehavior) -> [String: Any] { fields ?? [:] }
 }

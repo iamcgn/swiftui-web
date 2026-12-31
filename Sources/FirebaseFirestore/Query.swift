@@ -191,7 +191,7 @@ public class Query: NSObject, @unchecked Sendable {
     }
 }
 
-final class _QueryListener: _Listener {
+final class _QueryListener: _Listener, @unchecked Sendable {
     private let query: Query
     private let listener: @Sendable (QuerySnapshot?, Error?) -> Void
     private let lock = NSLock()
@@ -222,7 +222,7 @@ final class _QueryListener: _Listener {
     }
 }
 
-final class _DocumentListener: _Listener {
+final class _DocumentListener: _Listener, @unchecked Sendable {
     private let reference: DocumentReference
     private let listener: @Sendable (DocumentSnapshot?, Error?) -> Void
 

@@ -15,7 +15,7 @@ public class AuthCredential: NSObject, @unchecked Sendable {
 }
 
 /// An email address and password.
-final class EmailPasswordAuthCredential: AuthCredential {
+final class EmailPasswordAuthCredential: AuthCredential, @unchecked Sendable {
     let email: String
     let password: String
 
@@ -27,7 +27,7 @@ final class EmailPasswordAuthCredential: AuthCredential {
 }
 
 /// An OAuth or OpenID Connect provider's tokens.
-public final class OAuthCredential: AuthCredential {
+public final class OAuthCredential: AuthCredential, @unchecked Sendable {
     public let idToken: String?
     public let accessToken: String?
     public let secret: String?
