@@ -91,6 +91,20 @@ public enum ToggleFixtures {
         .probe("stack")
     }.platform(.iOS)
 
+    /// The rest of it on iOS: text in `.body` and a bare symbol.
+    public static let iOSSymbolSizes = Fixture("ios/toggle/symbol-sizes", size: CGSize(width: 320, height: 260)) {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach([("mini", ControlSize.mini), ("small", .small), ("regular", .regular), ("large", .large), ("extraLarge", .extraLarge)], id: \.0) { name, size in
+                HStack(spacing: 14) {
+                    Text("Apple").font(.body).probe("\(name)Body")
+                    Image(systemName: "globe").probe("\(name)Symbol")
+                }
+                .controlSize(size)
+            }
+        }
+        .probe("stack")
+    }.platform(.iOS)
+
     @MainActor private static func textRow(_ name: String, _ size: ControlSize) -> some View {
         HStack(spacing: 14) {
             Text("Apple").probe("\(name)Text")
@@ -157,7 +171,7 @@ public enum ToggleFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [textSizes, iOSTextSizes, basic, styles, steps, sizes, spacing]
+    public static let all: [Fixture] = [textSizes, iOSTextSizes, iOSSymbolSizes, basic, styles, steps, sizes, spacing]
 }
 
 /// A source for `Toggle(sources:isOn:)`.

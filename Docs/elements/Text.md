@@ -429,7 +429,7 @@ Apple docs: [dynamicTypeSize(_:)](https://developer.apple.com/documentation/swif
   `preferredContentSizeCategory` follows too). Browsers without the keyword leave the style
   empty and the size stays large. `displayScale` in the environment is the host's pixel ratio.
 
-## Control sizes (macOS 27.0.1 and iOS 27.2, `toggle/text-sizes`, `ios/toggle/text-sizes`, 2026-12-31)
+## Control sizes (macOS 27.0.1 and iOS 27.2, `toggle/text-sizes`, `ios/toggle/text-sizes`, `ios/toggle/symbol-sizes`, 2026-12-31)
 
 On macOS the font of text that is given none follows `controlSize`: 9 pt at mini, 11 at small, 13 from
 regular up ("Apple" is 25.5 × 11, 30.5 × 14 and 35 × 16). Symbols, `Label` and a labelled row's value do
@@ -443,6 +443,15 @@ progress bar keeps 13 pt at every size (`progress/size-labels`); the value under
 Known difference: `SystemSymbolMetricsTable` has no 9 pt column and scales the 10 pt one. Of 15 symbols
 measured at 9 pt, 9 are off by 0.5 to 1 pt in width or height (star, heart, gear, square, folder, bell,
 house, trash, xmark); globe, plus, circle, person, checkmark and magnifyingglass match.
+
+Known difference: the browser draws iPhone text about 15 % heavier than Apple does. The position is
+right, but the ink is 1.12 to 1.16 times Apple's in `ios/toggle/text-sizes` and `ios/text/styles`, on both
+painters, where the Mac's text is at 0.98 and our native iOS text matches Apple's pixel for pixel. The first
+version of `ios/toggle/text-sizes`, 15 words and 10 symbols in one picture, was 3.73 % off, mostly for that
+reason, over the 3 % limit. It is now two fixtures, which between them measure all it held. The likely cause is macOS's font
+smoothing, which a desktop browser applies to canvas text: "Apple" at 17 pt on a blank page has 1.156 times
+the ink in Chromium on a Mac with smoothing as without. Not fixed yet.
+
 Not measured: text drawn by a `Canvas` (it stays at 13 pt), `TextEditor` (left as it was), and
 `Font.default`.
 
