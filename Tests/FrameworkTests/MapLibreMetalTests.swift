@@ -146,6 +146,23 @@ private func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as?
       }
     }
 
+    // The frame's JSON is written straight from the recorded values: every kind they hold reads
+    // back, strings keep their escapes, and a number JSON can't hold goes as null.
+    @Test func theFrameTextReadsBackAsJSON() throws {
+        let value: [String: Any] = ["s": "a \"quoted\" line\n\tand \\ \u{1}", "i": 7, "d": 0.25, "big": 1e20, "nan": Double.nan,
+                                    "b": true, "ints": [1, 2, 3], "doubles": [0.5, -1.0], "nested": [["k": "v"], ["k": [Double.infinity]]]]
+        let text = _WebGLJSON.text(value)
+        let back = json(text)
+        #expect(back["s"] as? String == "a \"quoted\" line\n\tand \\ \u{1}")
+        func number(_ value: Any?) -> Double? { (value as? Int).map(Double.init) ?? value as? Double }
+        #expect(number(back["i"]) == 7 && number(back["d"]) == 0.25 && number(back["big"]) == 1e20)
+        #expect(back["nan"] is NSNull && (back["b"] as? Bool) == true)
+        #expect((back["ints"] as? [Any])?.compactMap(number) == [1, 2, 3])
+        #expect((back["doubles"] as? [Any])?.compactMap(number) == [0.5, -1.0])
+        let nested = try #require(back["nested"] as? [[String: Any]])
+        #expect(nested.first?["k"] as? String == "v" && (nested.last?["k"] as? [Any])?.first is NSNull)
+    }
+
     @Test func drawsOutsideAFrameAreDropped() throws {
         let device = _WebGLDevice()
         let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())

@@ -153,8 +153,12 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
         }
         sent[frame.context] = known
         let object: [String: Any] = ["programs": programs, "textures": textures, "buffers": buffers, "draws": frame.draws]
-        guard let data = try? JSONSerialization.data(withJSONObject: object) else { return "" }
-        return String(data: data, encoding: .utf8) ?? ""
+        // Written straight from the Swift values: JSONSerialization bridged every draw through
+        // Foundation's objects, most of a frame's cost on a busy map.
+        var text = ""
+        text.reserveCapacity(256 + frame.draws.count * 256)
+        _WebGLJSON.append(object, to: &text)
+        return text
     }
 
     /// A context was made afresh (or lost): it gets everything again.
@@ -657,6 +661,84 @@ public final class _WebGLRenderCommandEncoder: MTLRenderCommandEncoder {
             draw["idx"] = ["b": buffer.id, "o": offset, "t": type == .uint16 ? 0x1403 : 0x1405]
         }
         frame.draws.append(draw)
+    }
+}
+
+/// JSON text for the frames the page reads, written from the dictionaries, arrays, strings and
+/// numbers the device records. A number JSON can't hold (infinity, not a number) goes as null.
+public enum _WebGLJSON {
+    /// `value` as JSON text.
+    public static func text(_ value: Any) -> String {
+        var text = ""
+        append(value, to: &text)
+        return text
+    }
+
+    static func append(_ value: Any, to text: inout String) {
+        switch value {
+        case let string as String: appendString(string, to: &text)
+        case let int as Int: text += String(int)
+        case let double as Double: appendNumber(double, to: &text)
+        case let float as Float: appendNumber(Double(float), to: &text)
+        case let bool as Bool: text += bool ? "true" : "false"
+        case let ints as [Int]:
+            text += "["
+            for (i, v) in ints.enumerated() { if i > 0 { text += "," }; text += String(v) }
+            text += "]"
+        case let doubles as [Double]:
+            text += "["
+            for (i, v) in doubles.enumerated() { if i > 0 { text += "," }; appendNumber(v, to: &text) }
+            text += "]"
+        case let object as [String: Any]:
+            text += "{"
+            var first = true
+            for (key, v) in object {
+                if !first { text += "," }
+                first = false
+                appendString(key, to: &text)
+                text += ":"
+                append(v, to: &text)
+            }
+            text += "}"
+        case let array as [Any]:
+            text += "["
+            for (i, v) in array.enumerated() { if i > 0 { text += "," }; append(v, to: &text) }
+            text += "]"
+        case let number as any BinaryInteger: text += String(describing: number)
+        case let number as any BinaryFloatingPoint: appendNumber(Double(number), to: &text)
+        default: text += "null"
+        }
+    }
+
+    static func appendNumber(_ value: Double, to text: inout String) {
+        guard value.isFinite else { text += "null"; return }
+        if value == value.rounded(.towardZero), abs(value) < 1e15 { text += String(Int64(value)); return }
+        text += String(value)
+    }
+
+    static func appendString(_ string: String, to text: inout String) {
+        // Base64 data and most GLSL need no escapes: copied whole.
+        if !string.utf8.contains(where: { $0 < 0x20 || $0 == 0x22 || $0 == 0x5c }) {
+            text += "\""
+            text += string
+            text += "\""
+            return
+        }
+        text += "\""
+        for scalar in string.unicodeScalars {
+            switch scalar {
+            case "\"": text += "\\\""
+            case "\\": text += "\\\\"
+            case "\n": text += "\\n"
+            case "\r": text += "\\r"
+            case "\t": text += "\\t"
+            case _ where scalar.value < 0x20:
+                let hex = String(scalar.value, radix: 16)
+                text += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+            default: text.unicodeScalars.append(scalar)
+            }
+        }
+        text += "\""
     }
 }
 
