@@ -15,6 +15,7 @@ private final class Picked: @unchecked Sendable {
     var range: ClosedRange<Double>?
     var y: Double?
     var gestureValue: String?
+    var scrolledTo: Double = 0
 }
 
 private struct Sale: Identifiable {
@@ -64,6 +65,22 @@ private struct GestureChart: View {
     }
 }
 
+private struct ScrollingChart: View {
+    let picked: Picked
+    var body: some View {
+        Chart {
+            ForEach(0...30, id: \.self) { day in
+                LineMark(x: .value("Day", Double(day)), y: .value("Steps", Double(day % 7)))
+            }
+        }
+        .chartScrollableAxes(.horizontal)
+        .chartXVisibleDomain(length: 10)
+        .chartScrollPosition(x: Binding(get: { picked.scrolledTo }, set: { picked.scrolledTo = $0 }))
+        .frame(width: 240, height: 160)
+        ._probe("chart")
+    }
+}
+
 @Suite @MainActor struct ChartSelectionTests {
     @Test func aPressSelectsTheValueUnderItUntilItLifts() throws {
         let picked = Picked()
@@ -93,6 +110,30 @@ private struct GestureChart: View {
         #expect(range.lowerBound < range.upperBound)
         runtime.pointerUp(at: CGPoint(x: chart.minX + 30, y: chart.midY))
         #expect(picked.range == nil)
+    }
+
+    /// A drag in a scrollable chart moves its window along the domain, and the scroll position
+    /// binding follows; the window stays inside the domain.
+    @Test func aDragScrollsTheVisibleDomain() throws {
+        let picked = Picked()
+        let runtime = Runtime()
+        runtime.mount(ScrollingChart(picked: picked))
+        runtime.layout(in: CGSize(width: 300, height: 200))
+        let chart = try #require(runtime.probeFrames["chart"])
+        let start = CGPoint(x: chart.minX + 150, y: chart.midY)
+        runtime.pointerDown(at: start)
+        runtime.pointerMoved(to: CGPoint(x: start.x - 20, y: start.y))
+        runtime.pointerMoved(to: CGPoint(x: start.x - 60, y: start.y))
+        runtime.pointerUp(at: CGPoint(x: start.x - 60, y: start.y))
+        // Dragging left shows later days: some days past the start, less than a window.
+        #expect(picked.scrolledTo > 0.5 && picked.scrolledTo < 10)
+        let first = picked.scrolledTo
+        // A long drag right stops at the domain's start.
+        runtime.pointerDown(at: CGPoint(x: chart.minX + 20, y: chart.midY))
+        runtime.pointerMoved(to: CGPoint(x: chart.minX + 30, y: chart.midY))
+        runtime.pointerMoved(to: CGPoint(x: chart.minX + 220, y: chart.midY))
+        runtime.pointerUp(at: CGPoint(x: chart.minX + 220, y: chart.midY))
+        #expect(first > 0 && picked.scrolledTo == 0)
     }
 
     @Test func anAppsGestureRunsWithTheProxy() throws {

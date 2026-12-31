@@ -114,6 +114,40 @@ extension _ChartBody {
                     .onEnded { _ in
                         for selection in selections { selection.ended() }
                     })
+        } else if !configuration.scrollableAxes.isEmpty {
+            Color.clear.contentShape(Rectangle())
+                .frame(width: size.width, height: size.height)
+                .gesture(DragGesture(minimumDistance: 4)
+                    .onChanged { drag in scroll(by: drag.translation, area: area) }
+                    .onEnded { _ in dragOrigin = nil })
+        }
+    }
+
+    /// Moves the scrollable axes' windows by a drag's translation: the content follows the
+    /// finger, so dragging left shows later x values and dragging down higher y values. The
+    /// window's length is the visible domain given, else a third of the domain, and its start
+    /// stays inside the domain.
+    private func scroll(by translation: CGSize, area: CGRect) {
+        let configuration = self.configuration
+        let model = self.model
+        func window(_ scale: _Scale, length: Double?, start: Double?, fromEnd: Bool) -> (start: Double, length: Double, low: Double, high: Double)? {
+            guard scale.kind == .quantitative else { return nil }
+            let low = scale.domain.lowerBound, high = scale.domain.upperBound
+            let shown = min(length.flatMap { $0 > 0 ? $0 : nil } ?? (high - low) / 3, high - low)
+            guard shown > 0 else { return nil }
+            return (start ?? (fromEnd ? high - shown : low), shown, low, high)
+        }
+        let x = configuration.scrollableAxes.contains(.horizontal) ? window(model.x, length: configuration.xVisibleLength, start: configuration.xScrollStart, fromEnd: false) : nil
+        let y = configuration.scrollableAxes.contains(.vertical) ? window(model.y, length: configuration.yVisibleLength, start: configuration.yScrollStart, fromEnd: true) : nil
+        let origin = dragOrigin ?? CGPoint(x: x?.start ?? 0, y: y?.start ?? 0)
+        if dragOrigin == nil { dragOrigin = origin }
+        if let x, area.width > 0 {
+            let start = min(max(Double(origin.x) - Double(translation.width) / Double(area.width) * x.length, x.low), x.high - x.length)
+            if let binding = configuration.xScrollBinding { binding.write(start) } else { scrolledX = start }
+        }
+        if let y, area.height > 0 {
+            let start = min(max(Double(origin.y) + Double(translation.height) / Double(area.height) * y.length, y.low), y.high - y.length)
+            if let binding = configuration.yScrollBinding { binding.write(start) } else { scrolledY = start }
         }
     }
 }
@@ -125,8 +159,16 @@ struct _ChartBody: View {
     /// The chart's configuration, an axis hidden when the marks are rules with no value along it and
     /// the app gave it no domain: rules across the plot at y values alone have no x axis, and the
     /// plot runs down to where its labels would end (`charts/plot-axes-more`).
+    /// Where the chart was scrolled to by a drag, when no `chartScrollPosition` binding holds it,
+    /// and the windows' starts when the drag began.
+    @State private var scrolledX: Double?
+    @State private var scrolledY: Double?
+    @State private var dragOrigin: CGPoint?
+
     private var configuration: _ChartConfiguration {
         var configuration = givenConfiguration
+        if let start = configuration.xScrollBinding?.read() ?? scrolledX { configuration.xScrollStart = start }
+        if let start = configuration.yScrollBinding?.read() ?? scrolledY { configuration.yScrollStart = start }
         let marks = records.filter { $0.kind != .sector }
         // Only rules are measured; the other marks keep both axes.
         guard !marks.isEmpty, marks.allSatisfy({ $0.kind == .rule }) else { return configuration }
@@ -181,6 +223,7 @@ struct _ChartBody: View {
             : configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
         let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
         let needsProxy = configuration.overlay != nil || configuration.background != nil || !configuration.selections.isEmpty || configuration.gesture != nil
+            || (!configuration.scrollableAxes.isEmpty && !model.isPie)
         // The legend's places (measured, `charts/line`, `charts/legend-scales`,
         // `charts/legend-sides`): above or below the plot's block, 5.68 pt from it (4 for a
         // legend of the app's own) or the spacing given, at the leading end or where the
