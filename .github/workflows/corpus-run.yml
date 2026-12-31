@@ -6,8 +6,10 @@ name: Corpus app run
 # OscarWeather uses @objc, which builds only with the Objective-C runtime SDK, whose compilers are
 # built for macOS alone, so it runs on the laptop. It never holds up the work that waits on the
 # laptop: it runs only for this repository's own claude/ branches, only when the Metal, MapLibre
-# or run files change, is never a required check, and queues for the laptop only once no CI or
-# Coverage job is waiting for it (the gate job, on GitHub's Linux machines, waits until then).
+# or run files change, is never a required check, runs on laptop-sweep (the scan's runner, which
+# CI's Mac jobs leave while a scan waits), and queues for the laptop only once no CI or Coverage
+# job is waiting for it (the gate job, on GitHub's Linux machines, waits until then), or at once
+# for a pull request labelled corpus-run-now.
 # Nothing of the app is uploaded or published: the clone and the bundle stay on the runner, and
 # its work folder is removed after the run; the log carries the flow's checks and numbers.
 on:
@@ -26,6 +28,8 @@ concurrency:
 permissions:
   contents: read
   actions: read
+  issues: write
+  pull-requests: write   # the gate takes the corpus-run-now label off once it has used it
 env:
   SWIFT_VERSION: "6.4.4"
   OBJC_SDK: swift-6.4.4-RELEASE_wasm-objc
@@ -45,8 +49,17 @@ jobs:
     steps:
       - name: Wait until no CI or Coverage job is queued for the laptop
         id: wait
-        env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}" }
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
+          # A pull request labelled corpus-run-now queues at once, taking its turn on
+          # laptop-sweep after the scan's batches already waiting there; the label is used once.
+          if [ -n "$PR" ] && gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name' | grep -qx corpus-run-now; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/corpus-run-now" >/dev/null || true
+            echo "Labelled corpus-run-now: queuing at once."; echo "clear=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           waiting() {
             for status in queued in_progress; do
               gh api "repos/$REPO/actions/runs?status=$status&per_page=100" --jq '.workflow_runs[] | select(.name == "CI" or .name == "Coverage") | .id'
@@ -65,7 +78,9 @@ jobs:
   run:
     needs: gate
     if: needs.gate.outputs.clear == 'true'
-    runs-on: [self-hosted, macOS, ARM64]
+    # laptop-sweep, the scan's runner: CI's Mac jobs keep laptop-ci while a scan waits (#1559),
+    # and this run takes its turn after the scan's batches.
+    runs-on: [self-hosted, laptop-sweep]
     timeout-minutes: 120
     strategy:
       fail-fast: false
