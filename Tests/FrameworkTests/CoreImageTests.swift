@@ -85,7 +85,7 @@ private func filters(_ commands: [DisplayCommand]) -> [DisplayFilter] {
         controls.setValue(2.0, forKey: kCIInputContrastKey)
         controls.setDefaults()
         #expect(controls.value(forKey: kCIInputContrastKey) as? Double == 1)
-        #expect(CIFilter.filterNames(inCategory: kCICategoryBlur) == ["CIGaussianBlur"])
+        #expect(CIFilter.filterNames(inCategory: kCICategoryBlur) == ["CIBoxBlur", "CIDiscBlur", "CIGaussianBlur", "CIMotionBlur"])
         let multiply = try #require(CIFilter(name: "CIMultiplyCompositing", parameters: [
             kCIInputImageKey: CIImage(color: .red), kCIInputBackgroundImageKey: CIImage(cgImage: bitmap(2, 2)),
         ]))
@@ -395,6 +395,93 @@ private func symbolImage(_ rows: [String], scale: Int = 6) throws -> CIImage {
         affine.inputImage = CIImage(cgImage: bitmap(4, 2))
         affine.transform = CGAffineTransform(translationX: 2, y: 3)
         #expect(try #require(affine.outputImage).extent == CGRect(x: 2, y: 3, width: 4, height: 2))
+    }
+
+    /// The photo filters: colour matrices for the colour effects, blurs of the right spread, a
+    /// radial gradient multiplied over the image for a vignette, and the kernels a display list
+    /// can't run drawn unchanged.
+    @Test func photoFilters() throws {
+        let context = CIContext()
+        let photo = CIImage(cgImage: bitmap(200, 100))
+        func matrix(_ filter: CIFilter) -> ColorMatrix? {
+            let drawn = recording(context.createCGImage(filter.outputImage!, from: photo.extent))
+            return filters(drawn).compactMap { if case .colorMatrix(let m) = $0 { return m } else { return nil } }.first
+        }
+        let hue = CIFilter.hueAdjust()
+        hue.inputImage = photo
+        #expect(matrix(hue) == .hueRotation(Angle(radians: 0)))
+        hue.angle = 1
+        #expect(matrix(hue) == .hueRotation(Angle(radians: 1)))
+        // Monochrome at full intensity: the colour times the luminance; red stays red-tinted.
+        let mono = CIFilter.colorMonochrome()
+        mono.inputImage = photo
+        mono.color = CIColor(red: 1, green: 0, blue: 0)
+        mono.intensity = 1
+        let tinted = try #require(matrix(mono)).apply(RGBA(red: 1, green: 1, blue: 1, alpha: 1))
+        #expect(abs(tinted.red - 1) < 1e-9 && tinted.green == 0 && tinted.blue == 0)
+        let falseColor = CIFilter.falseColor()
+        falseColor.inputImage = photo
+        falseColor.color0 = CIColor(red: 0, green: 0, blue: 1)
+        falseColor.color1 = CIColor(red: 1, green: 1, blue: 0)
+        let falseMatrix = try #require(matrix(falseColor))
+        #expect(falseMatrix.apply(RGBA(red: 0, green: 0, blue: 0, alpha: 1)) == RGBA(red: 0, green: 0, blue: 1, alpha: 1))
+        #expect(abs(falseMatrix.apply(RGBA(red: 1, green: 1, blue: 1, alpha: 1)).red - 1) < 1e-9)
+        let mask = CIFilter.maskToAlpha()
+        mask.inputImage = photo
+        #expect(abs(try #require(matrix(mask)).apply(RGBA(red: 1, green: 1, blue: 1, alpha: 1)).alpha - 1) < 1e-9)
+        // Equal white points change nothing; a warmer neutral is corrected towards blue.
+        let temperature = CIFilter.temperatureAndTint()
+        temperature.inputImage = photo
+        #expect(temperature.neutral.x == 6500)
+        let same = try #require(matrix(temperature)).values
+        #expect(abs(same[0] - 1) < 1e-6 && abs(same[6] - 1) < 1e-6 && abs(same[12] - 1) < 1e-6)
+        temperature.neutral = CIVector(x: 4000, y: 0)
+        let cooled = try #require(matrix(temperature)).values
+        #expect(cooled[12] > cooled[0])
+        for effect in [CIFilter.photoEffectChrome(), CIFilter.photoEffectFade(), CIFilter.photoEffectInstant(),
+                       CIFilter.photoEffectProcess(), CIFilter.photoEffectTransfer()] {
+            effect.inputImage = photo
+            #expect(matrix(effect) != nil)
+        }
+        // A box of half-width 9 is a Gaussian of sigma 9 / √3; a disc of radius 8, sigma 4.
+        let box = CIFilter.boxBlur()
+        box.inputImage = photo
+        box.radius = 9
+        #expect(filters(recording(context.createCGImage(box.outputImage!, from: photo.extent))) == [.blur(radius: 9 / 3.0.squareRoot(), opaque: false)])
+        let disc = CIFilter.discBlur()
+        disc.inputImage = photo
+        #expect(filters(recording(context.createCGImage(disc.outputImage!, from: photo.extent))) == [.blur(radius: 4, opaque: false)])
+        // A vignette multiplies a radial gradient about the centre over the photo, and does
+        // nothing at its default intensity of 0.
+        let vignette = CIFilter.vignette()
+        vignette.inputImage = photo
+        #expect(vignette.radius == 1 && vignette.intensity == 0 && vignette.outputImage === photo)
+        vignette.intensity = 1
+        let shaded = try #require(vignette.outputImage)
+        #expect(shaded.extent == photo.extent)
+        let shadedDrawn = recording(context.createCGImage(shaded, from: photo.extent))
+        #expect(shadedDrawn.contains { if case .beginBlend(.multiply, _) = $0 { return true } else { return false } })
+        #expect(shadedDrawn.contains { command in
+            if case .fillGradient(_, let gradient, _) = command, case .radial(let center, _, _) = gradient.kind { return center == CGPoint(x: 100, y: 50) }
+            return false
+        })
+        let bloom = CIFilter.bloom()
+        bloom.inputImage = photo
+        let bloomed = recording(context.createCGImage(bloom.outputImage!, from: photo.extent))
+        #expect(bloomed.contains { if case .beginBlend(.screen, _) = $0 { return true } else { return false } })
+        // What a display list can't draw keeps its inputs and gives the photo back.
+        let pixellate = CIFilter.pixellate()
+        pixellate.inputImage = photo
+        pixellate.scale = 20
+        #expect(pixellate.scale == 20 && pixellate.center == CGPoint(x: 150, y: 150) && pixellate.outputImage === photo)
+        let twirl = CIFilter.twirlDistortion()
+        twirl.inputImage = photo
+        #expect(abs(twirl.angle - Float.pi) < 1e-6 && twirl.outputImage === photo)
+        for name in ["CICrystallize", "CIEdges", "CIUnsharpMask", "CISharpenLuminance", "CIGloom", "CIVibrance", "CIMotionBlur", "CIVignetteEffect"] {
+            let filter = try #require(CIFilter(name: name))
+            filter.setValue(photo, forKey: kCIInputImageKey)
+            #expect(filter.outputImage != nil, "\(name)")
+        }
     }
 }
 #endif

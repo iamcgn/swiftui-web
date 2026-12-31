@@ -3,7 +3,8 @@
 // the one prompt, `new Notification(title, {body, tag})` for a delivered local request, and its
 // `click` as the response the delegate receives. Nothing is pushed from a server: there is no
 // push service here, and `UIApplication.registerForRemoteNotifications` fails through the
-// app's delegate (UIKitWeb).
+// app's delegate (UIKitWeb). The app's badge is the Badging API's `navigator.setAppBadge`, which
+// an installed web app shows on its icon.
 #if os(WASI)
 import JavaScriptKit
 import UserNotificationsHost
@@ -11,6 +12,7 @@ import UserNotificationsHost
 @MainActor
 enum NotificationsHost {
     static func install() {
+        installBadge()
         guard let constructor = JSObject.global.Notification.function else { return }   // not every browser (iOS Safari outside a web app)
         _UserNotificationsHost.permission = { status(of: constructor.permission.string) }
         _UserNotificationsHost.requestPermission = { completion in
@@ -36,6 +38,19 @@ enum NotificationsHost {
             shown.append(notification)
         }
     }
+
+    /// The Badging API, where the browser has it (installed web apps in Chromium and Safari): a
+    /// count on the app's icon, cleared at 0. A page that may not badge has its promise refused,
+    /// quietly; the count is kept either way.
+    static func installBadge() {
+        guard let navigator = JSObject.global.navigator.object, navigator.setAppBadge.function != nil else { return }
+        _UserNotificationsHost.setBadge = { count in
+            let promise = count > 0 ? navigator.setAppBadge!(count) : navigator.clearAppBadge!()
+            _ = promise.object?.then?(ignored, ignored)
+        }
+    }
+
+    nonisolated(unsafe) static let ignored = JSClosure { (_: [JSValue]) -> JSValue in .undefined }
 
     nonisolated static func status(of permission: String?) -> UNAuthorizationStatus {
         switch permission {

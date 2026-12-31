@@ -305,7 +305,7 @@ import Charts
         #expect(labels(nil) == ["0"])
         var scale = _Scale()
         scale.domain = 0...11
-        scale.window = (nil, true)
+        scale.window = (nil, true, nil)
         _ChartModel.finish(&scale, length: 100, marks: nil, fixedDomain: false)
         #expect(scale.domain == 10...15 && scale.wholeDomain == 0...15 && scale.ticks.map(\.label) == ["10", "15"], "\(scale.domain) \(scale.ticks.map(\.label))")
         // Finishing again starts from the whole domain.
@@ -440,6 +440,31 @@ import Charts
         #expect(geometry.plot == CGRect(x: 0, y: 0, width: 160, height: 100))
     }
 
+    /// A turned y label's column is its line's room and 2 pt, and the spacing: 20 on a Mac, 21 on
+    /// an iPhone (`charts/label-options`, `ios/charts/label-options`); no preset lowers the plot.
+    @Test(arguments: [(CGFloat(14), CGFloat(20)), (15, 21)]) func turnedLabelsColumn(room: CGFloat, column: CGFloat) {
+        var configuration = _ChartConfiguration()
+        configuration.xAxis.visibility = .hidden
+        configuration.yAxis.marks = [AxisMarks { AxisGridLine(); AxisValueLabel(orientation: .vertical) }]
+        var model = _ChartModel(records: records { LineMark(x: .value("X", 0), y: .value("Y", 0)); LineMark(x: .value("X", 1), y: .value("Y", 100)) }, configuration: configuration)
+        let geometry = _ChartPainter.geometry(finishing: &model, configuration: configuration, size: CGSize(width: 160, height: 100), labelHeight: room, labelWidth: { CGFloat($0.count) * 6 })
+        #expect(geometry.plot == CGRect(x: 0, y: 0, width: 160 - column, height: 100), "\(geometry.plot)")
+    }
+
+    /// A Mac moves a chart until its topmost y label starts on a pixel: extended marks' first
+    /// label is 12 pt over the line for 75, whose plot is the height less 20.
+    @Test(arguments: [(CGFloat(97), CGFloat(0.25)), (104, 0), (97.5, 0.125), (98.3, -0.075)]) func theTopmostLabelStandsOnAPixel(height: CGFloat, down: CGFloat) {
+        let (_, commands) = render(Chart {
+            LineMark(x: .value("X", 0), y: .value("Y", 0))
+            LineMark(x: .value("X", 1), y: .value("Y", 100))
+        }.chartYAxis { AxisMarks(preset: .extended) }, size: CGSize(width: 160, height: height))
+        let tops = commands.compactMap { command -> CGFloat? in
+            if case .strokePath(let path, _, _) = command, path.boundingRect.height == 0 { return path.boundingRect.minY }
+            return nil
+        }
+        #expect(tops.min().map { abs($0 - down) < 0.001 } == true, "\(tops)")
+    }
+
     /// A dodged bar's size within its share of the room (`charts/dodge-forms`).
     @Test func dodgedBarsTakeSizesOfTheirOwn() {
         let share: CGFloat = 56.0 / 3
@@ -501,15 +526,43 @@ import Charts
     /// A band's label keeps to its band, cut short with an ellipsis (`charts/band-labels`).
     @Test func aBandsLabelKeepsToItsBand() {
         func labels(width: CGFloat) -> [String] {
-            let (_, commands) = render(Chart {
+            let runtime = Runtime()
+            runtime.textEngine = SixPointTextEngine()
+            runtime.mount(Chart {
                 ForEach(["Wednesday", "Thursday", "Saturday"], id: \.self) { name in BarMark(x: .value("X", name), y: .value("Y", 1)) }
-            }.chartYAxis(.hidden), size: CGSize(width: width, height: 100))
+            }.chartYAxis(.hidden))
+            runtime.layout(in: CGSize(width: width, height: 100))
+            let commands = runtime.render(scale: 2).commands
             return drawn(commands).filter { !$0.isEmpty && !$0.allSatisfy(\.isNumber) }
         }
         #expect(labels(width: 400) == ["Wednesday", "Thursday", "Saturday"])
-        let narrow = labels(width: 90)
-        #expect(narrow.count == 3 && narrow.allSatisfy { $0.hasSuffix("…") && $0.count >= 2 && $0.count < 8 }, "\(narrow)")
-        #expect(narrow.first?.hasPrefix("W") == true && narrow.last?.hasPrefix("S") == true, "\(narrow)")
+        // Bands of 30 pt less 2 have room for four characters: three and the ellipsis, which is
+        // drawn by itself.
+        #expect(labels(width: 90) == ["Wed", "…", "Thu", "…", "Sat", "…"], "\(labels(width: 90))")
+        // Where the ellipsis has no room (5 pt) the name is drawn whole, clipped to the band.
+        #expect(labels(width: 21) == ["Wednesday", "Thursday", "Saturday"], "\(labels(width: 21))")
+    }
+
+    /// A bar by itself is filled inside a clip when it is no thicker than three times its corner
+    /// radius, whichever way it runs (probed on macOS 27.0.1 and iOS 27.2).
+    @Test func thinBarsAreFilledInsideAClip() {
+        func clips(_ thickness: CGFloat, radius: CGFloat? = nil, sideways: Bool, phone: Bool = false) -> Bool {
+            var environment = EnvironmentValues()
+            if phone { environment.platformProfile = .iOS }
+            let runtime = Runtime(environment: environment)
+            runtime.textEngine = MetricsTextEngine()
+            let bar = sideways ? BarMark(x: .value("X", 3), y: .value("Y", "a"), height: .fixed(thickness)) : BarMark(x: .value("X", "a"), y: .value("Y", 3), width: .fixed(thickness))
+            runtime.mount(Chart { if let radius { bar.cornerRadius(radius) } else { bar } }.chartXAxis(.hidden).chartYAxis(.hidden))
+            runtime.layout(in: CGSize(width: 100, height: 100))
+            return runtime.render(scale: 2).commands.contains { $0.description.hasPrefix("clip") }
+        }
+        for sideways in [false, true] {
+            for phone in [false, true] {
+                #expect(clips(5.9, sideways: sideways, phone: phone) && clips(6, sideways: sideways, phone: phone) && !clips(6.1, sideways: sideways, phone: phone))
+                #expect(clips(14.8, radius: 5, sideways: sideways, phone: phone) && !clips(15.2, radius: 5, sideways: sideways, phone: phone))
+                #expect(!clips(2, radius: 0, sideways: sideways, phone: phone))
+            }
+        }
     }
 
     /// A span given with `position(by:)` is the room the dodged bars share in their band
@@ -1583,6 +1636,14 @@ struct _ProxyCapture: View {
         capture(proxy)
         return Color.clear
     }
+}
+
+/// Six points a character, cut short with an ellipsis where a line is too wide, which
+/// `MetricsTextEngine` does not do.
+final class SixPointTextEngine: TextEngine {
+    let layouter = TextLayouter(measure: { text, _ in CGFloat(text.count) * 6 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
+    func layout(_ runs: [StyledRun], options: TextLayoutOptions, width: CGFloat?) -> TextLayout { layouter.layout(runs, options: options, width: width) }
+    func metrics(for font: ResolvedFont) -> FontMetrics { MetricsTextEngine().metrics(for: font) }
 }
 
 /// A text engine with the macOS 11 pt metrics the chart's labels use (digits 6.4 wide, the

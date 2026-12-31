@@ -188,6 +188,19 @@ class QualifiedCLibraryCalls(unittest.TestCase):
         self.assertEqual(sweep.strip_imports(only, set()), only)
 
 
+class SourceExcerptTests(unittest.TestCase):
+    """--show prints a multi-line call whole, so its arguments say what the missing API takes."""
+
+    def test_an_open_call_runs_on_until_it_closes(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "a.swift"
+            path.write_text('let a = 1\nguard let s = API.get(\n    request: r, // (x\n    "a)b"\n) else { return }\nnext()\n')
+            self.assertEqual(sweep.source_line(path, 1), "let a = 1")
+            self.assertEqual(sweep.source_line(path, 2),
+                             'guard let s = API.get( ⏎ request: r, // (x ⏎ "a)b" ⏎ ) else { return }')
+            self.assertEqual(sweep.source_line(path, 40), "")
+
+
 class AppModuleNameTests(unittest.TestCase):
     """The app target builds as the module its project names, so `Mlem.fullSizeUrl` resolves."""
 
@@ -202,6 +215,30 @@ class AppModuleNameTests(unittest.TestCase):
         self.assertIsNone(sweep.app_module_name("Charts", set()))
         self.assertIsNone(sweep.app_module_name("SwiftUI", set()))
         self.assertIsNone(sweep.app_module_name("Kingfisher", {"Kingfisher"}))
+
+
+class ImplicitCLibrary(unittest.TestCase):
+    """A file whose C library import covers Darwin and Glibc only gets the implicit Foundation
+    import on wasm, which brings WASILibc (swift-nio-imap's FramingParser)."""
+    framing = ("import NIOCore\n#if canImport(Darwin)\nimport Darwin\n#elseif canImport(Glibc)\nimport Glibc\n#endif\n"
+               "let digits = Int(floor(log10(Float64(Int.max)))) + 1\n")
+
+    def test_math_through_a_glibc_import_gets_wasilibc(self):
+        self.assertTrue(sweep.names_foundation_without_importing(self.framing))
+
+    def test_a_wasilibc_branch_or_foundation_keeps_its_own(self):
+        wasi = self.framing.replace("#endif", "#elseif canImport(WASILibc)\nimport WASILibc\n#endif")
+        self.assertFalse(sweep.names_foundation_without_importing(wasi))
+        self.assertFalse(sweep.names_foundation_without_importing("import Foundation\n" + self.framing))
+
+    def test_math_without_a_glibc_import_is_left_alone(self):
+        self.assertFalse(sweep.names_foundation_without_importing("import SwiftUI\nlet r = sqrt(2.0)\n"))
+
+
+class SourcePorts(unittest.TestCase):
+    def test_each_source_port_folder_exists(self):
+        for module, folder in sweep.SOURCE_PORTS.items():
+            self.assertTrue(any((sweep.REPO_ROOT / folder).glob("*.swift")), module)
 
 if __name__ == "__main__":
     unittest.main()

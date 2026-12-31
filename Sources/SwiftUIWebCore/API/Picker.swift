@@ -74,10 +74,10 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             // option in the secondary colour and the chevron; it pushes the options as a list
             // of checkable rows. With no stack to push onto the row is a disabled link's.
             NavigationLink {
-                List { _IOSInlinePickerRows(content: AnyView(content), selected: selected, select: select) }
+                _IOSPickerPage(content: AnyView(content), selected: selected, select: select, label: AnyView(label))
             } label: {
                 HStack(spacing: 0) {
-                    if !labelsHidden { label }
+                    label   // also under `labelsHidden` (iOS 27.2)
                     Spacer(minLength: PlatformMetrics.pickerLinkValueSpacing)
                     Group {
                         if let currentValue { currentValue } else { _PickerSelectedOption(content: AnyView(content), selected: selected) }
@@ -161,6 +161,37 @@ package struct _IOSInlinePickerRows: View {
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+/// The page a navigation link picker pushes (iOS 27.2): the options as rows of a list, in the
+/// sections they are written in, under the first text of the picker's label as an inline title.
+/// Choosing an option goes back; the selected one again leaves the page as it is.
+package struct _IOSPickerPage: View {
+    package let content: AnyView
+    package let selected: AnyHashable
+    package let select: _PickerSelection
+    package let label: AnyView
+    @Environment(\.dismiss) private var dismiss
+
+    package var body: some View {
+        let selected = selected, select = select, dismiss = dismiss
+        let choose = _PickerSelection { tag in
+            guard tag != selected else { return }
+            select.select(tag)
+            dismiss()
+        }
+        List {
+            ForEach(sections: content) { section in
+                if section.header.isEmpty {
+                    Section { _IOSInlinePickerRows(content: AnyView(section.content), selected: selected, select: choose) }
+                } else {
+                    Section { _IOSInlinePickerRows(content: AnyView(section.content), selected: selected, select: choose) } header: { section.header }
+                }
+            }
+        }
+        .modifier(_NavigationTitleModifier(title: "", label: label))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

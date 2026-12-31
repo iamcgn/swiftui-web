@@ -309,14 +309,17 @@ extension ViewNode {
     /// through its removal transition when an animation is active, else unmounts it.
     package func retire(_ child: ViewNode) {
         guard let animation = runtime.effectiveUpdateAnimation(for: self) else { child.unmount(); return }
-        let layoutNodes = child.layoutChildren
+        // A view whose transition changes nothing at its removed end leaves at once, whatever the
+        // animation (measured on macOS 27.0.1 and iOS 27.2: `.identity`, an offset of zero, a
+        // scale of 1; its neighbours still move).
+        let layoutNodes = child.layoutChildren.filter(\.staysToLeave)
         guard !layoutNodes.isEmpty else { child.unmount(); return }
         // A revealed view goes at once (a disclosure group's content).
         if layoutNodes.allSatisfy({ $0.declaredTransition().effects(insertion: false).reveals }) { child.unmount(); return }
         exitingChildren.append(child)
         var pending = layoutNodes.count
+        child.layoutChildren.forEach { $0.markExiting() }
         for node in layoutNodes {
-            node.markExiting()
             node.beginTransition(insertion: false, animation: animation) { [weak self, weak child] in
                 pending -= 1
                 guard pending == 0, let self, let child, let index = self.exitingChildren.firstIndex(where: { $0 === child }) else { return }
@@ -344,6 +347,22 @@ extension ViewNode {
         result += exitingChildren.flatMap { $0.layoutChildren }
         walk(self)
         return result
+    }
+
+    /// Whether this node's removal transition has something to show: an effect, an app's own
+    /// transition, or a symbol for a symbol effect.
+    private var staysToLeave: Bool {
+        let effects = declaredTransition().effects(insertion: false)
+        guard effects.symbols, !effects.custom else { return effects.custom || !effects.isIdentity }
+        var seen = effects
+        seen.symbols = false
+        return !seen.isIdentity || holdsSymbol
+    }
+
+    /// Whether a symbol image is in this node's tree.
+    private var holdsSymbol: Bool {
+        if let image = self as? ImageNode, case .system = image.view.source { return true }
+        return structuralChildren.contains { $0.holdsSymbol }
     }
 
     /// Flags this node and its descendants as ghosts of a removal transition.

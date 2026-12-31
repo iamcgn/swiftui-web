@@ -187,6 +187,18 @@ A Mac moves other charts too, by up to half a pixel (macOS 27.0.1, window captur
 | a level label or title starts less than 40 pt in | the leading edge of the first one across, its width whole pixels; labels, grid and marks all move with it |
 | no such text, but grid lines or ticks | nothing moves |
 | neither, or the marks apart from the axes under a plot style | the corner of the bars' box: its leading edge if less than 10 pt in, its top edge if less than 10 pt down |
+| down, a chart with y labels | the top of the topmost one: its middle less 7 pt, or for a turned label less half its width in whole pixels. A tie goes down the screen |
+
+The last row replaces a quarter point that ours added under extended and inset marks and turned
+labels without knowing why (2026-12-31): at 104 pt high Apple's chart does not move. The rule was
+read from the goldens and the names axis below, and then predicted 61 more charts, all right to
+the 0.08 of a pixel a line's edge can be read to: extended, inset and bottom-trailing labels at
+13 heights (39 charts; presets on the x axis alone move nothing) and turned labels of 11 widths
+both ways; five more heights in a window of fractional size could not be compared. Pixels count
+from the screen, not from the chart: one that starts between two
+(`charts/date-forms`, `upY`, at 846.4 px) lands its label on the screen's. `label-anchors` 0.89 to
+0.00 % (with the 4 pt gap below), `date-forms` 0.30 to 0.02 %, `axis-value-forms` 0.25 to 0.00 %, `small-forms` 0.22 to
+0.16 %, `auto-values` 0.12 to 0.03 % and `scale-types` 0.12 to 0.02 %; no other chart moves.
 
 A label cut short counts from its band's edge and 1 pt, a leading title and the y labels inside a
 category axis from a whole point: those charts stay where they are. The 40 and the 10 are fits: a
@@ -203,8 +215,8 @@ which it did not know. The rule above came from that and gave 94 of the next 95 
 down (centred and trailing titles, padding, cells, leading y axes, dates, numbers, lines, points, y
 labels alone, tops under plot styles). The one it misses is bars of a fixed width over numbers
 without axes, by 0.3 of a pixel. The last seven could not be compared: four had bars too low to
-see, and in three, cells with their names at the trailing side, Apple draws flatter cells in a
-wider plot than ours (open).
+see, and three were cells with their names at the trailing side, which ours laid out otherwise until
+`charts/trailing-names` (below).
 
 31 chart pictures come closer and none moves away: `charts/stack-corners` 0.94 to 0.20 %, `plot-styles`
 0.79 to 0.00 %, `axis-styles` 0.78 to 0.39 %, `chart-sizes` 0.70 to 0.30 %, `dodge-spans` 0.69 to 0.24 %,
@@ -633,7 +645,7 @@ Not reproduced: a chart in a frame of nothing draws its labels over each other o
 tiny bars in ours. Not measured: iOS.
 
 Band labels without room (macOS 27.0.1, `charts/band-labels`, 2026-12-27, eight charts,
-captured twice, identical; 1.53 % of pixels before, 0.48 % now): a label under a band keeps
+captured twice, identical; 1.53 % of pixels before, 0.01 % since 2026-12-31): a label under a band keeps
 to the band's width less 2 pt and is cut short with an ellipsis, on one line (words do not
 wrap).
 
@@ -646,9 +658,13 @@ wrap).
 | 50 pt | One long name, Another long one, Short | "One lo…", "Anothe…", "Short" | whole |
 | rows (sideways bars), 90 and 200 pt charts | the same names | whole, running out of a narrow chart | the same |
 
-The 2 pt are inferred: the measurements put them between 1.1 and 2.6. Not measured: labels
-given with `AxisValueLabel` options, a rotated label, iOS.
+The widths put the 2 pt between 1.1 and 2.6; the clipped names below confirm them. Not measured: labels
+given with `AxisValueLabel` options, a rotated label.
 
+How a cut label is drawn (macOS 27.0.1 and iOS 27.2, read off the same goldens on 2026-12-31): as
+a line of text is, with no kerning before the ellipsis ("Fr…" is 19.5 pt, not 18.8), starting a whole
+number of pixels into the band's room (all nine names agree). In 10 pt bands the name starts at the room's edge
+and is clipped 8 pt on, so a sliver of the "0" of "K0" shows.
 The plot area's style (macOS 27.0.1, `charts/plot-styles`, 2026-12-27, nine charts, captured
 twice, identical; 25.92 % of pixels before with four probe frames off, 0.79 % now, frames
 exact):
@@ -714,25 +730,28 @@ charts of 160 by 105 on numbers 0 to 100, captured twice, identical; 8.46 % of p
 |---|---|---|
 | `AxisMarks(preset: .aligned)` | the x labels centred under their marks, the last one ("100") too; the dashed lines end 4 pt under the plot instead of running through the labels | as automatic |
 | `.extended` | the y labels over their lines (middle 12 pt above the line), the lines running on under them to the chart's edge; the label of the top line is left out; x as aligned's lines | as automatic |
-| `.inset` | the plot is the whole chart; x labels inside it, their middle 11.75 pt above its bottom, the dashed lines ending 17 pt above it; y labels inside, ending 4.5 pt from the edge, over their lines | as automatic |
+| `.inset` | the plot is the whole chart; x labels inside it, their middle 11.75 pt above its bottom, the dashed lines ending 17 pt above it; y labels inside, ending 4 pt from the edge, over their lines | as automatic |
 | `AxisValueLabel(orientation: .vertical)` / `.verticalReversed` | the labels turned to read down / up: an x label starts under the plot, its 16 pt box after the mark's spacing, and the block is the longest label; a y label is centred on its line in a 16 pt column | level |
 | `horizontalSpacing: 12, verticalSpacing: 12` | the x labels start 12 pt after their marks and 12 pt under the plot (the block is 16 pt and the spacing), the y labels 12 pt from the plot | 4 pt |
 | the same with 0 | no room: the block is 16 pt, the labels touch the plot | 4 pt |
 | `.automatic` preset, `orientation: .horizontal` | as the default | the same |
 
-A label's box is its line and 2 pt (16 pt on a Mac); the spacings default to 4 pt. Under
-extended or inset marks and turned labels Swift Charts draws the plot a quarter point lower
-in the chart and the x labels a quarter more; that is reproduced as measured and not
-explained (it is the same on whole and on half points; a band axis does not do it). The
-options are followed on continuous axes with the y axis at either side, and on band axes as
+A y label over or under its line is drawn as long as its middle is on the plot (macOS 27.0.1 and
+iOS 27.2, `charts/label-edges` and `ios/charts/label-edges`, 2026-12-31, fifteen charts of 60 to 97
+pt high, two agreeing captures each, and 45 more on a Mac): with its middle on the edge it is kept,
+a quarter point past it left out, above and below alike. Ours wanted its whole box on the plot and
+left "75" out of charts under 98 pt high. 0.01 % and 0.27 % of pixels.
+
+A label's box is its line and 2 pt (16 pt on a Mac, 17 on an iPhone); the spacings default to
+4 pt. On a Mac these charts stand up to half a pixel up or down, by the topmost y label (the rule
+for a Mac's pixels, above). The options are followed on continuous axes with the y axis at either side, and on band axes as
 below. Not measured: presets and turned labels on date axes, `multiLabelAlignment`.
 
 On an iPhone (iOS 27.2, `ios/charts/label-options`, 2026-12-28, captured twice, identical;
 2.36 % of pixels before, 0.96 % now): under `.extended` and `.inset` the y labels stay centred
-on their lines, the top one is drawn too, and extended marks' lines end at the plot instead of
-running on under the labels; the plot is not lowered by a quarter point under presets or
-turned labels. The rest is as on a Mac. What is left of the 0.96 % is the turned labels'
-glyphs (their boxes are within half a point). Nine more chart fixtures read on an iPhone as
+on their lines and the top one is drawn too. The rest is as on a Mac (until 2026-12-31 ours ended
+extended marks' lines at the plot there, wrongly). Turned y labels' column is a point wider
+than a Mac's, 21 pt with the spacing (0.80 to 0.22 % on 2026-12-31). Nine more chart fixtures read on an iPhone as
 ours drew them, each captured twice: `ios/charts/label-anchors` 0.21 %, `band-label-options`
 0.37 %, `label-collisions` 0.13 %, `dodge-more` 0.33 %, `dodge-spans` 0.15 %,
 `continuous-sizes` 0.07 %, `more-mark-forms` 0.03 %, `date-forms` 0.02 %, `int-axis` 0.06 %.
@@ -756,14 +775,14 @@ charts on continuous axes captured twice, identical; 1.82 % of pixels before, 0.
 
 | `AxisValueLabel(...)` | Measured | Ours before |
 |---|---|---|
-| `anchor: .topLeading` | x labels as without it; a y label hangs below its mark, its middle 12 pt under the line, and one that would end below the plot is left out | the anchor ignored |
+| `anchor: .topLeading` | x labels as without it; a y label hangs below its mark, its middle 12 pt under the line, and one whose middle is below the plot is left out | the anchor ignored |
 | `anchor: .bottomTrailing` | the labels are in the plot: an x label ends 4 pt before its mark, its middle 12 pt above the plot's bottom, none left out; a y label is over its line as an inset mark's is. The room outside the plot stays | ignored |
 | `anchor: .center` | as without it | the same |
 | `centered: true` | an x label is centred in the span to the next mark, the last mark has none; y labels as without it | ignored |
 | `offsetsMarks: true`, `false` | as without it (on these continuous axes) | the same |
 
-What is left of the 0.89 % is in the bottom trailing chart: the line is half a pixel off
-along its length, unexplained. Not measured: the other anchors (ours: nothing),
+The bottom trailing chart was half a pixel off until the rule for a Mac's pixels counted the
+topmost y label (above), and its y labels half a point too far in: 0.00 % since 2026-12-31. Not measured: the other anchors (ours: nothing),
 `centered` and `offsetsMarks` on band and date axes, a leading y axis.
 
 The same on a band axis (macOS 27.0.1, `charts/band-label-options`, 2026-12-27, six charts of
@@ -1137,12 +1156,17 @@ captures agreeing. Read off the golden's pixels:
 - The label takes 20 pt of the band's top and the bar is 70 % of the rest, centred in it, as
   before. In a band shorter than 20 pt the bar is 70 % of the overshoot, centred where the
   leftover would be, which is under the band's own end. We drew a hairline there.
-- A bar's edge between pixels: a sideways bar, and an upright one that shares its stack with
-  another, covers the edge pixel by the square of its share (a third of a pixel reads 11 %,
-  two thirds 44 %), as a fill inside a clip of the same outline gives. An upright bar alone
-  in its stack covers it by the share. Checked over the earlier goldens by filling each kind
-  both ways: `charts/bar` reads 0.00 % plain and 0.93 % clipped; `charts/scales` 0.60 %
-  plain and 0.02 % clipped. Ours now clips the first two kinds, the clip running past the
+- A bar's edge between pixels: a bar that shares its stack with another, and one alone that is
+  no thicker than three times its corner radius, cover the edge pixel by the square of its share (a
+  third of a pixel reads 11 %, two thirds 44 %), as a fill inside a clip of the same outline
+  gives. Any other covers it by the share. The limit was found on 2026-12-31 (until then every
+  sideways bar was squared here): bars of 2.3 to 30.3 pt along either axis change at 6 pt, those
+  with radii of 1, 3 and 5 pt at 3, 9 and 15, and those with no radius are never squared, on
+  macOS 27.0.1 and iOS 27.2. A thin bar's round corners are covered by the share
+  (`charts/repeated-modifiers`), and bars of exactly 6 pt count as thin (`charts/dodge-forms`). Not
+  measured: bars between two given values, and shared stacks with another radius.
+  Checked over the earlier goldens by filling each kind both ways: `charts/bar` reads 0.00 % plain and 0.93 % clipped; `charts/scales` 0.60 %
+  plain and 0.02 % clipped. Ours clips those two kinds, the clip running past the
   bar's square ends.
 
 Pixels differing, before and after: `charts/sideways-bands` 0.39 % (measured after the band
@@ -1165,6 +1189,28 @@ the wider line half hid. That offset is not explained and not reproduced.
 Not measured:
 why the two kinds of bar differ, dodged bars, bars with a width of their own in these bands,
 iOS.
+
+## Where a y axis of names stands (macOS 27.0.1 and iOS 27.2, `charts/trailing-names`, 2026-12-30)
+
+Twelve charts (cells, bars, points, ticks, presets, thin rows, no x axis), and the same as
+`ios/charts/trailing-names`, each captured twice, the captures agree. 0.29 % and 0.37 % of pixels.
+Ours gave names sent to the trailing side a column and centred them on their bands, unmeasured.
+
+| Marks | Apple's |
+|---|---|
+| `AxisMarks(position: .trailing)`, `preset: .inset` too | no column: the plot keeps the chart's width and the names stand 4 pt past it, outside the chart's frame, at the height they have inside the bands; bars and cells still keep below the 20 pt block |
+| `preset: .extended` | a column as wide as the widest name and 4 pt, bars at 70 % of their band, names at the column's outer edge and centred on their bands; the lines run on to the chart's edge |
+| `preset: .aligned` | the same column, the names ending 4 pt before the plot's edge at their side: at the leading side in the column, at the trailing side inside the plot, under the bars |
+| No position | the leading side |
+| `AxisTick()` | 4 pt off the plot at the names' side, and the tick runs into the plot |
+| On an iPhone | the same across; the names centred on their bands' upper edges |
+
+A Mac moves a chart with a column of names down or up to where the first name's 14 pt line starts on
+a whole pixel. That was read from one height and predicted right for 20 more charts (3 to 7
+names, 95 to 188 pt high, extended and aligned). Open: on an iPhone the names of an automatic axis
+whose marks are given in parts (`AxisGridLine`, `AxisTick`, `AxisValueLabel`) are cut short ("No…"),
+ours are whole; an iPhone's aligned names stand half a pixel higher than ours. Not measured:
+such axes together with titles, and ticks beside a column of names.
 
 ## The plot beside its labels and over its bands (macOS 27.0.1, `charts/label-columns`, 2026-12-26)
 
@@ -1252,9 +1298,30 @@ line). Captured twice, the captures agree. Pixels 6.31 % before, 0.56 % now (lim
 | `position(by:)` on bars | the bar's 70 % of the band is divided among the values and each bar takes 70 % of its share: two bars in a 58.67 pt band are 14.4 pt wide and 6.2 pt apart (12 to 26.5 and 32.5 to 47 at 2x); ours filled the shares, 20.5 pt each and touching |
 | `opacity` by key path, `symbolSize` by key path, `foregroundStyle(by:)` | as the marks' modifiers (no change needed) |
 
-Left over, per chart: rectangles 2.7 %, the parametric line 2.6 %, sectors 2.4 %, stacked bars
-1.5 %, the area under a curve 1.3 % (the band-axis offset of about 0.2 pt noted above, and
-antialiasing along curves); the others under 0.4 %. Not measured: the same on iOS.
+On iPhone the same twelve charts are `ios/charts/plots`.
+
+Which marks stack (macOS 27.0.1 and iOS 27.2, scratch charts, two runs each, 2026-12-30):
+marks share a place when their values are equal, however close others are. Bars of 3 at 1 and
+at 1 + 1e-15 reach 3, two at 1 reach 6. Ours compared the values as they are written, to two
+decimals, and piled 1.004 on 1. The areas of functions never stack, with a series or beside
+area marks: each fills from zero, the later over the earlier. Ours stacked them.
+
+Function plots at the ends of their domain, and without one (macOS 27.0.1 and iOS 27.2,
+`charts/function-ends` and `ios/charts/function-ends`, 2026-12-30, nine charts, each captured
+twice, the captures agree):
+
+| Rule | Value |
+|---|---|
+| The automatic scale | is read from 0.0128183 to 0.9960251 of the domain, not from its ends, so a curve that is steep there runs past the plot: eˣ over 0 to 4 sets the scale at 3.984. The two fractions are read off the domains Swift Charts answers, not explained. A parametric plot's x follows too |
+| No domain, beside marks with numbers | the function runs over the finished x axis: 0 to 60 beside points at 3 and 47, −25 to 50 beside −13 and 47, 0 to 6 beside a function over 1 to 6; with the axes hidden 0 to 9 beside 2 and 9 |
+| No domain, a fixed x scale | over that scale |
+| No domain, alone | −10 to 10 |
+
+`charts/function-ends` 0.40 % and `ios/charts/function-ends` 0.02 % of pixels;
+`charts/plots` 0.25 to 0.19 %, `ios/charts/plots` 0.15 to 0.06 %. Open: some functions alone
+get a range of their own (sin −3π to 3π without axes, exp(−x²) −2 to 2) where ours keep −10 to
+10; a constant function's y scale follows x (0 to 3 for a function of 7 over 0 to 3) where ours
+reads the constant.
 
 With their axes and legends (macOS 27.0.1, `charts/plot-axes`, 2026-12-27, six charts
 captured twice, identical): `PointPlot`, `LinePlot`, `BarPlot` and `AreaPlot` over a
@@ -1370,8 +1437,10 @@ pixels, `band-labels` 0.69 %, `bar-corners` 0.20 %, `continuous-bars` 0.06 %, `d
 0.01 %, `interpolation` 0.04 %, `plot-axes` 0.19 %, `plots` 0.15 %, `sector-corners` 0.24 %,
 `stack-corners` 0.24 %, `stacking-signs` 0.35 %, `tick-forms` 0.02 %.
 
-Not measured on an iPhone: annotations, a larger Dynamic Type size; where
-`band-labels` differs.
+Since 2026-12-31 `band-labels` is 0.24 %, `bar-corners` 0.08 % and `stack-corners` 0.18 % (cut names
+and thin bars' edges, above).
+
+Not measured on an iPhone: annotations, a larger Dynamic Type size.
 
 ## Shadows, sector tips and repeated modifiers (macOS 27.0.1 and iOS 27.2, 2026-12-29)
 

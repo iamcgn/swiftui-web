@@ -79,6 +79,11 @@ extension Runtime {
     public func hostElement(_ identifier: Int, sent message: String) {
         (platformHostElementObjects[identifier]?.object as? _HostElementReceiving)?._hostElementReceived(message)
     }
+
+    /// A platform view's page script asked something and waits: the view answers at once.
+    public func hostElement(_ identifier: Int, asked message: String) -> String {
+        (platformHostElementObjects[identifier]?.object as? _HostElementAnswering)?._hostElementAsked(message) ?? ""
+    }
 }
 
 /// A platform object behind a host element, held weakly.

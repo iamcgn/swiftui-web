@@ -27,6 +27,7 @@ public final class CanvasSceneHost {
     private var underlayLayer: JSObject?
     /// Hands what a script element sends to the scene (made with the first such element).
     private var scriptSend: JSClosure?
+    private var scriptAsk: JSClosure?
     private var hostElementViews: [Int: (wrapper: JSObject, element: JSObject, state: HostElement)] = [:]
     /// The live region announcements are spoken from.
     private let announcer: JSObject
@@ -1425,8 +1426,8 @@ public final class CanvasSceneHost {
                 if case .script(_, _, let old) = current.state.kind, !fresh, old == state {
                 } else {
                     let elements = JSObject.global.__swiftuiwebElements.object
-                    if fresh, let send = scriptSend {
-                        _ = elements?.mount?(name, current.element, state, element.identifier, send)
+                    if fresh, let send = scriptSend, let ask = scriptAsk {
+                        _ = elements?.mount?(name, current.element, state, element.identifier, send, ask)
                     } else {
                         _ = elements?.update?(name, current.element, state)
                     }
@@ -1473,6 +1474,14 @@ public final class CanvasSceneHost {
                 }
                 return .undefined
             }
+            // An ask is answered within the page's task and schedules no frame: a map asks while
+            // it draws its own frame.
+            scriptAsk = JSClosure { [weak self] arguments in
+                guard let self, let identifier = arguments.first?.number, arguments.count > 1, let message = arguments[1].string else {
+                    return .string("")
+                }
+                return .string(self.scene.hostElement(Int(identifier), asked: message))
+            }
             if JSObject.global.__swiftuiwebElements.isUndefined {
                 let script = document.createElement!("script").object!
                 script.textContent = .string(Self.elementRegistry)
@@ -1491,7 +1500,7 @@ public final class CanvasSceneHost {
     /// each element's sends tagged with its identifier.
     private static let elementRegistry = """
     window.__swiftuiwebElements = { modules: {},
-      mount(n, el, s, id, send) { const m = this.modules[n]; if (m) m.mount(el, s, (t) => send(id, String(t))); },
+      mount(n, el, s, id, send, ask) { const m = this.modules[n]; if (m) m.mount(el, s, (t) => send(id, String(t)), (t) => String(ask(id, String(t)))); },
       update(n, el, s) { const m = this.modules[n]; if (m) m.update(el, s); },
       unmount(n, el) { const m = this.modules[n]; if (m && m.unmount) m.unmount(el); } };
     """

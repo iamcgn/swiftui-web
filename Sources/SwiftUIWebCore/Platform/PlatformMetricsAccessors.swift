@@ -93,6 +93,9 @@ extension PlatformMetrics {
     package static var disabledInk: Color? { current.disabledInk }
     package static var buttonBorderedDisabledInkScale: Double { current.buttonBorderedDisabledInkScale }
     package static var textFieldHeight: CGFloat { current.textFieldHeight }
+    package static var textFieldFontSizes: [ControlSize: CGFloat] { current.textFieldFontSizes }
+    package static var textFieldLineHeights: [ControlSize: CGFloat] { current.textFieldLineHeights }
+    package static var textFieldSizedBorderRadii: [ControlSize: CGFloat] { current.textFieldSizedBorderRadii }
     package static var textFieldMultilinePadding: CGFloat { current.textFieldMultilinePadding }
     package static var textFieldIdealInset: CGFloat { current.textFieldIdealInset }
     package static var textFieldHorizontalPadding: CGFloat { current.textFieldHorizontalPadding }
@@ -208,6 +211,7 @@ extension PlatformMetrics {
     package static var tabDividerAlpha: Double { current.tabDividerAlpha }
     package static var tabDividerInset: CGFloat { current.tabDividerInset }
     package static var radioSize: CGFloat { current.radioSize }
+    package static var choiceGeometries: [ControlSize: ChoiceGeometry] { current.choiceGeometries }
     package static var radioLabelSpacing: CGFloat { current.radioLabelSpacing }
     package static var radioRowSpacing: CGFloat { current.radioRowSpacing }
     package static var radioFillOff: Double { current.radioFillOff }
@@ -218,6 +222,8 @@ extension PlatformMetrics {
     package static var sliderTrackHeight: CGFloat { current.sliderTrackHeight }
     package static var sliderKnobSize: CGSize { current.sliderKnobSize }
     package static var sliderKnobInset: CGFloat { current.sliderKnobInset }
+    package static var sliderGeometries: [ControlSize: SliderGeometry] { current.sliderGeometries }
+    package static var sliderSteppedGeometries: [ControlSize: SliderGeometry] { current.sliderSteppedGeometries }
     package static var sliderFilledAlpha: Double { current.sliderFilledAlpha }
     package static var sliderTrackAlpha: Double { current.sliderTrackAlpha }
     package static var sliderDisabledFilledAlpha: Double { current.sliderDisabledFilledAlpha }
@@ -750,6 +756,7 @@ extension PlatformMetrics {
     package static var tableOutlineChevronAlpha: Double { current.tableOutlineChevronAlpha }
     package static var scrollCullMargin: CGFloat { current.scrollCullMargin }
     package static var colorWellSize: CGSize { current.colorWellSize }
+    package static var colorWellHeights: [ControlSize: CGFloat] { current.colorWellHeights }
     package static var colorWellIsRing: Bool { current.colorWellIsRing }
     package static var colorWellRingWidth: CGFloat { current.colorWellRingWidth }
     package static var colorWellRingGap: CGFloat { current.colorWellRingGap }
@@ -964,6 +971,7 @@ extension PlatformMetrics {
     package static var bottomBarGroupGlassOutset: CGFloat { current.bottomBarGroupGlassOutset }
     package static var bottomBarGlassOutset: CGFloat { current.bottomBarGlassOutset }
     package static var sheetNavigationBarTopInset: CGFloat { current.sheetNavigationBarTopInset }
+    package static var navigationBarWindowGap: CGFloat { current.navigationBarWindowGap }
     package static var navigationBackButtonInset: CGFloat { current.navigationBackButtonInset }
     package static var navigationBackButtonDiameter: CGFloat { current.navigationBackButtonDiameter }
     package static var navigationBackFill: RGBA { current.navigationBackFill }

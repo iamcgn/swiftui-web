@@ -219,14 +219,34 @@ import WebFoundation
         let failing = recognizer.recognitionTask(with: SFSpeechAudioBufferRecognitionRequest()) { _, error in failure = error }
         failed()?("Speech: network")
         #expect(failure?.localizedDescription == "Speech: network" && failing.state == .completed)
-        // A file request: the host recognises buffers only.
+        // A file request for a file that isn't there fails.
         var fileFailure: Error?
         recognizer.recognitionTask(with: SFSpeechURLRecognitionRequest(url: URL(string: "file:///a.wav")!)) { _, error in fileFailure = error }
         #expect(fileFailure != nil)
         withoutHost()
     }
 
-    @Test func recorderMetersTheMicrophoneWithoutAFile() throws {
+    /// A file request hands the recogniser the file's audio, then its end.
+    @Test func aFileRequestReadsTheFileIntoTheSession() throws {
+        withoutHost()
+        let (session, emit, _) = hostedSession()
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("memo-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try AVAudioFile(forWriting: url, settings: [AVSampleRateKey: 8_000.0, AVNumberOfChannelsKey: 1, AVLinearPCMIsFloatKey: true])
+        try writer.write(from: AVAudioPCMBuffer(samples: [0.25, -0.25, 0.5], sampleRate: 8_000))
+        writer.close()
+        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en_US"))!
+        var final: String?
+        recognizer.recognitionTask(with: SFSpeechURLRecognitionRequest(url: url)) { result, _ in
+            if let result, result.isFinal { final = result.bestTranscription.formattedString }
+        }
+        #expect(session.appended.count == 1 && session.appended[0].0 == [0.25, -0.25, 0.5] && session.appended[0].1 == 8_000 && session.audioEnded)
+        emit()?("call me back", true)
+        #expect(final == "call me back")
+        withoutHost()
+    }
+
+    @Test func recorderMetersTheMicrophoneAndWritesItsFile() throws {
         withoutHost()
         let url = URL(fileURLWithPath: "/tmp/level.caf")
         let settings: [String: Any] = [AVFormatIDKey: NSNumber(value: kAudioFormatAppleLossless), AVSampleRateKey: 44100.0,
@@ -245,8 +265,91 @@ import WebFoundation
         #expect(abs(recorder.averagePower(forChannel: 0) + 6.0206) < 0.01 && abs(recorder.peakPower(forChannel: 0) + 6.0206) < 0.01)
         #expect(recorder.currentTime == 4.0 / 16_000)
         recorder.stop()
-        #expect(capture.stopped && !recorder.isRecording && !recorder.deleteRecording())
+        #expect(capture.stopped && !recorder.isRecording)
+        // The file is linear PCM at the settings' rate: 4 samples at 16 kHz are about 11 at 44.1.
+        let file = try AVAudioFile(forReading: url)
+        #expect(file.fileFormat.sampleRate == 44100 && file.fileFormat.channelCount == 1 && file.fileFormat.commonFormat == .pcmFormatInt16)
+        #expect(file.length >= 9 && file.length <= 11, "\(file.length)")
+        #expect(recorder.deleteRecording() && !FileManager.default.fileExists(atPath: url.path) && !recorder.deleteRecording())
         withoutHost()
+    }
+
+    /// A recording of a set duration stops itself once that much is recorded.
+    @Test func recordingForADurationStopsItself() throws {
+        withoutHost()
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("memo-\(UUID().uuidString).wav")
+        var deliver: (@MainActor ([Float], Double) -> Void)?
+        let capture = FakeCapture()
+        _AVAudioHost.openMicrophone = { _, send, _ in deliver = send; return capture }
+        let recorder = try AVAudioRecorder(url: url, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16_000.0, AVNumberOfChannelsKey: 1])
+        #expect(recorder.record(forDuration: 0.001))
+        deliver?([Float](repeating: 0.25, count: 10), 16_000)
+        #expect(recorder.isRecording)
+        deliver?([Float](repeating: 0.25, count: 10), 16_000)
+        #expect(!recorder.isRecording && capture.stopped)
+        let file = try AVAudioFile(forReading: url)
+        #expect(file.length == 16)
+        _ = recorder.deleteRecording()
+        withoutHost()
+    }
+
+    /// Audio files of linear PCM: a WAV and a CAF written and read back, frames in pieces, a
+    /// stereo file filled from a mono buffer, a hand-made 16-bit WAV, and errors for the rest.
+    @Test func audioFilesWriteAndReadLinearPCM() throws {
+        let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("audio-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let tone: [Float] = (0..<100).map { Float(sin(Double($0) / 5)) * 0.5 }
+        let buffer = AVAudioPCMBuffer(pcmFormat: AVAudioFormat(standardFormatWithSampleRate: 8000, channels: 1), frameCapacity: 100)!
+        tone.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: 100) }
+        buffer.frameLength = 100
+        for (name, settings) in [("tone.wav", [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8000.0, AVNumberOfChannelsKey: 1] as [String: Any]),
+                                 ("tone.caf", [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8000.0, AVNumberOfChannelsKey: 1,
+                                               AVLinearPCMIsFloatKey: true, AVLinearPCMBitDepthKey: 32])] {
+            let url = folder.appendingPathComponent(name)
+            let writer = try AVAudioFile(forWriting: url, settings: settings)
+            try writer.write(from: buffer)
+            #expect(writer.length == 100 && writer.framePosition == 100)
+            writer.close()
+            let reader = try AVAudioFile(forReading: url)
+            #expect(reader.length == 100 && reader.processingFormat.sampleRate == 8000 && reader.processingFormat.channelCount == 1)
+            let half = AVAudioPCMBuffer(pcmFormat: reader.processingFormat, frameCapacity: 60)!
+            try reader.read(into: half)
+            #expect(half.frameLength == 60 && reader.framePosition == 60)
+            try reader.read(into: half)
+            #expect(half.frameLength == 40 && reader.framePosition == 100)
+            // 16-bit samples come back within a step of 1/32767; float ones exactly.
+            let tolerance: Float = name.hasSuffix(".wav") ? 1.0 / 32_000 : 0
+            #expect(zip(half._samples(), tone[60...]).allSatisfy { abs($0 - $1) <= tolerance })
+            try reader.read(into: half)
+            #expect(half.frameLength == 0)
+        }
+        // A stereo file takes a mono buffer in both channels.
+        let stereoURL = folder.appendingPathComponent("stereo.wav")
+        let stereo = try AVAudioFile(forWriting: stereoURL, settings: [AVSampleRateKey: 8000, AVNumberOfChannelsKey: 2])
+        try stereo.write(from: buffer)
+        stereo.close()
+        let both = try AVAudioFile(forReading: stereoURL)
+        let pair = AVAudioPCMBuffer(pcmFormat: both.processingFormat, frameCapacity: 100)!
+        try both.read(into: pair)
+        #expect(both.fileFormat.channelCount == 2 && pair._samples(channel: 0) == pair._samples(channel: 1) && pair.frameLength == 100)
+        // A WAV made by hand: 16-bit stereo, two frames.
+        var bytes = Array("RIFF".utf8) + [44, 0, 0, 0] + Array("WAVEfmt ".utf8) + [16, 0, 0, 0, 1, 0, 2, 0]
+        bytes += [0x44, 0xAC, 0, 0, 0x10, 0xB1, 0x02, 0, 4, 0, 16, 0] + Array("data".utf8) + [8, 0, 0, 0]
+        bytes += [0x00, 0x40, 0x00, 0xC0, 0xFF, 0x7F, 0x00, 0x80]
+        let handMade = folder.appendingPathComponent("hand.wav")
+        try Data(bytes).write(to: handMade)
+        let hand = try AVAudioFile(forReading: handMade)
+        let frames = AVAudioPCMBuffer(pcmFormat: hand.processingFormat, frameCapacity: 8)!
+        try hand.read(into: frames)
+        #expect(hand.fileFormat.sampleRate == 44100 && hand.length == 2)
+        #expect(frames._samples(channel: 0) == [0.5, Float(32767) / 32768] && frames._samples(channel: 1) == [-0.5, -1])
+        // Not audio, or no file: errors, as Apple's.
+        let text = folder.appendingPathComponent("notes.wav")
+        try Data("hello".utf8).write(to: text)
+        #expect(throws: NSError.self) { _ = try AVAudioFile(forReading: text) }
+        #expect(throws: NSError.self) { _ = try AVAudioFile(forReading: folder.appendingPathComponent("missing.wav")) }
+        #expect(AVAudioFormat(settings: [AVSampleRateKey: 22050.0, AVNumberOfChannelsKey: 2])?.channelCount == 2)
     }
 }
 #endif

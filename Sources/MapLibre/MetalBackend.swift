@@ -1,32 +1,110 @@
 // MapLibre Native's Metal backend, as custom style layers use it (OscarWeather's radar and wind
-// layers): the map's backend resource and the render encoder a custom layer draws with. The web
-// map draws with MapLibre GL JS, and a page has no Metal device (WebMetal), so the resource's
-// device, command buffer and pass descriptor are nil and a custom layer is never handed an
-// encoder; a layer that checks for them before it draws draws nothing, as on a device without
-// Metal. Like Native's headers, which don't mark them nullable, they import as implicitly
+// layers), on WebGL2 (decision 0031). The page's map adds each custom layer to MapLibre GL JS;
+// while GL JS draws its frame it asks the app to draw the layer, handing over its projection and
+// camera. The layer encodes with the WebGL2 device's render encoder, and the frame goes back to
+// the page as JSON, which replays it on the map's own WebGL context, so the layer sits between
+// the map's own layers as on iOS. The backend resource names the device, the frame's command
+// buffer and pass, and a stand-in for the map's MTKView with the formats a layer's pipelines
+// match. Like Native's headers, which don't mark them nullable, they import as implicitly
 // unwrapped optionals.
 #if os(WASI)
 import WebMetal
 
 /// What a custom style layer draws with on the Metal backend.
 open class MLNBackendResource: NSObject, @unchecked Sendable {
-    /// The GPU the map draws on: none on the web.
+    /// The GPU the map draws on.
     open var device: (any MTLDevice)!
-    /// The command buffer of the frame being drawn: none on the web.
+    /// The command buffer of the frame being drawn, while one is.
     open var commandBuffer: (any MTLCommandBuffer)!
-    /// The render pass the map draws in: none on the web.
+    /// The render pass the map draws in.
     open var renderPassDescriptor: MTLRenderPassDescriptor!
+    /// The view the map draws in, with the formats a layer's pipelines match.
+    open var mtkView: _MLNMetalView!
 
     public override init() { super.init() }
 }
 
+/// What a custom layer reads of the map's Metal view: its device, its colour and depth formats,
+/// its sample count and its size in pixels.
+public final class _MLNMetalView: @unchecked Sendable {
+    public var device: (any MTLDevice)?
+    public var colorPixelFormat: MTLPixelFormat = .bgra8Unorm
+    public var depthStencilPixelFormat: MTLPixelFormat = .depth32Float_stencil8
+    public var sampleCount = 1
+    public var drawableSize: CGSize
+    public init(device: (any MTLDevice)?, drawableSize: CGSize) {
+        self.device = device
+        self.drawableSize = drawableSize
+    }
+}
+
+/// The frame being drawn for the page, while a custom layer draws.
+enum _MLNMetalFrame {
+    nonisolated(unsafe) static var encoder: (any MTLRenderCommandEncoder)?
+    nonisolated(unsafe) static var commandBuffer: (any MTLCommandBuffer)?
+    nonisolated(unsafe) static var pass: MTLRenderPassDescriptor?
+}
+
 extension MLNMapView {
     /// The Metal objects the map draws with, for custom style layers.
-    public func backendResource() -> MLNBackendResource { MLNBackendResource() }
+    public func backendResource() -> MLNBackendResource {
+        let resource = MLNBackendResource()
+        let device = _WebGLDevice.shared
+        resource.device = device
+        resource.commandBuffer = _MLNMetalFrame.commandBuffer
+        resource.renderPassDescriptor = _MLNMetalFrame.pass ?? MTLRenderPassDescriptor()
+        let scale = UIScreen.main.scale
+        resource.mtkView = _MLNMetalView(device: device, drawableSize: CGSize(width: bounds.width * scale, height: bounds.height * scale))
+        return resource
+    }
+
+    /// Draws the custom layer the page asked for, with the page's projection and camera, and
+    /// returns the frame for the page to replay.
+    func drawCustomLayer(_ request: [String: Any]) -> String {
+        func double(_ value: Any?) -> Double { (value as? Double) ?? (value as? Int).map(Double.init) ?? 0 }
+        func number(_ key: String) -> Double { double(request[key]) }
+        guard let identifier = request["layer"] as? String, let context = request["ctx"] as? String,
+              let layer = style?.layer(withIdentifier: identifier) as? MLNCustomStyleLayer,
+              let values = request["matrix"] as? [Any], values.count == 16 else { return "" }
+        let device = _WebGLDevice.shared
+        if request["fresh"] as? Bool == true { device._resetContext(context) }
+        let pixelWidth = Int(number("pw")), pixelHeight = Int(number("ph"))
+        device._beginFrame(context: context, width: pixelWidth, height: pixelHeight)
+        let pass = MTLRenderPassDescriptor()
+        pass.renderTargetWidth = pixelWidth
+        pass.renderTargetHeight = pixelHeight
+        pass.colorAttachments[0].loadAction = .load
+        let buffer = _WebGLCommandBuffer(device: device)
+        let encoder = buffer.makeRenderCommandEncoder(descriptor: pass)
+        _MLNMetalFrame.encoder = encoder
+        _MLNMetalFrame.commandBuffer = buffer
+        _MLNMetalFrame.pass = pass
+        defer {
+            _MLNMetalFrame.encoder = nil
+            _MLNMetalFrame.commandBuffer = nil
+            _MLNMetalFrame.pass = nil
+        }
+        // GL JS's matrix is column-major, as Native's MLNMatrix4 is filled.
+        let m = values.map(double)
+        var matrix = MLNMatrix4()
+        matrix.m00 = m[0]; matrix.m01 = m[1]; matrix.m02 = m[2]; matrix.m03 = m[3]
+        matrix.m10 = m[4]; matrix.m11 = m[5]; matrix.m12 = m[6]; matrix.m13 = m[7]
+        matrix.m20 = m[8]; matrix.m21 = m[9]; matrix.m22 = m[10]; matrix.m23 = m[11]
+        matrix.m30 = m[12]; matrix.m31 = m[13]; matrix.m32 = m[14]; matrix.m33 = m[15]
+        let drawing = MLNStyleLayerDrawingContext(
+            size: CGSize(width: number("w"), height: number("h")),
+            centerCoordinate: CLLocationCoordinate2D(latitude: number("lat"), longitude: number("lng")),
+            zoomLevel: number("zoom"), direction: number("bearing"), pitch: CGFloat(number("pitch")),
+            fieldOfView: CGFloat(number("fov")), projectionMatrix: matrix)
+        layer.draw(in: self, with: drawing)
+        encoder?.endEncoding()
+        buffer.commit()
+        return device._endFrame()
+    }
 }
 
 extension MLNCustomStyleLayer {
-    /// The encoder of the frame being drawn, while the map draws the layer: never on the web.
-    public var renderEncoder: (any MTLRenderCommandEncoder)? { nil }
+    /// The encoder of the frame being drawn, while the map draws the layer.
+    public var renderEncoder: (any MTLRenderCommandEncoder)? { _MLNMetalFrame.encoder }
 }
 #endif

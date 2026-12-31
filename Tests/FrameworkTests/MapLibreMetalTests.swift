@@ -1,37 +1,127 @@
-// MapLibre Native's Metal backend as OscarWeather's custom radar and wind layers use it: the map's
-// backend resource and a custom layer's render encoder, which a page never has (no Metal device),
-// and simd's matrices through Metal, as Apple's Metal re-exports simd.
+// Metal on WebGL2 (decision 0031), as MapLibre's custom style layers draw with it: the map's
+// backend resource names the WebGL2 device, and a frame records each draw with what it reads
+// resolved for the page — the programs, textures with their sampler settings, uniforms read out of
+// the bytes — sending a context only what it hasn't had at its current revision. The shaders here
+// are written for these tests. simd's matrices still come through Metal, as Apple's re-exports simd.
 #if os(WASI)
 import Testing
 import MapLibre
 import WebMetal
 
-/// A layer drawn as OscarWeather draws its radar: it takes the map's resource when added and
-/// draws only when the map hands it an encoder.
-private final class RadarLayer: MLNCustomStyleLayer, @unchecked Sendable {
-    var device: (any MTLDevice)?
-    var drew = false
-    override func didMove(to mapView: MLNMapView) {
-        let resource = mapView.backendResource()
-        device = resource.device
-    }
-    override func draw(in mapView: MLNMapView, with context: MLNStyleLayerDrawingContext) {
-        guard let renderEncoder, let device else { return }
-        _ = (renderEncoder, device)
-        let planeToClip = simd_double3x3(columns: (SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)))
-        drew = planeToClip.columns.0.x == 1
-    }
+private let source = """
+struct Paint { float4 colour; float2 centre; float radius; };
+struct Out { float4 position [[position]]; float2 uv; };
+vertex Out spot_vertex(uint vid [[vertex_id]], constant float4* corners [[buffer(0)]]) {
+    Out out;
+    out.position = corners[vid];
+    out.uv = float2(vid & 1, vid >> 1);
+    return out;
+}
+fragment half4 spot_fragment(Out in [[stage_in]], constant Paint& paint [[buffer(0)]], texture2d<float> mask [[texture(0)]]) {
+    constexpr sampler exact(filter::nearest);
+    float m = mask.sample(exact, in.uv).r;
+    return half4(paint.colour * m * step(distance(in.uv, paint.centre), paint.radius));
+}
+kernel void blur(uint2 gid [[thread_position_in_grid]]) {}
+"""
+
+private func json(_ text: String) -> [String: Any] {
+    guard let data = text.data(using: .utf8), let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [:] }
+    return object
 }
 
+private func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as? Int).map(Double.init) }
+
 @Suite @MainActor struct MapLibreMetalTests {
-    @Test func aCustomLayerFindsNoMetalDeviceAndDrawsNothing() {
-        let mapView = MLNMapView(frame: .zero)
+    @Test func theBackendResourceNamesTheWebGLDevice() {
+        let mapView = MLNMapView(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
         let resource = mapView.backendResource()
-        #expect(resource.device == nil && resource.commandBuffer == nil && resource.renderPassDescriptor == nil)
-        let layer = RadarLayer(identifier: "radar")
-        layer.didMove(to: mapView)
-        #expect(layer.device == nil && layer.renderEncoder == nil)
-        #expect(!layer.drew)
+        #expect(resource.device === _WebGLDevice.shared)
+        #expect(resource.mtkView.colorPixelFormat == .bgra8Unorm && resource.mtkView.sampleCount == 1)
+        #expect(MLNCustomStyleLayer(identifier: "radar").renderEncoder == nil)
+        let planeToClip = simd_double3x3(columns: (SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)))
+        #expect(planeToClip.columns.0.x == 1)
+    }
+
+    @Test func aLibraryFromSourceHasItsRenderFunctionsAndNoKernels() throws {
+        let device = _WebGLDevice()
+        let library = try device.makeLibrary(source: source, options: nil)
+        #expect(library.functionNames == ["spot_vertex", "spot_fragment"])
+        #expect(library.makeFunction(name: "spot_vertex")?.functionType == .vertex)
+        #expect(library.makeFunction(name: "blur") == nil)
+        #expect(throws: (any Error).self) { try device.makeLibrary(source: "kernel void k() {}", options: nil) }
+    }
+
+    @Test func aFrameRecordsDrawsWithWhatTheyReadResolved() throws {
+        let device = _WebGLDevice()
+        let library = try device.makeLibrary(source: source, options: nil)
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = library.makeFunction(name: "spot_vertex")
+        descriptor.fragmentFunction = library.makeFunction(name: "spot_fragment")
+        descriptor.colorAttachments[0].isBlendingEnabled = true
+        descriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+        let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        let mask = try #require(device.makeTexture(descriptor: .texture2DDescriptor(pixelFormat: .r8Unorm, width: 2, height: 2, mipmapped: false)))
+        let pixels: [UInt8] = [255, 0, 0, 255]
+        pixels.withUnsafeBytes { mask.replace(region: MTLRegionMake2D(0, 0, 2, 2), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: 2) }
+
+        func frame() throws -> [String: Any] {
+            device._beginFrame(context: "map", width: 600, height: 400)
+            let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+            let encoder = try #require(buffer.makeRenderCommandEncoder(descriptor: MTLRenderPassDescriptor()))
+            var corners: [SIMD4<Float>] = [SIMD4(-1, 1, 0, 1), SIMD4(1, 1, 0, 1), SIMD4(-1, -1, 0, 1), SIMD4(1, -1, 0, 1)]
+            // float4 colour, float2 centre at 16, float radius at 24, as Metal lays the struct out.
+            var paint: (SIMD4<Float>, SIMD2<Float>, Float, Float) = (SIMD4(1, 0.5, 0, 1), SIMD2(0.5, 0.5), 0.25, 0)
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setVertexBytes(&corners, length: 64, index: 0)
+            encoder.setFragmentBytes(&paint, length: 32, index: 0)
+            encoder.setFragmentTexture(mask, index: 0)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            encoder.endEncoding()
+            buffer.commit()
+            return json(device._endFrame())
+        }
+
+        let first = try frame()
+        let programs = try #require(first["programs"] as? [[String: Any]])
+        #expect(programs.count == 1)
+        #expect((programs.first?["vs"] as? String)?.contains("gl_VertexID") == true)
+        let textures = try #require(first["textures"] as? [[String: Any]])
+        #expect(textures.count == 1 && textures.first?["f"] as? String == "r8" && number(textures.first?["w"]) == 2)
+        let draws = try #require(first["draws"] as? [[String: Any]])
+        let draw = try #require(draws.first)
+        #expect(number(draw["prim"]) == 5 && number(draw["count"]) == 4 && number(draw["inst"]) == 1)
+        // One-minus-source-alpha (0x0303) as the colour's destination factor.
+        #expect((draw["blend"] as? [Any])?.compactMap(number) == [1, 0x0303, 1, 0, 0x8006, 0x8006])
+        let uniforms = try #require(draw["uni"] as? [[String: Any]])
+        let radius = uniforms.first { $0["n"] as? String == "_mtl_fu0.radius" }
+        #expect((radius?["v"] as? [Any])?.compactMap(number) == [0.25])
+        let colour = uniforms.first { $0["n"] as? String == "_mtl_fu0.colour" }
+        #expect((colour?["v"] as? [Any])?.compactMap(number) == [1, 0.5, 0, 1])
+        let data = try #require(draw["data"] as? [[String: Any]])
+        #expect(data.first?["u"] as? String == "_mtl_vb0" && (data.first?["d"] as? String)?.isEmpty == false)
+        let texture = try #require((draw["tex"] as? [[String: Any]])?.first)
+        // Nearest filtering, clamped to the edge, in WebGL's numbers.
+        #expect((texture["p"] as? [Any])?.compactMap(number) == [0x2600, 0x2600, 0x812F, 0x812F])
+
+        // The context has the program and texture now: the next frame sends only draws.
+        let second = try frame()
+        #expect((second["programs"] as? [Any])?.isEmpty == true && (second["textures"] as? [Any])?.isEmpty == true)
+        #expect((second["draws"] as? [Any])?.count == 1)
+        // A changed texture goes again; a fresh context gets everything.
+        pixels.withUnsafeBytes { mask.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: 1) }
+        #expect((try frame()["textures"] as? [Any])?.count == 1)
+        device._resetContext("map")
+        let fresh = try frame()
+        #expect((fresh["programs"] as? [Any])?.count == 1 && (fresh["textures"] as? [Any])?.count == 1)
+    }
+
+    @Test func drawsOutsideAFrameAreDropped() throws {
+        let device = _WebGLDevice()
+        let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+        let encoder = try #require(buffer.makeRenderCommandEncoder(descriptor: MTLRenderPassDescriptor()))
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        #expect(device._endFrame() == "")
     }
 }
 #endif

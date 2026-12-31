@@ -50,7 +50,7 @@ open class MLNCustomStyleLayer: MLNStyleLayer, @unchecked Sendable {
     open func willMove(from mapView: MLNMapView) {}
     open func draw(in mapView: MLNMapView, with context: MLNStyleLayerDrawingContext) {}
     /// Asks the map to draw the layer again.
-    open func setNeedsDisplay() { style?.mapView?.setNeedsDisplay() }
+    open func setNeedsDisplay() { style?.mapView?.customLayerNeedsDisplay() }
 }
 
 /// The map's style: its sources, layers in drawing order, and images.
@@ -131,6 +131,16 @@ open class MLNStyle: NSObject, @unchecked Sendable {
         changed()
     }
     var imageNames: [String] { images.keys.sorted() }
+
+    /// The custom layers in drawing order, each with the layer of the style JSON it goes beneath
+    /// (nil at the top): the page adds them to its map, which draws them by asking the app.
+    var customLayerPlacements: [(identifier: String, before: String?)] {
+        layers.enumerated().compactMap { index, layer in
+            guard layer is MLNCustomStyleLayer, layer.isVisible else { return nil }
+            let before = layers[(index + 1)...].first { !($0 is MLNCustomStyleLayer) }?.identifier
+            return (layer.identifier, before)
+        }
+    }
 
     private func changed() { mapView?.styleDidChange() }
 

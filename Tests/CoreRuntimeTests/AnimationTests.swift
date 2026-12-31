@@ -420,14 +420,80 @@ import WebGraphics
         #expect(painted.contains { $0.hasPrefix("drawText(\"Clear") } && !painted.contains { $0.hasPrefix("beginGroup(") && $0 != "beginGroup(opacity: 0.0)" })
         r.advanceAnimations(elapsed: 0.25)
         #expect(commands(r).contains("beginGroup(opacity: 0.25)"))
-        // With no symbol inside, nothing fades or scales.
+        // With no symbol inside there is nothing to show, and the view leaves at once.
         let plain = Model()
         let p = measured(ClearButton(model: plain, symbol: false))
         withAnimation(.linear(duration: 1)) { plain.show = false }
         relayout(p)
-        p.advanceAnimations(elapsed: 0.5)
         painted = commands(p)
-        #expect(!painted.contains { $0.hasPrefix("beginGroup(") || $0.hasPrefix("concat(") } && painted.contains { $0.hasPrefix("drawText(\"Clear") }, "\(painted)")
+        #expect(!painted.contains { $0.hasPrefix("drawText(\"Clear") }, "\(painted)")
+    }
+
+    struct Leaving: View {
+        let model: Model
+        let transition: AnyTransition
+        let left: @MainActor () -> Void
+        var body: some View {
+            HStack(spacing: 0) {
+                if model.show {
+                    Color.red.frame(width: 40, height: 20).transition(transition).onDisappear { left() }
+                }
+                Color.blue.frame(width: 40, height: 20)
+            }
+        }
+    }
+    struct Still: ViewModifier { func body(content: Content) -> some View { content } }
+    @MainActor final class Count { var left = 0 }
+
+    /// A view leaves at once, `onDisappear` with it, when its transition changes nothing at the
+    /// removed end, and its neighbour still moves over (measured on macOS 27.0.1 and iOS 27.2).
+    /// An app's own transition is not applied (decision 0021) and keeps the view to the end.
+    @Test func aViewWithNothingToShowLeavesAtOnce() {
+        func leaves(_ transition: AnyTransition) -> (atOnce: Bool, painted: Bool, moving: Bool, atEnd: Int) {
+            let model = Model(), count = Count()
+            let r = runtime(Leaving(model: model, transition: transition, left: { count.left += 1 }))
+            withAnimation(.linear(duration: 1)) { model.show = false }
+            relayout(r)
+            let atOnce = count.left == 1
+            r.advanceAnimations(elapsed: 0.5)
+            let painted = commands(r).contains { $0.contains(Self.red) }, moving = r.isAnimating
+            r.advanceAnimations(elapsed: 0.6)
+            relayout(r)
+            return (atOnce, painted, moving, count.left)
+        }
+        let nothing: [AnyTransition] = [.identity, .asymmetric(insertion: .opacity, removal: .identity), AnyTransition.identity.combined(with: .identity),
+                                        AnyTransition.identity.animation(.linear(duration: 2)), .offset(.zero), .scale(1)]
+        for (index, transition) in nothing.enumerated() {
+            #expect(leaves(transition) == (true, false, true, 1), "\(index)")
+        }
+        for (index, transition) in [AnyTransition.opacity, .asymmetric(insertion: .identity, removal: .opacity), AnyTransition.identity.combined(with: .opacity),
+                                    .modifier(active: Still(), identity: Still())].enumerated() {
+            #expect(leaves(transition) == (false, true, true, 1), "\(index)")
+        }
+    }
+
+    struct LeavingPair: View {
+        let model: Model
+        var body: some View {
+            HStack(spacing: 0) {
+                if model.show {
+                    Color.red.frame(width: 40, height: 20).transition(.identity)
+                    Color.green.frame(width: 40, height: 20).transition(.opacity)
+                }
+                Color.blue.frame(width: 40, height: 20)
+            }
+        }
+    }
+
+    /// Of two views that leave together, the one with nothing to show is gone while the other fades.
+    @Test func ofTwoLeavingTogetherOnlyTheFadingOneStays() {
+        let model = Model()
+        let r = runtime(LeavingPair(model: model))
+        withAnimation(.linear(duration: 1)) { model.show = false }
+        relayout(r)
+        r.advanceAnimations(elapsed: 0.25)
+        let painted = commands(r)
+        #expect(!painted.contains { $0.contains(Self.red) } && painted.contains("beginGroup(opacity: 0.75)"), "\(painted)")
     }
 }
 #endif

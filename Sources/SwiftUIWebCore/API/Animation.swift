@@ -317,6 +317,9 @@ public struct BlurReplaceTransition: Sendable {
 public struct AnyTransition: Sendable {
     package indirect enum Kind: Sendable {
         case identity
+        /// An app's own transition or modifier pair, which the runtime does not apply (decision
+        /// 0021): the view stays as it is, and leaves when the animation ends.
+        case custom
         case opacity
         case move(Edge)
         case offset(CGFloat, CGFloat)
@@ -413,12 +416,14 @@ public struct AnyTransition: Sendable {
     /// Returns a transition defined between an active modifier and an identity modifier
     /// (accepted: transitions paint as fades, moves and scales, decision 0021; the modifiers
     /// are not applied, the view appears and disappears with the identity transition).
-    public static func modifier<E: ViewModifier>(active: E, identity: E) -> AnyTransition { AnyTransition(kind: .identity) }
+    public static func modifier<E: ViewModifier>(active: E, identity: E) -> AnyTransition { AnyTransition(kind: .custom) }
 
     /// What the transition does at its "removed" end: fade, and an offset in units of the
     /// view's size plus points.
     package struct Effects: Sendable {
         package var fades = false
+        /// Whether an app's own transition takes part, whose effect is not known here.
+        package var custom = false
         package var fraction = CGSize.zero
         package var points = CGSize.zero
         /// The scale at the removed end (1 = none), about `scaleAnchor`.
@@ -439,6 +444,7 @@ public struct AnyTransition: Sendable {
         func add(_ kind: Kind) {
             switch kind {
             case .identity: break
+            case .custom: effects.custom = true
             case .opacity: effects.fades = true
             case .move(let edge):
                 switch edge {
