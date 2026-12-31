@@ -64,7 +64,7 @@ import SwiftUIWebCore
             "assets/en.lproj/Plurals.stringsdict": Self.stringsdict,
             "assets/Plurals.stringsdict": Self.stringsdict,
             "assets/Catalog.xcstrings": Self.catalog,
-            "assets/en.lproj/Localizable.strings": "\"%lld launches\" = \"%lld launches so far\";\n\"Hello\" = \"Hi there\";\n",
+            "assets/en.lproj/Localizable.strings": "\"%lld launches\" = \"%lld launches so far\";\n\"Hello\" = \"Hi there\";\n\"Hello %@!\" = \"Bonjour %@ !\";\n\"%@ and %@\" = \"%2$@ et %1$@\";\n\"%@ waits %lld days\" = \"%@ attend %lld jours\";\n",
         ]
         Bundle._hostResources = Set(files.keys.map { String($0.dropFirst("assets/".count)) })
         Bundle._hostReadResource = { files[$0].map { Array($0.utf8) } }
@@ -133,6 +133,22 @@ import SwiftUIWebCore
             #expect(Text("100% sure").resolvedString == "100% sure")
             #expect(Text("\(5)% done").resolvedString == "5% done")
             #expect(Text(verbatim: "Hello").resolvedString == "Hello")
+        }
+    }
+
+    /// A key that interpolates texts is looked up too, each text placed where the entry puts
+    /// it and keeping its own styling.
+    @Test func keysWithTextsKeepThemWhereTheEntryPutsThem() {
+        install {
+            let bold = Text("Ada").bold()
+            let greeting = Text("Hello \(bold)!")
+            #expect(greeting.resolvedString == "Bonjour Ada !")
+            #expect(greeting.parts().contains { $0.string == "Ada" && $0.modifiers.bold == true })
+            #expect(greeting.parts().contains { $0.string == "Bonjour " && $0.modifiers.bold != true })
+            #expect(Text("\(Text("tea")) and \(Text("cake"))").resolvedString == "cake et tea")
+            #expect(Text("\(Text("Ada")) waits \(3) days").resolvedString == "Ada attend 3 jours")
+            // No entry for the whole key: the literal with its texts (the inner key is looked up).
+            #expect(Text("Say \(Text("Hello")) twice").resolvedString == "Say Hi there twice")
         }
     }
 }

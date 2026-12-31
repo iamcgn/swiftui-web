@@ -24,6 +24,9 @@ public let kCIInputCenterKey = "inputCenter"
 public let kCIInputScaleKey = "inputScale"
 public let kCIInputAmountKey = "inputAmount"
 public let kCIInputBiasVectorKey = "inputBiasVector"
+public let kCIInputAspectRatioKey = "inputAspectRatio"
+public let kCIInputWidthKey = "inputWidth"
+public let kCIInputSharpnessKey = "inputSharpness"
 public let kCIOutputImageKey = "outputImage"
 public let kCICategoryBuiltIn = "CICategoryBuiltIn"
 public let kCICategoryColorAdjustment = "CICategoryColorAdjustment"
@@ -145,12 +148,41 @@ open class CIFilter: CustomStringConvertible, NSCopying {
 
     func vector(_ key: String) -> CIVector? { inputs[key] as? CIVector }
 
+    /// A point input, given as a CIVector (as Core Image keeps it) or a CGPoint.
+    func point(_ key: String) -> CGPoint {
+        if let point = inputs[key] as? CGPoint { return point }
+        return vector(key).map { CGPoint(x: $0.x, y: $0.y) } ?? .zero
+    }
+
     // MARK: The built-ins
 
     private static func matrix(_ defaults: [String: Any] = [:], category: String = kCICategoryColorAdjustment,
                                _ m: @escaping (CIFilter) -> ColorMatrix) -> Kind {
         Kind(category: category, defaults: defaults) { f in
             f.image(kCIInputImageKey).map { CIImage(.matrix(m(f), $0.recipe)) }
+        }
+    }
+
+    /// CILinearGradient and CISmoothLinearGradient: white at (0, 0) to black at (200, 200) by default.
+    private static func gradient(smooth: Bool) -> Kind {
+        Kind(category: kCICategoryGenerator, defaults: [
+            "inputPoint0": CIVector(x: 0, y: 0), "inputPoint1": CIVector(x: 200, y: 200),
+            "inputColor0": CIColor.white, "inputColor1": CIColor.black,
+        ]) { f in
+            CIImage(.linearGradient(f.point("inputPoint0"), f.point("inputPoint1"), f.color("inputColor0").rgba,
+                                    f.color("inputColor1").rgba, smooth: smooth))
+        }
+    }
+
+    /// CICheckerboardGenerator and CIStripesGenerator: 80-pixel white and black cells from
+    /// (150, 150) by default; the sharpness is kept, and every edge is drawn sharp.
+    private static func pattern(stripes: Bool) -> Kind {
+        Kind(category: kCICategoryGenerator, defaults: [
+            kCIInputCenterKey: CIVector(x: 150, y: 150), "inputColor0": CIColor.white, "inputColor1": CIColor.black,
+            kCIInputWidthKey: 80.0, kCIInputSharpnessKey: 1.0,
+        ]) { f in
+            CIImage(.pattern(f.point(kCIInputCenterKey), f.color("inputColor0").rgba, f.color("inputColor1").rgba,
+                             CGFloat(f.number(kCIInputWidthKey)), stripes: stripes))
         }
     }
 
@@ -239,6 +271,24 @@ open class CIFilter: CustomStringConvertible, NSCopying {
                 guard let input = f.image(kCIInputImageKey) else { return nil }
                 return f.vector("inputRectangle").map { input.cropped(to: $0.cgRectValue) } ?? input
             },
+            // Scaled by inputScale, and horizontally by inputAspectRatio too, about the origin
+            // (the painters resample; Lanczos's own kernel is not run).
+            "CILanczosScaleTransform": Kind(category: kCICategoryGeometryAdjustment, defaults: [kCIInputScaleKey: 1.0, kCIInputAspectRatioKey: 1.0]) { f in
+                guard let input = f.image(kCIInputImageKey) else { return nil }
+                let scale = f.number(kCIInputScaleKey), aspect = f.number(kCIInputAspectRatioKey)
+                return input.transformed(by: CGAffineTransform(scaleX: CGFloat(scale * aspect), y: CGFloat(scale)))
+            },
+            "CILinearGradient": gradient(smooth: false),
+            "CISmoothLinearGradient": gradient(smooth: true),
+            "CIRadialGradient": Kind(category: kCICategoryGenerator, defaults: [
+                kCIInputCenterKey: CIVector(x: 150, y: 150), "inputRadius0": 5.0, "inputRadius1": 100.0,
+                "inputColor0": CIColor.white, "inputColor1": CIColor.black,
+            ]) { f in
+                CIImage(.radialGradient(f.point(kCIInputCenterKey), CGFloat(f.number("inputRadius0")), CGFloat(f.number("inputRadius1")),
+                                        f.color("inputColor0").rgba, f.color("inputColor1").rgba))
+            },
+            "CICheckerboardGenerator": pattern(stripes: false),
+            "CIStripesGenerator": pattern(stripes: true),
         ]
         let modes: [String: BlendMode] = [
             "CIMultiplyCompositing": .multiply, "CIMultiplyBlendMode": .multiply, "CIScreenBlendMode": .screen,

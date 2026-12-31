@@ -17,6 +17,11 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
     /// The table and bundle a `Text` looks the key up in (nil: `Localizable` in the main bundle).
     package var _table: String?
     package var _bundlePath: String?
+    /// For each value in `_arguments`, the `Text` it was when one was interpolated, so a key
+    /// found in a table keeps that text's styling where the entry places it.
+    package var _texts: [Text?] = []
+    /// False for a run of literal text between interpolated texts, which is shown as written.
+    package var _lookUp = true
 
     public init(_ value: String) { key = value }
     public init(stringLiteral value: String) { key = value }
@@ -25,18 +30,29 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
         parts = stringInterpolation.finishedParts
         _format = stringInterpolation.format
         _arguments = stringInterpolation.arguments
+        _texts = stringInterpolation.texts
+    }
+
+    /// A run of literal text between interpolated texts: its markdown is read, and it is not
+    /// looked up on its own.
+    package static func _fragment(_ text: String) -> LocalizedStringKey {
+        var key = LocalizedStringKey(text)
+        key._lookUp = false
+        return key
     }
 
     /// The text to show: the tables' entry for the key with the values filled in (plural forms
     /// chosen by them), else the key as written, its values in the current locale's format.
     package var _localized: String {
-        _LocalizedLookup.string(format: _format ?? key, arguments: _arguments, rendered: key, table: _table, bundlePath: _bundlePath)
+        guard _lookUp else { return key }
+        return _LocalizedLookup.string(format: _format ?? key, arguments: _arguments, rendered: key, table: _table, bundlePath: _bundlePath)
     }
 
     public struct StringInterpolation: StringInterpolationProtocol, Sendable {
         package var output = ""
         package var format = ""
         package var arguments: [_LocalizedArgument] = []
+        package var texts: [Text?] = []
         /// The texts so far, and the literal run not yet added to them.
         private var parts: [Text] = []
         private var run = ""
@@ -54,6 +70,7 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
         private mutating func appendValue(_ specifier: String, _ argument: _LocalizedArgument) {
             format += specifier
             arguments.append(argument)
+            texts.append(nil)
             appendShown(_LocalizedLookup.fill(specifier, [argument]))
         }
 
@@ -78,7 +95,7 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
         /// The texts, when any interpolation was a text.
         fileprivate var finishedParts: [Text]? {
             guard hasText else { return nil }
-            return run.isEmpty ? parts : parts + [Text(LocalizedStringKey(run))]
+            return run.isEmpty ? parts : parts + [Text(LocalizedStringKey._fragment(run))]
         }
 
         public mutating func appendLiteral(_ literal: String) {
@@ -94,7 +111,8 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
             output += text.resolvedString
             format += "%@"
             arguments.append(.object(text.resolvedString))
-            if !run.isEmpty { parts.append(Text(LocalizedStringKey(run))) }
+            texts.append(text)
+            if !run.isEmpty { parts.append(Text(LocalizedStringKey._fragment(run))) }
             run = ""
             parts.append(text)
             hasText = true
@@ -265,12 +283,17 @@ public struct Text: Equatable, Sendable {
     /// table (`Localizable` unless named) has for it in the bundle (the main one unless given),
     /// plural forms chosen by the values; else the key. Its markdown is interpreted.
     public init(_ key: LocalizedStringKey, tableName: String? = nil, bundle: Bundle? = nil, comment: StaticString? = nil) {
+        let bundlePath = bundle.flatMap { $0 === Bundle.main ? nil : $0.bundlePath }
         if let parts = key.parts {
-            storage = .concatenated(parts)
+            // A key that interpolates texts, images or dates: the table's entry with each text
+            // where the entry puts it, else the texts in the literal's order.
+            storage = .concatenated(key._format.flatMap {
+                _LocalizedLookup.pieces(format: $0, arguments: key._arguments, texts: key._texts, table: tableName, bundlePath: bundlePath)
+            } ?? parts)
         } else {
             var key = key
             key._table = tableName
-            key._bundlePath = bundle.flatMap { $0 === Bundle.main ? nil : $0.bundlePath }
+            key._bundlePath = bundlePath
             storage = .localized(key)
         }
     }
