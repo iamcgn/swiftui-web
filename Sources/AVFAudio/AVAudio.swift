@@ -519,7 +519,8 @@ public class AVAudioPCMBuffer {
     public let format: AVAudioFormat
     public let frameCapacity: AVAudioFrameCount
     public var frameLength: AVAudioFrameCount
-    private let channels: UnsafeMutablePointer<UnsafeMutablePointer<Float>>
+    /// One float array per channel (an audio file reads into them).
+    package let channels: UnsafeMutablePointer<UnsafeMutablePointer<Float>>
     private let channelCount: Int
 
     public init?(pcmFormat format: AVAudioFormat, frameCapacity: AVAudioFrameCount) {

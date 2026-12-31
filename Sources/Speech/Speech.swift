@@ -306,8 +306,8 @@ public final class SFSpeechAudioBufferRecognitionRequest: SFSpeechRecognitionReq
     private var pending: [([Float], Double)] = []
 }
 
-/// A request to recognize speech in a recorded audio file. The host recognises buffers only;
-/// a file would first be decoded into them (not done): the task fails.
+/// A request to recognize speech in a recorded audio file: a WAV or CAF file of linear PCM,
+/// read whole and handed to the recogniser as one buffer.
 public final class SFSpeechURLRecognitionRequest: SFSpeechRecognitionRequest {
     public let url: URL
     public init(url: URL) {
@@ -382,9 +382,17 @@ public final class SFSpeechRecognitionTask {
         nonisolated(unsafe) let onResult = onResult
         nonisolated(unsafe) let onError = onError
         nonisolated(unsafe) let task = self
-        if request is SFSpeechURLRecognitionRequest {
-            fail(SFSpeechError("Speech: the host recognises appended buffers, not a file"), onError)
-            return
+        // A file request: the file's first channel, read whole, is the audio (WAV and CAF of
+        // linear PCM; a file AVAudioFile cannot read fails the task).
+        var file: (samples: [Float], rate: Double)?
+        if let url = (request as? SFSpeechURLRecognitionRequest)?.url {
+            guard let audio = try? AVAudioFile(forReading: url),
+                  let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(max(audio.length, 1))),
+                  (try? audio.read(into: buffer)) != nil else {
+                fail(SFSpeechError("Speech: the audio file could not be read"), onError)
+                return
+            }
+            file = (buffer._samples(channel: 0), audio.processingFormat.sampleRate)
         }
         guard let start = _SpeechHost.start else {
             fail(SFSpeechError("Speech: no speech host"), onError)
@@ -409,6 +417,10 @@ public final class SFSpeechRecognitionTask {
         }
         if state == .starting { state = .running }
         (request as? SFSpeechAudioBufferRecognitionRequest)?.session = session
+        if let file {
+            session.append(file.samples, sampleRate: file.rate)
+            session.endAudio()
+        }
     }
 
     private func fail(_ error: Error, _ onError: (Error) -> Void) {
