@@ -84,7 +84,6 @@ let package = Package(
         .library(name: "WebMetal", targets: ["WebMetal"]),
         .library(name: "Sentry", targets: ["Sentry"]),
         .library(name: "SentrySwiftUI", targets: ["SentrySwiftUI"]),
-        .library(name: "NIOSSL", targets: ["NIOSSL"]),
         .library(name: "SDWebImage", targets: ["SDWebImage"]),
         .library(name: "SDWebImageWebPCoder", targets: ["SDWebImageWebPCoder"]),
         .library(name: "SDWebImageSwiftUI", targets: ["SDWebImageSwiftUI"]),
@@ -127,9 +126,6 @@ let package = Package(
         // SQLite's C library for the SQLite3 module, kept out of this repository: SwiftPM fetches
         // it only for an app that uses the SQLite3 product. Exact, so every build has the same SQLite.
         .package(url: "https://github.com/swiftlang/swift-toolchain-sqlite", exact: "1.0.13"),
-        // swift-nio's NIOCore, for the NIOSSL web version only (decision 0029): SwiftPM fetches it
-        // only for an app that uses that product, which already pins swift-nio.
-        .package(url: "https://github.com/apple/swift-nio.git", from: "2.65.0"),
     ],
     targets: [
         .target(
@@ -344,9 +340,6 @@ let package = Package(
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // sentry-cocoa 8's SwiftUI module, whose view tracing Sentry 9 moved into Sentry itself.
         .target(name: "SentrySwiftUI", dependencies: ["Sentry"], swiftSettings: [.treatAllWarnings(as: .error)]),
-        // swift-nio-ssl (decision 0029): its configuration, context and client handlers, which refuse
-        // to carry anything, as a page has no TCP socket (Thunderbird's IMAP and SMTP clients).
-        .target(name: "NIOSSL", dependencies: [.product(name: "NIOCore", package: "swift-nio")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // SDWebImage (decision 0029): its coders, animated images, cache and loader over the
         // browser's image decoders, with its WebP coder and SwiftUI views.
         .target(name: "SDWebImage", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebGraphics", package: "WebGraphics"),
@@ -562,11 +555,7 @@ let package = Package(
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
             name: "FrameworkTests",
-            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", .target(name: "WebMetal", condition: .when(platforms: [.wasi])),
-                           // swift-nio's event loops and test channel build for the hosts; the sweep builds NIOSSL for wasm.
-                           .target(name: "NIOSSL", condition: .when(platforms: [.linux, .macOS])),
-                           .product(name: "NIOEmbedded", package: "swift-nio", condition: .when(platforms: [.linux, .macOS])),
-                           .product(name: "NIOPosix", package: "swift-nio", condition: .when(platforms: [.linux, .macOS])), "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
+            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", .target(name: "WebMetal", condition: .when(platforms: [.wasi])),  "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),

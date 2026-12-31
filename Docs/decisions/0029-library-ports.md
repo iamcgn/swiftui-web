@@ -28,8 +28,9 @@ SwiftUIWeb carries its own web version of such a library, as it carries Apple's 
 - **Sweep:** the coverage sweep (`PORTS` in `Tools/Coverage/sweep.py`) doesn't build the package's
   own target, and builds what depends on it against SwiftUIWeb's. A web version that is built on
   the app's other pinned packages (NIOSSL on swift-nio's NIOCore) is built from SwiftUIWeb's sources
-  in the package target's place instead (`SOURCE_PORTS`), as linking SwiftUIWeb's product would
-  bring a second copy of those packages beside the ones the sweep builds from source.
+  in the package target's place instead (`SOURCE_PORTS`). Such a web version lives in a package
+  of its own (`Packages/NIOSSLWeb`), since a dependency in SwiftUIWeb's manifest would sit beside
+  the copy the sweep builds from source (two packages declaring NIOCore fail every sweep).
 
 At first not every pinned library got one: swift-nio-ssl and MailCore2 (raw TCP sockets for mail)
 and Firebase (dozens of binary and Objective-C targets for 2 errors) stayed out. Corey's finish

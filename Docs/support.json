@@ -3919,7 +3919,7 @@
           "api": "swift-nio-ssl: TLSConfiguration, NIOSSLContext, NIOSSLClientHandler, NIOSSLClientTLSProvider (decision 0029)",
           "status": "partial",
           "notes": "Mlem/OldOS thread (2026-12-31, Thunderbird's IMAP and SMTP clients): the configuration and the context are values as in swift-nio-ssl. A page has no TCP socket, so there is no stream for TLS to protect: the client handler closes an active channel with ENETDOWN, the error a device with no network gives, and fails every write without passing it on, so nothing an app meant to encrypt leaves in plain text. The coverage sweep builds this module from SwiftUIWeb's sources in swift-nio-ssl's place, on the app's own swift-nio. Server handlers, certificates and keys are not there yet.",
-          "noFixture": "FrameworkTests.NIOSSLTests (a write never reaches the transport, an active channel is closed with ENETDOWN, a universal bootstrap takes the provider); no page shows TLS."
+          "noFixture": "NIOSSLTests in Packages/NIOSSLWeb (a write never reaches the transport, an active channel is closed with ENETDOWN, a universal bootstrap takes the provider); no page shows TLS."
         }
       ]
     }

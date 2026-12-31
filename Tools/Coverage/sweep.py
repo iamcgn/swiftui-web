@@ -53,7 +53,7 @@ OURS |= PORTS
 # app's NIOCore, which the sweep builds from source, so SwiftUIWeb's product would bring a second
 # one): the sweep builds SwiftUIWeb's sources, from this repository's folder, in the package
 # target's place, with the dependencies they import.
-SOURCE_PORTS = {"NIOSSL": "Sources/NIOSSL"}
+SOURCE_PORTS = {"NIOSSL": "Packages/NIOSSLWeb/Sources/NIOSSL"}
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
