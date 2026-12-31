@@ -92,7 +92,8 @@ jobs:
             flow: oscarweather.mjs
             # Its own server refuses pages (no CORS header) and the test's own requests (403), so
             # the run starts the app's own screenshot mode, whose made-up data stands in for it.
-            flow_args: --scene mapRadar
+            # The radar scene's layer, by the app's identifier; the wind layer has a scene of its own.
+            flow_args: --scene mapRadar --layers oscar-radar-layer
     name: corpus run (${{ matrix.app }})
     steps:
       - uses: actions/checkout@v4

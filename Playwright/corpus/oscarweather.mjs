@@ -7,7 +7,7 @@
 // The log carries what the page asked the network for (hosts and paths, no queries), so the
 // radar data can be served from here once it is known, and whether the browser refused any of
 // it. Nothing of the app is written out: no screenshots, no bundle.
-//   node corpus/oscarweather.mjs <url> [--scene mapRadar] [--relay-live]
+//   node corpus/oscarweather.mjs <url> [--scene mapRadar] [--layers oscar-radar-layer] [--relay-live]
 import { chromium } from 'playwright';
 import { webglLaunch } from '../webgl-launch.mjs';
 const url = process.argv[2];
@@ -71,6 +71,9 @@ if (relayLive) {
 // starts it, with -screenshotScene <name> (UserDefaults' argument domain). The app then answers
 // its own server's requests with its made-up data, and sets its clock and saved places for the
 // scene; the report says so, as the radar it draws is the app's own fixture, not live data.
+// --layers a,b: the custom layers the run must find drawing (#1556).
+const layersAt = process.argv.indexOf('--layers');
+const expected = layersAt > 0 ? process.argv[layersAt + 1].split(',').filter(Boolean) : [];
 const sceneAt = process.argv.indexOf('--scene');
 const scene = sceneAt > 0 ? process.argv[sceneAt + 1] : null;
 if (scene) info('the app\'s own screenshot mode', `-screenshotScene ${scene} (its made-up data, clock and places)`);
@@ -126,32 +129,41 @@ if (launched) {
   if (state) {
     await page.waitForFunction(() => { const el = [...document.querySelectorAll('div')].find(d => d.__map); return el && el.__map.loaded(); }, null, { timeout: 60000 }).catch(() => {});
     // The app adds its radar layer once its radar data is in: up to 40 s more for it.
-    for (let i = 0; i < 80; i++) { state = await mapState(); if (state && state.present.length) break; await page.waitForTimeout(500); }
+    for (let i = 0; i < 80; i++) { state = await mapState(); if (state && expected.length && expected.every(id => state.present.includes(id))) break; await page.waitForTimeout(500); }
     await page.waitForTimeout(3000);
     state = await mapState();
     info('map', state);
-    check('the app added its custom layers to the map', state.present.length > 0, state.custom.join(', '));
+    // The layers the scene must add (#1556): each one is checked on its own, so a layer that is
+    // missing or draws nothing fails even when the others draw.
+    check('the run names the layers it must find', expected.length > 0, 'pass --layers');
+    for (const id of expected) check(`the app added its ${id} layer to the map`, state.present.includes(id), `present: ${state.present.join(', ') || 'none'}`);
     check('GL JS asked the app to draw them', state.frames > 0, `frames ${state.frames}, last answer ${state.answer} bytes`);
-    // Each custom layer's own pixels: the frame with it shown against the frame with it hidden.
-    for (const id of state.present) {
+    // Each layer's own pixels, once the map is still: two frames with the layer hidden (the
+    // control: what changes by itself), then one shown. The layer counts as drawing when the shown
+    // frame differs from the hidden one in at least 0.5% of the pixels and in ten times as many
+    // as the control changed.
+    for (const id of expected.filter(id => state.present.includes(id))) {
       const diff = await page.evaluate((id) => new Promise((done) => {
         const map = [...document.querySelectorAll('div')].find(d => d.__map).__map;
-        const grab = () => new Promise((got) => map.once('render', () => {
+        const grab = () => new Promise((got) => { map.once('render', () => {
           const gl = map.getCanvas().getContext('webgl2');
           const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
           gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); got(px);
-        }));
+        }); map.triggerRepaint(); });
+        const still = () => new Promise((ok) => map.loaded() ? ok() : map.once('idle', ok));
+        const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
         (async () => {
-          map.triggerRepaint(); const shown = await grab();
-          map.setLayoutProperty(id, 'visibility', 'none'); map.triggerRepaint(); const hidden = await grab();
-          map.setLayoutProperty(id, 'visibility', 'visible'); map.triggerRepaint();
-          let changed = 0;
-          for (let i = 0; i < shown.length; i += 4) if (Math.abs(shown[i] - hidden[i]) + Math.abs(shown[i + 1] - hidden[i + 1]) + Math.abs(shown[i + 2] - hidden[i + 2]) > 12) changed++;
-          done({ changed, of: shown.length / 4 });
-        })();
+          await still();
+          map.setLayoutProperty(id, 'visibility', 'none'); await still();
+          const hiddenA = await grab(); const hiddenB = await grab();
+          map.setLayoutProperty(id, 'visibility', 'visible'); await still();
+          const shown = await grab();
+          done({ changed: count(shown, hiddenB), control: count(hiddenA, hiddenB), of: shown.length / 4 });
+        })().catch((e) => done({ error: String(e) }));
       }), id).catch(e => ({ error: String(e) }));
       info(`layer ${id}`, diff);
-      check(`the ${id} layer draws its own pixels`, !!diff && diff.changed > 0, JSON.stringify(diff));
+      const ok = !!diff && !diff.error && diff.changed >= 0.005 * diff.of && diff.changed >= 10 * Math.max(diff.control, 1);
+      check(`the ${id} layer draws its own pixels`, ok, JSON.stringify(diff));
     }
   }
 }
