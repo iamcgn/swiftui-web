@@ -1,0 +1,26 @@
+Test Suite 'All tests' started at 2026-12-31 06:24:28.665
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-31 06:24:28.666
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-31 06:24:28.666
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-31 06:24:28.666
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.4 (e8fb4ac7ece3c3e)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Suite CompilerTests started.
+◇ Test particlesAndPoints() started.
+◇ Test aHeaderOfTheAppsOwn() started.
+◇ Test kernelsWithTexturesAndThreadgroups() started.
+◇ Test conversionsAreWrittenOut() started.
+◇ Test aSceneWithVertexAttributes() started.
+◇ Test smallValuesInBuffers() started.
+◇ Test whatWebGPUCannotDoIsSaid() started.
+✔ Test aHeaderOfTheAppsOwn() passed after 0.005 seconds.
+✔ Test conversionsAreWrittenOut() passed after 0.005 seconds.
+✔ Test smallValuesInBuffers() passed after 0.005 seconds.
+✔ Test whatWebGPUCannotDoIsSaid() passed after 0.005 seconds.
+✔ Test aSceneWithVertexAttributes() passed after 0.006 seconds.
+✔ Test particlesAndPoints() passed after 0.008 seconds.
+✔ Test kernelsWithTexturesAndThreadgroups() passed after 0.009 seconds.
+✔ Suite CompilerTests passed after 0.009 seconds.
+✔ Test run with 7 tests in 1 suite passed after 0.009 seconds.
