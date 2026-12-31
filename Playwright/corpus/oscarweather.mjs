@@ -27,7 +27,7 @@ const refused = [];
 page.on('pageerror', e => problems.push('pageerror: ' + String(e.message).slice(0, 300)));
 // The app's own map log lines (its Logger's, through print): why a layer isn't added yet.
 const mapLog = [];
-page.on('console', m => { if (/sync blocked|style loaded|map view created|radar/i.test(m.text()) && mapLog.length < 40) mapLog.push(m.text().slice(0, 200)); });
+page.on('console', m => { if (/sync blocked|style loaded|map view created|radar|custom layer|MapLibre:|Metal/i.test(m.text()) && mapLog.length < 40) mapLog.push(m.text().slice(0, 200)); });
 page.on('console', m => { if (m.type() === 'error' || /^Metal /.test(m.text())) problems.push(`console ${m.type()}: ${m.text().slice(0, 300)}`); });
 page.on('request', r => {
   const u = new URL(r.url());
@@ -78,7 +78,8 @@ const sceneAt = process.argv.indexOf('--scene');
 const scene = sceneAt > 0 ? process.argv[sceneAt + 1] : null;
 if (scene) info('the app\'s own screenshot mode', `-screenshotScene ${scene} (its made-up data, clock and places)`);
 const sep = url.includes('?') ? '&' : '?';
-const launchArgs = scene ? `&arg=-screenshotScene&arg=${encodeURIComponent(scene)}` : '';
+// -MLNDebugCustomLayers YES: the map's custom layers say on the console when they're added.
+const launchArgs = (scene ? `&arg=-screenshotScene&arg=${encodeURIComponent(scene)}` : '') + '&arg=-MLNDebugCustomLayers&arg=YES';
 await page.goto(url + sep + 'platform=ios' + launchArgs, { waitUntil: 'commit', timeout: 180000 });
 const launched = await page.waitForFunction(() => window.__swiftuiwebDebug && window.__swiftuiwebDebug.frameCount() > 0, null, { timeout: 180000 })
   .then(() => true).catch(() => false);
