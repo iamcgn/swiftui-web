@@ -25,6 +25,8 @@ const check = (name, ok, detail = '') => { console.log((ok ? 'PASS ' : 'FAIL ') 
 const browser = await chromium.launch({ headless: launch.headless, args: launch.args });
 const page = await browser.newPage({ viewport: { width: 600, height: 400 }, deviceScaleFactor: 1 });
 const warnings = [];
+const log = [];
+page.on('console', m => log.push(`${m.type()}: ${m.text().slice(0, 200)}`));
 page.on('pageerror', e => warnings.push(String(e).slice(0, 300)));
 page.on('console', m => { if ((m.type() === 'error' || /^Metal /.test(m.text())) && !/Failed to load resource/.test(m.text())) warnings.push(m.text().slice(0, 400)); });
 await page.goto(url, { waitUntil: 'commit', timeout: 180000 });
@@ -34,6 +36,19 @@ const mapped = await page.waitForFunction(() => {
   return !!el && el.__map.loaded() && !!el.__map.getLayer('metal-square');
 }, null, { timeout: 90000 }).then(() => true).catch(() => false);
 check('the map loads with the custom layer added', mapped);
+if (!mapped) {
+  // What the page got to, for the log.
+  const state = await page.evaluate(() => {
+    const el = [...document.querySelectorAll('div')].find(d => d.__map || d.__state !== undefined);
+    const map = el && el.__map;
+    return { library: !!window.maplibregl, registry: !!(window.__swiftuiwebElements && window.__swiftuiwebElements.modules.maplibre),
+      element: !!el, state: el && typeof el.__state === 'string' ? el.__state.slice(0, 300) : null, map: !!map,
+      loaded: map ? map.loaded() : null, styleLoaded: map ? map.isStyleLoaded() : null,
+      layers: map && map.getStyle() ? map.getStyle().layers.map(l => l.id) : null, custom: el ? el.__custom : null };
+  }).catch(e => ({ error: String(e) }));
+  console.log('INFO page state ' + JSON.stringify(state));
+  console.log('INFO console ' + JSON.stringify(log.slice(-15)));
+}
 
 let pixels = null;
 if (mapped) {
