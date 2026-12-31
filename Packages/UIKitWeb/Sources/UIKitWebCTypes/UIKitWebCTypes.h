@@ -9,9 +9,11 @@
 
 #define UIKIT_WEB_OPTIONS __attribute__((flag_enum, enum_extensibility(open), swift_attr("@Sendable")))
 
-// As wide as Swift's UInt, which is 64 bits in a build with a 64-bit Int (decision 0031).
+// Swift's UInt. In a build with a 64-bit Int the compiler knows it as `__swift_uint_t`
+// (decision 0031).
 #if defined(SWIFT_WIDE_INT)
-typedef unsigned long long _UIKitWebUInteger;
+typedef unsigned long long __swift_uint_t;
+typedef __swift_uint_t _UIKitWebUInteger;
 #else
 typedef unsigned long _UIKitWebUInteger;
 #endif
