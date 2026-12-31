@@ -15,7 +15,7 @@
 //
 // Not SwiftData: no SQL (predicates run as Swift closures over the models in memory, which is
 // what `#Predicate` expands to here), no lazy faulting, no migration plans (the schema version
-// is recorded; a different version empties the store), no CloudKit, no undo manager.
+// is recorded; a different version empties the store), no CloudKit.
 // Apple's frameworks re-export Foundation: a file importing only this module names Data and URL.
 @_exported import WebFoundation
 @_exported import Observation
@@ -448,9 +448,10 @@ public final class _ModelStorage: @unchecked Sendable {
         if let last = lastShown, last.local == identifier { return last.shown }
         return identifier
     }
-    /// Called by a `@Model`'s setters: the change reaches the context's autosave.
+    /// Called by a `@Model`'s setters: the change reaches the context's undo manager and autosave.
     public func didChange() {
         hasChanges = true
+        context?._recordUndo(identifier)
         context?.noteChange()
     }
 }
@@ -648,6 +649,11 @@ public struct FetchDescriptor<T: PersistentModel> {
     public var fetchLimit: Int?
     public var fetchOffset: Int?
     public var includePendingChanges = true
+    /// The properties to load at once (the rest load when read, on Apple's). Models here are
+    /// whole in memory, so every property is loaded and these only say what the app wants.
+    public var propertiesToFetch: [PartialKeyPath<T>] = []
+    /// The relationships whose models to load with the results: already loaded here.
+    public var relationshipKeyPathsForPrefetching: [PartialKeyPath<T>] = []
     public init(predicate: WebFoundation.Predicate<T>? = nil, sortBy: [SortDescriptor<T>] = []) {
         self.predicate = predicate
         self.sortBy = sortBy
@@ -777,6 +783,17 @@ public final class ModelContext: @unchecked Sendable {
     private var nextObserver = 1
     /// The container's `mainContext`: used from the main actor only.
     var isMainActorContext = false
+    /// The undo manager the context's inserts, deletes and changes are registered with: nil
+    /// until set (`modelContainer(for:isUndoEnabled:)` sets the window's on the main context).
+    /// Undoing restores the values through the models' own setters, so views and inverses follow.
+    public var undoManager: UndoManager? {
+        didSet {
+            undoBaseline = [:]
+            if undoManager != nil { for model in _allModels { undoBaseline[model._storage.identifier] = undoValues(model) } }
+        }
+    }
+    /// Each model's values as the last undo step left them (what an undo puts back).
+    private var undoBaseline: [PersistentIdentifier: [String: (stored: _StoredValue, value: Any)]] = [:]
 
     public init(_ container: ModelContainer) {
         self.container = container
@@ -813,6 +830,7 @@ public final class ModelContext: @unchecked Sendable {
         for property in T._persistedProperties where property.kind != .attribute {
             if let related = property.related?(model) { link(model, property, related) }
         }
+        registerUndo { context in context.delete(model) }
         model._storage.didChange()
     }
 
@@ -872,6 +890,7 @@ public final class ModelContext: @unchecked Sendable {
         pendingDeletes.removeAll { $0 === model }
         if models[model._storage.identifier] == nil { order.append(model._storage.identifier) }
         models[model._storage.identifier] = model
+        if undoManager != nil, undoBaseline[model._storage.identifier] == nil { undoBaseline[model._storage.identifier] = undoValues(model) }
         // Related models not yet in the context come along (SwiftData inserts a graph); one that
         // duplicates a registered model by its unique attribute is that model.
         for property in type(of: model)._persistedProperties where property.kind != .attribute {
@@ -927,6 +946,10 @@ public final class ModelContext: @unchecked Sendable {
         // The row goes at the next save (until then other contexts still see it, and rollback
         // brings the model back).
         if container.store.hasRow(model._storage.identifier) { pendingDeletes.append(model) }
+        if undoManager != nil {
+            undoBaseline[model._storage.identifier] = nil
+            registerUndo { context in context.insert(model) }
+        }
         noteChange()
     }
 
@@ -1296,7 +1319,78 @@ extension ModelContext {
         if models[model._storage.identifier] == nil { order.append(model._storage.identifier) }
         models[model._storage.identifier] = model
         model._storage.hasChanges = false
+        if undoManager != nil { undoBaseline[model._storage.identifier] = undoValues(model) }
     }
+
+    // MARK: Undo
+
+    /// The values of the model's properties that a setter can put back, each as stored (to
+    /// compare) and as the property's own value (to restore).
+    func undoValues(_ model: any PersistentModel) -> [String: (stored: _StoredValue, value: Any)] {
+        func read<M: PersistentModel>(_ model: M, _ keyPath: AnyKeyPath) -> Any? { model[keyPath: keyPath] }
+        var values: [String: (stored: _StoredValue, value: Any)] = [:]
+        for property in type(of: model)._persistedProperties {
+            guard let keyPath = property._keyPath, keyPath is any _UndoWritableKeyPath, let value = read(model, keyPath) else { continue }
+            values[property.name] = (property.read(model), value)
+        }
+        return values
+    }
+
+    /// A setter changed the model: one undo action puts back the values it changed since the
+    /// last one (an undo's own restoring registers the redo the same way).
+    func _recordUndo(_ identifier: PersistentIdentifier) {
+        guard undoManager != nil, let model = models[identifier] else { return }
+        let now = undoValues(model)
+        guard let before = undoBaseline[identifier] else { undoBaseline[identifier] = now; return }
+        undoBaseline[identifier] = now
+        var changed: [String: Any] = [:]
+        for (name, old) in before where now[name].map({ $0.stored != old.stored }) ?? true { changed[name] = old.value }
+        guard !changed.isEmpty else { return }
+        registerUndo { context in context.restoreForUndo(model, changed) }
+    }
+
+    /// Puts the values back through the model's setters (observers, inverses and autosave follow).
+    private func restoreForUndo(_ model: any PersistentModel, _ values: [String: Any]) {
+        guard model._storage.context === self else { return }
+        for property in type(of: model)._persistedProperties {
+            guard let value = values[property.name], let keyPath = property._keyPath as? any _UndoWritableKeyPath else { continue }
+            keyPath._undoSet(on: model, value)
+        }
+    }
+
+    /// Registers `action` with the undo manager (on Apple platforms Foundation's undo manager is
+    /// the main actor's, so a context used off the main thread registers nothing).
+    private func registerUndo(_ action: @escaping (ModelContext) -> Void) {
+        guard let manager = undoManager else { return }
+        let step = _UndoStep(run: action)
+        #if canImport(Darwin)
+        guard Thread.isMainThread else { return }
+        MainActor.assumeIsolated { manager.registerUndo(withTarget: self) { step.run($0) } }
+        #else
+        manager.registerUndo(withTarget: self) { step.run($0) }
+        #endif
+    }
+}
+
+/// An undo action, carried across the undo manager's Sendable boundary (it runs on the main
+/// actor, where the context's undo manager is used).
+private struct _UndoStep: @unchecked Sendable {
+    let run: (ModelContext) -> Void
+}
+
+/// A model's writable key path, opened to set a value of its own type.
+protocol _UndoWritableKeyPath {
+    func _undoSet(on root: AnyObject, _ value: Any)
+}
+
+extension ReferenceWritableKeyPath: _UndoWritableKeyPath {
+    func _undoSet(on root: AnyObject, _ value: Any) {
+        guard let root = root as? Root, let value = value as? Value else { return }
+        root[keyPath: self] = value
+    }
+}
+
+extension ModelContext {
     /// A row another context deleted: the model leaves this context without a store write.
     func _forget(_ model: any PersistentModel) {
         models[model._storage.identifier] = nil
@@ -1471,8 +1565,8 @@ extension View {
         return environment(\.modelContext, MainActor.assumeIsolated { container.mainContext })
     }
 
-    /// Sets the model container for the model types, made here (`isAutosaveEnabled`,
-    /// `isUndoEnabled` accepted; `onSetup` told).
+    /// Sets the model container for the model types, made here (`isUndoEnabled` gives the main
+    /// context the window's undo manager; `onSetup` told).
     nonisolated public func modelContainer(for modelTypes: [any PersistentModel.Type], inMemory: Bool = false, isAutosaveEnabled: Bool = true,
                                            isUndoEnabled: Bool = false, onSetup: @escaping (Result<ModelContainer, Error>) -> Void = { _ in }) -> some View {
         nonisolated(unsafe) let onSetup = onSetup
@@ -1480,6 +1574,8 @@ extension View {
             do {
                 let container = try ModelContainer(for: Schema(modelTypes), configurations: [ModelConfiguration(isStoredInMemoryOnly: inMemory)])
                 container.mainContext.autosaveEnabled = isAutosaveEnabled
+                // The window's undo manager records the main context's changes, as on Apple's.
+                if isUndoEnabled { container.mainContext.undoManager = EnvironmentValues().undoManager }
                 onSetup(.success(container)); return container
             } catch { onSetup(.failure(error)); return nil }
         }
