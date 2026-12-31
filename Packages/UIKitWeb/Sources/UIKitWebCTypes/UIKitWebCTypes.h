@@ -9,9 +9,16 @@
 
 #define UIKIT_WEB_OPTIONS __attribute__((flag_enum, enum_extensibility(open), swift_attr("@Sendable")))
 
+// As wide as Swift's UInt, which is 64 bits in a build with a 64-bit Int (decision 0031).
+#if defined(SWIFT_WIDE_INT)
+typedef unsigned long long _UIKitWebUInteger;
+#else
+typedef unsigned long _UIKitWebUInteger;
+#endif
+
 /// The orientations a view controller supports.
-typedef enum UIKIT_WEB_OPTIONS UIInterfaceOrientationMask : unsigned long UIInterfaceOrientationMask;
-enum UIInterfaceOrientationMask : unsigned long {
+typedef enum UIKIT_WEB_OPTIONS UIInterfaceOrientationMask : _UIKitWebUInteger UIInterfaceOrientationMask;
+enum UIInterfaceOrientationMask : _UIKitWebUInteger {
     UIInterfaceOrientationMaskPortrait = 1UL << 1,
     UIInterfaceOrientationMaskPortraitUpsideDown = 1UL << 2,
     UIInterfaceOrientationMaskLandscapeRight = 1UL << 3,

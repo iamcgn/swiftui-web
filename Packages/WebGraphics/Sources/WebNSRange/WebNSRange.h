@@ -9,10 +9,16 @@
 #if defined(__wasi__)
 
 /// A portion of a series, such as a string's UTF-16 units: where it starts and how long it is
-/// (`long`, the width of Swift's `Int` here, so both members import as `Int`).
+/// (both members import as `Int`: C's `long` has its width, and `long long` has it in a build
+/// with a 64-bit Int, decision 0031).
+#if defined(SWIFT_WIDE_INT)
+typedef long long _WebNSInteger;
+#else
+typedef long _WebNSInteger;
+#endif
 typedef struct __attribute__((swift_attr("@Sendable"))) _NSRange {
-    long location;
-    long length;
+    _WebNSInteger location;
+    _WebNSInteger length;
 } NSRange;
 
 #endif
