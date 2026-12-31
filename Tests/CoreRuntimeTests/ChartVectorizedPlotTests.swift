@@ -294,9 +294,9 @@ private let plotSales = [
 
     /// `charts/label-collisions`: which x labels are drawn under each collision resolution.
     @Test func labelsThatCollideAreCutLeftOutOrDrawnOver() {
-        func labels(_ resolution: AxisValueLabelCollisionResolution) -> [String] {
+        func labels(_ resolution: AxisValueLabelCollisionResolution, engine: any TextEngine = MetricsTextEngine()) -> [String] {
             let runtime = Runtime()
-            runtime.textEngine = MetricsTextEngine()
+            runtime.textEngine = engine
             runtime.mount(Chart {
                 ForEach(0..<11, id: \.self) { index in LineMark(x: .value("X", Double(index) * 10000), y: .value("Y", Double(index % 4))) }
             }
@@ -305,9 +305,9 @@ private let plotSales = [
             runtime.layout(in: CGSize(width: 246, height: 62))
             return runtime.render(scale: 1).commands.map(\.description).filter { $0.contains("0") && ($0.contains(",000") || $0.contains("…")) }
         }
-        let automatic = labels(.automatic), greedy = labels(.greedy), spaced = labels(.greedy(minimumSpacing: 24)), disabled = labels(.disabled)
+        let automatic = labels(.automatic, engine: SixPointTextEngine()), greedy = labels(.greedy), spaced = labels(.greedy(minimumSpacing: 24)), disabled = labels(.disabled)
         #expect(automatic.count == 9 && automatic.allSatisfy { $0.contains("…") }, "\(automatic)")
-        #expect(labels(.truncate) == automatic)
+        #expect(labels(.truncate, engine: SixPointTextEngine()) == automatic)
         #expect(disabled.count == 9 && disabled.allSatisfy { !$0.contains("…") }, "\(disabled)")
         #expect(greedy.count == 5 && ["10,000", "30,000", "50,000", "70,000", "90,000"].allSatisfy { value in greedy.contains { $0.contains(value) } }, "\(greedy)")
         #expect(spaced.count == 3 && ["20,000", "50,000", "80,000"].allSatisfy { value in spaced.contains { $0.contains(value) } }, "\(spaced)")

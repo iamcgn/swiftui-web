@@ -525,12 +525,6 @@ import Charts
 
     /// A band's label keeps to its band, cut short with an ellipsis (`charts/band-labels`).
     @Test func aBandsLabelKeepsToItsBand() {
-        // The other tests' engine does not cut text short.
-        final class SixPointTextEngine: TextEngine {
-            let layouter = TextLayouter(measure: { text, _ in CGFloat(text.count) * 6 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
-            func layout(_ runs: [StyledRun], options: TextLayoutOptions, width: CGFloat?) -> TextLayout { layouter.layout(runs, options: options, width: width) }
-            func metrics(for font: ResolvedFont) -> FontMetrics { MetricsTextEngine().metrics(for: font) }
-        }
         func labels(width: CGFloat) -> [String] {
             let runtime = Runtime()
             runtime.textEngine = SixPointTextEngine()
@@ -1642,6 +1636,14 @@ struct _ProxyCapture: View {
         capture(proxy)
         return Color.clear
     }
+}
+
+/// Six points a character, cut short with an ellipsis where a line is too wide, which
+/// `MetricsTextEngine` does not do.
+final class SixPointTextEngine: TextEngine {
+    let layouter = TextLayouter(measure: { text, _ in CGFloat(text.count) * 6 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
+    func layout(_ runs: [StyledRun], options: TextLayoutOptions, width: CGFloat?) -> TextLayout { layouter.layout(runs, options: options, width: width) }
+    func metrics(for font: ResolvedFont) -> FontMetrics { MetricsTextEngine().metrics(for: font) }
 }
 
 /// A text engine with the macOS 11 pt metrics the chart's labels use (digits 6.4 wide, the
