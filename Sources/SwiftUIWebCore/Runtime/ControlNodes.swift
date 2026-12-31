@@ -734,8 +734,24 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         super.init(context)
     }
 
+    /// The track, knob and ticks at the slider's control size (macOS; iOS has one size).
+    private var geometry: SliderGeometry {
+        let metrics = environment.platformProfile.metrics
+        if !environment.platformProfile.isIOS {
+            if view.step != nil || view.ticks != nil, let stepped = metrics.sliderSteppedGeometries[environment.controlSize] { return stepped }
+            if let sized = metrics.sliderGeometries[environment.controlSize] { return sized }
+        }
+        return SliderGeometry(height: metrics.sliderHeight, trackHeight: metrics.sliderTrackHeight, knob: metrics.sliderKnobSize, tickTop: metrics.sliderTickTop)
+    }
+
+    /// The knob's centre at the ends of its travel: the measured inset at the regular size.
+    private var knobInset: CGFloat {
+        let knob = geometry.knob
+        return knob == PlatformMetrics.sliderKnobSize ? PlatformMetrics.sliderKnobInset : knob.width / 2
+    }
+
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
-        CGSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PlatformMetrics.sliderIdealWidth, height: PlatformMetrics.sliderHeight)
+        CGSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PlatformMetrics.sliderIdealWidth, height: geometry.height)
     }
     override package var layoutSpacing: ViewSpacing { PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing.plain : .plainControl }
 
@@ -745,7 +761,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
 
     /// Where a value sits on the track, in local coordinates.
     private func centerX(for value: Double) -> CGFloat {
-        let travel = max(0, frame.width - 2 * PlatformMetrics.sliderKnobInset)
+        let travel = max(0, frame.width - 2 * knobInset)
         let span = view.range.upperBound - view.range.lowerBound
         let t = span > 0 ? (value - view.range.lowerBound) / span : 0
         let fraction = CGFloat(min(max(t, 0), 1))
@@ -753,11 +769,11 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
             // iOS 27.2 (ios/dark/slider-thumb): the thumb's leading edge is the value's share of
             // the width less the thumb's, rounded to a whole point (61 for a quarter of 280 less
             // 37, 182 for three quarters, 142 for half of 320).
-            let width = PlatformMetrics.sliderKnobSize.width
+            let width = geometry.knob.width
             let leading = (max(0, frame.width - width) * (rightToLeft ? 1 - fraction : fraction)).rounded(.toNearestOrAwayFromZero)
             return leading + width / 2
         }
-        return PlatformMetrics.sliderKnobInset + travel * (rightToLeft ? 1 - fraction : fraction)
+        return knobInset + travel * (rightToLeft ? 1 - fraction : fraction)
     }
 
     /// The values a press, drag or adjustment can reach: the range, narrowed by `enabledBounds`.
@@ -801,8 +817,8 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
         let enabled = environment.isEnabled
-        let trackY = bounds.minY + (bounds.height - PlatformMetrics.sliderTrackHeight) / 2
-        let track = CGRect(x: bounds.minX, y: trackY, width: bounds.width, height: PlatformMetrics.sliderTrackHeight)
+        let trackY = bounds.minY + (bounds.height - geometry.trackHeight) / 2
+        let track = CGRect(x: bounds.minX, y: trackY, width: bounds.width, height: geometry.trackHeight)
         let ink = environment; let black = { (alpha: Double) in ink._ink(alpha) }
         if PlatformMetrics.sliderFillsWithAccent && !enabled { list.append(.beginGroup(opacity: PlatformMetrics.sliderDisabledAccentAlpha)) }
         list.append(.fillRRect(track, cornerRadius: track.height / 2, black(PlatformMetrics.sliderTrackAlpha)))
@@ -822,9 +838,9 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
             } else if view.step != nil {
                 if let count = stepCount() {
                     let size = PlatformMetrics.sliderTickSize
-                    let travel = bounds.width - 2 * PlatformMetrics.sliderKnobInset
+                    let travel = bounds.width - 2 * knobInset
                     for index in 0...count {
-                        let x = bounds.minX + PlatformMetrics.sliderKnobInset - 0.5 + travel * CGFloat(index) / CGFloat(count)
+                        let x = bounds.minX + knobInset - 0.5 + travel * CGFloat(index) / CGFloat(count)
                         let tick = CGRect(x: x - size / 2, y: bounds.midY + PlatformMetrics.sliderStepDotOffset - size / 2, width: size, height: size)
                         list.append(.fillRRect(tick, cornerRadius: size / 2, black(PlatformMetrics.sliderStepDotAlpha)))
                     }
@@ -834,7 +850,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
                 if !enabled { list.append(.endGroup) }
                 return
             }
-            let knobSize = PlatformMetrics.sliderKnobSize
+            let knobSize = geometry.knob
             let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.midY + 0.5 - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
             list.append(.beginShadow(RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.sliderKnobShadowAlpha),
                                      radius: PlatformMetrics.sliderKnobShadowRadius, offset: CGSize(width: 0, height: PlatformMetrics.sliderKnobShadowOffset)))
@@ -856,13 +872,13 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
             list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : disabled)))
         }
         if let ticks = view.ticks {
-            appendTicks(ticks, into: &list, bounds: bounds, top: bounds.minY + PlatformMetrics.sliderTickTop, alpha: PlatformMetrics.sliderFilledAlpha)
+            appendTicks(ticks, into: &list, bounds: bounds, top: bounds.minY + geometry.tickTop, alpha: PlatformMetrics.sliderFilledAlpha)
         } else if view.step != nil {
             if let count = stepCount() {
-                let travel = bounds.width - 2 * PlatformMetrics.sliderKnobInset
+                let travel = bounds.width - 2 * knobInset
                 for index in 0...count {
-                    let x = bounds.minX + PlatformMetrics.sliderKnobInset + travel * CGFloat(index) / CGFloat(count)
-                    let tick = CGRect(x: x - PlatformMetrics.sliderTickSize / 2, y: bounds.minY + PlatformMetrics.sliderTickTop,
+                    let x = bounds.minX + knobInset + travel * CGFloat(index) / CGFloat(count)
+                    let tick = CGRect(x: x - PlatformMetrics.sliderTickSize / 2, y: bounds.minY + geometry.tickTop,
                                       width: PlatformMetrics.sliderTickSize, height: PlatformMetrics.sliderTickSize)
                     list.append(.fillRRect(tick, cornerRadius: tick.width / 2, black(PlatformMetrics.sliderFilledAlpha)))
                 }
@@ -870,17 +886,17 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         }
         // `sliderThumbVisibility(.hidden)`: the track and its fill with no knob.
         guard environment._sliderThumbVisibility != .hidden else { return }
-        let knobSize = PlatformMetrics.sliderKnobSize
+        let knobSize = geometry.knob
         let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.minY + (bounds.height - knobSize.height) / 2, width: knobSize.width, height: knobSize.height)
         if enabled || PlatformMetrics.sliderDisabledKnobKeepsShadow {
             // The knob's blurred shadow (slider/basic pixels: 17/255 at the bottom edge fading
             // over 4.5 pt, 6/255 at the top: black at a tenth, sigma 2, a point down).
             list.append(.beginShadow(black(PlatformMetrics.sliderKnobShadowAlpha), radius: PlatformMetrics.sliderKnobShadowRadius,
                                      offset: CGSize(width: 0, height: PlatformMetrics.sliderKnobShadowOffset)))
-            list.append(.fillRRect(knob, cornerRadius: knob.height / 2, environment._knob))
+            list.append(.fillRRect(knob, cornerRadius: min(knob.width, knob.height) / 2, environment._knob))
             list.append(.endGroup)
         } else {
-            list.append(.fillRRect(knob, cornerRadius: knob.height / 2, environment._knob))
+            list.append(.fillRRect(knob, cornerRadius: min(knob.width, knob.height) / 2, environment._knob))
         }
     }
 
@@ -890,10 +906,10 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
     /// the drawing uses (on iOS the thumb's half width at each end, not the inset).
     private var knobTravel: (start: CGFloat, length: CGFloat) {
         if PlatformMetrics.sliderFillsWithAccent {
-            let width = PlatformMetrics.sliderKnobSize.width
+            let width = geometry.knob.width
             return (width / 2, max(1, frame.width - width))
         }
-        return (PlatformMetrics.sliderKnobInset, max(1, frame.width - 2 * PlatformMetrics.sliderKnobInset))
+        return (knobInset, max(1, frame.width - 2 * knobInset))
     }
 
     /// The value at a point on the track: the inverse of `centerX(for:)`.
@@ -947,7 +963,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         runtime.setNeedsDisplay()
         view.onEditingChanged.run(true)
         let center = knobCenterX
-        if environment._sliderThumbVisibility != .hidden, abs(point.x - center) <= PlatformMetrics.sliderKnobSize.width / 2 {
+        if environment._sliderThumbVisibility != .hidden, abs(point.x - center) <= geometry.knob.width / 2 {
             grab = (point.x, view.value.get())
             return
         }

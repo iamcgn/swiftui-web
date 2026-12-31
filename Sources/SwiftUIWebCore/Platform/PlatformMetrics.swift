@@ -312,6 +312,18 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderTrackHeight: CGFloat = 6                       // macOS 27.0.1 (slider/basic: pixels 65 … 77 of the first row; 26.2 drew 5)
     package var sliderKnobSize = CGSize(width: 20, height: 16)           // slider/basic: 20 wide on 26.2 and 27
     package var sliderKnobInset: CGFloat = 10                            // knob centre travel, each end
+    /// The other control sizes, and a mini or small slider with steps, whose knob is upright
+    /// (slider/sizes, macOS 27.0.1, 2026-12-30). Regular is the metrics around this one.
+    package var sliderGeometries: [ControlSize: SliderGeometry] = [
+        .mini: SliderGeometry(height: 12, trackHeight: 4, knob: CGSize(width: 16, height: 12), tickTop: 12),
+        .small: SliderGeometry(height: 14, trackHeight: 4, knob: CGSize(width: 18, height: 14), tickTop: 14),
+        .large: SliderGeometry(height: 20, trackHeight: 6, knob: CGSize(width: 24, height: 20), tickTop: 16),
+        .extraLarge: SliderGeometry(height: 20, trackHeight: 6, knob: CGSize(width: 24, height: 20), tickTop: 16),
+    ]
+    package var sliderSteppedGeometries: [ControlSize: SliderGeometry] = [
+        .mini: SliderGeometry(height: 16, trackHeight: 4, knob: CGSize(width: 8, height: 16), tickTop: 12),
+        .small: SliderGeometry(height: 18, trackHeight: 4, knob: CGSize(width: 10, height: 18), tickTop: 14),
+    ]
     package var sliderFilledAlpha = 58.0 / 255
     package var sliderTrackAlpha = 25.0 / 255
     package var sliderDisabledFilledAlpha = 37.0 / 255                   // macOS 27 (26.2: 42): what the disabled fill reads, with no track under it
@@ -1364,6 +1376,19 @@ package enum PlatformMetrics {
 
 extension PlatformMetricsTable {
     package static let macOS = PlatformMetricsTable()
+}
+
+/// A macOS slider at one control size: its frame's height, the track, the knob (whose centre
+/// travels half its width in from each end) and the ticks' distance from the frame's top.
+package struct SliderGeometry: Sendable {
+    package var height: CGFloat
+    package var trackHeight: CGFloat
+    package var knob: CGSize
+    package var tickTop: CGFloat
+
+    package init(height: CGFloat, trackHeight: CGFloat, knob: CGSize, tickTop: CGFloat) {
+        self.height = height; self.trackHeight = trackHeight; self.knob = knob; self.tickTop = tickTop
+    }
 }
 
 /// A macOS stepper's geometry at one control size, in points from its frame's origin.
