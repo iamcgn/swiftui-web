@@ -19,7 +19,7 @@ A
 plain='let view = UIView(); view.backgroundColor = .red; return view'
 app SizeBase "" "    func makeUIView(context: Context) -> UIView { $plain }"
 check='        guard let device = DEVICE, let queue = device.makeCommandQueue() else { let view = UIView(); view.backgroundColor = .red; return view }
-        let label = UILabel(); label.text = "\\(device.name) \\(queue.label ?? "")"; return label'
+        let label = UILabel(); label.text = "\(device.name) \(queue.label ?? "")"; return label'
 app SizeNil "import WebMetal" "    func makeUIView(context: Context) -> UIView {
 ${check/DEVICE/MTLCreateSystemDefaultDevice()}
     }"
