@@ -6,7 +6,7 @@ globalThis.__swiftuiwebGPUReady = (async () => {
   try {
     if (!globalThis.isSecureContext) { out.reason = 'WebGPU needs a secure page (https)'; return out; }
     if (!navigator.gpu) { out.reason = 'this browser has no WebGPU'; return out; }
-    const wait = (p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(what + ' took over 10 seconds')), 10000))]);
+    const wait = (p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(what + ' took over 4 seconds')), 4000))]);
     const adapter = await wait(navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), 'finding a GPU');
     if (!adapter) { out.reason = 'WebGPU found no GPU it can use'; return out; }
     const wanted = ['float32-filterable', 'float32-blendable', 'bgra8unorm-storage', 'depth32float-stencil8', 'rg11b10ufloat-renderable', 'texture-formats-tier1', 'texture-formats-tier2'];
