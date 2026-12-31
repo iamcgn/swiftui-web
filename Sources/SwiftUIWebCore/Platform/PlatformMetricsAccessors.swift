@@ -577,39 +577,14 @@ extension PlatformMetrics {
     package static var pickerLinkValueSpacing: CGFloat { current.pickerLinkValueSpacing }
     package static var pickerInlineCheckmarkInset: CGFloat { current.pickerInlineCheckmarkInset }
     package static var gaugeRowSpacesAsAView: Bool { current.gaugeRowSpacesAsAView }
-    package static var dateFieldHeight: CGFloat { current.dateFieldHeight }
-    package static var dateCompactHeight: CGFloat { current.dateCompactHeight }
+    package static var dateFieldGeometries: [ControlSize: DateFieldGeometry] { current.dateFieldGeometries }
+    package static var datePlainFieldCornerRadius: CGFloat { current.datePlainFieldCornerRadius }
     package static var dateFieldBorderAlpha: Double { current.dateFieldBorderAlpha }
-    package static var dateDigitWidth: CGFloat { current.dateDigitWidth }
-    package static var dateSeparatorWidth: CGFloat { current.dateSeparatorWidth }
-    package static var dateCommaWidth: CGFloat { current.dateCommaWidth }
-    package static var datePeriodWidth: CGFloat { current.datePeriodWidth }
-    package static var datePeriodLead: CGFloat { current.datePeriodLead }
-    package static var dateDigitAdvance: CGFloat { current.dateDigitAdvance }
-    package static var dateSeparatorAdvances: [String: CGFloat] { current.dateSeparatorAdvances }
-    package static var datePeriodGap: CGFloat { current.datePeriodGap }
-    package static var datePeriodAdvances: [String: CGFloat] { current.datePeriodAdvances }
     package static var dateContentLead: CGFloat { current.dateContentLead }
     package static var dateFieldInset: CGFloat { current.dateFieldInset }
     package static var dateFieldTextTop: CGFloat { current.dateFieldTextTop }
-    package static var dateCompactTextTop: CGFloat { current.dateCompactTextTop }
-    package static var dateStepperBezelInset: CGFloat { current.dateStepperBezelInset }
-    package static var dateStepperGap: CGFloat { current.dateStepperGap }
-    package static var dateStepperSize: CGSize { current.dateStepperSize }
-    package static var dateStepperOverhang: CGFloat { current.dateStepperOverhang }
-    package static var dateStepperFieldTrailing: CGFloat { current.dateStepperFieldTrailing }
-    package static var dateStepperOffset: CGFloat { current.dateStepperOffset }
-    package static var dateStepperDividerTop: CGFloat { current.dateStepperDividerTop }
-    package static var dateStepperCornerRadius: CGFloat { current.dateStepperCornerRadius }
-    package static var dateStepperDividerInset: CGFloat { current.dateStepperDividerInset }
     package static var dateStepperDividerAlpha: Double { current.dateStepperDividerAlpha }
-    package static var dateStepperChevronInset: CGFloat { current.dateStepperChevronInset }
-    package static var dateStepperChevronRise: CGFloat { current.dateStepperChevronRise }
-    package static var dateStepperChevronShift: CGFloat { current.dateStepperChevronShift }
-    package static var dateStepperChevronStroke: CGFloat { current.dateStepperChevronStroke }
     package static var dateStepperChevronAlpha: Double { current.dateStepperChevronAlpha }
-    package static var dateStepperUpChevronBase: CGFloat { current.dateStepperUpChevronBase }
-    package static var dateStepperDownChevronBase: CGFloat { current.dateStepperDownChevronBase }
     package static var dateSelectionCornerRadius: CGFloat { current.dateSelectionCornerRadius }
     package static var calendarSize: CGSize { current.calendarSize }
     package static var calendarBoxInset: CGSize { current.calendarBoxInset }

@@ -371,11 +371,16 @@ extension View {
 package struct _LinearProgress {
     package let configuration: ProgressViewStyleConfiguration
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.platformProfile) private var profile
     @Environment(\.font) private var font
     package init(configuration: ProgressViewStyleConfiguration) { self.configuration = configuration }
 }
 
 extension _LinearProgress: View {
+    /// The value under a bar keeps the regular 13 pt at every control size (macOS,
+    /// progress/size-labels `smallValue`), where its label follows the size.
+    private var valueFont: Font { font ?? profile.defaultFont }
+
     package var body: some View {
         VStack(alignment: .leading, spacing: PlatformMetrics.progressLabelSpacing) {
             if let label = configuration.label { label.font(_progressLabelFont(controlSize, font)) }
@@ -384,7 +389,7 @@ extension _LinearProgress: View {
                 if let style = PlatformMetrics.progressValueLabelStyle {
                     value.font(.system(style)).foregroundColor(.secondary)
                 } else {
-                    value.foregroundColor(.secondary)
+                    value.font(valueFont).foregroundColor(.secondary)
                 }
             }
         }
@@ -395,6 +400,7 @@ extension _LinearProgress: View {
 package struct _CircularProgress {
     package let configuration: ProgressViewStyleConfiguration
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.platformProfile) private var profile
     @Environment(\.font) private var font
     package init(configuration: ProgressViewStyleConfiguration) { self.configuration = configuration }
 }
@@ -413,7 +419,7 @@ extension _CircularProgress: View {
             _ProgressRing(fraction: fraction,
                           diameter: (fraction == nil && controlSize == .mini ? PlatformMetrics.spinnerMiniDiameter : nil) ?? PlatformMetrics.progressRingDiameter(controlSize))
             if let label = configuration.label { label.font(_progressLabelFont(controlSize, font)).foregroundColor(.secondary) }
-            if let value = configuration.currentValueLabel { value.foregroundColor(.secondary) }
+            if let value = configuration.currentValueLabel { value.font(font ?? profile.defaultFont).foregroundColor(.secondary) }
         }
     }
 }
