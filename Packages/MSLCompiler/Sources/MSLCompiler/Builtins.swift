@@ -199,7 +199,7 @@ extension Emitter {
         }
         let from = try words(value.type), to = try words(type)
         let bits = from.store.map { "\($0)(\(code))" } ?? "bitcast<\(from.isPair ? "vec2u" : "u32")>(\(code))"
-        return Value(to.load.map { "\($0)(\(bits))" } ?? "bitcast<\(try valueType(type))>(\(bits))", type)
+        return Value(try to.load.map { "\($0)(\(bits))" } ?? "bitcast<\(try valueType(type))>(\(bits))", type)
     }
 
     private static let atomics = ["fetch_add": "atomicAdd", "fetch_sub": "atomicSub", "fetch_max": "atomicMax", "fetch_min": "atomicMin", "fetch_and": "atomicAnd", "fetch_or": "atomicOr", "fetch_xor": "atomicXor", "exchange": "atomicExchange", "store": "atomicStore", "load": "atomicLoad"]
