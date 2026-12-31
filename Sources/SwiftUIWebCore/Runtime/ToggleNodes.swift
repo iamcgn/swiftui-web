@@ -62,8 +62,9 @@ package final class ToggleHostNode: LayoutNode<_ToggleHost>, _Interactive, _Focu
         child.descendants(where: { $0 is CheckboxNode || $0 is SwitchNode }).first?.frameInRoot ?? frameInRoot
     }
 
-    package func pressBegan() {}
+    package func pressBegan() { if environment.isEnabled { view.isPressed.wrappedValue = true } }
     package func pressEnded(inside: Bool) {
+        view.isPressed.wrappedValue = false
         guard inside, environment.isEnabled else { return }
         view.isOn.wrappedValue.toggle()
         // A menu row closes the menu unless `menuActionDismissBehavior(.disabled)`.
@@ -108,12 +109,15 @@ package final class CheckboxNode: LeafNode<_CheckboxControl> {
         let marked = view.isOn || view.isMixed
         let accent = marked && enabled && runtime.controlsShowAccent
         let s = box.width / PlatformMetrics.checkboxSize
+        let held = environment._toggleIsHeld && enabled
         if accent {
-            list.append(.fillPath(Path(roundedRect: box, cornerRadius: PlatformMetrics.checkboxCornerRadius * s), environment._controlAccent))
+            let shape = Path(roundedRect: box, cornerRadius: PlatformMetrics.checkboxCornerRadius * s)
+            list.append(.fillPath(shape, environment._controlAccent))
+            if held { list.append(.fillPath(shape, environment._ink(PlatformMetrics.buttonPressedOverlayAlpha))) }
         } else {
             let fill = marked
                 ? (enabled ? PlatformMetrics.checkboxFillOn : PlatformMetrics.checkboxDisabledFillOn)
-                : (enabled ? PlatformMetrics.checkboxFillOff : PlatformMetrics.checkboxDisabledFillOff)
+                : (held ? PlatformMetrics.checkboxPressedFillOff : enabled ? PlatformMetrics.checkboxFillOff : PlatformMetrics.checkboxDisabledFillOff)
             list.append(.fillPath(Path(roundedRect: box, cornerRadius: PlatformMetrics.checkboxCornerRadius * s), environment._ink(fill)))
         }
         guard marked else { return }

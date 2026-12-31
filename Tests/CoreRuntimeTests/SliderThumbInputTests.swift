@@ -125,5 +125,25 @@ import SwiftUIWebHeadless
                            tick: { SliderTick($0) })
         #expect(built.ticks?.isEmpty == true)
     }
+
+    /// slider/sizes (macOS 27.0.1): a mini slider's knob is 16 wide and travels 8 in from each
+    /// end; with steps it is 8 wide and travels 4 in. Presses use the same travel.
+    @Test func aMiniSliderPressesAlongItsOwnTravel() {
+        func press(at x: CGFloat, step: Double?) -> Double {
+            let box = Box(0.5)
+            let binding = Binding(get: { box.value }, set: { box.value = $0 })
+            let runtime = Runtime(environment: EnvironmentValues())
+            runtime.textEngine = MonospaceTextEngine()
+            runtime.mount(Group {
+                if let step { Slider(value: binding, in: 0...1, step: step) } else { Slider(value: binding, in: 0...1) }
+            }.controlSize(.mini).frame(width: 216, height: 40))
+            runtime.layout(in: CGSize(width: 216, height: 40))
+            runtime.pointerDown(at: CGPoint(x: x, y: 20)); runtime.pointerUp(at: CGPoint(x: x, y: 20))
+            return box.value
+        }
+        #expect(abs(press(at: 58, step: nil) - 0.25) < 0.0001)
+        #expect(press(at: 212, step: 0.01) == 1)
+        #expect(abs(press(at: 160, step: 0.01) - 0.75) < 0.0001)
+    }
 }
 #endif
