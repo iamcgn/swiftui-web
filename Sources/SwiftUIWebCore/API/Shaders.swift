@@ -186,6 +186,10 @@ public struct _ShaderSource: Hashable, Sendable {
         parameters(for: use).filter { $0 != .position && $0 != .color && $0 != .layer }
     }
 
+    /// How many values a float or colour array argument can hold in the browser (the translator's
+    /// `MetalShaderTranslator.arrayCapacity`).
+    public static let arrayCapacity = 64
+
     /// Whether the function can serve as `use` with `arguments`.
     func fits(_ use: Shader.UsageType, arguments: [Shader.Argument]) -> Bool {
         let kinds = self.parameters(for: use)
@@ -206,7 +210,11 @@ public struct _ShaderSource: Hashable, Sendable {
             case (.float4, .float(let v)): v.count == 4
             case (.float4, .color), (.float4, .boundingRect): true
             case (.int, .float(let v)): v.count == 1
-            case (.floatArray, .floatArray), (.colorArray, .colorArray): true
+            // The GLSL holds MetalShaderTranslator.arrayCapacity values an array: a longer one
+            // doesn't fit, so its shader won't compile and its effect is left out, rather than
+            // the shader seeing a shorter array than the app passed (#1294).
+            case (.floatArray, .floatArray(let v)): v.count <= Self.arrayCapacity
+            case (.colorArray, .colorArray(let v)): v.count <= Self.arrayCapacity
             default: false
             }
         }
