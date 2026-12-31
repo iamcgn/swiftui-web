@@ -87,6 +87,37 @@ public struct ChartProxy {
     public func selectedValue<X: Plottable>(atX position: CGFloat, as type: X.Type = X.self) -> X? { value(atX: position) }
 }
 
+extension _ChartBody {
+    /// Over the plot area, the press the selection modifiers read (or the app's own gesture
+    /// from `chartGesture`): its start and current place in the plot's coordinates, the current
+    /// one kept inside the plot. A press that starts outside the plot area selects nothing.
+    @ViewBuilder
+    func selectionLayer(_ proxy: ChartProxy, size: CGSize) -> some View {
+        let area = proxy.geometry.plot
+        let selections = configuration.selections
+        if let gesture = configuration.gesture {
+            Color.clear.contentShape(Rectangle())
+                .frame(width: max(area.width, 0), height: max(area.height, 0))
+                .offset(x: area.minX - (size.width - area.width) / 2, y: area.minY - (size.height - area.height) / 2)
+                .gesture(gesture(proxy))
+        } else if !selections.isEmpty {
+            Color.clear.contentShape(Rectangle())
+                .frame(width: size.width, height: size.height)
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { drag in
+                        guard area.contains(drag.startLocation) else { return }
+                        let start = CGPoint(x: drag.startLocation.x - area.minX, y: drag.startLocation.y - area.minY)
+                        let now = CGPoint(x: min(max(drag.location.x, area.minX), area.maxX) - area.minX,
+                                          y: min(max(drag.location.y, area.minY), area.maxY) - area.minY)
+                        for selection in selections { selection.changed(proxy, start, now) }
+                    }
+                    .onEnded { _ in
+                        for selection in selections { selection.ended() }
+                    })
+        }
+    }
+}
+
 /// The chart's body: the plot canvas and the legend.
 struct _ChartBody: View {
     let records: [_MarkRecord]
@@ -149,7 +180,7 @@ struct _ChartBody: View {
         let styled = ownsItsSize ? styledPlot(model, annotations: annotations, style: configuration.plotStyle ?? { AnyView($0) })
             : configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
         let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
-        let needsProxy = configuration.overlay != nil || configuration.background != nil
+        let needsProxy = configuration.overlay != nil || configuration.background != nil || !configuration.selections.isEmpty || configuration.gesture != nil
         // The legend's places (measured, `charts/line`, `charts/legend-scales`,
         // `charts/legend-sides`): above or below the plot's block, 5.68 pt from it (4 for a
         // legend of the app's own) or the spacing given, at the leading end or where the
@@ -177,6 +208,7 @@ struct _ChartBody: View {
                             if let background = configuration.background { background(proxy) }
                             plot
                             if let overlay = configuration.overlay { overlay(proxy) }
+                            selectionLayer(proxy, size: geometry.size)
                         }
                     }
                 } else if legendVisible, let over {
