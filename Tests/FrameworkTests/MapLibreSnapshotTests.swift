@@ -24,7 +24,7 @@ import MapLibre
             #expect(snapshotter.isLoading)
         }
         #expect(called)
-        #expect((error as NSError?)?.domain == "MLNErrorDomain")
+        #expect((error as? NSError)?.domain == "MLNErrorDomain")
         #expect(!snapshotter.isLoading)
     }
 
