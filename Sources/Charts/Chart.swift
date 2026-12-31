@@ -1755,23 +1755,30 @@ package struct _ChartPainter {
         return values
     }
 
-    /// Fills a bar. A sideways bar, and an upright one that shares its stack, is filled
-    /// inside a clip of the same outline, so an edge between pixels is covered by the square
-    /// of its share of the pixel rather than the share (a third of a pixel reads 11 %, two
-    /// thirds 44 %: `charts/sideways-bands`, and over the earlier chart goldens `charts/scales`
-    /// 0.60 to 0.02 % and `charts/stacking-signs` 1.35 to 0.28 %). An upright bar alone in
-    /// its stack is filled plainly (`charts/bar` reads 0.00 % that way and 0.93 % clipped).
+    /// Fills a bar. One that shares its stack is filled inside a clip of the same outline, and one
+    /// no thicker than three times its corner radius (6 pt at the 2 pt a bar has by itself)
+    /// inside a clip of its rectangle, so an edge between pixels is covered by the square of
+    /// its share of the pixel rather than the share (a third of a pixel reads 11 %, two thirds
+    /// 44 %); a thin bar's round corners are not (`charts/repeated-modifiers`). The others are
+    /// filled plainly. Exactly three times counts as thin (`charts/dodge-forms`). Measured
+    /// across bars of 2.3 to 30.3 pt, along either axis, with radii of 0, 1, 2, 3 and 5 pt, on
+    /// macOS 27.0.1 and iOS 27.2.
     /// The clip runs past the bar's square ends, where it meets its neighbour or the baseline.
-    /// On an iPhone an upright bar is filled plainly in a shared stack too (iOS 27.2:
+    /// On an iPhone's screen an upright bar in a shared stack is filled plainly (iOS 27.2:
     /// `ios/charts/stacking` reads 0.12 % that way and 0.46 % clipped, `ios/charts/legends`
-    /// 0.23 and 0.70 %); a sideways one is clipped as on a Mac (`ios/charts/marks` 0.10 %
-    /// clipped, 0.48 % plain).
+    /// 0.23 and 0.70 %), though an image rendered there clips it.
     private func fillBar(_ rect: CGRect, for record: _MarkRecord, towards edge: Edge, in context: GraphicsContext) {
         // A bar with no width or height is not drawn (a ratio on a continuous axis).
         guard rect.width > 0, rect.height > 0 else { return }
         let path = barPath(rect, for: record, towards: edge)
         let sideways = edge == .leading || edge == .trailing
-        guard sideways || (record.sharesStack && !phone) else {
+        let radius = record.hasCornerRadius ? record.cornerRadius : Self.barCornerRadius
+        let alone = record.kind == .bar && !record.sharesStack
+        let clips = switch record.kind {
+        case .bar where alone: radius > 0 && (sideways ? rect.height : rect.width) <= 3 * radius + 1e-6
+        default: sideways || (record.sharesStack && !phone)
+        }
+        guard clips else {
             fillStyled(path, for: record, in: context)
             return
         }
@@ -1788,7 +1795,7 @@ package struct _ChartPainter {
             if squareMax { outer.size.height += past }
         }
         var clipped = context
-        clipped.clip(to: barPath(outer, for: record, towards: edge))
+        clipped.clip(to: alone ? Path(outer) : barPath(outer, for: record, towards: edge))
         fillStyled(path, for: record, in: clipped)
     }
 

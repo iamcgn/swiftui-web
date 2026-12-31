@@ -549,6 +549,28 @@ import Charts
         #expect(labels(width: 21) == ["Wednesday", "Thursday", "Saturday"], "\(labels(width: 21))")
     }
 
+    /// A bar by itself is filled inside a clip when it is no thicker than three times its corner
+    /// radius, whichever way it runs (probed on macOS 27.0.1 and iOS 27.2).
+    @Test func thinBarsAreFilledInsideAClip() {
+        func clips(_ thickness: CGFloat, radius: CGFloat? = nil, sideways: Bool, phone: Bool = false) -> Bool {
+            var environment = EnvironmentValues()
+            if phone { environment.platformProfile = .iOS }
+            let runtime = Runtime(environment: environment)
+            runtime.textEngine = MetricsTextEngine()
+            let bar = sideways ? BarMark(x: .value("X", 3), y: .value("Y", "a"), height: .fixed(thickness)) : BarMark(x: .value("X", "a"), y: .value("Y", 3), width: .fixed(thickness))
+            runtime.mount(Chart { if let radius { bar.cornerRadius(radius) } else { bar } }.chartXAxis(.hidden).chartYAxis(.hidden))
+            runtime.layout(in: CGSize(width: 100, height: 100))
+            return runtime.render(scale: 2).commands.contains { $0.description.hasPrefix("clip") }
+        }
+        for sideways in [false, true] {
+            for phone in [false, true] {
+                #expect(clips(5.9, sideways: sideways, phone: phone) && clips(6, sideways: sideways, phone: phone) && !clips(6.1, sideways: sideways, phone: phone))
+                #expect(clips(14.8, radius: 5, sideways: sideways, phone: phone) && !clips(15.2, radius: 5, sideways: sideways, phone: phone))
+                #expect(!clips(2, radius: 0, sideways: sideways, phone: phone))
+            }
+        }
+    }
+
     /// A span given with `position(by:)` is the room the dodged bars share in their band
     /// (`charts/mark-odds`): 30 pt holds two 10.5 pt bars 15 pt apart.
     @Test func dodgedBarsShareTheSpanGiven() {

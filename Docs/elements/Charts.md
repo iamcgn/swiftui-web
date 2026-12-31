@@ -1156,12 +1156,17 @@ captures agreeing. Read off the golden's pixels:
 - The label takes 20 pt of the band's top and the bar is 70 % of the rest, centred in it, as
   before. In a band shorter than 20 pt the bar is 70 % of the overshoot, centred where the
   leftover would be, which is under the band's own end. We drew a hairline there.
-- A bar's edge between pixels: a sideways bar, and an upright one that shares its stack with
-  another, covers the edge pixel by the square of its share (a third of a pixel reads 11 %,
-  two thirds 44 %), as a fill inside a clip of the same outline gives. An upright bar alone
-  in its stack covers it by the share. Checked over the earlier goldens by filling each kind
-  both ways: `charts/bar` reads 0.00 % plain and 0.93 % clipped; `charts/scales` 0.60 %
-  plain and 0.02 % clipped. Ours now clips the first two kinds, the clip running past the
+- A bar's edge between pixels: a bar that shares its stack with another, and one alone that is
+  no thicker than three times its corner radius, cover the edge pixel by the square of its share (a
+  third of a pixel reads 11 %, two thirds 44 %), as a fill inside a clip of the same outline
+  gives. Any other covers it by the share. The limit was found on 2026-12-31 (until then every
+  sideways bar was squared here): bars of 2.3 to 30.3 pt along either axis change at 6 pt, those
+  with radii of 1, 3 and 5 pt at 3, 9 and 15, and those with no radius are never squared, on
+  macOS 27.0.1 and iOS 27.2. A thin bar's round corners are covered by the share
+  (`charts/repeated-modifiers`), and bars of exactly 6 pt count as thin (`charts/dodge-forms`). Not
+  measured: bars between two given values, and shared stacks with another radius.
+  Checked over the earlier goldens by filling each kind both ways: `charts/bar` reads 0.00 % plain and 0.93 % clipped; `charts/scales` 0.60 %
+  plain and 0.02 % clipped. Ours clips those two kinds, the clip running past the
   bar's square ends.
 
 Pixels differing, before and after: `charts/sideways-bands` 0.39 % (measured after the band
