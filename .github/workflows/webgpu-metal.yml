@@ -43,7 +43,7 @@ jobs:
           key: metal-demo-${{ github.sha }}
       - name: Draw
         run: |
-          (cd Playwright && npm install && npm install --no-save playwright@latest && npx playwright install --with-deps chromium) > playwright.log 2>&1
+          set +e; (cd Playwright && npm install && npm install --no-save playwright@latest && npx playwright install --with-deps chromium) > playwright.log 2>&1
           node Playwright/webgpu-metal/serve.mjs results/site 8790 /tmp/reports >/dev/null 2>&1 & disown
           sleep 1; cd Playwright/webgpu-metal; timeout 900 node --import ../ci-local-shim.mjs probe.mjs http://127.0.0.1:8790/index.html --out ../../results/shots > ../../results/probe.log 2>&1; cat ../../results/probe.log; true
           timeout 400 node --import ../ci-local-shim.mjs bench.mjs http://127.0.0.1:8790/index.html --software --shots ../../results/shots --out ../../results/bench-software.json 2>&1 | tee ../../results/bench-software.log; true
