@@ -7,7 +7,7 @@
 // The log carries what the page asked the network for (hosts and paths, no queries), so the
 // radar data can be served from here once it is known, and whether the browser refused any of
 // it. Nothing of the app is written out: no screenshots, no bundle.
-//   node corpus/oscarweather.mjs <url> [--relay-live]
+//   node corpus/oscarweather.mjs <url> [--scene mapRadar] [--relay-live]
 import { chromium } from 'playwright';
 import { webglLaunch } from '../webgl-launch.mjs';
 const url = process.argv[2];
@@ -64,8 +64,16 @@ if (relayLive) {
   });
 }
 
+// --scene <name>: the app's own App Store screenshot mode (Debug builds), started as its scheme
+// starts it, with -screenshotScene <name> (UserDefaults' argument domain). The app then answers
+// its own server's requests with its made-up data, and sets its clock and saved places for the
+// scene; the report says so, as the radar it draws is the app's own fixture, not live data.
+const sceneAt = process.argv.indexOf('--scene');
+const scene = sceneAt > 0 ? process.argv[sceneAt + 1] : null;
+if (scene) info('the app\'s own screenshot mode', `-screenshotScene ${scene} (its made-up data, clock and places)`);
 const sep = url.includes('?') ? '&' : '?';
-await page.goto(url + sep + 'platform=ios', { waitUntil: 'commit', timeout: 180000 });
+const launchArgs = scene ? `&arg=-screenshotScene&arg=${encodeURIComponent(scene)}` : '';
+await page.goto(url + sep + 'platform=ios' + launchArgs, { waitUntil: 'commit', timeout: 180000 });
 const launched = await page.waitForFunction(() => window.__swiftuiwebDebug && window.__swiftuiwebDebug.frameCount() > 0, null, { timeout: 180000 })
   .then(() => true).catch(() => false);
 check('the app launches and draws a frame', launched);
