@@ -10,7 +10,7 @@ public enum TTProgressHUDType: Hashable, Sendable {
 }
 
 /// How the display looks and behaves.
-public struct TTProgressHUDConfig: Hashable {
+public struct TTProgressHUDConfig: Hashable, Sendable {
     public var type: TTProgressHUDType
     public var title: String?
     public var caption: String?
