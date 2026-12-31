@@ -83,3 +83,12 @@ kernel void life(const device Cell *now [[buffer(0)]], device uint *next [[buffe
     float2 flow = float2(cell->flow) * 0.5f;
     next[at.y * size.x + at.x] = value | (as_type<uint>(half2(flow)) & 0xff00u) | uint(cell->marks.y + cell->level);
 }
+
+struct Small { ushort a; uchar b; bool c; };
+kernel void smallValues(device ushort *p [[buffer(0)]], device Small *s [[buffer(1)]], device uchar4 *q [[buffer(2)]], device half *h [[buffer(3)]], uint i [[thread_position_in_grid]]) {
+    p[i] = p[i + 1] + 1;
+    h[i] *= 0.5h;
+    s[i].b = 3;
+    s[i].c = s[i].a > 2;
+    q[i] = uchar4(i);
+}

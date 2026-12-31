@@ -11,10 +11,13 @@ struct Reference: Equatable {
     var indices: [String] = []
     /// Whether other threads can write there.
     var isShared = false
+    /// Whether it's an array of atomic words, for values smaller than one that threads write.
+    var hasAtomicWords = false
 
-    init(_ code: String, isShared: Bool = false) {
+    init(_ code: String, isShared: Bool = false, hasAtomicWords: Bool = false) {
         parts = [code]
         self.isShared = isShared
+        self.hasAtomicWords = hasAtomicWords
     }
 
     var code: String {
@@ -90,9 +93,14 @@ struct Value {
     }
 }
 
+/// Thrown to start a function over with a buffer's words atomic.
+struct NeedsAtomicWords: Error { let root: Int }
+
 final class Emitter {
     let file: Parser
     let stage: MSLStage
+    /// The buffers of small values that threads write.
+    let atomicRoots: Set<Int>
 
     // The module's text.
     var declarations: [String] = []
@@ -116,7 +124,8 @@ final class Emitter {
     var temporaries = 0
     var names = 0
 
-    init(file: Parser, stage: MSLStage) {
+    init(file: Parser, stage: MSLStage, atomicRoots: Set<Int> = []) {
+        self.atomicRoots = atomicRoots
         self.file = file
         self.stage = stage
     }

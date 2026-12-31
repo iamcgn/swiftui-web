@@ -245,7 +245,7 @@ extension Emitter {
     func load(_ place: Place, line: Int) throws -> String {
         switch place {
         case .memory(let reference, let form, let type, let shift):
-            let code = reference.code
+            let code = reference.hasAtomicWords ? "atomicLoad(&\(reference.code))" : reference.code
             switch form {
             case .same: return code
             case .through(_, let load, _): return "\(try use(load, line: line))(\(code))"
@@ -283,7 +283,9 @@ extension Emitter {
             case .same: return "\(code) = \(value);"
             case .through(_, _, let store): return "\(code) = \(try use(store, line: line))(\(value));"
             case .part(let bits, let scalar):
-                if reference.isShared { throw MSLError("it writes \(describe(type)) values into a buffer, and WebGPU writes whole words", line: line) }
+                // Threads that write neighbours in an array of these share a word, so there the
+                // words are atomic; two members of one struct are taken to be one thread's.
+                if reference.isShared, !reference.hasAtomicWords, reference.parts.count == 2, reference.parts[1] == "]", let root = Int(reference.parts[0].dropFirst().dropLast()) { throw NeedsAtomicWords(root: root) }
                 let mask = bits == 8 ? "0xffu" : "0xffffu"
                 var word = value
                 switch (scalar, type) {
@@ -293,6 +295,7 @@ extension Emitter {
                 case (.short, _), (.char, _): word = "bitcast<u32>(\(value))"
                 default: break
                 }
+                if reference.hasAtomicWords { return "atomicAnd(&\(code), ~(\(mask) << \(shift))); atomicOr(&\(code), (\(word) & \(mask)) << \(shift));" }
                 return "\(code) = (\(code) & ~(\(mask) << \(shift))) | ((\(word) & \(mask)) << \(shift));"
             case .structure(let name): return "\(code) = \(try structStore(name, line: line))(\(value));"
             case .elements:

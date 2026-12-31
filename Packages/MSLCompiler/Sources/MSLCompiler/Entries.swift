@@ -63,7 +63,17 @@ public final class MSLCompiler: @unchecked Sendable {
     }
 
     public func kernel(_ name: String) throws -> MSLStageCode {
-        try Emitter(file: file, stage: .kernel).entry(try function(name, .kernel), varyings: [])
+        try Self.entry(file, .kernel, try function(name, .kernel), [])
+    }
+
+    /// The function's module; made again when it turns out to write small values into a buffer.
+    private static func entry(_ file: Parser, _ stage: MSLStage, _ index: Int, _ varyings: [Varying]) throws -> MSLStageCode {
+        var atomicRoots: Set<Int> = []
+        while true {
+            do {
+                return try Emitter(file: file, stage: stage, atomicRoots: atomicRoots).entry(index, varyings: varyings)
+            } catch let need as NeedsAtomicWords where !atomicRoots.contains(need.root) { atomicRoots.insert(need.root) }
+        }
     }
 
     /// A pipeline's two stages (`fragment` nil for one that only writes depth).
@@ -78,8 +88,7 @@ public final class MSLCompiler: @unchecked Sendable {
                 if wanted.interpolation != nil { varyings[at].interpolation = wanted.interpolation }
             }
         }
-        return (try Emitter(file: file, stage: .vertex).entry(index, varyings: varyings),
-                try second.map { library, index in try Emitter(file: library.file, stage: .fragment).entry(index, varyings: varyings) })
+        return (try Self.entry(file, .vertex, index, varyings), try second.map { library, index in try Self.entry(library.file, .fragment, index, varyings) })
     }
 }
 
@@ -159,10 +168,12 @@ extension Emitter {
                 let name = "b\(at)"
                 let isUniform = isReference && space == .constant && fitsUniform(element)
                 var held = try memoryType(element, line: line)
-                if case .part = try form(element, line: line) { held = "u32" }
+                let isAtomic = atomicRoots.contains(at)
+                if case .part = try form(element, line: line) { held = isAtomic ? "atomic<u32>" : "u32" }
+                if isAtomic { written.insert(at) }
                 roots.append((at, name, isReference ? held : "array<\(held)>", isUniform, max(4, isUniform ? Self.align(bytes.size, 16) : Self.align(bytes.size, bytes.alignment)), space))
                 var value = Value("", parameter.type)
-                value.pointer = Pointer(base: Reference(name, isShared: true), index: isReference ? nil : "0", element: element, space: space == .device && isConst ? .constant : space, root: at)
+                value.pointer = Pointer(base: Reference(name, isShared: true, hasAtomicWords: isAtomic), index: isReference ? nil : "0", element: element, space: space == .device && isConst ? .constant : space, root: at)
                 if !isReference { arguments.append("0") }
                 bound.append(value)
                 continue

@@ -55,6 +55,12 @@ private func text(_ source: String) throws -> String {
         #expect(try text("int i = 3; out[i++] = 1; out[i] = 2;").contains("let t1 = "))
     }
 
+    @Test func smallValuesInBuffers() throws {
+        let kernel = try MSLCompiler(source: "struct S { ushort a; uchar b; bool c; };\nkernel void k(device ushort *p [[buffer(0)]], device S *s [[buffer(1)]], device uchar4 *q [[buffer(2)]], uint i [[thread_position_in_grid]]) { p[i] = p[i + 1]; s[i].b = 3; s[i].c = s[i].a > 2; q[i] = uchar4(i); }").kernel("k")
+        #expect(kernel.wgsl.contains("array<atomic<u32>>"))
+        #expect(kernel.wgsl.contains("b1[v_i_"))
+    }
+
     @Test func whatWebGPUCannotDoIsSaid() throws {
         func reason(_ source: String) -> String {
             do {
@@ -64,7 +70,6 @@ private func text(_ source: String) throws -> String {
                 return ""
             } catch { return "\(error)" }
         }
-        #expect(reason("kernel void k(device ushort *p [[buffer(0)]], uint i [[thread_position_in_grid]]) { p[i] = 1; }").contains("whole words"))
         #expect(reason("kernel void k(device atomic<float> *p [[buffer(0)]]) { }").contains("atomic"))
         #expect(reason("vertex float4 v(device float *p [[buffer(0)]]) { p[0] = 1; return 0; }").contains("vertex function writes"))
     }
