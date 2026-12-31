@@ -12,7 +12,8 @@ concurrency: { group: webgpu-compare, cancel-in-progress: true }
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { part: [apps, gallery-0, gallery-1, gallery-2, gallery-3] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -25,10 +26,16 @@ jobs:
       - name: Compare
         run: |
           mkdir -p results
-          cd Playwright/webgpu && timeout 2400 node compare.mjs ../../.data --pixels --out ../../results/linux.json --shots ../../results/shots 2>&1 | tee ../../results/linux.log
+          P=${{ matrix.part }}; [ $P = apps ] && rm -f .data/gallery-* || find .data -mindepth 1 -maxdepth 1 ! -name "$P*" -exec rm -rf {} +
+          cd Playwright/webgpu && timeout 1500 node compare.mjs ../../.data --pixels --out ../../results/$P.json --shots ../../results/shots-$P 2>&1 | tee ../../results/$P.log
       - name: Commit the results
         if: always()
         run: |
-          cd results && git init -q -b r && git add -A
-          git -c user.name=webgpu-spike -c user.email=actions@users.noreply.github.com commit -q -m "Comparison of ${GITHUB_SHA::8}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" r:claude/webgpu-painter-spike-results
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" b=claude/webgpu-painter-spike-results
+          for try in $(seq 1 12); do
+            rm -rf out; git clone -q --depth 1 -b $b "$url" out 2>/dev/null || { mkdir out; git -C out init -q -b $b; git -C out remote add origin "$url"; }
+            rm -rf out/shots-${{ matrix.part }}; cp -R results/. out/; git -C out add -A
+            git -C out -c user.name=webgpu-spike -c user.email=actions@users.noreply.github.com commit -q -m "Comparison of ${GITHUB_SHA::8}: ${{ matrix.part }}" || exit 0
+            git -C out push -q origin HEAD:$b && exit 0
+            sleep $((RANDOM % 6 + 2))
+          done; exit 1
