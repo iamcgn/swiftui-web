@@ -1,4 +1,46 @@
+Sedlacek-Solutions/Scrumdinger: none
+DatanoiseTV/ember-hackernews: none
+apple/sample-backyard-birds: none
+apple/sample-food-truck: none
+Dimillian/IceCubesApp: none
+nalexn/clean-architecture-swiftui: none
+EhPanda-Team/EhPanda: none
+zzanehip/The-OldOS-Project: none
+jordibruin/Swift-Charts-Examples: none
 mikelikesdesign/SwiftUI-experiments: 1 shader files
+rafsoh/dimeApp: none
+thunderbird/thunderbird-ios: none
+devxoul/SwiftUITodo: none
+rrroyal/Harbour: none
+vinhnx/Clendar: none
+twostraws/simple-swiftui: none
+Dimillian/IcySky: none
+peterfriese/MakeItSo: none
+atrinh0/buttoncraft: none
+mikaelacaron/Basic-Car-Maintenance: none
+criticalmaps/criticalmaps-ios: none
+mlemgroup/mlem: none
+pitt500/OnlineStoreTCA: none
+AnthonyH93/GoCycling: none
+bracketltd/BreadBuddy: none
+ldakhoa/GistHub: none
+jordansinger/lil-wallet: none
+jeffreybergier/Hipstapaper: none
+mehrankmlf/EasyCrypto: none
+Livinglist/Gem: none
+strumswell/oscar-weather: 5 shader files
+amikhaylin/pompaddo: none
 == mikelikesdesign__SwiftUI-experiments
 LEFT OUT CaretTrail.metal caretTrail: line 27: it's a SwiftUI shader function, which runs in the painter (decision 0030)
 1 files: 0 functions run, 0 refused by the browser, 1 left out by the compiler
+== strumswell__oscar-weather
+LEFT OUT AtmosphereShaders.metal atmosphereSky: line 80: it's a SwiftUI shader function, which runs in the painter (decision 0030)
+LEFT OUT MemberCardShaders.metal memberCardMaterial: line 34: it's a SwiftUI shader function, which runs in the painter (decision 0030)
+LEFT OUT MemberCardShaders.metal memberCardInk: line 46: SwiftUI isn't a type it knows
+LEFT OUT MemberCardShaders.metal memberCardPaper: line 55: it's a SwiftUI shader function, which runs in the painter (decision 0030)
+LEFT OUT StickerShaders.metal stickerPeelCutout: line 42: SwiftUI isn't a type it knows
+LEFT OUT StickerShaders.metal stickerPeelBackside: line 63: SwiftUI isn't a type it knows
+LEFT OUT SupportShaders.metal shine: line 6: SwiftUI isn't a type it knows
+LEFT OUT SupportShaders.metal reelDrum: line 14: it's a SwiftUI shader function, which runs in the painter (decision 0030)
+LEFT OUT SupportShaders.metal reelBlur: line 21: SwiftUI isn't a type it knows
+5 files: 2 functions run, 0 refused by the browser, 9 left out by the compiler
