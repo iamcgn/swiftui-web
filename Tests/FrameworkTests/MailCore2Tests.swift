@@ -106,7 +106,7 @@ import WebFoundationFormats
         let error: NSError? = await withCheckedContinuation { done in
             operation.start { failure, messages, _ in
                 #expect(messages == nil)
-                done.resume(returning: failure.map { $0 as NSError })
+                done.resume(returning: failure as? NSError)
             }
         }
         #expect(error?.domain == MCOErrorDomain)
@@ -116,7 +116,7 @@ import WebFoundationFormats
         let smtp = MCOSMTPSession()
         smtp.dispatchQueue = DispatchQueue(label: "mailcore-smtp-test")
         let sent: NSError? = await withCheckedContinuation { done in
-            smtp.sendOperation(with: Data("Subject: hi\r\n\r\nhi".utf8)).start { failure in done.resume(returning: failure.map { $0 as NSError }) }
+            smtp.sendOperation(with: Data("Subject: hi\r\n\r\nhi".utf8)).start { failure in done.resume(returning: failure as? NSError) }
         }
         #expect(sent?.code == MCOErrorCode.connection.rawValue)
     }
