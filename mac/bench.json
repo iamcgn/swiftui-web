@@ -1,0 +1,116 @@
+[
+ {
+  "kind": "draws",
+  "count": 200,
+  "gpu": "webgpu",
+  "failed": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.",
+  "log": [
+   "RuntimeError: unreachable"
+  ]
+ },
+ {
+  "kind": "draws",
+  "count": 200,
+  "gpu": "webgl",
+  "script": 35.1,
+  "total": 36.78,
+  "frames": 186,
+  "gl": 0,
+  "log": []
+ },
+ {
+  "kind": "draws",
+  "count": 1000,
+  "gpu": "webgpu",
+  "failed": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.",
+  "log": [
+   "RuntimeError: unreachable"
+  ]
+ },
+ {
+  "kind": "draws",
+  "count": 1000,
+  "gpu": "webgl",
+  "script": 166.2,
+  "total": 169.17,
+  "frames": 186,
+  "gl": 0,
+  "log": []
+ },
+ {
+  "kind": "draws",
+  "count": 4000,
+  "gpu": "webgpu",
+  "failed": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.",
+  "log": [
+   "RuntimeError: unreachable"
+  ]
+ },
+ {
+  "kind": "draws",
+  "count": 4000,
+  "gpu": "webgl",
+  "script": 663.5,
+  "total": 677.53,
+  "frames": 186,
+  "gl": 0,
+  "log": []
+ },
+ {
+  "kind": "instances",
+  "count": 1000,
+  "gpu": "webgpu",
+  "failed": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.",
+  "log": [
+   "RuntimeError: unreachable"
+  ]
+ },
+ {
+  "kind": "instances",
+  "count": 1000,
+  "gpu": "webgl",
+  "script": 2.3,
+  "total": 2.88,
+  "frames": 186,
+  "gl": 0,
+  "log": []
+ },
+ {
+  "kind": "instances",
+  "count": 10000,
+  "gpu": "webgpu",
+  "failed": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.",
+  "log": [
+   "RuntimeError: unreachable"
+  ]
+ },
+ {
+  "kind": "instances",
+  "count": 10000,
+  "gpu": "webgl",
+  "script": 17.6,
+  "total": 18.48,
+  "frames": 186,
+  "gl": 0,
+  "log": []
+ },
+ {
+  "kind": "instances",
+  "count": 50000,
+  "gpu": "webgpu",
+  "failed": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.",
+  "log": [
+   "RuntimeError: unreachable"
+  ]
+ },
+ {
+  "kind": "instances",
+  "count": 50000,
+  "gpu": "webgl",
+  "script": 84,
+  "total": 87.88,
+  "frames": 186,
+  "gl": 0,
+  "log": []
+ }
+]
