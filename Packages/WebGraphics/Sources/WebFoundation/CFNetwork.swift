@@ -134,7 +134,7 @@ public final class CFHTTPMessage: @unchecked Sendable {
         guard start.count >= 2 else { return false }
         if isRequest {
             method = start[0]
-            version = start.count > 2 ? start[2] : kCFHTTPVersion1_0
+            version = start.count > 2 ? start[2] : kCFHTTPVersion1_0 as String
             url = URL(string: start[1])
         } else {
             guard start[0].hasPrefix("HTTP/"), let code = Int(start[1]) else { return false }
