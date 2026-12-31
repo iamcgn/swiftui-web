@@ -90,6 +90,8 @@ jobs:
           - app: OscarWeather
             commit: b623929feaac4e9e1db5149793230f965502ebf7
             flow: oscarweather.mjs
+            # Its own server sends no CORS header: its answers come through the test (the flow's notes).
+            flow_args: --relay-live
     name: corpus run (${{ matrix.app }})
     steps:
       - uses: actions/checkout@v4
@@ -132,7 +134,7 @@ jobs:
           server=$!
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8790}/index.html >/dev/null && break; sleep 1; done
           status=0
-          (cd Playwright && node "corpus/${{ matrix.flow }}" http://127.0.0.1:${PORT_8790}/index.html) || status=$?
+          (cd Playwright && node "corpus/${{ matrix.flow }}" http://127.0.0.1:${PORT_8790}/index.html ${{ matrix.flow_args }}) || status=$?
           kill $server
           exit $status
       - name: Remove the app's clone and build
