@@ -26,9 +26,13 @@ into a WebGL context.
 
 ## Decision
 
-- **A WebGL2 device:** `MTLCreateSystemDefaultDevice()` returns a device whose buffers, textures,
-  samplers, libraries, pipelines and command buffers are Swift objects conforming to 1529's
-  protocols. Buffers and textures keep their bytes in Swift; an encoder records its commands.
+- **A WebGL2 device:** a device (`_WebGLDevice`) whose buffers, textures, samplers, libraries,
+  pipelines and command buffers are Swift objects conforming to 1529's protocols. Buffers and
+  textures keep their bytes in Swift; an encoder records each draw with everything it reads
+  resolved (programs, textures with WebGL's sampler settings, uniforms read out of the bytes), so
+  the page's part is a short replay. It reaches apps through MapLibre's backend resource, the one
+  host that draws its frames; `MTLCreateSystemDefaultDevice()` stays nil until something presents
+  a drawable, so apps that draw into an `MTKView` keep taking their fallback.
 - **Shaders:** `MetalShaderTranslator` grows from stitchable functions to `vertex` and `fragment`
   functions, translated to a GLSL ES 3.0 program pair with a binding table:
   - A `[[buffer(n)]]` pointer is read from a float texture by index, so `[[vertex_id]]`,
@@ -40,11 +44,14 @@ into a WebGL context.
     `clamp_to_zero` is done in the shader, which WebGL2 has no border colour for.
   - `makeLibrary(source:)` translates at run time. `makeDefaultLibrary()` translates the target's
     `.metal` source, which the MetalShaders plugin embeds.
-- **MapLibre:** the web map's custom layer calls back into Swift synchronously from MapLibre GL
-  JS's `render(gl, …)`, with the frame's matrix converted to MapLibre Native's world-pixel
-  projection. The layer's `draw(in:with:)` runs with a recording `renderEncoder`, and the answer
-  (new or changed resources, then the commands) is replayed in MapLibre's WebGL context before it
-  draws the next layer.
+- **MapLibre:** the page adds each custom layer to MapLibre GL JS beneath the style layer that
+  follows it. GL JS's `render(gl, …)` asks Swift synchronously (a host element's new `ask`, which
+  returns an answer within the page's task), with the frame's matrix converted to MapLibre
+  Native's world-pixel projection. The layer's `draw(in:with:)` runs with a recording
+  `renderEncoder`, and the answer (resources the context hasn't had at their current revision,
+  then the draws) is replayed in MapLibre's WebGL context before it draws the next layer. A
+  layer's `setNeedsDisplay()` makes GL JS draw a frame. The backend resource's `mtkView` is a
+  stand-in with the formats a pipeline matches (the map's own `MTKView` doesn't exist).
 - **Our own tests:** the corpus's shaders have no licence, so our tests use shaders written here
   that exercise the same features. The real layers are proven through the app build the sweep does.
 - **Page size:** an app that doesn't import Metal carries none of this; one that does carries the

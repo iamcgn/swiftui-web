@@ -59,23 +59,23 @@ import MetalShaderTranslator
         let vertex = try #require(MetalShaderTranslator.translateRender(Self.quad).functions.first)
         let glsl = vertex.glsl
         // The pointer is an index into the buffer's float texture; reading it by vertex loads two floats.
-        #expect(glsl.contains("uniform highp sampler2D _mtl_b0;") && glsl.contains("uniform int _mtl_o0;"), "\(glsl)")
-        #expect(glsl.contains("_mtl_ld2(_mtl_b0,corners+(vid)*0x2)"), "\(glsl)")
+        #expect(glsl.contains("uniform highp sampler2D _mtl_vb0;") && glsl.contains("uniform int _mtl_vo0;"), "\(glsl)")
+        #expect(glsl.contains("_mtl_ld2(_mtl_vb0,corners+(vid)*0x2)"), "\(glsl)")
         #expect(glsl.contains("int(gl_VertexID)") && glsl.contains("int(gl_InstanceID)"), "\(glsl)")
         // A bit test as a condition is compared with zero.
         #expect(glsl.contains("((vid&1)!=0x0)?"), "\(glsl)")
         // The position is gl_Position, with Metal's depth range moved to GL's; the rest are varyings.
         #expect(glsl.contains("gl_Position = _mtl_r.position;") && glsl.contains("gl_Position.z = gl_Position.z * 2.0 - gl_Position.w;"), "\(glsl)")
         #expect(glsl.contains("out vec2 _mtl_v_uv;") && glsl.contains("out vec4 _mtl_v_tint;"), "\(glsl)")
-        #expect(vertex.bindings.contains(.bufferData(index: 0, texture: "_mtl_b0", offset: "_mtl_o0")))
+        #expect(vertex.bindings.contains(.bufferData(index: 0, texture: "_mtl_vb0", offset: "_mtl_vo0")))
         // float4 at 0, float2 at 16, then two floats packed after it.
-        #expect(vertex.bindings.contains(.bufferUniform(index: 1, name: "_mtl_u1", fields: [
-            MetalUniformField(name: "_mtl_u1.colour", type: "vec4", offset: 0),
-            MetalUniformField(name: "_mtl_u1.offset", type: "vec2", offset: 16),
-            MetalUniformField(name: "_mtl_u1.scale", type: "float", offset: 24),
-            MetalUniformField(name: "_mtl_u1.fade", type: "float", offset: 28),
+        #expect(vertex.bindings.contains(.bufferUniform(index: 1, name: "_mtl_vu1", fields: [
+            MetalUniformField(name: "_mtl_vu1.colour", type: "vec4", offset: 0),
+            MetalUniformField(name: "_mtl_vu1.offset", type: "vec2", offset: 16),
+            MetalUniformField(name: "_mtl_vu1.scale", type: "float", offset: 24),
+            MetalUniformField(name: "_mtl_vu1.fade", type: "float", offset: 28),
         ])))
-        #expect(glsl.contains("uniform Tint _mtl_u1;"), "\(glsl)")
+        #expect(glsl.contains("uniform Tint _mtl_vu1;"), "\(glsl)")
     }
 
     @Test func aFragmentFunctionSamplesEachTextureWithItsSampler() throws {
@@ -88,14 +88,14 @@ import MetalShaderTranslator
         tiles.mipFilter = .linear
         tiles.sAddress = .repeatAddress
         tiles.tAddress = .repeatAddress
-        #expect(fragment.bindings.contains(.texture(index: 0, uniform: "_mtl_ts0", sampler: .constant(smooth))), "\(fragment.bindings)")
-        #expect(fragment.bindings.contains(.texture(index: 1, uniform: "_mtl_ts1", sampler: .constant(tiles))), "\(fragment.bindings)")
+        #expect(fragment.bindings.contains(.texture(index: 0, uniform: "_mtl_fts0", sampler: .constant(smooth))), "\(fragment.bindings)")
+        #expect(fragment.bindings.contains(.texture(index: 1, uniform: "_mtl_fts1", sampler: .constant(tiles))), "\(fragment.bindings)")
         // The helper is specialised for the texture and sampler it is called with.
         #expect(glsl.contains("float _mtl_average_0(vec2 uv)"), "\(glsl)")
-        #expect(glsl.contains("_mtl_tex(_mtl_ts0,uv)"), "\(glsl)")
-        #expect(glsl.contains("_mtl_tsz0.x") && glsl.contains("uniform ivec2 _mtl_tsz0;"), "\(glsl)")
-        #expect(fragment.bindings.contains(.textureSize(index: 0, uniform: "_mtl_tsz0")))
-        #expect(glsl.contains("_mtl_texg(_mtl_ts1,"), "\(glsl)")
+        #expect(glsl.contains("_mtl_tex(_mtl_fts0,uv)"), "\(glsl)")
+        #expect(glsl.contains("_mtl_ftsz0.x") && glsl.contains("uniform ivec2 _mtl_ftsz0;"), "\(glsl)")
+        #expect(fragment.bindings.contains(.textureSize(index: 0, uniform: "_mtl_ftsz0")))
+        #expect(glsl.contains("_mtl_texg(_mtl_fts1,"), "\(glsl)")
         // The varyings come back as the stage_in struct; the colour is the output.
         #expect(glsl.contains("in vec2 _mtl_v_uv;") && glsl.contains("_mtl_in.uv = _mtl_v_uv;"), "\(glsl)")
         #expect(glsl.contains("out vec4 _mtl_color;") && glsl.contains("_mtl_color = _mtl_entry(_mtl_in);"), "\(glsl)")
@@ -123,8 +123,8 @@ import MetalShaderTranslator
         #expect(result.skipped.isEmpty, "\(result.skipped)")
         let glsl = try #require(result.functions.first).glsl
         #expect(glsl.contains("int mine=points+(iid*trail.length)*0x2;"), "\(glsl)")
-        #expect(glsl.contains("_mtl_ld2(_mtl_b0,mine+(i)*0x2)"), "\(glsl)")
-        #expect(glsl.contains("_mtl_ld1(_mtl_b1,alphas+(iid)*0x1)"), "\(glsl)")
+        #expect(glsl.contains("_mtl_ld2(_mtl_vb0,mine+(i)*0x2)"), "\(glsl)")
+        #expect(glsl.contains("_mtl_ld1(_mtl_vb1,alphas+(iid)*0x1)"), "\(glsl)")
         #expect(glsl.contains("int i=min(vid/2,trail.length-1);"), "\(glsl)")
         let fragment = try #require(result.functions.last)
         #expect(fragment.glsl.contains("_mtl_color = _mtl_entry(_mtl_in);"), "\(fragment.glsl)")
@@ -139,7 +139,7 @@ import MetalShaderTranslator
         }
         """
         let fragment = try #require(MetalShaderTranslator.translateRender(source).functions.first)
-        #expect(fragment.glsl.contains("_mtl_zero(_mtl_tex(_mtl_ts0,in_.uv),in_.uv)"), "\(fragment.glsl)")
+        #expect(fragment.glsl.contains("_mtl_zero(_mtl_tex(_mtl_fts0,in_.uv),in_.uv)"), "\(fragment.glsl)")
         #expect(fragment.glsl.contains("vec4 _mtl_zero(vec4 c, vec2 uv)"), "\(fragment.glsl)")
     }
 

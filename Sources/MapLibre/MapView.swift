@@ -212,6 +212,8 @@ open class MLNMapView: UIView {
     var styleRevision = 0
     var drawnStyleRevision = -1
     var hostStateCache: String?
+    /// Counts custom layers' requests to be drawn again, so the page's map draws a frame for each.
+    var customLayerRevision = 0
     open var minimumZoomLevel = 0.0 { didSet { zoomLevel = zoom } }
     open var maximumZoomLevel = 22.0 { didSet { zoomLevel = zoom } }
     open var minimumPitch: CGFloat = 0
@@ -311,6 +313,13 @@ open class MLNMapView: UIView {
 
     /// Reloads the style from its URL.
     open func reloadStyle(_ sender: Any?) { loadStyle() }
+
+    /// A custom layer wants drawing again: the page's map draws another frame.
+    func customLayerNeedsDisplay() {
+        customLayerRevision += 1
+        hostStateCache = nil
+        setNeedsDisplay()
+    }
 
     /// The style changed: the map draws it again.
     func styleDidChange() {

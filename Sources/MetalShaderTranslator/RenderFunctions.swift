@@ -38,15 +38,18 @@ public enum MetalRenderBinding: Sendable, Equatable {
 }
 
 /// One uniform value read from a buffer's bytes: the GLSL uniform's name (a struct's field is
-/// `name.field`), its GLSL type and where it starts in the bytes.
+/// `name.field`), its GLSL type, where it starts in the bytes, and whether the bytes hold halves
+/// (`half4` is a `vec4` read from 16-bit floats).
 public struct MetalUniformField: Sendable, Equatable {
     public let name: String
     public let type: String
     public let offset: Int
-    public init(name: String, type: String, offset: Int) {
+    public let isHalf: Bool
+    public init(name: String, type: String, offset: Int, isHalf: Bool = false) {
         self.name = name
         self.type = type
         self.offset = offset
+        self.isHalf = isHalf
     }
 }
 
@@ -358,7 +361,7 @@ struct RenderScope {
 
 struct RenderTranslation {
     let file: RenderFile
-    /// The texture and sampler pairs sampled, in order, each a GLSL sampler `_mtl_ts<n>`.
+    /// The texture and sampler pairs sampled, in order, each a GLSL sampler `<prefix>ts<n>`.
     var pairs: [(texture: Int, sampler: MetalSamplerSpec)] = []
     /// The buffers read through pointers, by index.
     var dataBuffers: Set<Int> = []
@@ -366,7 +369,10 @@ struct RenderTranslation {
     var specialised: [(name: String, text: String)] = []
     var specialisedKeys: [String: String] = [:]
     var usesZeroClamp = false
-    /// The textures whose first level's size is read, each an `ivec2` uniform `_mtl_tsz<index>`.
+    /// What the stage's uniforms are named from (`_mtl_vu0`, `_mtl_fts1`), so a program's two
+    /// shaders never declare one name with two meanings.
+    var prefix = "_mtl_"
+    /// The textures whose first level's size is read, each an `ivec2` uniform `<prefix>tsz<index>`.
     var sizes: Set<Int> = []
 
     init(file: RenderFile) { self.file = file }
@@ -429,6 +435,7 @@ struct RenderTranslation {
     mutating func translate(_ entry: RenderEntry) throws -> MetalRenderFunction {
         guard entry.stage != "kernel" else { throw TranslationError("it's a compute kernel, which WebGL2 can't run") }
         let isVertex = entry.stage == "vertex"
+        prefix = isVertex ? "_mtl_v" : "_mtl_f"
         var scope = RenderScope()
         var signature: [String] = []
         var arguments: [String] = []
@@ -456,19 +463,19 @@ struct RenderTranslation {
                     scope.pointers[param.name] = RenderPointer(buffer: index, element: param.type)
                     scope.ints.insert(param.name)
                     signature.append("int " + name)
-                    arguments.append("_mtl_o\(index)")
-                    bindings.append(.bufferData(index: index, texture: "_mtl_b\(index)", offset: "_mtl_o\(index)"))
+                    arguments.append("\(prefix)o\(index)")
+                    bindings.append(.bufferData(index: index, texture: "\(prefix)b\(index)", offset: "\(prefix)o\(index)"))
                 } else if file.structs[param.type] != nil {
-                    let fields = try uniformFields(param.type, prefix: "_mtl_u\(index)")
-                    uniforms.append("uniform \(param.type) _mtl_u\(index);")
+                    let fields = try uniformFields(param.type, prefix: "\(prefix)u\(index)")
+                    uniforms.append("uniform \(param.type) \(prefix)u\(index);")
                     signature.append(param.type + " " + name)
-                    arguments.append("_mtl_u\(index)")
-                    bindings.append(.bufferUniform(index: index, name: "_mtl_u\(index)", fields: fields))
+                    arguments.append("\(prefix)u\(index)")
+                    bindings.append(.bufferUniform(index: index, name: "\(prefix)u\(index)", fields: fields))
                 } else if let type = Self.glslType(param.type), Self.layout(param.type) != nil {
-                    uniforms.append("uniform \(type) _mtl_u\(index);")
+                    uniforms.append("uniform \(type) \(prefix)u\(index);")
                     signature.append(type + " " + name)
-                    arguments.append("_mtl_u\(index)")
-                    bindings.append(.bufferUniform(index: index, name: "_mtl_u\(index)", fields: [MetalUniformField(name: "_mtl_u\(index)", type: type, offset: 0)]))
+                    arguments.append("\(prefix)u\(index)")
+                    bindings.append(.bufferUniform(index: index, name: "\(prefix)u\(index)", fields: [MetalUniformField(name: "\(prefix)u\(index)", type: type, offset: 0, isHalf: param.type.hasPrefix("half"))]))
                     if type == "int" { scope.ints.insert(param.name) } else { scope.floats.insert(param.name) }
                 } else {
                     throw TranslationError("its buffer \(param.name) is a \(param.type)")
@@ -567,18 +574,18 @@ struct RenderTranslation {
         }
         text.append("uniform vec2 _mtl_viewport;")
         for index in dataBuffers.sorted() {
-            text.append("uniform highp sampler2D _mtl_b\(index);")
-            text.append("uniform int _mtl_o\(index);")
+            text.append("uniform highp sampler2D \(prefix)b\(index);")
+            text.append("uniform int \(prefix)o\(index);")
         }
         if !dataBuffers.isEmpty { text.append(Self.loaders) }
         text.append(contentsOf: uniforms)
         for (n, pair) in pairs.enumerated() {
-            text.append("uniform sampler2D _mtl_ts\(n);")
-            bindings.append(.texture(index: pair.texture, uniform: "_mtl_ts\(n)", sampler: pair.sampler))
+            text.append("uniform sampler2D \(prefix)ts\(n);")
+            bindings.append(.texture(index: pair.texture, uniform: "\(prefix)ts\(n)", sampler: pair.sampler))
         }
         for index in sizes.sorted() {
-            text.append("uniform ivec2 _mtl_tsz\(index);")
-            bindings.append(.textureSize(index: index, uniform: "_mtl_tsz\(index)"))
+            text.append("uniform ivec2 \(prefix)tsz\(index);")
+            bindings.append(.textureSize(index: index, uniform: "\(prefix)tsz\(index)"))
         }
         if !pairs.isEmpty { text.append(Self.samplingFunctions) }
         if usesZeroClamp {
@@ -617,7 +624,7 @@ struct RenderTranslation {
                 throw TranslationError("its \(structName).\(field.name) is a \(field.type), which a uniform can't hold yet")
             }
             offset = (offset + layout.align - 1) / layout.align * layout.align
-            out.append(MetalUniformField(name: prefix + "." + Rewriter.safe(field.name), type: type, offset: offset))
+            out.append(MetalUniformField(name: prefix + "." + Rewriter.safe(field.name), type: type, offset: offset, isHalf: field.type.hasPrefix("half")))
             offset += layout.size
         }
         return out
@@ -673,9 +680,9 @@ struct RenderTranslation {
 
     /// The GLSL sampler for a texture and sampler pair, made on first use.
     mutating func pair(_ texture: Int, _ sampler: MetalSamplerSpec) -> String {
-        if let index = pairs.firstIndex(where: { $0.texture == texture && $0.sampler == sampler }) { return "_mtl_ts\(index)" }
+        if let index = pairs.firstIndex(where: { $0.texture == texture && $0.sampler == sampler }) { return "\(prefix)ts\(index)" }
         pairs.append((texture, sampler))
-        return "_mtl_ts\(pairs.count - 1)"
+        return "\(prefix)ts\(pairs.count - 1)"
     }
 
     /// A body with its sampler declarations taken out, texture reads made GLSL's, calls to helpers
@@ -759,7 +766,7 @@ struct RenderTranslation {
                                    + [sym(")"), sym(")"), sym("."), ident(component), sym(")")])
                     } else {
                         sizes.insert(textureIndex)
-                        out.append(contentsOf: [ident("_mtl_tsz\(textureIndex)"), sym("."), ident(component)])
+                        out.append(contentsOf: [ident("\(prefix)tsz\(textureIndex)"), sym("."), ident(component)])
                     }
                 case "read":
                     guard !args.isEmpty else { throw TranslationError("it reads \(t.text) without a position") }
@@ -832,7 +839,7 @@ struct RenderTranslation {
                 guard let element = Self.element(pointer.element) else { throw TranslationError("it reads \(pointer.element) through a pointer") }
                 let close = Parser.matching(tokens, i + 1)
                 let index = try resolve(Array(tokens[(i + 2)..<close]), scope: &scope)
-                out.append(contentsOf: [ident(element.load), sym("("), ident("_mtl_b\(pointer.buffer)"), sym(","), ident(t.text), sym("+"), sym("(")])
+                out.append(contentsOf: [ident(element.load), sym("("), ident("\(prefix)b\(pointer.buffer)"), sym(","), ident(t.text), sym("+"), sym("(")])
                 out.append(contentsOf: index)
                 out.append(contentsOf: [sym(")"), sym("*"), Token(kind: .number, text: "0x\(String(element.stride, radix: 16))"), sym(")")])
                 i = close + 1
