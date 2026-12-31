@@ -11,5 +11,12 @@ public enum DeprecatedAPI {
     public static func getCFReadStream(request: CFHTTPMessage) -> InputStream? {
         CFReadStreamCreateForHTTPRequest(kCFAllocatorDefault, request).takeRetainedValue()
     }
+
+    /// The same stream as Core Foundation hands it back, unretained, as the Objective-C
+    /// `+getCFReadStream::` imports: EhPanda's
+    /// `DeprecatedAPI.getCFReadStream(kCFAllocatorDefault, message).autorelease().takeUnretainedValue()`.
+    public static func getCFReadStream(_ alloc: CFAllocator?, _ request: CFHTTPMessage) -> Unmanaged<CFReadStream> {
+        CFReadStreamCreateForHTTPRequest(alloc, request)
+    }
 }
 #endif

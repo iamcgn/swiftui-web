@@ -43,6 +43,10 @@ private struct HUDState: Equatable {
         let buttons: [CustomAlertButton] = [.cancel(content: { Text("Cancel") }), .regular(content: { Text("Send") }, action: {})]
         #expect(buttons.map(\.role) == [.cancel, .regular])
         _ = Text("Body").customAlert(manager: manager, content: { Text("Hello") }, buttons: buttons)
+        // EhPanda's page-jump alert sizes the card and dims behind it with Doubles.
+        let widthFactor: Double = 0.75, backgroundOpacity: Double = 0.5
+        _ = Text("Body").customAlert(manager: manager, widthFactor: widthFactor, backgroundOpacity: backgroundOpacity,
+                                     content: { Text("Jump") }, buttons: [.regular(content: { Text("OK") }, action: {})])
         _ = TTProgressHUD(.constant(true), config: .loading)
     }
 
@@ -53,6 +57,12 @@ private struct HUDState: Equatable {
         let stream = try #require(DeprecatedAPI.getCFReadStream(request: message))
         stream.open()
         #expect(stream.streamStatus == .error)
+        // EhPanda's call: the Objective-C form, unretained, read back as an input stream.
+        let unmanaged = try #require(DeprecatedAPI.getCFReadStream(kCFAllocatorDefault, message)
+            .autorelease()
+            .takeUnretainedValue() as InputStream?)
+        unmanaged.open()
+        #expect(unmanaged.streamStatus == .error)
     }
     #endif
 }
