@@ -15,7 +15,10 @@
 #    release, or any other SDK, is left as it is.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+# In a GitHub container job $HOME is not the account's own home, where SwiftPM installs.
+account="$(python3 -c 'import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)')"
 roots=("$HOME/Library/org.swift.swiftpm/swift-sdks" "$HOME/.swiftpm/swift-sdks" "${XDG_CONFIG_HOME:-$HOME/.config}/swiftpm/swift-sdks")
+[ "$account" = "$HOME" ] || roots+=("$account/.swiftpm/swift-sdks")
 found=0
 for root in "${roots[@]}"; do
     [ -d "$root" ] || continue
