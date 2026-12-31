@@ -1,0 +1,125 @@
+Test Suite 'All tests' started at 2026-12-31 04:31:18.458
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-31 04:31:18.459
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-31 04:31:18.459
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-31 04:31:18.459
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.4 (e8fb4ac7ece3c3e)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Suite CompilerTests started.
+◇ Test particlesAndPoints() started.
+◇ Test kernelsWithTexturesAndThreadgroups() started.
+◇ Test aHeaderOfTheAppsOwn() started.
+◇ Test aSceneWithVertexAttributes() started.
+◇ Test whatWebGPUCannotDoIsSaid() started.
+◇ Test conversionsAreWrittenOut() started.
+✔ Test aHeaderOfTheAppsOwn() passed after 0.004 seconds.
+✔ Test whatWebGPUCannotDoIsSaid() passed after 0.004 seconds.
+✔ Test conversionsAreWrittenOut() passed after 0.004 seconds.
+✘ Test aSceneWithVertexAttributes() recorded an issue at CompilerTests.swift:24:9: Expectation failed: vertex.wgsl.contains("w_39: u32")
+↳ vertex.wgsl.contains("w_39: u32") → false
+↳   vertex.wgsl → "diagnostic(off, derivative_uniformity);
+    
+    struct S_VertexIn {
+      @size(16) m_position: vec3f,
+      @size(16) m_normal: vec3f,
+      @size(16) m_uv: vec2f,
+    }
+    
+    struct M_Uniforms {
+      @size(64) m_modelViewProjection: mat4x4f,
+      @size(64) m_model: mat4x4f,
+      @size(16) m_lightDirection: vec3f,
+      @size(4) m_time: f32,
+      @size(12) m_tint: array<f32, 3>,
+      @size(16) w_40: u32,
+    }
+    
+    struct M_Instance {
+      @size(12) m_offset: array<f32, 3>,
+      @size(4) m_scale: f32,
+      @size(4) m_color: u32,
+    }
+    
+    struct S_Uniforms {
+      m_modelViewProjection: mat4x4f,
+      m_model: mat4x4f,
+      m_lightDirection: vec3f,
+      m_time: f32,
+      m_tint: vec3f,
+      m_opacity: f32,
+      m_lit: bool,
+    }
+    
+    struct S_VertexOut {
+      m_position: vec4f,
+      m_normal: vec3f,
+      m_uv: vec2f,
+      m_color: vec4f,
+    }
+    
+    struct S_Instance {
+      m_offset: vec3f,
+      m_scale: f32,
+      m_color: vec4u,
+    }
+    
+    @group(0) @binding(1) var<storage, read> b1: M_Uniforms;
+    
+    @group(0) @binding(2) var<storage, read> b2: array<M_Instance>;
+    
+    fn ld_packed_float3(a: array<f32, 3>) -> vec3f { return vec3f(a[0], a[1], a[2]); }
+    
+    fn ldm_Uniforms(m: M_Uniforms) -> S_Uniforms { return S_Uniforms(m.m_modelViewProjection, m.m_model, m.m_lightDirection, m.m_time, ld_packed_float3(m.m_tint), unpack2x16float(m.w_40 >> 0u).x, (((m.w_40 >> 16u) & 0xffu) != 0u)); }
+    
+    fn ld_uchar4(x: u32) -> vec4u { return vec4u(x & 0xffu, (x >> 8u) & 0xffu, (x >> 16u) & 0xffu, x >> 24u); }
+    
+    fn ldm_Instance(m: M_Instance) -> S_Instance { return S_Instance(ld_packed_float3(m.m_offset), m.m_scale, ld_uchar4(m.m_color)); }
+    
+    fn fn_sceneVertex_0(p0: S_VertexIn, p2_i: i32, p3: u32) -> S_VertexOut {
+      var v_in_1 = p0;
+      var v_instances_2 = p2_i;
+      var v_iid_3 = p3;
+      var v_out_4: S_VertexOut;
+      let t1 = (v_instances_2 + i32(v_iid_3));
+      var v_p_5: vec3f = ((v_in_1.m_position * b2[t1].m_scale) + ld_packed_float3(b2[t1].m_offset));
+      v_out_4.m_position = (b1.m_modelViewProjection * vec4f(v_p_5, 1.0f));
+      v_out_4.m_normal = normalize((b1.m_model * vec4f(v_in_1.m_normal, 0.0f)).xyz);
+      v_out_4.m_uv = v_in_1.m_uv;
+      v_out_4.m_color = (vec4f(ld_uchar4(b2[t1].m_color)) / 255.0f);
+      return v_out_4;
+    }
+    
+    struct Out {
+      @builtin(position) position: vec4f,
+      @location(0) o_normal: vec3f,
+      @location(1) o_uv: vec2f,
+      @location(2) @interpolate(flat, either) o_color: vec4f,
+      @location(3) @interpolate(linear) point: vec2f,
+    }
+    
+    @vertex
+    fn main_vertex(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32, @location(0) a0: vec3f, @location(1) a1: vec3f, @location(2) a2: vec2f) -> Out {
+      let vertex_number = vertex_index;
+      let instance_number = instance_index;
+      var stage_in: S_VertexIn;
+      stage_in.m_position = a0;
+      stage_in.m_normal = a1;
+      stage_in.m_uv = a2;
+      var out: Out;
+      let r = fn_sceneVertex_0(stage_in, 0, instance_number);
+      out.position = r.m_position;
+      out.o_normal = r.m_normal;
+      out.o_uv = r.m_uv;
+      out.o_color = r.m_color;
+      return out;
+    }
+    "
+✘ Test aSceneWithVertexAttributes() failed after 0.006 seconds with 1 issue.
+✔ Test particlesAndPoints() passed after 0.008 seconds.
+✔ Test kernelsWithTexturesAndThreadgroups() passed after 0.008 seconds.
+✘ Suite CompilerTests failed after 0.008 seconds with 1 issue.
+✘ Test run with 6 tests in 1 suite failed after 0.009 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - MSLCompilerTests (Swift Testing)
