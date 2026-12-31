@@ -75,6 +75,7 @@ public final class UIKitScene: HostedScene {
         dragLandings.removeAll()
         decelerating.removeAll()
         displayLinks.removeAll()
+        frameClock = 0   // the next link takes the media clock, however far a test's frames ran ahead of it
         spinners.removeAll()
         colorPickers.removeAll()
         // A press or a hover in flight belonged to the windows that just went (a test that
