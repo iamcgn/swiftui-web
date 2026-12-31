@@ -500,11 +500,12 @@ jobs:
         if: matrix.part == 'examples'
         run: |
           . ~/.swiftly/env.sh
-          python3 Packages/WebGPUMetal/embed.py --check
+          python3 Packages/WebGPUMetal/embed.py --check   # Scripts.swift holds Runtime/*.js as they are
+          # In the machine's own Chrome: Playwright's Chromium 129 finds no GPU for WebGPU.
           scripts/build-wasm.sh Examples/MetalDemo
           python3 -m http.server ${PORT_8789} --bind 127.0.0.1 --directory Examples/MetalDemo >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8789}/index.html >/dev/null && break; sleep 1; done
-          (cd Playwright && node webgpu-metal/probe.mjs http://127.0.0.1:${PORT_8789}/index.html --out ../.build/apps/metal-demo-probe)
+          (cd Playwright && node webgpu-metal/probe.mjs http://127.0.0.1:${PORT_8789}/index.html --channel chrome --out ../.build/apps/metal-demo-probe)
       - name: The corpus's Metal render shaders translate, compile and link in WebGL2 (OscarWeather's radar and wind, read at the commit the scan reads; decision 0031)
         if: matrix.part == 'examples'
         run: |
