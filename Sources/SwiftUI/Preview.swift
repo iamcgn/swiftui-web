@@ -311,7 +311,7 @@ public enum _PreviewRegistry {
                 let typeField = descriptor.advanced(by: 4)
                 var typeDescriptor = typeField.advanced(by: Int(typeField.load(as: Int32.self)))
                 if kind == 1 { typeDescriptor = typeDescriptor.load(as: UnsafeRawPointer.self) }
-                // The type descriptor's metadata accessor (its fourth word) (whose parameter is a size_t) hands back the
+                // The type descriptor's metadata accessor (its fourth word; it takes a size_t) hands back the
                 // metadata; the second return word (the state) is dropped.
                 let accessField = typeDescriptor.advanced(by: 12)
                 let accessor = unsafeBitCast(accessField.advanced(by: Int(accessField.load(as: Int32.self))), to: (@convention(c) (CUnsignedLong) -> UnsafeRawPointer).self)
