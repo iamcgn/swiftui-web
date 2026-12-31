@@ -1,8 +1,8 @@
 # 0032 — Metal's drawing API on WebGPU
 
 Date: 2026-12-31
-Status: experiment on `claude/metal-webgpu` (Corey, 2026-12-30: "Your job is about Metal rendering
-not all SwiftUI web rendering"; "Patchy support is fine by me if it offers the performance gains
+Status: accepted (Corey, 2026-12-30: "Your job is about Metal rendering not all SwiftUI web
+rendering"; "Patchy support is fine by me if it offers the performance gains
 and compatibility gap coverage that I think it will")
 
 ## Context
@@ -37,7 +37,7 @@ Metal's by other names. It can't draw into MapLibre's WebGL context, so 0031 kee
 ## What works
 
 Checked by `Packages/MSLCompiler/Tests` (each module also goes to Chromium's own WGSL compiler)
-and `Examples/MetalDemo` in Chromium.
+and `Examples/MetalDemo` in Chromium, which ci.yml draws on a software GPU.
 
 | Metal | |
 | --- | --- |
@@ -111,10 +111,10 @@ compiler as a wasm of its own would carry Swift's runtime twice, which is more t
 The corpus's one `MTKView`: the iris over the camera, whose shaders are a string in `Camera.swift`.
 Its own classes, cut from the app unchanged but for one `#selector` (the stock wasm SDK has no
 Objective-C), draw the blades opening and closing over a camera's picture
-(`Playwright/webgpu-metal/oldos-iris.sh`, Chromium). It needed one mend in UIKitWeb, made only in
-that check: a display link's `timestamp` counts from the first frame and `CACurrentMediaTime()` from
-1000, where iOS has one clock, so an animation timed by both never moves
-(`UIKitScene.advanceDisplayLinks`).
+(`Playwright/webgpu-metal/oldos-iris.sh`, Chromium). Its display link's `timestamp` is subtracted
+from `CACurrentMediaTime()`, one clock on iOS and two here until then, so the blades stood still;
+the links now run on the media clock (`UIKitScene.advanceDisplayLinks`). The iris was drawn on its
+own: the rest of the camera screen hasn't been.
 
 ## Browsers
 
@@ -126,7 +126,5 @@ that check: a display link's `timestamp` counts from the first frame and `CACurr
 ## Next
 
 1. Safari on a Mac in use, and a real iPhone.
-2. One clock for display links in UIKitWeb, then the rest of OldOS's camera screen. No app of the
-   corpus has a compute kernel.
+2. The rest of OldOS's camera screen. No app of the corpus has a compute kernel.
 3. Copy the headers beside the `.metal` files, and paint under a clear view.
-4. A step of ci.yml for `Examples/MetalDemo`, in place of this branch's own workflows.

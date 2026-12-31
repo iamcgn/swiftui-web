@@ -1,11 +1,12 @@
-// Metal on the web (OscarWeather's radar and wind layers): a page has no Metal GPU, so
+// Metal on the web (OscarWeather's radar and wind layers): a page has no Metal GPU, so here
 // `MTLCreateSystemDefaultDevice()` returns nil and `MTLCopyAllDevices()` is empty, as on a Mac or
 // simulator without a Metal-capable GPU. Apps check for the device before they draw and take their
 // fallback, so code that renders with Metal when it can compiles and runs. The protocols an app
 // stores (devices, buffers, textures, pipeline states, encoders) and the descriptors, enums and
-// structs it builds are all here; since no device exists, nothing ever conforms to the protocols
-// here, and the descriptors are plain values an app can fill in and read back. The module apps
-// import is Shadows' `Metal`, which re-exports this one: a root-package module named `Metal`
+// structs it builds are all here, the descriptors as plain values an app can fill in and read back.
+// Two devices conform to the protocols: MapLibre's canvas (WebGLDevice.swift, decision 0031) and
+// the page's GPU (Packages/WebGPUMetal, decision 0032). The module apps import is Shadows'
+// `Metal`, which re-exports this one with the second device: a root-package module named `Metal`
 // would shadow Apple's for every macOS build that imports AppKit. It lives here, under its own
 // name, so SwiftUIWeb's own web versions of libraries can name its types (MapLibre's custom
 // style layers draw with a render encoder). As Apple's Metal does, it re-exports simd's types.

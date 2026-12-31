@@ -4,8 +4,6 @@
 // Shadows' `Metal` and `MetalKit` hand these to apps.
 import PackageDescription
 
-let web: [SwiftSetting] = [.unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi]))]
-
 let package = Package(
     name: "WebGPUMetal",
     platforms: [.macOS(.v14)],
