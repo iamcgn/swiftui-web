@@ -59,6 +59,21 @@
         ctx.configure({ device, format, alphaMode: 'premultiplied' });
         const front = frontend(), back = D.webgpuBackend(device, Object.assign({ format }, options.webgpu));
         painters.webgpu = deferred(c, front, frame => back.run(frame, ctx.getCurrentTexture().createView()));
+        // The frame's pixels over white, read from a texture (a headless browser's canvas can read back blank).
+        painters.webgpu.read = async f => {
+          const frame = front.build(f.buf, f.strings, f.dpr, f.w, f.h, f.bitmaps), { W, H } = frame, bpr = Math.ceil(W * 4 / 256) * 256;
+          painters.webgpu.stats = frame.stats;
+          const t = device.createTexture({ size: [W, H], format, usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT }), b = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+          back.run(frame, t.createView());
+          const enc = device.createCommandEncoder(); enc.copyTextureToBuffer({ texture: t }, { buffer: b, bytesPerRow: bpr }, [W, H]); device.queue.submit([enc.finish()]);
+          await b.mapAsync(GPUMapMode.READ);
+          const src = new Uint8Array(b.getMappedRange()), o = new Uint8ClampedArray(W * H * 4), r = format[0] === 'b' ? 2 : 0;
+          for (let y = 0, k = 0; y < H; y++) for (let q = y * bpr, e = q + W * 4; q < e; q += 4, k += 4) { const w = 255 - src[q + 3]; o[k] = src[q + r] + w; o[k + 1] = src[q + 1] + w; o[k + 2] = src[q + 2 - r] + w; o[k + 3] = 255; }
+          b.destroy(); t.destroy();
+          const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(o, W, H), 0, 0);
+          return { canvas: c, data: o };
+        };
+        painters.webgpu.finished = () => device.queue.onSubmittedWorkDone();
         const i = adapter.info || {};
         notes.webgpu = () => ({ vendor: i.vendor, architecture: i.architecture, description: i.description, errors });
       } else notes.webgpu = () => navigator.gpu ? 'no WebGPU adapter' : 'no WebGPU in this browser';
@@ -78,18 +93,22 @@
   async function warm(p, f) { for (let k = 0; k < 40; k++) { p.paint(f); settle(p.canvas); await wait(k < 3 ? 20 : 50); if (k >= 3 && !p.pending()) break; } p.paint(f); settle(p.canvas); }
   const median = xs => { const s = xs.slice().sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
+  // How to wait for a painter: its canvas read back, or, where a WebGPU canvas reads back blank
+  // though the frame is opaque there, the queue's own word.
+  const blankReads = p => { if (!p.finished) return false; pctx.clearRect(0, 0, 1, 1); pctx.drawImage(p.canvas, 0, 0, p.canvas.width, p.canvas.height, 0, 0, 1, 1); return pctx.getImageData(0, 0, 1, 1).data[3] === 0; };
   // One still screen: `total` is a frame from its display list to finished pixels, `script` the
   // part the page's own thread is held for. Batches, since some browsers' clocks tick in whole ms.
   async function still(set, name, f, budget) {
     const p = set.painters[name];
     show(set, name); await frame();
     await warm(p, f);
+    p.paint(f); const queueWait = blankReads(p);
     let n = 4;
-    const batch = k => { let script = 0; const t0 = performance.now(); for (let i = 0; i < k; i++) { const a = performance.now(); p.paint(f); script += performance.now() - a; settle(p.canvas); } return { total: (performance.now() - t0) / k, script: script / k }; };
-    const first = batch(n); n = Math.max(4, Math.min(200, Math.round((budget || 120) / Math.max(first.total, 0.1))));
+    const batch = async k => { let script = 0; const t0 = performance.now(); for (let i = 0; i < k; i++) { const a = performance.now(); p.paint(f); script += performance.now() - a; if (queueWait) await p.finished(); else settle(p.canvas); } return { total: (performance.now() - t0) / k, script: script / k }; };
+    const first = await batch(n); n = Math.max(4, Math.min(200, Math.round((budget || 120) / Math.max(first.total, 0.1))));
     const totals = [], scripts = [];
-    for (let b = 0; b < 7; b++) { const r = batch(n); totals.push(r.total); scripts.push(r.script); await frame(); }
-    return { total: median(totals), script: median(scripts), n: n * 7, stats: p.stats };
+    for (let b = 0; b < 7; b++) { const r = await batch(n); totals.push(r.total); scripts.push(r.script); await frame(); }
+    return { total: median(totals), script: median(scripts), n: n * 7, stats: p.stats, queueWait };
   }
   // A recorded scroll, a new frame at each display refresh: how long the thread is held, and how
   // often the screen misses a refresh.

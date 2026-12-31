@@ -18,7 +18,8 @@ await new Promise(r => server.on('listening', r));
 const flags = opt('--args', '--enable-unsafe-webgpu --enable-unsafe-swiftshader --use-angle=swiftshader --use-webgpu-adapter=swiftshader --enable-features=Vulkan').split(' ').filter(Boolean);
 const browser = await chromium.launch({ headless: !args.includes('--headed'), channel: opt('--channel', undefined), args: flags });
 const page = await browser.newPage({ viewport: { width: 700, height: 700 }, deviceScaleFactor: 2 });
-page.on('console', m => { if (/error|warn/.test(m.type())) console.log(`page ${m.type()}: ${m.text().slice(0, 300)}`); });
+let said = 0;
+page.on('console', m => { if (/error|warn/.test(m.type()) && !/ReadPixels|readback/.test(m.text()) && ++said < 40) console.log(`page ${m.type()}: ${m.text().slice(0, 300)}`); });
 page.on('pageerror', e => console.log('page error: ' + String(e.stack).slice(0, 500)));
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.evaluate(s => { window.__shipped = s; }, { painter2d, painterGL });
@@ -39,7 +40,7 @@ if (args.includes('--pixels')) {
       const B = PainterBench; B.setAssets(rec.files || {});
       const f = B.decode(rec.frames[rec.frames.length - 1]);
       const W = Math.max(1, Math.round(f.w * f.dpr)), H = Math.max(1, Math.round(f.h * f.dpr)), px = {}, errors = {};
-      for (const [name, p] of Object.entries(__set.painters)) { try { p.paint(f); for (let k = 0; k < 40 && p.pending(); k++) await B.wait(25); if (name.startsWith('webg')) await B.wait(5); p.paint(f); px[name] = B.pixels(p.canvas, W, H); } catch (e) { errors[name] = String(e); } }
+      for (const [name, p] of Object.entries(__set.painters)) { try { p.paint(f); for (let k = 0; k < 40 && p.pending(); k++) await B.wait(25); if (rec.files && Object.keys(rec.files).length) { await B.wait(60); } if (p.read) px[name] = await p.read(f); else { p.paint(f); px[name] = B.pixels(p.canvas, W, H); } } catch (e) { errors[name] = String(e); } }
       const d = {}; const at = (a, b) => px[a] && px[b] ? B.differing(px[a].data, px[b].data) : null;
       d.webgl = at('canvas2d', 'webgl'); d.webgl2 = at('canvas2d', 'webgl2'); d.webgpu = at('canvas2d', 'webgpu'); d.webgpuVsWebgl = at('webgl', 'webgpu'); d.webgpuVsWebgl2 = at('webgl2', 'webgpu');
       let shot = null;

@@ -81,6 +81,7 @@ for (const file of files) {
     const b = straight(g.px);
     let bad = 0; const diff = out && createCanvas(W * 3, H), dctx = diff && diff.getContext('2d'), dd = diff && dctx.createImageData(W, H);
     for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(over(a, i, 0) - over(b, i, 0)), Math.abs(over(a, i, 1) - over(b, i, 1)), Math.abs(over(a, i, 2) - over(b, i, 2))); if (d > 32) bad++; if (dd) { dd.data[i] = Math.min(255, d * 4); dd.data[i + 3] = 255; } }
+    if (args.includes('--verbose')) console.log(rec.name, (bad / (W * H) * 100).toFixed(2), Math.round(performance.now()));
     rows.push({ name: rec.name, share: bad / (W * H), stats: g.stats, error2d: e2 && String(e2) });
     if (out && (bad / (W * H) > 0.01 || args.includes('--all'))) {
       const put = (d, x) => { const id = dctx.createImageData(W, H); id.data.set(d); const t = createCanvas(W, H); t.getContext('2d').putImageData(id, 0, 0); dctx.fillStyle = '#fff'; dctx.fillRect(x, 0, W, H); dctx.drawImage(t, x, 0); };

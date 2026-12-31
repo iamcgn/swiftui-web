@@ -13,7 +13,7 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { part: [apps, gallery-0, gallery-1, gallery-2, gallery-3] } }
+    strategy: { fail-fast: false, matrix: { part: [page, apps, gallery-0, gallery-1, gallery-2, gallery-3] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -26,7 +26,9 @@ jobs:
       - name: Compare
         run: |
           mkdir -p results
-          P=${{ matrix.part }}; [ $P = apps ] && rm -f .data/gallery-* || find .data -mindepth 1 -maxdepth 1 ! -name "$P*" -exec rm -rf {} +
+          P=${{ matrix.part }}
+          if [ $P = page ]; then cd Playwright/webgpu; node build-page.mjs ../../.data /tmp/page; timeout 1200 node check-page.mjs /tmp/page ../../results/shots-page 2>&1 | tee ../../results/page.log; exit 0; fi
+          [ $P = apps ] && rm -f .data/gallery-* || find .data -mindepth 1 -maxdepth 1 ! -name "$P*" -exec rm -rf {} +
           cd Playwright/webgpu && timeout 1500 node compare.mjs ../../.data --pixels --out ../../results/$P.json --shots ../../results/shots-$P 2>&1 | tee ../../results/$P.log
       - name: Commit the results
         if: always()
