@@ -2,7 +2,9 @@
 // web a snapshot fails after `start` returns (the picture isn't drawn yet), so an app's fallback
 // shows rather than waiting for ever.
 #if os(WASI)
-import Foundation
+// WebFoundation, as the module's other wasm tests: the SDK's own Foundation would bring its
+// formats beside WebFoundationFormats' and make their names ambiguous for every file here.
+import WebFoundation
 import Testing
 import MapLibre
 
