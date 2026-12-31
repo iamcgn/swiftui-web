@@ -1,15 +1,13 @@
 Building for debugging...
-[Pre-planning 1 / 153]
-[Starting]
+[Planning 151 / 153]
 [37 / 64] MSLCompiler
-[45 / 67] mslc-product
-[48 / 71] MSLCompilerTests-product
+[45 / 68] MSLCompilerTests-product
 [49 / 72] MSLCompilerTests-product
-[54 / 72] MSLCompilerTests-product
+[50 / 72] mslc-product
 [58 / 72] mslc-product
 [62 / 73] MSLCompilerTests-product
 [66 / 74] MSLCompilerTests-product
 [70 / 77] MSLCompilerTests-test-runner
-[75 / 78] MSLCompilerTests-test-runner
+[70 / 78] MSLCompilerTests-test-runner
 [78 / 78] MSLCompilerTests-test-runner
-Build complete! (6.92 secs)
+Build complete! (5.51 secs)

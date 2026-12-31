@@ -233,5 +233,247 @@
         "wgsl" : "diagnostic(off, derivative_uniformity);\n\n@group(0) @binding(0) var<storage, read> b0: array<array<f32, 3>>;\n\n@group(0) @binding(1) var<uniform> b1: mat4x4f;\n\nfn ld_packed_float3(a: array<f32, 3>) -> vec3f { return vec3f(a[0], a[1], a[2]); }\n\nfn fn_depthOnly_0(p0_i: i32, p1: u32) -> vec4f {\n  var v_positions_1 = p0_i;\n  var v_vid_2 = p1;\n  return (b1 * vec4f(ld_packed_float3(b0[(v_positions_1 + i32(v_vid_2))]), 1.0f));\n}\n\nstruct Out {\n  @builtin(position) position: vec4f,\n  @location(0) @interpolate(linear) point: vec2f,\n}\n\n@vertex\nfn main_vertex(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32) -> Out {\n  let vertex_number = vertex_index;\n  let instance_number = instance_index;\n  var out: Out;\n  out.position = fn_depthOnly_0(0, vertex_number);\n  return out;\n}\n"
       }
     ]
+  },
+  {
+    "errors" : [
+
+    ],
+    "file" : "demo-Cubes.metal",
+    "functions" : [
+      {
+        "bindings" : [
+          {
+            "binding" : 1,
+            "index" : 1,
+            "kind" : "buffer(isUniform: false, isWritten: false, size: 24)"
+          },
+          {
+            "binding" : 2,
+            "index" : 2,
+            "kind" : "buffer(isUniform: true, isWritten: false, size: 160)"
+          }
+        ],
+        "name" : "cube_vertex",
+        "stage" : "vertex",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_Vertex {\n  @size(16) m_position: vec3f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_uv: vec2f,\n}\n\nstruct M_Instance {\n  @size(12) m_offset: array<f32, 3>,\n  @size(4) m_scale: f32,\n  @size(4) m_color: u32,\n  @size(4) m_spin: f32,\n}\n\nstruct S_Uniforms {\n  @size(64) m_viewProjection: mat4x4f,\n  @size(64) m_model: mat4x4f,\n  @size(16) m_light: vec3f,\n  @size(16) m_time: f32,\n}\n\nstruct S_Instance {\n  m_offset: vec3f,\n  m_scale: f32,\n  m_color: vec4u,\n  m_spin: f32,\n}\n\nstruct S_Varyings {\n  m_position: vec4f,\n  m_normal: vec3f,\n  m_uv: vec2f,\n  m_color: vec4f,\n}\n\n@group(0) @binding(1) var<storage, read> b1: array<M_Instance>;\n\n@group(0) @binding(2) var<uniform> b2: S_Uniforms;\n\nfn ld_packed_float3(a: array<f32, 3>) -> vec3f { return vec3f(a[0], a[1], a[2]); }\n\nfn ld_uchar4(x: u32) -> vec4u { return vec4u(x & 0xffu, (x >> 8u) & 0xffu, (x >> 16u) & 0xffu, x >> 24u); }\n\nfn ldm_Instance(m: M_Instance) -> S_Instance { return S_Instance(ld_packed_float3(m.m_offset), m.m_scale, ld_uchar4(m.m_color), m.m_spin); }\n\nfn fn_turn_1(p0: vec3f, p1: f32) -> vec3f {\n  var v_p_5 = p0;\n  var v_angle_6 = p1;\n  var v_c_7: f32 = cos(v_angle_6);\n  var v_s_8: f32 = sin(v_angle_6);\n  return vec3f(((v_c_7 * v_p_5.x) + (v_s_8 * v_p_5.z)), v_p_5.y, ((v_c_7 * v_p_5.z) - (v_s_8 * v_p_5.x)));\n}\n\nfn fn_cube_vertex_0(p0: S_Vertex, p1_i: i32, p3: u32) -> S_Varyings {\n  var v_in_1 = p0;\n  var v_instances_2 = p1_i;\n  var v_iid_3 = p3;\n  let t1 = (v_instances_2 + i32(v_iid_3));\n  var v_angle_4: f32 = (b1[t1].m_spin * b2.m_time);\n  var v_world_9: vec3f = (fn_turn_1((v_in_1.m_position * b1[t1].m_scale), v_angle_4) + ld_packed_float3(b1[t1].m_offset));\n  var v_out_10: S_Varyings;\n  v_out_10.m_position = ((b2.m_viewProjection * b2.m_model) * vec4f(v_world_9, 1.0f));\n  v_out_10.m_normal = (b2.m_model * vec4f(fn_turn_1(v_in_1.m_normal, v_angle_4), 0.0f)).xyz;\n  v_out_10.m_uv = v_in_1.m_uv;\n  v_out_10.m_color = (vec4f(ld_uchar4(b1[t1].m_color)) \/ 255.0f);\n  return v_out_10;\n}\n\nstruct Out {\n  @builtin(position) position: vec4f,\n  @location(0) o_normal: vec3f,\n  @location(1) o_uv: vec2f,\n  @location(2) o_color: vec4f,\n  @location(3) @interpolate(linear) point: vec2f,\n}\n\n@vertex\nfn main_vertex(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32, @location(0) a0: vec3f, @location(1) a1: vec3f, @location(2) a2: vec2f) -> Out {\n  let vertex_number = vertex_index;\n  let instance_number = instance_index;\n  var stage_in: S_Vertex;\n  stage_in.m_position = a0;\n  stage_in.m_normal = a1;\n  stage_in.m_uv = a2;\n  var out: Out;\n  let r = fn_cube_vertex_0(stage_in, 0, instance_number);\n  out.position = r.m_position;\n  out.o_normal = r.m_normal;\n  out.o_uv = r.m_uv;\n  out.o_color = r.m_color;\n  return out;\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 2,
+            "index" : 2,
+            "kind" : "buffer(isUniform: true, isWritten: false, size: 160)"
+          },
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 160,
+            "index" : 0,
+            "kind" : "sampler(isComparison: false)"
+          }
+        ],
+        "name" : "cube_fragment",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_Varyings {\n  m_position: vec4f,\n  m_normal: vec3f,\n  m_uv: vec2f,\n  m_color: vec4f,\n}\n\nstruct S_Uniforms {\n  @size(64) m_viewProjection: mat4x4f,\n  @size(64) m_model: mat4x4f,\n  @size(16) m_light: vec3f,\n  @size(16) m_time: f32,\n}\n\n@group(1) @binding(32) var tex0: texture_2d<f32>;\n\n@group(1) @binding(160) var s0: sampler;\n\n@group(1) @binding(2) var<uniform> b2: S_Uniforms;\n\nfn fn_cube_fragment_0(p0: S_Varyings) -> vec4f {\n  var v_in_1 = p0;\n  var v_n_2: vec3f = normalize(v_in_1.m_normal);\n  var v_l_3: vec3f = normalize(b2.m_light);\n  var v_diffuse_4: f32 = saturate(dot(v_n_2, v_l_3));\n  var v_shine_5: f32 = pow(saturate(dot(reflect((-v_l_3), v_n_2), vec3f(0.0f, 0.0f, 1.0f))), 24.0f);\n  var v_base_6: vec3f = (textureSample(tex0, s0, v_in_1.m_uv).xyz * v_in_1.m_color.xyz);\n  return vec4f(((v_base_6 * (0.25f + (0.75f * v_diffuse_4))) + (v_shine_5 * 0.4f)), 1.0f);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_normal: vec3f, @location(1) i_uv: vec2f, @location(2) i_color: vec4f) -> Out {\n  var stage_in: S_Varyings;\n  stage_in.m_position = position;\n  stage_in.m_normal = i_normal;\n  stage_in.m_uv = i_uv;\n  stage_in.m_color = i_color;\n  return Out(fn_cube_fragment_0(stage_in));\n}\n"
+      }
+    ]
+  },
+  {
+    "errors" : [
+
+    ],
+    "file" : "demo-Fractal.metal",
+    "functions" : [
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: true, isWritten: false, size: 16)"
+          },
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: Optional(\"write\"))"
+          }
+        ],
+        "name" : "fractal",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\n@group(0) @binding(32) var tex0: texture_storage_2d<FORMAT_0, write>;\n\n@group(0) @binding(0) var<uniform> b0: f32;\n\nfn fn_fractal_0(p2: vec2u) {\n  var v_gid_1 = p2;\n  var v_size_2: vec2f = vec2f(f32(textureDimensions(tex0).x), f32(textureDimensions(tex0).y));\n  var v_z_3: vec2f = ((((vec2f(v_gid_1) + 0.5f) - (v_size_2 * 0.5f)) \/ min(v_size_2.x, v_size_2.y)) * 2.6f);\n  var v_c_4: vec2f = (0.7885f * vec2f(cos(((b0 * 0.3f) + 2.4f)), sin(((b0 * 0.3f) + 2.4f))));\n  var v_n_5: i32 = 0i;\n  var v_most_6: i32 = 160i;\n  {\n    loop {\n      var t2 = (v_n_5 < v_most_6);\n      if (t2) {\n        let t1 = v_z_3;\n        t2 = (dot(t1, t1) < 16.0f);\n      }\n      if (!(t2)) { break; }\n      v_z_3 = (vec2f(((v_z_3.x * v_z_3.x) - (v_z_3.y * v_z_3.y)), ((2.0f * v_z_3.x) * v_z_3.y)) + v_c_4);\n      v_n_5 = (v_n_5 + 1i);\n    }\n  }\n  var v_t_7: f32 = select(((f32((v_n_5 + 1i)) - log2(max(1.0f, log2(length(v_z_3))))) \/ f32(v_most_6)), 0.0f, (v_n_5 == v_most_6));\n  var v_color_8: vec3f = select((0.5f + (0.5f * cos((6.28318f * ((v_t_7 * 3.0f) + vec3f(0.55f, 0.65f, 0.8f)))))), vec3f(0.02f, 0.02f, 0.06f), (v_n_5 == v_most_6));\n  textureStore(tex0, vec2i(v_gid_1), vec4f(v_color_8, 1.0f));\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {\n  if (any(global_invocation_id >= system.grid)) { return; }\n  fn_fractal_0(global_invocation_id.xy);\n}\n"
+      }
+    ]
+  },
+  {
+    "errors" : [
+
+    ],
+    "file" : "demo-Glow.metal",
+    "functions" : [
+      {
+        "bindings" : [
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 33,
+            "index" : 1,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: Optional(\"write\"))"
+          }
+        ],
+        "name" : "blur_across",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\n@group(0) @binding(32) var tex0: texture_2d<f32>;\n\n@group(0) @binding(33) var tex1: texture_storage_2d<FORMAT_1, write>;\n\nfn fn_blurred_1(p1: vec2i, p2: vec2i) -> vec4f {\n  var v_at_2 = p1;\n  var v_step_3 = p2;\n  var v_most_4: vec2i = (vec2i(i32(textureDimensions(tex0).x), i32(textureDimensions(tex0).y)) - 1i);\n  var v_sum_5: vec4f = vec4f(0.0f);\n  var v_total_6: f32 = 0.0f;\n  {\n    var v_i_7: i32 = (-12i);\n    loop {\n      if (!((v_i_7 <= 12i))) { break; }\n      var v_w_8: f32 = exp(((-f32((v_i_7 * v_i_7))) \/ 60.0f));\n      v_sum_5 = (v_sum_5 + (textureLoad(tex0, vec2i(vec2u(clamp((v_at_2 + (v_step_3 * v_i_7)), vec2i(0i), v_most_4))), 0) * v_w_8));\n      v_total_6 = (v_total_6 + v_w_8);\n      continuing {\n        v_i_7 = (v_i_7 + 1i);\n      }\n    }\n  }\n  return (v_sum_5 \/ v_total_6);\n}\n\nfn fn_blur_across_0(p2: vec2u) {\n  var v_gid_1 = p2;\n  textureStore(tex1, vec2i(v_gid_1), fn_blurred_1(vec2i(v_gid_1), vec2i(1i, 0i)));\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {\n  if (any(global_invocation_id >= system.grid)) { return; }\n  fn_blur_across_0(global_invocation_id.xy);\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 33,
+            "index" : 1,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: Optional(\"write\"))"
+          }
+        ],
+        "name" : "blur_down",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\n@group(0) @binding(32) var tex0: texture_2d<f32>;\n\n@group(0) @binding(33) var tex1: texture_storage_2d<FORMAT_1, write>;\n\nfn fn_blurred_1(p1: vec2i, p2: vec2i) -> vec4f {\n  var v_at_2 = p1;\n  var v_step_3 = p2;\n  var v_most_4: vec2i = (vec2i(i32(textureDimensions(tex0).x), i32(textureDimensions(tex0).y)) - 1i);\n  var v_sum_5: vec4f = vec4f(0.0f);\n  var v_total_6: f32 = 0.0f;\n  {\n    var v_i_7: i32 = (-12i);\n    loop {\n      if (!((v_i_7 <= 12i))) { break; }\n      var v_w_8: f32 = exp(((-f32((v_i_7 * v_i_7))) \/ 60.0f));\n      v_sum_5 = (v_sum_5 + (textureLoad(tex0, vec2i(vec2u(clamp((v_at_2 + (v_step_3 * v_i_7)), vec2i(0i), v_most_4))), 0) * v_w_8));\n      v_total_6 = (v_total_6 + v_w_8);\n      continuing {\n        v_i_7 = (v_i_7 + 1i);\n      }\n    }\n  }\n  return (v_sum_5 \/ v_total_6);\n}\n\nfn fn_blur_down_0(p2: vec2u) {\n  var v_gid_1 = p2;\n  textureStore(tex1, vec2i(v_gid_1), fn_blurred_1(vec2i(v_gid_1), vec2i(0i, 1i)));\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {\n  if (any(global_invocation_id >= system.grid)) { return; }\n  fn_blur_down_0(global_invocation_id.xy);\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: true, isWritten: false, size: 16)"
+          }
+        ],
+        "name" : "ring_vertex",
+        "stage" : "vertex",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_Ring {\n  m_position: vec4f,\n  m_at: vec2f,\n  m_color: vec4f,\n}\n\nvar<private> c_corners: array<vec2f, 4> = array<vec2f, 4>(vec2f((-1.0f), (-1.0f)), vec2f(1.0f, (-1.0f)), vec2f((-1.0f), 1.0f), vec2f(1.0f, 1.0f));\n\n@group(0) @binding(0) var<uniform> b0: vec2f;\n\nfn fn_ring_vertex_0(p0: u32, p1: u32) -> S_Ring {\n  var v_vid_1 = p0;\n  var v_iid_2 = p1;\n  var v_a_3: f32 = ((f32(v_iid_2) * 0.7854f) + b0.y);\n  var v_r_4: f32 = (0.55f + (0.1f * sin(((b0.y * 2.0f) + f32(v_iid_2)))));\n  var v_out_5: S_Ring;\n  v_out_5.m_at = c_corners[i32(v_vid_1)];\n  var v_p_6: vec2f = ((vec2f(cos(v_a_3), sin(v_a_3)) * v_r_4) + (v_out_5.m_at * 0.13f));\n  v_out_5.m_position = vec4f((v_p_6 \/ max(vec2f(b0.x, (1.0f \/ b0.x)), vec2f(1.0f))), 0.0f, 1.0f);\n  v_out_5.m_color = vec4f((0.5f + (0.5f * cos((vec3f(0.0f, 2.1f, 4.2f) + (f32(v_iid_2) * 0.8f))))), 1.0f);\n  return v_out_5;\n}\n\nstruct Out {\n  @builtin(position) position: vec4f,\n  @location(0) o_at: vec2f,\n  @location(1) o_color: vec4f,\n  @location(2) @interpolate(linear) point: vec2f,\n}\n\n@vertex\nfn main_vertex(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32) -> Out {\n  let vertex_number = vertex_index;\n  let instance_number = instance_index;\n  var out: Out;\n  let r = fn_ring_vertex_0(vertex_number, instance_number);\n  out.position = r.m_position;\n  out.o_at = r.m_at;\n  out.o_color = r.m_color;\n  return out;\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "ring_fragment",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_Ring {\n  m_position: vec4f,\n  m_at: vec2f,\n  m_color: vec4f,\n}\n\nfn smooth1(a: f32, b: f32, x: f32) -> f32 { let t = saturate((x - a) \/ (b - a)); return t * t * (3.0 - 2.0 * t); }\n\nfn fn_ring_fragment_0(p0: S_Ring) -> vec4f {\n  var v_in_1 = p0;\n  var v_d_2: f32 = length(v_in_1.m_at);\n  var v_w_3: f32 = fwidth(v_d_2);\n  var v_on_4: f32 = (smooth1(1.0f, (1.0f - (2.0f * v_w_3)), v_d_2) * smooth1((0.62f - v_w_3), (0.62f + v_w_3), v_d_2));\n  return (v_in_1.m_color * v_on_4);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_at: vec2f, @location(1) i_color: vec4f) -> Out {\n  var stage_in: S_Ring;\n  stage_in.m_position = position;\n  stage_in.m_at = i_at;\n  stage_in.m_color = i_color;\n  return Out(fn_ring_fragment_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "screen_vertex",
+        "stage" : "vertex",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_Screen {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n}\n\nfn fn_screen_vertex_0(p0: u32) -> S_Screen {\n  var v_vid_1 = p0;\n  var v_out_2: S_Screen;\n  v_out_2.m_uv = vec2f(f32(((v_vid_1 << 1u) & 2u)), f32((v_vid_1 & 2u)));\n  v_out_2.m_position = vec4f(((v_out_2.m_uv * vec2f(2.0f, (-2.0f))) + vec2f((-1.0f), 1.0f)), 0.0f, 1.0f);\n  return v_out_2;\n}\n\nstruct Out {\n  @builtin(position) position: vec4f,\n  @location(0) o_uv: vec2f,\n  @location(1) @interpolate(linear) point: vec2f,\n}\n\n@vertex\nfn main_vertex(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32) -> Out {\n  let vertex_number = vertex_index;\n  let instance_number = instance_index;\n  var out: Out;\n  let r = fn_screen_vertex_0(vertex_number);\n  out.position = r.m_position;\n  out.o_uv = r.m_uv;\n  return out;\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 33,
+            "index" : 1,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 180,
+            "index" : 0,
+            "kind" : "constantSampler(MSLCompiler.MSLSampler(magLinear: true, minLinear: true, mipLinear: nil, s: MSLCompiler.MSLSampler.Address.clampToEdge, t: MSLCompiler.MSLSampler.Address.clampToEdge, r: MSLCompiler.MSLSampler.Address.clampToEdge, pixelCoordinates: false, compare: nil, anisotropy: 1))"
+          }
+        ],
+        "name" : "combine_fragment",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_Screen {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n}\n\n@group(1) @binding(32) var tex0: texture_2d<f32>;\n\n@group(1) @binding(33) var tex1: texture_2d<f32>;\n\n@group(1) @binding(180) var cs0: sampler;\n\nfn fn_combine_fragment_0(p0: S_Screen) -> vec4f {\n  var v_in_1 = p0;\n  var v_ground_2: vec3f = mix(vec3f(0.05f, 0.04f, 0.12f), vec3f(0.02f, 0.02f, 0.05f), vec3f(v_in_1.m_uv.y));\n  var v_a_3: vec4f = textureSample(tex0, cs0, v_in_1.m_uv);\n  var v_b_4: vec4f = textureSample(tex1, cs0, v_in_1.m_uv);\n  return vec4f((((v_ground_2 * (1.0f - v_a_3.w)) + v_a_3.xyz) + (v_b_4.xyz * 1.8f)), 1.0f);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f) -> Out {\n  var stage_in: S_Screen;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  return Out(fn_combine_fragment_0(stage_in));\n}\n"
+      }
+    ]
+  },
+  {
+    "errors" : [
+      "move_particles: line 22: it writes ushort values into a buffer, and WebGPU writes whole words"
+    ],
+    "file" : "demo-Particles.metal",
+    "functions" : [
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: false, size: 32)"
+          },
+          {
+            "binding" : 1,
+            "index" : 1,
+            "kind" : "buffer(isUniform: true, isWritten: false, size: 32)"
+          }
+        ],
+        "name" : "particle_vertex",
+        "stage" : "vertex",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\nstruct M_Particle {\n  @size(8) m_position: vec2f,\n  @size(8) m_velocity: vec2f,\n  @size(8) m_color: vec2u,\n  @size(4) m_life: f32,\n  @size(4) w_7: u32,\n}\n\nstruct S_Params {\n  @size(8) m_size: vec2f,\n  @size(8) m_attractor: vec2f,\n  @size(4) m_delta: f32,\n  @size(4) m_count: u32,\n  @size(8) m_scale: f32,\n}\n\nstruct S_Particle {\n  m_position: vec2f,\n  m_velocity: vec2f,\n  m_color: vec4f,\n  m_life: f32,\n  m_seed: u32,\n}\n\nstruct S_Dot {\n  m_position: vec4f,\n  m_size: f32,\n  m_color: vec4f,\n}\n\n@group(0) @binding(0) var<storage, read> b0: array<M_Particle>;\n\n@group(0) @binding(1) var<uniform> b1: S_Params;\n\nfn ld_half4(x: vec2u) -> vec4f { return vec4f(unpack2x16float(x.x), unpack2x16float(x.y)); }\n\nfn ldm_Particle(m: M_Particle) -> S_Particle { return S_Particle(m.m_position, m.m_velocity, ld_half4(m.m_color), m.m_life, ((m.w_7 >> 0u) & 0xffffu)); }\n\nfn fn_particle_vertex_0(p0_i: i32, p2: u32) -> S_Dot {\n  var v_particles_1 = p0_i;\n  var v_vid_2 = p2;\n  var v_p_3: S_Particle = ldm_Particle(b0[(v_particles_1 + i32(v_vid_2))]);\n  var v_clip_4: vec2f = (((v_p_3.m_position \/ b1.m_size) * 2.0f) - 1.0f);\n  var v_out_5: S_Dot;\n  v_out_5.m_position = vec4f(v_clip_4.x, (-v_clip_4.y), 0.0f, 1.0f);\n  v_out_5.m_size = (3.0f * b1.m_scale);\n  v_out_5.m_color = (v_p_3.m_color * saturate(v_p_3.m_life));\n  return v_out_5;\n}\n\nstruct Out {\n  @builtin(position) position: vec4f,\n  @location(0) o_color: vec4f,\n  @location(1) @interpolate(linear) point: vec2f,\n}\n\n@vertex\nfn main_vertex(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32) -> Out {\n  let vertex_number = vertex_index;\n  let instance_number = instance_index;\n  var out: Out;\n  let r = fn_particle_vertex_0(0, vertex_number);\n  out.position = r.m_position;\n  out.o_color = r.m_color;\n  return out;\n}\n\n@vertex\nfn main_points(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32) -> Out {\n  let vertex_number = system.first + instance_index % system.count;\n  let instance_number = instance_index \/ system.count;\n  var out: Out;\n  let r = fn_particle_vertex_0(0, vertex_number);\n  out.position = r.m_position;\n  out.o_color = r.m_color;\n  let corner = vec2f(f32(vertex_index & 1u), f32((vertex_index >> 1u) & 1u));\n  out.position += vec4f((corner * 2.0 - 1.0) * vec2f(1.0, -1.0) * r.m_size \/ system.viewport * out.position.w, 0.0, 0.0);\n  out.point = corner;\n  return out;\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "particle_fragment",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_Dot {\n  m_position: vec4f,\n  m_size: f32,\n  m_color: vec4f,\n}\n\nfn smooth1(a: f32, b: f32, x: f32) -> f32 { let t = saturate((x - a) \/ (b - a)); return t * t * (3.0 - 2.0 * t); }\n\nfn fn_particle_fragment_0(p0: S_Dot, p1: vec2f) -> vec4f {\n  var v_in_1 = p0;\n  var v_at_2 = p1;\n  return (v_in_1.m_color * (1.0f - smooth1(0.6f, 1.0f, (length((v_at_2 - 0.5f)) * 2.0f))));\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_color: vec4f, @location(1) @interpolate(linear) point: vec2f) -> Out {\n  var stage_in: S_Dot;\n  stage_in.m_position = position;\n  stage_in.m_size = 1.0;\n  stage_in.m_color = i_color;\n  return Out(fn_particle_fragment_0(stage_in, point));\n}\n"
+      }
+    ]
+  },
+  {
+    "errors" : [
+
+    ],
+    "file" : "demo-Swarm.metal",
+    "functions" : [
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: true, isWritten: false, size: 32)"
+          }
+        ],
+        "name" : "swarm_vertex",
+        "stage" : "vertex",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_One {\n  @size(16) m_place: vec4f,\n  @size(16) m_color: vec4f,\n}\n\nstruct S_Out {\n  m_position: vec4f,\n  m_at: vec2f,\n  m_color: vec4f,\n}\n\n@group(0) @binding(0) var<uniform> b0: S_One;\n\nfn fn_swarm_vertex_0(p0: u32) -> S_Out {\n  var v_vid_1 = p0;\n  var v_corner_2: vec2f = ((vec2f(f32((v_vid_1 & 1u)), f32((v_vid_1 >> 1u))) * 2.0f) - 1.0f);\n  var v_out_3: S_Out;\n  v_out_3.m_position = vec4f((b0.m_place.xy + (v_corner_2 * b0.m_place.zw)), 0.5f, 1.0f);\n  v_out_3.m_at = v_corner_2;\n  v_out_3.m_color = b0.m_color;\n  return v_out_3;\n}\n\nstruct Out {\n  @builtin(position) position: vec4f,\n  @location(0) o_at: vec2f,\n  @location(1) o_color: vec4f,\n  @location(2) @interpolate(linear) point: vec2f,\n}\n\n@vertex\nfn main_vertex(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32) -> Out {\n  let vertex_number = vertex_index;\n  let instance_number = instance_index;\n  var out: Out;\n  let r = fn_swarm_vertex_0(vertex_number);\n  out.position = r.m_position;\n  out.o_at = r.m_at;\n  out.o_color = r.m_color;\n  return out;\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "swarm_fragment",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_Out {\n  m_position: vec4f,\n  m_at: vec2f,\n  m_color: vec4f,\n}\n\nfn smooth1(a: f32, b: f32, x: f32) -> f32 { let t = saturate((x - a) \/ (b - a)); return t * t * (3.0 - 2.0 * t); }\n\nfn fn_swarm_fragment_0(p0: S_Out) -> vec4f {\n  var v_in_1 = p0;\n  var v_d_2: f32 = dot(v_in_1.m_at, v_in_1.m_at);\n  var v_a_3: f32 = (1.0f - smooth1(0.7f, 1.0f, v_d_2));\n  return (vec4f(v_in_1.m_color.xyz, 1.0f) * v_a_3);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_at: vec2f, @location(1) i_color: vec4f) -> Out {\n  var stage_in: S_Out;\n  stage_in.m_position = position;\n  stage_in.m_at = i_at;\n  stage_in.m_color = i_color;\n  return Out(fn_swarm_fragment_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: false, size: 16)"
+          },
+          {
+            "binding" : 1,
+            "index" : 1,
+            "kind" : "buffer(isUniform: true, isWritten: false, size: 16)"
+          }
+        ],
+        "name" : "crowd_vertex",
+        "stage" : "vertex",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_Out {\n  m_position: vec4f,\n  m_at: vec2f,\n  m_color: vec4f,\n}\n\n@group(0) @binding(0) var<storage, read> b0: array<vec4f>;\n\n@group(0) @binding(1) var<uniform> b1: vec4f;\n\nfn fn_crowd_vertex_0(p0: u32, p1: u32, p2_i: i32) -> S_Out {\n  var v_vid_1 = p0;\n  var v_iid_2 = p1;\n  var v_places_3 = p2_i;\n  var v_corner_4: vec2f = ((vec2f(f32((v_vid_1 & 1u)), f32((v_vid_1 >> 1u))) * 2.0f) - 1.0f);\n  var v_one_5: vec4f = b0[(v_places_3 + i32(v_iid_2))];\n  var v_out_6: S_Out;\n  v_out_6.m_position = vec4f((v_one_5.xy + (v_corner_4 * b1.xy)), 0.5f, 1.0f);\n  v_out_6.m_at = v_corner_4;\n  v_out_6.m_color = vec4f((0.5f + (0.5f * cos((v_one_5.z + 0.0f)))), 0.4f, (0.5f + (0.5f * sin(v_one_5.z))), 1.0f);\n  return v_out_6;\n}\n\nstruct Out {\n  @builtin(position) position: vec4f,\n  @location(0) o_at: vec2f,\n  @location(1) o_color: vec4f,\n  @location(2) @interpolate(linear) point: vec2f,\n}\n\n@vertex\nfn main_vertex(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32) -> Out {\n  let vertex_number = vertex_index;\n  let instance_number = instance_index;\n  var out: Out;\n  let r = fn_crowd_vertex_0(vertex_number, instance_number, 0);\n  out.position = r.m_position;\n  out.o_at = r.m_at;\n  out.o_color = r.m_color;\n  return out;\n}\n"
+      }
+    ]
   }
 ]

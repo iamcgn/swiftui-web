@@ -1,24 +1,24 @@
-Test Suite 'All tests' started at 2026-12-31 04:43:00.967
-Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-31 04:43:00.968
-Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-31 04:43:00.968
+Test Suite 'All tests' started at 2026-12-31 04:49:20.017
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-31 04:49:20.018
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-31 04:49:20.018
 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
-Test Suite 'All tests' passed at 2026-12-31 04:43:00.968
+Test Suite 'All tests' passed at 2026-12-31 04:49:20.018
 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
 ◇ Test run started.
 ↳ Testing Library Version: 6.4.4 (e8fb4ac7ece3c3e)
 ↳ Target Platform: x86_64-unknown-linux-gnu
 ◇ Suite CompilerTests started.
 ◇ Test particlesAndPoints() started.
-◇ Test kernelsWithTexturesAndThreadgroups() started.
-◇ Test aHeaderOfTheAppsOwn() started.
-◇ Test conversionsAreWrittenOut() started.
 ◇ Test aSceneWithVertexAttributes() started.
+◇ Test kernelsWithTexturesAndThreadgroups() started.
+◇ Test conversionsAreWrittenOut() started.
+◇ Test aHeaderOfTheAppsOwn() started.
 ◇ Test whatWebGPUCannotDoIsSaid() started.
+✔ Test conversionsAreWrittenOut() passed after 0.002 seconds.
 ✔ Test aHeaderOfTheAppsOwn() passed after 0.002 seconds.
-✔ Test conversionsAreWrittenOut() passed after 0.003 seconds.
 ✔ Test whatWebGPUCannotDoIsSaid() passed after 0.002 seconds.
-✔ Test aSceneWithVertexAttributes() passed after 0.004 seconds.
-✔ Test particlesAndPoints() passed after 0.005 seconds.
-✔ Test kernelsWithTexturesAndThreadgroups() passed after 0.006 seconds.
-✔ Suite CompilerTests passed after 0.006 seconds.
-✔ Test run with 6 tests in 1 suite passed after 0.006 seconds.
+✔ Test aSceneWithVertexAttributes() passed after 0.003 seconds.
+✔ Test particlesAndPoints() passed after 0.004 seconds.
+✔ Test kernelsWithTexturesAndThreadgroups() passed after 0.004 seconds.
+✔ Suite CompilerTests passed after 0.004 seconds.
+✔ Test run with 6 tests in 1 suite passed after 0.004 seconds.
