@@ -6,20 +6,17 @@ let package = Package(
     platforms: [.macOS(.v14)],
     dependencies: [
         .package(name: "SwiftUIWeb", path: "../.."),
-        .package(path: "../../Packages/WebGPUMetal"),
+        .package(name: "Shadows", path: "../../Packages/Shadows"),
         // Direct dependency so the PackageToJS command plugin (`swift package js`) is available here.
         .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.49.0"),
     ],
     targets: [
-        // Apple's module names over the WebGPU device, as Shadows would give them to an app.
-        .target(name: "Metal", dependencies: [.product(name: "WebGPUMetal", package: "WebGPUMetal")]),
-        .target(name: "MetalKit", dependencies: ["Metal", .product(name: "WebGPUMetalKit", package: "WebGPUMetal")]),
         .executableTarget(
             name: "MetalDemo",
             dependencies: [
                 .product(name: "SwiftUI", package: "SwiftUIWeb"),
                 .product(name: "SwiftUIWebCanvas", package: "SwiftUIWeb"),
-                "MetalKit",
+                .product(name: "MetalKit", package: "Shadows"),
                 .product(name: "JavaScriptKit", package: "JavaScriptKit"),
             ],
             // SwiftPM builds .metal files only on Apple's platforms; the web build copies them beside

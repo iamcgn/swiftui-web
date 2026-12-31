@@ -11,7 +11,6 @@ git -C oldos show "$commit:OldOS/OldOS/Camera.swift" > Camera.swift
 images="OldOS/OldOS/Assets.xcassets/Camera Icons/PLCameraClosedIrisSmall-Portrait-Original.imageset"
 git -C oldos archive $commit "$images" | tar x -C .
 mkdir -p app/Sources/Iris/Assets.xcassets; cp -R "$images" app/Sources/Iris/Assets.xcassets/
-cp -R "$root/Examples/MetalDemo/Sources/Metal" "$root/Examples/MetalDemo/Sources/MetalKit" app/Sources/
 python3 -I - <<'P'
 import re
 text = open('Camera.swift').read().split('\n')
@@ -70,12 +69,10 @@ cat > app/Package.swift <<P
 // swift-tools-version: 6.2
 import PackageDescription
 let package = Package(name: "Iris", platforms: [.macOS(.v14)], dependencies: [
-    .package(name: "SwiftUIWeb", path: "$root"), .package(path: "$root/Packages/UIKitWeb"), .package(path: "$root/Packages/WebGPUMetal"),
+    .package(name: "SwiftUIWeb", path: "$root"), .package(path: "$root/Packages/UIKitWeb"), .package(name: "Shadows", path: "$root/Packages/Shadows"),
     .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.49.0"),
 ], targets: [
-    .target(name: "Metal", dependencies: [.product(name: "WebGPUMetal", package: "WebGPUMetal")]),
-    .target(name: "MetalKit", dependencies: ["Metal", .product(name: "WebGPUMetalKit", package: "WebGPUMetal")]),
-    .executableTarget(name: "Iris", dependencies: ["MetalKit", .product(name: "SwiftUI", package: "SwiftUIWeb"), .product(name: "SwiftUIWebCanvas", package: "SwiftUIWeb"), .product(name: "AVFoundation", package: "SwiftUIWeb"), .product(name: "UIKit", package: "UIKitWeb")],
+    .executableTarget(name: "Iris", dependencies: [.product(name: "MetalKit", package: "Shadows"), .product(name: "SwiftUI", package: "SwiftUIWeb"), .product(name: "SwiftUIWebCanvas", package: "SwiftUIWeb"), .product(name: "AVFoundation", package: "SwiftUIWeb"), .product(name: "UIKit", package: "UIKitWeb")],
         exclude: ["Assets.xcassets"], swiftSettings: [.swiftLanguageMode(.v5)],
         linkerSettings: [.unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=4194304"], .when(platforms: [.wasi]))]),
 ])
