@@ -114,6 +114,348 @@
   },
   {
     "errors" : [
+      "function_constant: line 7: useFog is a function constant, which isn't supported yet",
+      "struct: line 11: Circle has a method, which isn't translated yet",
+      "twice: line 15: it's a template, which isn't translated yet",
+      "f_struct_method: line 27: expected \";\" before \"c\"",
+      "f_many_textures: line 37: t is an array of textures, which WebGPU has no form of",
+      "f_atomic_float: line 54: atomic<scalar(MSLCompiler.Scalar.float)> has no WebGPU form: only int and uint do",
+      "f_threadgroup: line 51: its parameter mem is [[threadgroup]], which WebGPU doesn't supply",
+      "f_simd_group: line 57: it calls simd_sum, which isn't defined",
+      "f_function_constant: line 25: useFog isn't defined",
+      "f_template: line 26: it calls twice, which is left out: it's a template, which isn't translated yet",
+      "f_argument_buffer: line 38: a buffer holds constant Light*, which WebGPU can't",
+      "f_framebuffer_read: line 39: its input old is [[color]], which WebGPU doesn't supply",
+      "f_vertex_writes: line 22: its vertex function writes to a buffer, which WebGPU doesn't allow"
+    ],
+    "file" : "features.metal",
+    "functions" : [
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: true, size: 4)"
+          }
+        ],
+        "name" : "f_threadgroup_local",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nvar<workgroup> g_sums_2: array<f32, 64>;\n\n@group(0) @binding(0) var<storage, read_write> b0: array<f32>;\n\nfn fn_f_threadgroup_local_0(p0: u32, p1_i: i32) {\n  var v_i_1 = p0;\n  var v_o_2 = p1_i;\n  g_sums_2[i32(v_i_1)] = 1.0f;\n  workgroupBarrier();\n  b0[(v_o_2 + i32(v_i_1))] = g_sums_2[0];\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(local_invocation_index) local_invocation_index: u32) {\n  fn_f_threadgroup_local_0(local_invocation_index, 0);\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: true, size: 4)"
+          },
+          {
+            "binding" : 1,
+            "index" : 1,
+            "kind" : "buffer(isUniform: false, isWritten: true, size: 4)"
+          }
+        ],
+        "name" : "f_atomics",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\n@group(0) @binding(0) var<storage, read_write> b0: array<atomic<u32>>;\n\n@group(0) @binding(1) var<storage, read_write> b1: atomic<i32>;\n\nfn fn_f_atomics_0(p0: u32, p1_i: i32) {\n  var v_i_1 = p0;\n  var v_bins_2 = p1_i;\n  _ = atomicAdd(&b0[(v_bins_2 + i32((v_i_1 & 7u)))], 1u);\n  _ = atomicMax(&b1, i32(v_i_1));\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {\n  if (any(global_invocation_id >= system.grid)) { return; }\n  fn_f_atomics_0(global_invocation_id.x, 0);\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 33,
+            "index" : 1,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: Optional(\"write\"))"
+          }
+        ],
+        "name" : "f_image_filter",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\n@group(0) @binding(32) var tex0: texture_2d<f32>;\n\n@group(0) @binding(33) var tex1: texture_storage_2d<FORMAT_1, write>;\n\nfn fn_f_image_filter_0(p2: vec2u) {\n  var v_g_1 = p2;\n  if ((v_g_1.x >= textureDimensions(tex1).x)) {\n    return;\n  }\n  textureStore(tex1, vec2i(v_g_1), textureLoad(tex0, vec2i(v_g_1), 0).zyxw);\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {\n  if (any(global_invocation_id >= system.grid)) { return; }\n  fn_f_image_filter_0(global_invocation_id.xy);\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: Optional(\"read_write\"))"
+          }
+        ],
+        "name" : "f_read_write_texture",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\n@group(0) @binding(32) var tex0: texture_storage_2d<FORMAT_0, read_write>;\n\nfn fn_f_read_write_texture_0(p1: vec2u) {\n  var v_g_1 = p1;\n  textureStore(tex0, vec2i(v_g_1), (textureLoad(tex0, vec2i(v_g_1)) * 0.5f));\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {\n  if (any(global_invocation_id >= system.grid)) { return; }\n  fn_f_read_write_texture_0(global_invocation_id.xy);\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: true, size: 4)"
+          },
+          {
+            "binding" : 1,
+            "index" : 1,
+            "kind" : "buffer(isUniform: false, isWritten: false, size: 4)"
+          }
+        ],
+        "name" : "f_short_index",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\n@group(0) @binding(1) var<storage, read> b1: u32;\n\n@group(0) @binding(0) var<storage, read_write> b0: array<u32>;\n\nfn ld_uchar4(x: u32) -> vec4u { return vec4u(x & 0xffu, (x >> 8u) & 0xffu, (x >> 16u) & 0xffu, x >> 24u); }\n\nfn st_uchar4(v: vec4u) -> u32 { return (v.x & 0xffu) | ((v.y & 0xffu) << 8u) | ((v.z & 0xffu) << 16u) | (v.w << 24u); }\n\nfn fn_f_short_index_0(p0: vec2u, p2_i: i32) {\n  var v_g_1 = p0;\n  var v_p_2 = p2_i;\n  b0[(v_p_2 + ((i32(v_g_1.y) * i32(((b1 >> 0u) & 0xffffu))) + i32(v_g_1.x)))] = st_uchar4(vec4u(v_g_1.x, v_g_1.y, 0u, 255u));\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {\n  if (any(global_invocation_id >= system.grid)) { return; }\n  fn_f_short_index_0(global_invocation_id.xy, 0);\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: true, size: 48)"
+          },
+          {
+            "binding" : 1,
+            "index" : 1,
+            "kind" : "buffer(isUniform: false, isWritten: true, size: 12)"
+          }
+        ],
+        "name" : "f_matrices",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\n@group(0) @binding(0) var<storage, read_write> b0: array<mat3x3f>;\n\n@group(0) @binding(1) var<storage, read_write> b1: array<array<f32, 3>>;\n\nfn ld_packed_float3(a: array<f32, 3>) -> vec3f { return vec3f(a[0], a[1], a[2]); }\n\nfn st_packed_float3(v: vec3f) -> array<f32, 3> { return array<f32, 3>(v.x, v.y, v.z); }\n\nfn fn_f_matrices_0(p0: u32, p1_i: i32, p2_i: i32) {\n  var v_i_1 = p0;\n  var v_m_2 = p1_i;\n  var v_v_3 = p2_i;\n  var v_t_4: mat3x3f = transpose(b0[(v_m_2 + i32(v_i_1))]);\n  v_t_4[0] = (v_t_4[0] + 1.0f);\n  b1[(v_v_3 + i32(v_i_1))] = st_packed_float3((v_t_4 * ld_packed_float3(b1[(v_v_3 + i32(v_i_1))])));\n  b0[(v_m_2 + i32(v_i_1))] = (v_t_4 * 2.0f);\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {\n  if (any(global_invocation_id >= system.grid)) { return; }\n  fn_f_matrices_0(global_invocation_id.x, 0, 0);\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: true, size: 4)"
+          }
+        ],
+        "name" : "f_pointer_walk",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\n@group(0) @binding(0) var<storage, read_write> b0: array<f32>;\n\nfn fn_f_pointer_walk_0(p0: u32, p1_i: i32) {\n  var v_i_1 = p0;\n  var v_p_2 = p1_i;\n  var v_q_3: i32 = (v_p_2 + i32((v_i_1 * 4u)));\n  b0[v_q_3] = b0[(v_q_3 + 1)];\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {\n  if (any(global_invocation_id >= system.grid)) { return; }\n  fn_f_pointer_walk_0(global_invocation_id.x, 0);\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 1,
+            "index" : 1,
+            "kind" : "buffer(isUniform: true, isWritten: false, size: 64)"
+          }
+        ],
+        "name" : "f_stage_in",
+        "stage" : "vertex",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VIn {\n  @size(16) m_position: vec3f,\n  @size(16) m_uv: vec2f,\n}\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\n@group(0) @binding(1) var<uniform> b1: mat4x4f;\n\nfn fn_f_stage_in_0(p0: S_VIn) -> S_VOut {\n  var v_in_1 = p0;\n  var v_o_2: S_VOut;\n  v_o_2.m_position = (b1 * vec4f(v_in_1.m_position, 1.0f));\n  v_o_2.m_uv = v_in_1.m_uv;\n  v_o_2.m_normal = v_in_1.m_position;\n  v_o_2.m_which = 0u;\n  return v_o_2;\n}\n\nstruct Out {\n  @builtin(position) position: vec4f,\n  @location(0) o_uv: vec2f,\n  @location(1) o_normal: vec3f,\n  @location(2) @interpolate(flat, either) o_which: u32,\n  @location(3) @interpolate(linear) point: vec2f,\n}\n\n@vertex\nfn main_vertex(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32, @location(0) a0: vec3f, @location(1) a1: vec2f) -> Out {\n  let vertex_number = vertex_index;\n  let instance_number = instance_index;\n  var stage_in: S_VIn;\n  stage_in.m_position = a0;\n  stage_in.m_uv = a1;\n  var out: Out;\n  let r = fn_f_stage_in_0(stage_in);\n  out.position = r.m_position;\n  out.o_uv = r.m_uv;\n  out.o_normal = r.m_normal;\n  out.o_which = r.m_which;\n  return out;\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: false, size: 96)"
+          }
+        ],
+        "name" : "f_packed_struct",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nstruct M_Light {\n  @size(12) m_position: array<f32, 3>,\n  @size(4) m_radius: f32,\n  @size(16) m_color: vec2u,\n  @size(64) m_view: mat4x4f,\n}\n\nstruct S_Light {\n  m_position: vec3f,\n  m_radius: f32,\n  m_color: vec4f,\n  m_view: mat4x4f,\n}\n\n@group(1) @binding(0) var<storage, read> b0: M_Light;\n\nfn ld_packed_float3(a: array<f32, 3>) -> vec3f { return vec3f(a[0], a[1], a[2]); }\n\nfn ld_half4(x: vec2u) -> vec4f { return vec4f(unpack2x16float(x.x), unpack2x16float(x.y)); }\n\nfn ldm_Light(m: M_Light) -> S_Light { return S_Light(ld_packed_float3(m.m_position), m.m_radius, ld_half4(m.m_color), m.m_view); }\n\nfn fn_f_packed_struct_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  var v_d_2: vec3f = (ld_packed_float3(b0.m_position) - v_in_1.m_normal);\n  return (ld_half4(b0.m_color) * saturate((1.0f - (length(v_d_2) \/ b0.m_radius))));\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_packed_struct_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "f_constant_array",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nvar<private> c_palette: array<vec3f, 3> = array<vec3f, 3>(vec3f(1.0f, 0.0f, 0.0f), vec3f(0.0f, 1.0f, 0.0f), vec3f(0.0f, 0.0f, 1.0f));\n\nfn fn_f_constant_array_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  return vec4f(c_palette[i32((v_in_1.m_which % 3u))], 1.0f);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_constant_array_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "f_two_targets",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nstruct S_Two {\n  @size(16) m_a: vec4f,\n  @size(16) m_b: vec4f,\n}\n\nfn fn_f_two_targets_0(p0: S_VOut) -> S_Two {\n  var v_in_1 = p0;\n  var v_t_2: S_Two;\n  v_t_2.m_a = vec4f(v_in_1.m_uv, 0.0f, 1.0f);\n  v_t_2.m_b = vec4f(v_in_1.m_normal, 1.0f);\n  return v_t_2;\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n  @location(1) c1: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  var out: Out;\n  let r = fn_f_two_targets_0(stage_in);\n  out.c0 = r.m_a;\n  out.c1 = r.m_b;\n  return out;\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "f_depth_out",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nstruct S_Deep {\n  @size(16) m_color: vec4f,\n  @size(16) m_depth: f32,\n}\n\nfn fn_f_depth_out_0(p0: S_VOut) -> S_Deep {\n  var v_in_1 = p0;\n  return S_Deep(vec4f(1.0f), v_in_1.m_uv.x);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n  @builtin(frag_depth) depth: f32,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  var out: Out;\n  let r = fn_f_depth_out_0(stage_in);\n  out.c0 = r.m_color;\n  out.depth = r.m_depth;\n  return out;\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "f_discard",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nfn fn_f_discard_0(p0: S_VOut, p1: bool) -> vec4f {\n  var v_in_1 = p0;\n  var v_front_2 = p1;\n  if (((!v_front_2) || (v_in_1.m_uv.x < 0.5f))) {\n    discard;\n  }\n  return vec4f(1.0f);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32, @builtin(front_facing) front_facing: bool) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_discard_0(stage_in, front_facing));\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "f_derivatives",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nfn fn_f_derivatives_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  return vec4f(dpdx(v_in_1.m_uv), fwidth(v_in_1.m_uv));\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_derivatives_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 160,
+            "index" : 0,
+            "kind" : "sampler(isComparison: false)"
+          }
+        ],
+        "name" : "f_sample_ways",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\n@group(1) @binding(32) var tex0: texture_2d<f32>;\n\n@group(1) @binding(160) var s0: sampler;\n\nfn fn_f_sample_ways_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  return ((((textureSample(tex0, s0, v_in_1.m_uv) + textureSampleLevel(tex0, s0, v_in_1.m_uv, 1.0f)) + textureSampleBias(tex0, s0, v_in_1.m_uv, 0.5f)) + textureSampleGrad(tex0, s0, v_in_1.m_uv, v_in_1.m_uv, v_in_1.m_uv)) + textureSample(tex0, s0, v_in_1.m_uv, vec2i(1, 0)));\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_sample_ways_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 160,
+            "index" : 0,
+            "kind" : "sampler(isComparison: false)"
+          }
+        ],
+        "name" : "f_gather",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\n@group(1) @binding(32) var tex0: texture_2d<f32>;\n\n@group(1) @binding(160) var s0: sampler;\n\nfn fn_f_gather_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  return textureGather(0, tex0, s0, v_in_1.m_uv);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_gather_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d_array\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 160,
+            "index" : 0,
+            "kind" : "sampler(isComparison: false)"
+          }
+        ],
+        "name" : "f_texture_array",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\n@group(1) @binding(32) var tex0: texture_2d_array<f32>;\n\n@group(1) @binding(160) var s0: sampler;\n\nfn fn_f_texture_array_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  return textureSample(tex0, s0, v_in_1.m_uv, i32(v_in_1.m_which));\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_texture_array_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"cube\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 33,
+            "index" : 1,
+            "kind" : "texture(dimension: \"3d\", sample: \"float\", access: nil)"
+          },
+          {
+            "binding" : 160,
+            "index" : 0,
+            "kind" : "sampler(isComparison: false)"
+          }
+        ],
+        "name" : "f_cube_and_3d",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\n@group(1) @binding(32) var tex0: texture_cube<f32>;\n\n@group(1) @binding(33) var tex1: texture_3d<f32>;\n\n@group(1) @binding(160) var s0: sampler;\n\nfn fn_f_cube_and_3d_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  return (textureSample(tex0, s0, v_in_1.m_normal) + textureSample(tex1, s0, v_in_1.m_normal));\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_cube_and_3d_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 32,
+            "index" : 0,
+            "kind" : "texture(dimension: \"2d\", sample: \"depth\", access: nil)"
+          },
+          {
+            "binding" : 180,
+            "index" : 0,
+            "kind" : "constantSampler(MSLCompiler.MSLSampler(magLinear: true, minLinear: true, mipLinear: nil, s: MSLCompiler.MSLSampler.Address.clampToEdge, t: MSLCompiler.MSLSampler.Address.clampToEdge, r: MSLCompiler.MSLSampler.Address.clampToEdge, pixelCoordinates: false, compare: Optional(\"less\"), anisotropy: 1))"
+          }
+        ],
+        "name" : "f_shadow_map",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\n@group(1) @binding(32) var tex0: texture_depth_2d;\n\n@group(1) @binding(180) var cs0: sampler_comparison;\n\nfn fn_f_shadow_map_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  return vec4f(textureSampleCompare(tex0, cs0, v_in_1.m_uv, 0.5f));\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_shadow_map_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "f_point_coord",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nfn fn_f_point_coord_0(p0: vec2f) -> vec4f {\n  var v_p_1 = p0;\n  return vec4f(v_p_1, 0.0f, 1.0f);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@location(3) @interpolate(linear) point: vec2f) -> Out {\n  return Out(fn_f_point_coord_0(point));\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "f_half",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nfn fn_f_half_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  var v_c_2: vec3f = v_in_1.m_normal;\n  v_c_2 = mix(v_c_2, vec3f(1.0f), vec3f(0.5f));\n  return vec4f(pow(v_c_2, vec3f(2.2f)), 1.0f);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_half_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: true, isWritten: false, size: 16)"
+          }
+        ],
+        "name" : "f_language",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\n@group(1) @binding(0) var<uniform> b0: u32;\n\nfn fn_bump_1(p0: ptr<function, f32>, p1: f32) {\n  var v_by_6 = p1;\n  (*p0) = ((*p0) + v_by_6);\n}\n\nfn fn_luma_2(p0: vec3f) -> f32 {\n  var v_c_7 = p0;\n  return dot(v_c_7, vec3f(0.2126f, 0.7152f, 0.0722f));\n}\n\nfn fn_f_language_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  var v_x_2: f32 = 0.0f;\n  var v_i_3: i32 = 0i;\n  loop {\n    v_x_2 = (v_x_2 + 0.1f);\n    v_i_3 = (v_i_3 + 1i);\n    continuing {\n      break if (!((v_i_3 < 4i)));\n    }\n  }\n  switch (b0) {\n    case 0u: {\n      v_x_2 = 1.0f;\n    }\n    case 1u: {\n      v_x_2 = 2.0f;\n    }\n    case default: {\n      v_x_2 = 3.0f;\n    }\n  }\n  {\n    var v_a_4: i32 = 0i;\n    var v_b_5: i32 = 4i;\n    loop {\n      if (!((v_a_4 < v_b_5))) { break; }\n      if ((v_a_4 == 1i)) {\n        continue;\n      }\n      v_x_2 = (v_x_2 + select((-1.0f), 1.0f, (v_a_4 > 0i)));\n      continuing {\n        v_a_4 = (v_a_4 + 1i);\n        v_b_5 = (v_b_5 - 1i);\n      }\n    }\n  }\n  fn_bump_1(&v_x_2, 0.5f);\n  var v_c_8: vec3f = select(vec3f(v_x_2), vec3f(fn_luma_2(v_in_1.m_normal)), (v_in_1.m_normal > vec3f(0.5f)));\n  var v_bits_9: u32 = (bitcast<u32>(v_x_2) ^ 255u);\n  let t1 = v_c_8.yx;\n  let t2 = v_c_8;\n  v_c_8 = vec3f(t1.x, t1.y, t2.z);\n  v_c_8[2] = f32(countOneBits(v_bits_9));\n  var v_y_10: vec3f = fract(v_c_8);\n  v_y_10 = (v_y_10 * (-1.0f));\n  return vec4f(v_y_10, 1.0f);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_language_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: true, isWritten: false, size: 16)"
+          }
+        ],
+        "name" : "f_pack",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\n@group(1) @binding(0) var<uniform> b0: u32;\n\nfn fn_f_pack_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  var v_v_2: vec4f = unpack4x8unorm(b0);\n  return (v_v_2 + vec4f(f32(pack4x8unorm(v_v_2))));\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_pack_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: false, size: 96)"
+          }
+        ],
+        "name" : "f_pointer_argument",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nstruct M_Light {\n  @size(12) m_position: array<f32, 3>,\n  @size(4) m_radius: f32,\n  @size(16) m_color: vec2u,\n  @size(64) m_view: mat4x4f,\n}\n\nstruct S_Light {\n  m_position: vec3f,\n  m_radius: f32,\n  m_color: vec4f,\n  m_view: mat4x4f,\n}\n\n@group(1) @binding(0) var<storage, read> b0: array<M_Light>;\n\nfn ld_packed_float3(a: array<f32, 3>) -> vec3f { return vec3f(a[0], a[1], a[2]); }\n\nfn ld_half4(x: vec2u) -> vec4f { return vec4f(unpack2x16float(x.x), unpack2x16float(x.y)); }\n\nfn ldm_Light(m: M_Light) -> S_Light { return S_Light(ld_packed_float3(m.m_position), m.m_radius, ld_half4(m.m_color), m.m_view); }\n\nfn fn_at_1(p0_i: i32, p1: u32) -> f32 {\n  var v_l_3 = p0_i;\n  var v_i_4 = p1;\n  return b0[(v_l_3 + i32(v_i_4))].m_radius;\n}\n\nfn fn_f_pointer_argument_0(p0: S_VOut, p1_i: i32) -> vec4f {\n  var v_in_1 = p0;\n  var v_l_2 = p1_i;\n  return vec4f(fn_at_1(v_l_2, v_in_1.m_which));\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_pointer_argument_0(stage_in, 0));\n}\n"
+      },
+      {
+        "bindings" : [
+          {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: false, size: 96)"
+          }
+        ],
+        "name" : "f_vertex_id",
+        "stage" : "vertex",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct M_Light {\n  @size(12) m_position: array<f32, 3>,\n  @size(4) m_radius: f32,\n  @size(16) m_color: vec2u,\n  @size(64) m_view: mat4x4f,\n}\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nstruct S_Light {\n  m_position: vec3f,\n  m_radius: f32,\n  m_color: vec4f,\n  m_view: mat4x4f,\n}\n\n@group(0) @binding(0) var<storage, read> b0: array<M_Light>;\n\nfn ld_packed_float3(a: array<f32, 3>) -> vec3f { return vec3f(a[0], a[1], a[2]); }\n\nfn ld_half4(x: vec2u) -> vec4f { return vec4f(unpack2x16float(x.x), unpack2x16float(x.y)); }\n\nfn ldm_Light(m: M_Light) -> S_Light { return S_Light(ld_packed_float3(m.m_position), m.m_radius, ld_half4(m.m_color), m.m_view); }\n\nfn fn_f_vertex_id_0(p0: u32, p1: u32, p2_i: i32) -> S_VOut {\n  var v_v_1 = p0;\n  var v_i_2 = p1;\n  var v_l_3 = p2_i;\n  var v_o_4: S_VOut;\n  var v_p_5: vec2f = vec2f(f32(((v_v_1 << 1u) & 2u)), f32((v_v_1 & 2u)));\n  v_o_4.m_position = vec4f(((v_p_5 * 2.0f) - 1.0f), 0.0f, 1.0f);\n  v_o_4.m_uv = v_p_5;\n  v_o_4.m_normal = ld_packed_float3(b0[(v_l_3 + i32(v_i_2))].m_position);\n  v_o_4.m_which = v_i_2;\n  return v_o_4;\n}\n\nstruct Out {\n  @builtin(position) position: vec4f,\n  @location(0) o_uv: vec2f,\n  @location(1) o_normal: vec3f,\n  @location(2) @interpolate(flat, either) o_which: u32,\n  @location(3) @interpolate(linear) point: vec2f,\n}\n\n@vertex\nfn main_vertex(@builtin(vertex_index) vertex_index: u32, @builtin(instance_index) instance_index: u32) -> Out {\n  let vertex_number = vertex_index;\n  let instance_number = instance_index;\n  var out: Out;\n  let r = fn_f_vertex_id_0(vertex_number, instance_number, 0);\n  out.position = r.m_position;\n  out.o_uv = r.m_uv;\n  out.o_normal = r.m_normal;\n  out.o_which = r.m_which;\n  return out;\n}\n"
+      }
+    ]
+  },
+  {
+    "errors" : [
 
     ],
     "file" : "particles.metal",
