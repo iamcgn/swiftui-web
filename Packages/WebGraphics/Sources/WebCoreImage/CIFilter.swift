@@ -2,7 +2,8 @@
 // does, and its output image is the input's recipe with one more step. The built-in filters
 // here are the ones a display list can draw: colour matrices (colour controls, exposure,
 // colour matrix, invert, monochrome effects, sepia), Gaussian blur, source-over and blend-mode
-// composites, constant colours, QR codes, affine transforms and crops. Any other name gives nil.
+// composites, constant colours, QR codes, affine transforms and crops, and the photo filters
+// in CIFilterEffects.swift. Any other name gives nil.
 
 #if !canImport(CoreGraphics) || os(WASI)
 import WebFoundation
@@ -299,6 +300,7 @@ open class CIFilter: CustomStringConvertible, NSCopying {
             "CILuminosityBlendMode": .luminosity, "CISourceAtopCompositing": .sourceAtop,
         ]
         for (name, mode) in modes { k[name] = blend(mode) }
+        for (name, kind) in effectKinds() { k[name] = kind }
         return k
     }()
 }
