@@ -1,15 +1,8 @@
-// Apple's `Metal` module for wasm, with a device: the page's WebGPU (WebGPUMetal). It takes the
-// place of Shadows' `Metal`, whose `MTLCreateSystemDefaultDevice()` is nil; this module's own
-// hides the one it re-exports.
+// The layer an app draws into with Metal, its drawables, and why there may be no device.
 #if os(WASI)
-@_exported import WebGPUMetal
 import JavaScriptKit
 import UIKitWebCore
 import WebFoundation
-
-/// The page's GPU, or nil in a browser without WebGPU (`_metalUnavailableReason` says why).
-public func MTLCreateSystemDefaultDevice() -> (any MTLDevice)? { _WebGPUDevice.shared }
-public func MTLCopyAllDevices() -> [any MTLDevice] { _WebGPUDevice.shared.map { [$0] } ?? [] }
 
 /// Why there's no device: what the page found when it asked.
 public var _metalUnavailableReason: String {

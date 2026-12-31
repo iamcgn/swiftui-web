@@ -3,7 +3,7 @@
 // above it. The page asks for each frame as the display refreshes; the view hands its delegate
 // the drawable's size, then asks it to draw, all within that one page task.
 #if os(WASI)
-@_exported import Metal
+@_exported import WebGPUMetal
 import UIKitWebCore
 import WebGraphics
 import WebFoundation
@@ -155,6 +155,13 @@ import WebFoundation
         }
     }
     open var preferredDrawableSize: CGSize { CGSize(width: bounds.width * contentScaleFactor, height: bounds.height * contentScaleFactor) }
+
+    /// Without a device there's no canvas to say how large it is, and the view's own size counts.
+    open override func layoutSubviews() {
+        super.layoutSubviews()
+        guard autoResizeDrawable, _hostElementKind == nil else { return }
+        drawableSize = CGSize(width: bounds.width * layer.contentsScale, height: bounds.height * layer.contentsScale)
+    }
 
     // MARK: The page
 

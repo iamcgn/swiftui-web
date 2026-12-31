@@ -18,6 +18,7 @@ public final class _WebGPUDevice: MTLDevice, @unchecked Sendable {
     /// (Runtime/boot.js).
     public nonisolated(unsafe) static let shared: _WebGPUDevice? = _WebGPUDevice()
 
+    private var defaultLibrary: _WebGPULibrary??
     /// Metal sources for `makeDefaultLibrary()`, with the headers they include.
     public nonisolated(unsafe) static var defaultLibrarySources: [String] = []
     public nonisolated(unsafe) static var defaultLibraryHeaders: [String: String] = [:]
@@ -108,9 +109,21 @@ public final class _WebGPUDevice: MTLDevice, @unchecked Sendable {
 
     // MARK: Libraries
 
+    /// The app's `.metal` files, which the build copies beside the assets under `metal/`
+    /// (scripts/build-wasm.sh), compiled once.
     public func makeDefaultLibrary() -> (any MTLLibrary)? {
-        guard !Self.defaultLibrarySources.isEmpty else { return nil }
-        return try? _WebGPULibrary(device: self, sources: Self.defaultLibrarySources, headers: Self.defaultLibraryHeaders, defines: [:])
+        if let defaultLibrary { return defaultLibrary }
+        let sources = Self.defaultLibrarySources + bundled("metal").map(\.text)
+        let headers = Self.defaultLibraryHeaders.merging(bundled("h").map { ($0.name, $0.text) }) { given, _ in given }
+        let library = sources.isEmpty ? nil : try? _WebGPULibrary(device: self, sources: sources, headers: headers, defines: [:])
+        defaultLibrary = .some(library)
+        return library
+    }
+    private func bundled(_ type: String) -> [(name: String, text: String)] {
+        Bundle.main.paths(forResourcesOfType: type, inDirectory: "metal").compactMap { path in
+            guard let url = URL(string: path), let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else { return nil }
+            return (url.lastPathComponent, text)
+        }
     }
     public func makeDefaultLibrary(bundle: Bundle) throws -> any MTLLibrary {
         guard let library = makeDefaultLibrary() else { throw MTLLibraryError(.fileNotFound) }
