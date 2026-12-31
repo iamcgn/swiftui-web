@@ -330,8 +330,12 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           if (text) { try { replay(gl, el.__gl, JSON.parse(text)); } catch (e) { console.warn('Metal layer:', e); } }
         } });
       // Custom layers join once the style has loaded, beneath the style layer each goes under.
+      // The style's own layers are in once its JSON is applied: `isStyleLoaded()` also waits for
+      // every source's tiles and image, which never all settle on a map that changes its style
+      // several times a second (OscarWeather's pulsing location dot), so the layers never joined.
+      const applied = (map) => !!(map.style && (map.style._loaded || map.isStyleLoaded()));
       const customs = (el, map) => {
-        if (!map.isStyleLoaded()) {
+        if (!applied(map)) {
           if (!el.__customWait) { el.__customWait = true; map.once('styledata', () => { el.__customWait = false; customs(el, map); }); }
           return;
         }

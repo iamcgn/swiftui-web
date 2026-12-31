@@ -99,6 +99,9 @@ private let collection = Data("""
         let colour = NSExpression(forConstantValue: UIColor.red).mgl_jsonExpressionObject as? String
         #expect(colour == "rgba(255, 0, 0, 1.0)")
         #expect((NSExpression(forKeyPath: "name").mgl_jsonExpressionObject as? [String]) == ["get", "name"])
+        // An offset boxed as iOS apps box it (OscarWeather's arrow icons) is the pair style JSON takes.
+        let offset = try #require(NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: -1.5))).mgl_jsonExpressionObject as? [Any])
+        #expect(offset.first as? String == "literal" && (offset.last as? [Double]) == [0, -1.5], "\(offset)")
     }
     #endif
 
