@@ -188,5 +188,17 @@ class QualifiedCLibraryCalls(unittest.TestCase):
         self.assertEqual(sweep.strip_imports(only, set()), only)
 
 
+class SourceExcerptTests(unittest.TestCase):
+    """--show prints a multi-line call whole, so its arguments say what the missing API takes."""
+
+    def test_an_open_call_runs_on_until_it_closes(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "a.swift"
+            path.write_text('let a = 1\nguard let s = API.get(\n    request: r, // (x\n    "a)b"\n) else { return }\nnext()\n')
+            self.assertEqual(sweep.source_line(path, 1), "let a = 1")
+            self.assertEqual(sweep.source_line(path, 2),
+                             'guard let s = API.get( ⏎ request: r, // (x ⏎ "a)b" ⏎ ) else { return }')
+            self.assertEqual(sweep.source_line(path, 40), "")
+
 if __name__ == "__main__":
     unittest.main()

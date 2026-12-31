@@ -2860,17 +2860,28 @@ def rewrite_sources(mapping, work, app_name, strip, ios=False):
                 Path(dest).write_text(text)
 
 
-def source_line(path, line, width=200):
-    """The text of `line` (1-based) in `path`, stripped and cut to `width`, or "" when unreadable."""
+def source_line(path, line, width=200, max_lines=8):
+    """The text of `line` (1-based) in `path`, stripped, or "" when unreadable. A call or
+    declaration that goes on past the line (an open parenthesis or bracket left unclosed) runs on,
+    up to `max_lines` lines joined with " ⏎ ", so the excerpt shows its arguments
+    (`DeprecatedAPI.getCFReadStream(` alone says nothing of what it takes). Each line is cut to `width`."""
     try:
         with open(path, errors="replace") as f:
-            for n, text in enumerate(f, 1):
-                if n == int(line):
-                    text = text.strip()
-                    return text if len(text) <= width else text[:width] + " …"
+            lines = f.read().split("\n")
+        start = int(line) - 1
     except (OSError, ValueError):
-        pass
-    return ""
+        return ""
+    if not 0 <= start < len(lines):
+        return ""
+    parts, depth = [], 0
+    for text in lines[start:start + max_lines]:
+        text = text.strip()
+        parts.append(text if len(text) <= width else text[:width] + " …")
+        code = re.sub(r'"(?:\\.|[^"\\])*"', '""', text.split("//")[0])
+        depth += code.count("(") + code.count("[") - code.count(")") - code.count("]")
+        if depth <= 0:
+            break
+    return " ⏎ ".join(parts)
 
 
 def cmd_run(args):
