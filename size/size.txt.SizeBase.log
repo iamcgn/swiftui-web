@@ -1,0 +1,103 @@
+Fetching https://github.com/swiftwasm/JavaScriptKit.git
+Fetching https://github.com/swiftlang/swift-syntax.git
+Fetching https://github.com/swiftlang/swift-toolchain-sqlite
+[1/427] Fetching swift-toolchain-sqlite
+[428/45656] Fetching swift-toolchain-sqlite, javascriptkit
+[881/128583] Fetching swift-toolchain-sqlite, javascriptkit, swift-syntax
+Fetched https://github.com/swiftwasm/JavaScriptKit.git (2.75s)
+Fetched https://github.com/swiftlang/swift-toolchain-sqlite (5.23s)
+Fetched https://github.com/swiftlang/swift-syntax.git (5.26s)
+Computing version for https://github.com/swiftlang/swift-toolchain-sqlite
+Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (6.02s)
+Computing version for https://github.com/swiftlang/swift-syntax.git
+Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (1.74s)
+Computing version for https://github.com/swiftwasm/JavaScriptKit.git
+Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.65.0 (0.20s)
+Creating working copy for https://github.com/swiftwasm/JavaScriptKit.git
+Working copy of https://github.com/swiftwasm/JavaScriptKit.git resolved at 0.65.0
+Creating working copy for https://github.com/swiftlang/swift-toolchain-sqlite
+Working copy of https://github.com/swiftlang/swift-toolchain-sqlite resolved at 1.0.13
+Creating working copy for https://github.com/swiftlang/swift-syntax.git
+Working copy of https://github.com/swiftlang/swift-syntax.git resolved at 601.0.1
+warning: 'webgraphics': you may be able to install cairo using your system-packager:
+    apt-get install libcairo2-dev
+Building for production...
+[Computing dependencies]
+[Provisioning 51 / 74]
+[Pre-planning 1 / 1626]
+[Planning 768 / 1626]
+[Planning deferred tasks]
+[Starting]
+[247 / 587] CoreMotionHost
+[289 / 592] UserNotificationsHost
+[302 / 595] TranslationHost
+[322 / 599] SwiftSyntax510
+[348 / 605]
+[361 / 611] MediaPlayerHost
+[363 / 613] MediaPlayerHost
+[379 / 617] CoreLocationHost
+[394 / 619] BackgroundTasksHost
+[421 / 624] WebFoundation
+[423 / 625] AVCaptureHost
+[428 / 625] WebFoundation
+[442 / 631]
+[448 / 633] WebGraphics
+[455 / 633] WebCombine
+[460 / 633] WebGraphics
+[481 / 641]
+[487 / 643] WebImageIO
+[496 / 645] WebGraphicsHeadless
+[506 / 647]
+[511 / 647] UIKitWebCore
+[516 / 647] SwiftSyntax
+[525 / 651] SwiftSyntax
+[535 / 653] SwiftUIWebCore
+[538 / 655] SwiftUIWebUIKit
+[543 / 655] SwiftDiagnostics
+[548 / 655] SwiftUIWebUIKit
+[553 / 655] SwiftParser
+[564 / 659] SwiftOperators
+[569 / 659] SwiftParserDiagnostics
+[577 / 661] SwiftSyntaxBuilder
+[585 / 663] SwiftSyntaxMacros
+[593 / 665] SwiftSyntaxMacroExpansion
+[601 / 667] SwiftCompilerPluginMessageHandling
+[609 / 669] SwiftCompilerPlugin
+[628 / 673] SwiftUIWebMacros
+[631 / 673] BridgeJSMacros
+[634 / 673] SwiftUIWebMacros
+[634 / 673] BridgeJSMacros
+[637 / 675] JavaScriptKit
+[648 / 679] JavaScriptEventLoop
+[653 / 679] WebGraphicsCanvas
+[664 / 683] UIKit
+[669 / 683] SwiftUIWebCanvas
+[677 / 685] SwiftUI
+[685 / 687] SizeBase-product
+[687 / 687] SizeBase-product
+Build complete! (360.36 secs)
+Build graph changed, cleaning...
+Packaging...
+[1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
+[2/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/SizeBase.wasm.no-dwarf: [32mbuilding[0m
+Stripping DWARF debug info...
+[3/15] .build/wasm/plugins/PackageToJS/outputs/Package/SizeBase.wasm: [32mbuilding[0m
+Optimizing the wasm file...
+[4/15] .build/wasm/plugins/PackageToJS/outputs/Package/index.d.ts: [32mbuilding[0m
+[5/15] .build/wasm/plugins/PackageToJS/outputs/Package/index.js: [32mbuilding[0m
+[6/15] .build/wasm/plugins/PackageToJS/outputs/Package/instantiate.d.ts: [32mbuilding[0m
+[7/15] .build/wasm/plugins/PackageToJS/outputs/Package/instantiate.js: [32mbuilding[0m
+[8/15] .build/wasm/plugins/PackageToJS/outputs/Package/package.json: [32mbuilding[0m
+[9/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.d.ts: [32mbuilding[0m
+[10/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.js: [32mbuilding[0m
+[11/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.worker.js: [32mbuilding[0m
+[12/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/node.d.ts: [32mbuilding[0m
+[13/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/node.js: [32mbuilding[0m
+[14/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.d.ts: [32mbuilding[0m
+[15/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.js: [32mbuilding[0m
+Packaging finished
+assets: no *.xcassets under /home/runner/work/_temp/size
+assets: 0 image set(s), 0 colour set(s), 0 data set(s) from 0 catalog(s), 0 font(s)
+package resources: 0 bundle(s)
+package resources: listed 0 file(s)
+Bundle: /home/runner/work/_temp/size/.build/wasm/plugins/PackageToJS/outputs/Package
