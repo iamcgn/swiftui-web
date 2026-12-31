@@ -26,13 +26,18 @@ SwiftUIWeb carries its own web version of such a library, as it carries Apple's 
   - MapLibre draws with MapLibre's own web library, maplibre-gl-js (BSD-3-Clause).
 - **Page size:** an app that doesn't link a library carries none of it.
 - **Sweep:** the coverage sweep (`PORTS` in `Tools/Coverage/sweep.py`) doesn't build the package's
-  own target, and builds what depends on it against SwiftUIWeb's.
+  own target, and builds what depends on it against SwiftUIWeb's. A web version that is built on
+  the app's other pinned packages (NIOSSL on swift-nio's NIOCore) is built from SwiftUIWeb's sources
+  in the package target's place instead (`SOURCE_PORTS`), as linking SwiftUIWeb's product would
+  bring a second copy of those packages beside the ones the sweep builds from source.
 
 At first not every pinned library got one: swift-nio-ssl and MailCore2 (raw TCP sockets for mail)
 and Firebase (dozens of binary and Objective-C targets for 2 errors) stayed out. Corey's finish
 line of Dec 30 ("parity and all those tests app build with no errors") brings them in too. Where
 a call needs what a page can't do, the web version follows the SDK's convention for it (a stream
 or socket opens into the error a device with no network gives) and the support list says so.
+swift-nio-ssl's client handler is one: a page has no TCP socket, so it closes the connection with
+ENETDOWN and passes no write on, and nothing an app meant to encrypt leaves in plain text.
 
 A library an app pins that can no longer be fetched at all gets one the same way. EhPanda pins
 EhPanda-Team's forks of TTProgressHUD, AlertKit (rebeloper's) and its own DeprecatedAPI, and all
