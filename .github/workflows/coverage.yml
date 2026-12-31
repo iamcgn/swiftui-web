@@ -36,6 +36,8 @@ env:
   OBJC_SDK: swift-6.4.4-RELEASE_wasm-objc
   OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.11/swift-6.4.4-RELEASE_wasm-objc.artifactbundle.tar.gz
   OBJC_SDK_CHECKSUM: facb44103dc634f8c850c31252acd9456688241c44de69bb7593ffc514e9d5a1
+  # Its variant with a 64-bit Int, for Linux hosts (scripts/objc-sdk/install-int64.sh).
+  INT64_SDK: swift-6.4.4-RELEASE_wasm-objc-int64
 jobs:
   apple:
     # On the laptop's laptop-ci runner (no GitHub Macs since Dec 23): only a push to this
@@ -87,6 +89,7 @@ jobs:
     container: swift:6.4.4
     outputs:
       batches: ${{ steps.plan.outputs.batches }}
+      int64_batches: ${{ steps.plan.outputs.int64_batches }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -233,8 +236,57 @@ jobs:
           path: sweep-logs
           if-no-files-found: ignore
 
+  sweep-int64:
+    # The apps that ask for a 64-bit Int (`int64` in corpus.json, decision 0033), with the SDK
+    # that has one: it is made for Linux hosts, so they never wait for the laptop.
+    needs: plan
+    if: needs.plan.outputs.int64_batches != '[]'
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: ${{ fromJSON(needs.plan.outputs.int64_batches) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Python and the 64-bit Int SDK
+        run: |
+          scripts/apt-install.sh python3
+          scripts/objc-sdk/install-int64.sh
+      - uses: actions/download-artifact@v4
+        with: { name: coverage-plan }
+      - name: Clone this batch's apps
+        run: python3 Tools/Coverage/sweep.py fetch --plan plan.json --work /tmp/corpus --batch ${{ matrix.batch }}
+      - name: The sweep package
+        run: |
+          python3 Tools/Coverage/sweep.py prepare --plan plan.json --work /tmp/corpus --batch ${{ matrix.batch }} --root "$PWD" ${{ inputs.ios && '--ios' || '' }} -o /tmp/sweep
+          cat /tmp/sweep/Package.swift
+      - name: Build every target and classify the errors
+        run: python3 Tools/Coverage/sweep.py run --plan plan.json --work /tmp/corpus --pkg /tmp/sweep --batch ${{ matrix.batch }} --sdk "$INT64_SDK" --show "$SHOW" -o results-${{ matrix.batch }}.json
+        env: { SHOW: "${{ inputs.show }}" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-sweep-${{ matrix.batch }}
+          path: results-${{ matrix.batch }}.json
+          if-no-files-found: ignore
+      - name: Keep the build logs
+        if: always()
+        run: cp -R /tmp/sweep/logs sweep-logs || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sweep-logs-${{ matrix.batch }}
+          path: sweep-logs
+          if-no-files-found: ignore
+
   report:
-    needs: [apple, ours, plan, sweep, sweep-objc]
+    needs: [apple, ours, plan, sweep, sweep-objc, sweep-int64]
     if: always()
     runs-on: ubuntu-24.04
     steps:

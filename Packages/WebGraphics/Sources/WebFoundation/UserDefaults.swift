@@ -15,8 +15,30 @@ public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
     public static let didChangeCloudAccountsNotification = Notification.Name("NSUserDefaultsDidChangeCloudAccountsNotification")
     public static let noCloudAccountNotification = Notification.Name("NSUserDefaultsNoCloudAccountNotification")
 
-    /// The domain of values from the command line (a page has none).
+    /// The domain of values from the command line: on a page, the launch arguments its URL
+    /// gives (`?arg=-key&arg=value`, as Xcode's scheme passes `-key value`).
     public static let argumentDomain = "NSArgumentDomain"
+    /// The app's launch arguments, which the host sets from the page's URL before the app runs.
+    /// Each `-key value` pair answers `key` ahead of every stored value, is never saved, and a
+    /// write to the key changes the stored value only, as Foundation's argument domain does.
+    nonisolated(unsafe) public static var _launchArguments: [String] = [] {
+        didSet { argumentValues = Self.parse(_launchArguments) }
+    }
+    nonisolated(unsafe) private static var argumentValues: [String: _Value] = [:]
+    private static func parse(_ arguments: [String]) -> [String: _Value] {
+        var values: [String: _Value] = [:]
+        var i = 0
+        while i < arguments.count {
+            let argument = arguments[i]
+            if argument.count > 1, argument.hasPrefix("-"), !argument.hasPrefix("--"), i + 1 < arguments.count {
+                values[String(argument.dropFirst())] = .string(arguments[i + 1])
+                i += 2
+            } else {
+                i += 1
+            }
+        }
+        return values
+    }
     /// The domain every app reads (a page keeps it as a suite of its own).
     public static let globalDomain = "NSGlobalDomain"
     /// The volatile domain of registered defaults (`register(defaults:)`).
@@ -132,7 +154,7 @@ public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
             suite.load()
             all.merge(suite.values) { $1 }
         }
-        return all.merging(values) { $1 }.mapValues(\.any)
+        return all.merging(values) { $1 }.merging(Self.argumentValues) { $1 }.mapValues(\.any)
     }
 
     // MARK: Writing
@@ -241,6 +263,7 @@ public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
     // MARK: Storage
 
     private func _stored(forKey key: String) -> _Value? {
+        if let argument = Self.argumentValues[key] { return argument }
         load()
         if let own = values[key] { return own }
         for suite in suites {

@@ -1,0 +1,143 @@
+name: Corpus app run
+# A corpus app (Tools/Coverage/corpus.json) built from its repository at a pinned commit, the way
+# the scan builds it, and run in Chromium with a flow of its own (Playwright/corpus/<app>.mjs):
+# building without errors doesn't show an app works.
+#
+# OscarWeather uses @objc, which builds only with the Objective-C runtime SDK, whose compilers are
+# built for macOS alone, so it runs on the laptop. It never holds up the work that waits on the
+# laptop: it runs only for this repository's own claude/ branches, only when the Metal, MapLibre
+# or run files change, is never a required check, runs on laptop-sweep (the scan's runner, which
+# CI's Mac jobs leave while a scan waits), and queues for the laptop only once no CI or Coverage
+# job is waiting for it (the gate job, on GitHub's Linux machines, waits until then), or at once
+# for a pull request labelled corpus-run-now.
+# Nothing of the app is uploaded or published: the clone and the bundle stay on the runner, and
+# its work folder is removed after the run; the log carries the flow's checks and numbers.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/run-corpus-app.sh'
+      - 'Playwright/corpus/**'
+      - '.github/workflows/corpus-run.yml'
+      - 'Sources/WebMetal/**'
+      - 'Sources/MetalShaderTranslator/**'
+      - 'Sources/MapLibre/**'
+concurrency:
+  group: corpus-run-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+  issues: write
+  pull-requests: write   # the gate takes the corpus-run-now label off once it has used it
+env:
+  SWIFT_VERSION: "6.4.4"
+  OBJC_SDK: swift-6.4.4-RELEASE_wasm-objc
+  OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.11/swift-6.4.4-RELEASE_wasm-objc.artifactbundle.tar.gz
+  OBJC_SDK_CHECKSUM: facb44103dc634f8c850c31252acd9456688241c44de69bb7593ffc514e9d5a1
+defaults:
+  run:
+    shell: bash   # with pipefail, so a build that fails under tee fails its step
+jobs:
+  gate:
+    # Our own claude/ branches only: a fork's pull request never reaches the laptop.
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'claude/'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    outputs:
+      clear: ${{ steps.wait.outputs.clear }}
+    steps:
+      - name: Wait until no CI or Coverage job is queued for the laptop
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # A pull request labelled corpus-run-now queues at once, taking its turn on
+          # laptop-sweep after the scan's batches already waiting there; the label is used once.
+          if [ -n "$PR" ] && gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name' | grep -qx corpus-run-now; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/corpus-run-now" >/dev/null || true
+            echo "Labelled corpus-run-now: queuing at once."; echo "clear=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          waiting() {
+            for status in queued in_progress; do
+              gh api "repos/$REPO/actions/runs?status=$status&per_page=100" --jq '.workflow_runs[] | select(.name == "CI" or .name == "Coverage") | .id'
+            done | sort -u | while read -r run; do
+              gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.status == "queued" and (.labels | index("self-hosted"))) | .name'
+            done | wc -l | tr -d ' '
+          }
+          for i in $(seq 1 160); do
+            n=$(waiting)
+            if [ "$n" -eq 0 ]; then echo "No CI or Coverage job waits for the laptop: going ahead."; echo "clear=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "$(date -u +%H:%M) $n CI or Coverage job(s) wait for the laptop"
+            sleep 120
+          done
+          echo "::notice::The laptop stayed busy for over five hours: this run is skipped; dispatch it again later."
+          echo "clear=false" >> "$GITHUB_OUTPUT"
+  run:
+    needs: gate
+    if: needs.gate.outputs.clear == 'true'
+    # laptop-sweep, the scan's runner: CI's Mac jobs keep laptop-ci while a scan waits (#1559),
+    # and this run takes its turn after the scan's batches.
+    runs-on: [self-hosted, laptop-sweep]
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The commit the scan reads (Docs/coverage.md).
+          - app: OscarWeather
+            commit: b623929feaac4e9e1db5149793230f965502ebf7
+            flow: oscarweather.mjs
+            # Its own server refuses pages (no CORS header) and the test's own requests (403), so
+            # its data isn't relayed (--relay-live stays for a server that allows it).
+            flow_args: ''
+    name: corpus run (${{ matrix.app }})
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Stop local servers earlier jobs left
+        run: scripts/ci-stop-local-servers.sh
+      - name: Pick this job's local port
+        run: scripts/ci-pick-ports.sh 8790
+      - name: Toolchain, Xcode's macOS SDK and the Objective-C runtime wasm SDK
+        run: |
+          scripts/ci-mac-setup.sh binaryen brotli
+          . ~/.swiftly/env.sh
+          scripts/swift-retry-crash.sh swift sdk install "$OBJC_SDK_URL" --checksum "$OBJC_SDK_CHECKSUM"
+          scripts/objc-sdk/add-api-notes.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Playwright
+        run: cd Playwright && npm install && npx playwright install chromium
+      - name: The WASI shim from npm, and software GL as the browser jobs use
+        run: |
+          real=$(command -v node)
+          mkdir -p "$RUNNER_TEMP/softgl-bin"
+          printf '#!/bin/bash\nexec "%s" --import="file://%s/Playwright/ci-local-shim.mjs" --import="file://%s/Playwright/ci-software-gl.mjs" "$@"\n' "$real" "$PWD" "$PWD" > "$RUNNER_TEMP/softgl-bin/node"
+          chmod +x "$RUNNER_TEMP/softgl-bin/node"
+          echo "$RUNNER_TEMP/softgl-bin" >> "$GITHUB_PATH"
+          echo "SWIFTUI_WEB_SOFTWARE_GL=1" >> "$GITHUB_ENV"
+      - name: Build ${{ matrix.app }} from its repository, as the scan lays it out
+        run: |
+          . ~/.swiftly/env.sh
+          scripts/run-corpus-app.sh "${{ matrix.app }}" "${{ matrix.commit }}" --ios --sdk "$OBJC_SDK" --work "$RUNNER_TEMP/corpus-run" | tee "$RUNNER_TEMP/build.log"
+          echo "SERVE=$(tail -1 "$RUNNER_TEMP/build.log")" >> "$GITHUB_ENV"
+      - name: Where the app's sources name the network (hosts only)
+        run: grep -rhoE "https://[A-Za-z0-9.-]+" "$RUNNER_TEMP/corpus-run/src/${{ matrix.app }}" --include='*.swift' | sort | uniq -c | sort -rn | head -30 || true
+      - name: Run ${{ matrix.app }} in Chromium
+        run: |
+          python3 -m http.server ${PORT_8790} --bind 127.0.0.1 --directory "$SERVE" >/dev/null 2>&1 &
+          server=$!
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8790}/index.html >/dev/null && break; sleep 1; done
+          status=0
+          (cd Playwright && node "corpus/${{ matrix.flow }}" http://127.0.0.1:${PORT_8790}/index.html ${{ matrix.flow_args }}) || status=$?
+          kill $server
+          exit $status
+      - name: Remove the app's clone and build
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/corpus-run" "$RUNNER_TEMP/build.log"
