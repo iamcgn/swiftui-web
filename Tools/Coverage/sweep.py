@@ -964,6 +964,15 @@ def within(rel: str, prefixes) -> bool:
     return any(rel == p.rstrip("/") or rel.startswith(p.rstrip("/") + "/") for p in prefixes)
 
 
+def target_base(t, work: Path, root: Path) -> Path:
+    """The folder a target's `files` are relative to: SwiftUIWeb's own checkout for a source port
+    (its files are this repository's), the package's clone for another remote target, the app's
+    folder for its own targets."""
+    if t.get("port"):
+        return REPO_ROOT
+    return work / t["base"] if t.get("base") else root
+
+
 def describe_remote_packages(work: Path, keys, notes):
     """The targets of the cloned packages, in the shape describe_app gives local ones, each with
     `base` (its clone, relative to the work folder) and `remote` (its package key)."""
@@ -1638,7 +1647,7 @@ def describe_app(entry, root: Path, work: Path = None):
     for t in targets:
         if t.get("macro"):
             continue  # built for the host: its imports are swift-syntax's and the host's
-        base = work / t["base"] if t.get("base") else root
+        base = target_base(t, work, root)
         for f in t["files"]:
             for line in (base / f).read_text(errors="replace").splitlines():
                 m = IMPORT.match(line)
