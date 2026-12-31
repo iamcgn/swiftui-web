@@ -160,24 +160,33 @@ if (launched) {
     // frame differs from the hidden one in at least 0.5% of the pixels and in ten times as many
     // as the control changed.
     for (const id of expected.filter(id => state.present.includes(id))) {
-      const diff = await page.evaluate((id) => new Promise((done) => {
+      const diff = await Promise.race([page.evaluate((id) => new Promise((done) => {
         const map = [...document.querySelectorAll('div')].find(d => d.__map).__map;
         const grab = () => new Promise((got) => { map.once('render', () => {
           const gl = map.getCanvas().getContext('webgl2');
           const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
           gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); got(px);
         }); map.triggerRepaint(); });
-        const still = () => new Promise((ok) => map.loaded() ? ok() : map.once('idle', ok));
+        // An app that restyles the map on a timer (OscarWeather pulses its location dot) keeps it
+        // from ever going idle, so settle for two seconds of drawing when no idle comes.
+        const still = () => new Promise((ok) => {
+          if (map.loaded()) return ok();
+          const t = setTimeout(() => { map.off('idle', ok); ok(); }, 2000);
+          map.once('idle', () => { clearTimeout(t); ok(); });
+        });
+        const grabOrTimeout = () => Promise.race([grab(), new Promise((no) => setTimeout(() => no(new Error('no frame drawn in 10 s')), 10000))]);
         const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
         (async () => {
           await still();
           map.setLayoutProperty(id, 'visibility', 'none'); await still();
-          const hiddenA = await grab(); const hiddenB = await grab();
+          const hiddenA = await grabOrTimeout(); const hiddenB = await grabOrTimeout();
           map.setLayoutProperty(id, 'visibility', 'visible'); await still();
-          const shown = await grab();
+          const shown = await grabOrTimeout();
           done({ changed: count(shown, hiddenB), control: count(hiddenA, hiddenB), of: shown.length / 4 });
         })().catch((e) => done({ error: String(e) }));
-      }), id).catch(e => ({ error: String(e) }));
+      }), id).catch(e => ({ error: String(e) })),
+        // A page too busy to answer at all fails the check instead of holding the job.
+        new Promise((done) => setTimeout(() => done({ error: 'the page gave no answer in 90 s' }), 90000))]);
       info(`layer ${id}`, diff);
       const ok = !!diff && !diff.error && diff.changed >= 0.005 * diff.of && diff.changed >= 10 * Math.max(diff.control, 1);
       check(`the ${id} layer draws its own pixels`, ok, JSON.stringify(diff));
