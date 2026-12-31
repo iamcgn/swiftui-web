@@ -50,7 +50,7 @@ and `Examples/MetalDemo` in Chromium, which ci.yml draws on a software GPU.
 | Compute | kernels, `dispatchThreads` and `dispatchThreadgroups`, threadgroup memory (declared or `[[threadgroup(n)]]`), barriers, integer atomics, reading and writing textures, kernels that write the drawable |
 | Resources | shared, private and managed buffers, `setBytes`, 2D, array, cube, 3D, depth and mipmapped textures, samplers (made or declared), blits, mipmap generation, `MTKTextureLoader` |
 | Shaders | structs of any layout, `packed_`, `half`, `short`, `uchar` and `bool` in buffers, helpers with references and pointers, overloads, function templates, struct methods, constants, enums, function constants, MRT, depth output, derivatives, gather, comparison sampling |
-| Libraries | `makeLibrary(source:)`, `makeFunction(name:constantValues:)`. `makeDefaultLibrary()` compiles the app's `.metal` files, which the build copies beside the assets |
+| Libraries | `makeLibrary(source:)`, `makeFunction(name:constantValues:)`. `makeDefaultLibrary()` compiles the app's `.metal` files, which the build copies beside the assets with the headers they include |
 
 ## What doesn't
 
@@ -64,7 +64,6 @@ and `Examples/MetalDemo` in Chromium, which ci.yml draws on a software GPU.
 | Struct templates, constructors and default member values, unions | ordinary compiler work, not done |
 | MetalFX, Metal Performance Shaders, MetalKit meshes | whole libraries of their own |
 | What the app itself paints behind a view that isn't opaque | the canvas is cleared under every page element; a camera's or a video's picture does show |
-| Headers a `.metal` file shares with the app | the build copies `.metal` files only |
 | Drawing inside MapLibre | a WebGL canvas (decision 0031) |
 
 ## Speed
@@ -131,4 +130,4 @@ own: the rest of the camera screen hasn't been.
 
 1. Safari on a Mac in use, and a real iPhone.
 2. The rest of OldOS's camera screen. No app of the corpus has a compute kernel.
-3. Copy the headers beside the `.metal` files, and paint under a clear view.
+3. Paint under a clear view.

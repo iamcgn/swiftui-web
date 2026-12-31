@@ -1,10 +1,8 @@
 // The cubes' shaders, in the app's own .metal file (makeDefaultLibrary()).
 #include <metal_stdlib>
+#include "CubeTypes.h"
 using namespace metal;
 
-struct Vertex { float3 position [[attribute(0)]]; float3 normal [[attribute(1)]]; float2 uv [[attribute(2)]]; };
-struct Instance { packed_float3 offset; float scale; uchar4 color; float spin; };
-struct Uniforms { float4x4 viewProjection; float4x4 model; float3 light; float time; };
 struct Varyings { float4 position [[position]]; float3 normal; float2 uv; half4 color; };
 
 static float3 turn(float3 p, float angle) {

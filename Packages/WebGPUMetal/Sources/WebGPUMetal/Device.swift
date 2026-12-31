@@ -115,7 +115,7 @@ public final class _WebGPUDevice: MTLDevice, @unchecked Sendable {
     public func makeDefaultLibrary() -> (any MTLLibrary)? {
         if let defaultLibrary { return defaultLibrary }
         let sources = Self.defaultLibrarySources + bundled("metal").map(\.text)
-        let headers = Self.defaultLibraryHeaders.merging(bundled("h").map { ($0.name, $0.text) }) { given, _ in given }
+        let headers = Self.defaultLibraryHeaders.merging(["h", "hpp", "metal"].flatMap(bundled).map { ($0.name, $0.text) }) { given, _ in given }
         let library = sources.isEmpty ? nil : try? _WebGPULibrary(device: self, sources: sources, headers: headers, defines: [:])
         defaultLibrary = .some(library)
         return library
