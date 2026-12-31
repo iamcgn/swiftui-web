@@ -120,30 +120,50 @@ enum _MIME {
     /// `=?utf-8?B?...?=` and `=?charset?Q?...?=` words decoded, the space between two words dropped.
     static func decodeWords(_ value: String) -> String {
         guard value.contains("=?") else { return value }
-        let pattern = #"=\?([^?]+)\?([bBqQ])\?([^?]*)\?="#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return value }
-        let units = Array(value.utf16)
-        func piece(_ range: NSRange) -> String {
-            String(decoding: units[range.location..<range.location + range.length], as: UTF16.self)
-        }
-        var result = "", last = 0, lastWasWord = false
-        for match in regex.matches(in: value, range: NSRange(location: 0, length: units.count)) {
-            let between = piece(NSRange(location: last, length: match.range.location - last))
-            if !(lastWasWord && between.allSatisfy(\.isWhitespace)) { result += between }
-            let charset = piece(match.range(at: 1))
-            let kind = piece(match.range(at: 2)).uppercased()
-            let text = piece(match.range(at: 3))
-            let bytes = kind == "B" ? Data(base64Encoded: padded(text)) : quotedPrintable(text, underscoreIsSpace: true)
-            if let bytes, let decoded = String(data: bytes, encoding: encoding(charset)) {
-                result += decoded
-            } else {
-                result += piece(match.range)
+        var result = "", pendingSpace = ""
+        var lastWasWord = false
+        var i = value.startIndex
+        while i < value.endIndex {
+            if value[i...].hasPrefix("=?"), let word = encodedWord(in: value, at: i) {
+                if !lastWasWord { result += pendingSpace }  // the space between two words goes
+                pendingSpace = ""
+                result += word.text
+                i = word.end
+                lastWasWord = true
+                continue
             }
-            last = match.range.location + match.range.length
-            lastWasWord = true
+            let c = value[i]
+            if lastWasWord && c.isWhitespace {
+                pendingSpace.append(c)
+            } else {
+                result += pendingSpace
+                pendingSpace = ""
+                result.append(c)
+                lastWasWord = false
+            }
+            i = value.index(after: i)
         }
-        result += piece(NSRange(location: last, length: units.count - last))
-        return result
+        return result + pendingSpace
+    }
+
+    /// The encoded word `=?charset?B|Q?text?=` that starts at `start`, decoded, and where it ends.
+    static func encodedWord(in s: String, at start: String.Index) -> (text: String, end: String.Index)? {
+        var i = s.index(start, offsetBy: 2)
+        guard let charsetEnd = s[i...].firstIndex(of: "?") else { return nil }
+        let charset = String(s[i..<charsetEnd])
+        i = s.index(after: charsetEnd)
+        guard i < s.endIndex else { return nil }
+        let kind = s[i].uppercased()
+        i = s.index(after: i)
+        guard kind == "B" || kind == "Q", i < s.endIndex, s[i] == "?" else { return nil }
+        i = s.index(after: i)
+        guard let textEnd = s[i...].firstIndex(of: "?") else { return nil }
+        let close = s.index(after: textEnd)
+        guard close < s.endIndex, s[close] == "=" else { return nil }
+        let text = String(s[i..<textEnd])
+        let bytes = kind == "B" ? Data(base64Encoded: padded(text)) : quotedPrintable(text, underscoreIsSpace: true)
+        guard let bytes, let decoded = String(data: bytes, encoding: encoding(charset)) else { return nil }
+        return (decoded, s.index(after: close))
     }
 
     /// `text` as one UTF-8 base64 encoded word.
