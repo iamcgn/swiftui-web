@@ -164,7 +164,8 @@ private func symbolImage(_ rows: [String], scale: Int = 6) throws -> CIImage {
         filter.message = Data("AB12".utf8)
         // Six symbols (start, four characters, check) and the stop, with 7 white pixels all round.
         let image = try #require(filter.outputImage)
-        #expect(image.extent == CGRect(x: 0, y: 0, width: 6 * 11 + 13 + 14, height: 32 + 14))
+        let width: Double = 6 * 11 + 13 + 14
+        #expect(image.extent == CGRect(x: 0, y: 0, width: width, height: 46))
         #expect(filter.quietSpace == 7 && filter.barcodeHeight == 32)
         filter.quietSpace = 0
         filter.barcodeHeight = 10
