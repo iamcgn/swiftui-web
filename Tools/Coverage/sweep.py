@@ -826,7 +826,7 @@ def resolve_requirements(repo, reqs, excluded=()):
     return tags[max(allowed)] if allowed else None
 
 
-def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=20, backtracks=8):
+def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=20, backtracks=8, overrides=None):
     """`pins` with every package the app's manifests and projects name but no Package.resolved
     pins, resolved, and the packages those name in turn. Each package takes a commit that all the
     requirements on it allow: a requirement found later (a dependency's exact version under the
@@ -843,6 +843,11 @@ def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=2
             repo = github_repo(url)
             if not repo or repo.lower() in resolved_repos:
                 continue
+            name = identity or repo.split("/")[1].lower().removesuffix(".git")
+            if not source and name in (overrides or {}):
+                override = overrides[name]
+                notes.append(f"package {name}: the app's requirement {req} moved to exact {override['ref']} ({override['why']})")
+                req = ("exact", override["ref"])
             entry = wanted.setdefault(repo.lower(), {"identity": identity or repo.split("/")[1].lower().removesuffix(".git"),
                                                        "url": url, "repo": repo, "by": {}})
             entry["by"].setdefault(source, []).append(req)
@@ -1255,20 +1260,22 @@ def describe_app(entry, root: Path, work: Path = None):
     remote_notes = []
     if work:
         pins.update(lockfile_pod_pins(root, extra, set(pins), remote_notes))
-    # A pin the corpus moves (corpus.json's `pin_overrides`): only where the app's own pin can't
-    # build on Xcode either, each with its reason, so the sweep measures our SDK and not a
-    # library the app's lockfile left broken (OnlineStoreTCA's TCA against its issue-reporting).
+    # A pin the corpus moves (corpus.json's `pin_overrides`, {identity: {"ref", "why"}}): only
+    # where the app's own pin or requirement can't build on Xcode either, each with its reason, so
+    # the sweep measures our SDK and not a library the app's lockfile or manifest left broken
+    # (OnlineStoreTCA's exact TCA 1.14.0 against today's issue-reporting). A Package.resolved pin
+    # moves here; a manifest's requirement moves in declared_pins.
     for identity, override in (entry.get("pin_overrides") or {}).items():
         old = pins.get(identity)
         if old:
             pins[identity] = {**old, "revision": override["ref"], "version": override["ref"]}
             remote_notes.append(f"package {identity}: pinned at {override['ref']} in place of "
                                 f"{old.get('version') or old['revision'][:10]} ({override['why']})")
+    if work:
+        pins = declared_pins(work, root, extra, packages, pins, remote_notes, overrides=entry.get("pin_overrides"))
     if work and pins:
         print(f"  {entry['name']} pins: " + ", ".join(f"{i}@{p.get('version') or p['revision'][:10]}"
                                                      for i, p in sorted(pins.items())))
-    if work:
-        pins = declared_pins(work, root, extra, packages, pins, remote_notes)
     remote, remote_names_by_product = describe_remote_packages(work, fetch_packages(work, pins), remote_notes) if pins else ([], {})
     pkg_dirs = [Path(p["dir"]) for p in packages]
     targets, notes = [], []
