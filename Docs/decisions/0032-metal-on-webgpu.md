@@ -41,8 +41,8 @@ and `Examples/MetalDemo` in Chromium.
 | Targets | `MTKView` and `CAMetalLayer` drawables, render to texture, several colour targets, depth textures |
 | Compute | kernels, `dispatchThreads` and `dispatchThreadgroups`, threadgroup memory (declared or `[[threadgroup(n)]]`), barriers, integer atomics, reading and writing textures, kernels that write the drawable |
 | Resources | shared, private and managed buffers, `setBytes`, 2D, array, cube, 3D, depth and mipmapped textures, samplers (made or declared), blits, mipmap generation, `MTKTextureLoader` |
-| Shaders | structs of any layout, `packed_`, `half`, `short`, `uchar` and `bool` in buffers, helpers with references and pointers, overloads, constants, enums, function constants, MRT, depth output, derivatives, gather, comparison sampling |
-| Libraries | `makeLibrary(source:)`, the app's `.metal` files, `makeFunction(name:constantValues:)` |
+| Shaders | structs of any layout, `packed_`, `half`, `short`, `uchar` and `bool` in buffers, helpers with references and pointers, overloads, function templates, struct methods, constants, enums, function constants, MRT, depth output, derivatives, gather, comparison sampling |
+| Libraries | `makeLibrary(source:)`, `makeFunction(name:constantValues:)`. `makeDefaultLibrary()` compiles the app's `.metal` files, but the build plugin doesn't hand them over yet |
 
 ## What doesn't
 
@@ -53,6 +53,48 @@ and `Examples/MetalDemo` in Chromium.
 | Argument buffers, arrays of textures | WebGPU binds each resource on its own; a small fixed array could be unrolled |
 | Tessellation, mesh and object shaders, ray tracing | WebGPU has none; the first two could be compute passes |
 | SIMD-group functions | WebGPU has them only as an extra some browsers offer |
-| Templates, methods in structs | ordinary compiler work, not done |
+| Struct templates, constructors and default member values, unions | ordinary compiler work, not done |
 | MetalFX, Metal Performance Shaders, MetalKit meshes | whole libraries of their own |
 | Drawing inside MapLibre | a WebGL canvas (decision 0031) |
+
+## Speed
+
+One Metal scene (`Examples/MetalDemo`, `?scene=swarm`), one frame with the app's Swift, the page's
+script and the GPU, in milliseconds. Corey's M1 Pro, macOS 27.0.1, Chrome 159, 1472 x 1030, on
+2026-12-31 while CI jobs ran beside it (load 144); the middle of up to 25 batches. The two devices'
+pictures match in every row. "By hand" is the same scene written straight in WebGL2, with no Metal
+and no Swift.
+
+| | WebGPU | WebGL2 device (0031) | WebGL2 by hand |
+| --- | --- | --- | --- |
+| 200 draw calls | 0.33 | 19.6 | 0.18 |
+| 1,000 draw calls | 1.0 | 93.5 | 0.44 |
+| 4,000 draw calls | 3.5 | 374 | 1.3 |
+| 1,000 instances, one draw | 0.24 | 2.0 | 0.14 |
+| 10,000 instances, one draw | 0.46 | 15.4 | 0.40 |
+| 50,000 instances, one draw | 1.35 | 71.1 | 1.67 |
+
+What only WebGPU draws: lit cubes 0.30, 100,000 particles moved by a kernel 0.82, a fractal from a
+kernel 0.56, blurred glow 0.67.
+
+The last column says where the difference comes from: not the browser's API but how the WebGL2
+device hands a frame over (a dictionary, JSON and base64 for each draw, against numbers in one
+block of memory here). A map layer makes a few draws a frame, where that costs little; the same
+hand-over would make 0031's device about as quick if an app needs it. So WebGPU's gain is what it
+can draw.
+
+## Browsers
+
+- Chrome on Linux (software GPU), GitHub's Mac and Corey's Mac: every scene draws, no errors.
+- Safari: unproven. GitHub's Macs and the iPhone simulator (Safari 26.5) offer it no GPU; there the
+  demo says so on screen instead of staying blank. On the laptop its window had no visible session
+  and drew no frame.
+
+## Next
+
+1. Make these modules what an app gets from `import Metal` and `import MetalKit`, with maps
+   staying on 0031's device, and hand over `.metal` files at build time.
+2. `WebMetal`'s protocols take in the calls this package adds as extensions, the missing
+   `MTLVertexFormat` cases and stencil descriptors.
+3. A real iPhone.
+4. OldOS's camera, the corpus's one `MTKView`. No app of the corpus has a compute kernel.
