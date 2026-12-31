@@ -583,9 +583,11 @@ open class DateFormatter: Formatter, @unchecked Sendable {
         set { explicitFormat = newValue }
     }
     private var explicitFormat: String?
-    open var locale: Locale! = .autoupdatingCurrent
-    open var timeZone: TimeZone! = .autoupdatingCurrent
-    open var calendar: Calendar! = .autoupdatingCurrent
+    // Set to nil, each goes back to its default, as Foundation's: a nil left here stopped
+    // OscarWeather at its next `string(from:)` (2026-12-31).
+    open var locale: Locale! = .autoupdatingCurrent { didSet { if locale == nil { locale = .autoupdatingCurrent } } }
+    open var timeZone: TimeZone! = .autoupdatingCurrent { didSet { if timeZone == nil { timeZone = .autoupdatingCurrent } } }
+    open var calendar: Calendar! = .autoupdatingCurrent { didSet { if calendar == nil { calendar = .autoupdatingCurrent } } }
     open var isLenient = false
     open var doesRelativeDateFormatting = false
     open var defaultDate: Date?
@@ -714,7 +716,7 @@ open class ISO8601DateFormatter: Formatter, @unchecked Sendable {
     }
 
     open var formatOptions: Options = .withInternetDateTime
-    open var timeZone: TimeZone! = .gmt
+    open var timeZone: TimeZone! = .gmt { didSet { if timeZone == nil { timeZone = .gmt } } }
 
     public override init() { super.init() }
 
@@ -764,8 +766,8 @@ open class RelativeDateTimeFormatter: Formatter, @unchecked Sendable {
 
     open var dateTimeStyle: DateTimeStyle = .numeric
     open var unitsStyle: UnitsStyle = .full
-    open var locale: Locale! = .autoupdatingCurrent
-    open var calendar: Calendar! = .autoupdatingCurrent
+    open var locale: Locale! = .autoupdatingCurrent { didSet { if locale == nil { locale = .autoupdatingCurrent } } }
+    open var calendar: Calendar! = .autoupdatingCurrent { didSet { if calendar == nil { calendar = .autoupdatingCurrent } } }
     open var formattingContext: DateFormatter.Context = .unknown
 
     public override init() { super.init() }
