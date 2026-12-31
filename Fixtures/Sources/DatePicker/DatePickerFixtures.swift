@@ -52,6 +52,26 @@ public enum DatePickerFixtures {
         .probe("stack")
     }
 
+    /// The stepper field and the plain field at every control size, without their labels.
+    public static let sizes = Fixture("datepicker/sizes", size: CGSize(width: 600, height: 260)) {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach([("mini", ControlSize.mini), ("small", .small), ("regular", .regular), ("large", .large), ("extraLarge", .extraLarge)], id: \.0) { name, size in
+                HStack(spacing: 12) {
+                    DatePicker("Date", selection: .constant(fixed), displayedComponents: .date).probe("\(name)Date")
+                    DatePicker("When", selection: .constant(fixed)).probe("\(name)DateTime")
+                    DatePicker("Time", selection: .constant(fixed), displayedComponents: .hourAndMinute).probe("\(name)Time")
+                    #if !os(iOS)
+                    DatePicker("Field", selection: .constant(fixed)).datePickerStyle(.field).probe("\(name)Field")
+                    #endif
+                }
+                .labelsHidden()
+                .controlSize(size)
+            }
+        }
+        .environment(\.timeZone, utc)
+        .probe("stack")
+    }
+
     public static let graphical = Fixture("datepicker/graphical", size: CGSize(width: 360, height: 300)) {
         DatePicker("Calendar", selection: .constant(fixed), displayedComponents: .date).datePickerStyle(.graphical)
             .padding(20)
@@ -141,5 +161,5 @@ public enum DatePickerFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, styles, graphical, clock, steps, looks, values, disabledGraphical]
+    public static let all: [Fixture] = [sizes, basic, styles, graphical, clock, steps, looks, values, disabledGraphical]
 }
