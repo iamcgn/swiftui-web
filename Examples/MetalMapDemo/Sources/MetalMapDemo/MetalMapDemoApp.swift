@@ -6,7 +6,8 @@
 //     texture with a sampler declared in the shader and colours it from a uniform struct, so the
 //     square is red at the top left and bottom right and green at the other two corners;
 //   - two white 16-point squares 100 points left and right of the centre, drawn as two instances
-//     whose centres come from a buffer bound at an offset.
+//     whose centres come from a buffer bound at an offset, with shaders from Dots.metal, the
+//     app's default library.
 import SwiftUI
 import MapLibre
 import WebMetal
@@ -64,19 +65,6 @@ final class SquareLayer: MLNCustomStyleLayer, @unchecked Sendable {
         return half4(mix(paint.unmarked, paint.marked, marked));
     }
 
-    struct Dots { float2 halfSize; float4 colour; };
-    struct Dot { float4 position [[position]]; half4 colour; };
-
-    vertex Dot dot_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
-                          const device float2* centres [[buffer(0)]], constant Dots& dots [[buffer(1)]]) {
-        float2 corner = float2(vid & 1, vid >> 1) * 2.0 - 1.0;
-        Dot out;
-        out.position = float4(centres[iid] + corner * dots.halfSize, 0.5, 1);
-        out.colour = half4(dots.colour);
-        return out;
-    }
-
-    fragment half4 dot_fragment(Dot in [[stage_in]]) { return in.colour; }
     """
 
     private var square: (any MTLRenderPipelineState)?
@@ -86,9 +74,15 @@ final class SquareLayer: MLNCustomStyleLayer, @unchecked Sendable {
 
     override func didMove(to mapView: MLNMapView) {
         let resource = mapView.backendResource()
+        // The square's shaders are compiled from a string; the dots' come from Dots.metal, the
+        // app's default library, as OscarWeather's wind does.
         guard let device = resource.device, let view = resource.mtkView,
-              let library = try? device.makeLibrary(source: Self.source, options: nil) else { return }
-        func pipeline(_ vertex: String, _ fragment: String) -> (any MTLRenderPipelineState)? {
+              let library = try? device.makeLibrary(source: Self.source, options: nil),
+              let defaultLibrary = device.makeDefaultLibrary() else {
+            print("Metal demo: a library didn't build")
+            return
+        }
+        func pipeline(_ vertex: String, _ fragment: String, from library: any MTLLibrary) -> (any MTLRenderPipelineState)? {
             let descriptor = MTLRenderPipelineDescriptor()
             descriptor.vertexFunction = library.makeFunction(name: vertex)
             descriptor.fragmentFunction = library.makeFunction(name: fragment)
@@ -101,8 +95,8 @@ final class SquareLayer: MLNCustomStyleLayer, @unchecked Sendable {
             colour.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             return try? device.makeRenderPipelineState(descriptor: descriptor)
         }
-        square = pipeline("square_vertex", "square_fragment")
-        dots = pipeline("dot_vertex", "dot_fragment")
+        square = pipeline("square_vertex", "square_fragment", from: library)
+        dots = pipeline("dot_vertex", "dot_fragment", from: defaultLibrary)
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: 2, height: 2, mipmapped: false)
         mask = device.makeTexture(descriptor: descriptor)
         let pixels: [UInt8] = [255, 0, 0, 255]

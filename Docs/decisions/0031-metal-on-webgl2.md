@@ -42,8 +42,9 @@ into a WebGL context.
     textures is specialised per call.
   - `half` becomes `float`, Metal's clip depth (0 to 1) becomes GL's (-1 to 1), and
     `clamp_to_zero` is done in the shader, which WebGL2 has no border colour for.
-  - `makeLibrary(source:)` translates at run time. `makeDefaultLibrary()` translates the target's
-    `.metal` source, which the MetalShaders plugin embeds.
+  - `makeLibrary(source:)` translates at run time. `makeDefaultLibrary()` translates the app's
+    `.metal` files, which the web build copies beside the assets (`metal/`), read the way a
+    bundle resource is.
 - **MapLibre:** the page adds each custom layer to MapLibre GL JS beneath the style layer that
   follows it. GL JS's `render(gl, …)` asks Swift synchronously (a host element's new `ask`, which
   returns an answer within the page's task), with the frame's matrix converted to MapLibre

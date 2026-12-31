@@ -18,6 +18,9 @@ let package = Package(
                 .product(name: "MapLibre", package: "SwiftUIWeb"),
                 .product(name: "WebMetal", package: "SwiftUIWeb"),
             ],
+            // SwiftPM builds .metal files only on Apple's platforms; the web build copies Dots.metal
+            // beside the assets, and the WebGL2 device's makeDefaultLibrary() translates it.
+            exclude: ["Dots.metal"],
             // wasm-ld's default 64 KB shadow stack overflows on deep view trees; give the app 4 MB.
             linkerSettings: [.unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=4194304"], .when(platforms: [.wasi]))]
         ),
