@@ -607,6 +607,12 @@ package struct _ChartPainter {
 
     /// What an axis's marks ask of their labels: the preset, a turn and spacings of the
     /// label's own (measured, `charts/label-options`).
+    /// Whether a y axis of names has its labels in a column of their own, as extended or aligned
+    /// marks' are (measured on macOS 27.0.1 and iOS 27.2, `charts/trailing-names`).
+    static func hasNameColumn(_ axis: _AxisConfiguration) -> Bool {
+        axis.marks?.first.map { $0.preset == .extended || $0.preset == .aligned } ?? false
+    }
+
     package struct LabelOptions {
         package var preset: AxisMarkPreset
         package var turn: Int
@@ -656,13 +662,18 @@ package struct _ChartPainter {
         if model.isPie {
             return _ChartGeometry(plot: CGRect(origin: .zero, size: size), labelHeight: labelHeight, xLabelsVisible: false, yLabelsVisible: false, yAxisLeading: false, yLabelsInside: false)
         }
+        model.sampleFunctionsOverAxis(configuration, width: size.width - 24)
         let xVisible = configuration.xAxis.visibility != .hidden
         let yVisible = configuration.yAxis.visibility != .hidden
         let yPosition = configuration.yAxis.marks?.first?.position ?? .automatic
         let yLeading = yPosition == .leading
-        // A nominal y axis draws its labels inside the bands, leading, wherever the axis is not
-        // sent to the trailing side (`charts/scales`, `charts/stacking-signs`).
-        let yInside = model.y.isNominal && yPosition != .trailing
+        // A nominal y axis writes its labels at the bands' tops and the bars keep below them
+        // (`charts/scales`, `charts/stacking-signs`). At the trailing side they stand past the
+        // plot, which gives them no room; only extended and aligned marks have a column
+        // (`charts/trailing-names`).
+        let yInside = model.y.isNominal && !Self.hasNameColumn(configuration.yAxis)
+        // Names are at the leading side unless sent to the other.
+        let besideLeading = model.y.isNominal ? yPosition != .trailing : yLeading
         var plot = CGRect(origin: .zero, size: size)
         // The axis titles take strips off the chart's edges, the x axis's first.
         // A title's strip is its own line, a text's too (`charts/title-fonts`).
@@ -699,15 +710,17 @@ package struct _ChartPainter {
         // are, and an automatic tick takes no room (`charts/ticks`).
         if xVisible, case .fixed(let length)? = configuration.xAxis.marks?.first?.tickLength { plot.size.height -= length }
         // The y labels a column beside it (unless drawn inside the bands).
+        var nameColumn: CGFloat = 0
         _ChartModel.finish(&model.y, length: plot.height, marks: configuration.yAxis.marks, fixedDomain: configuration.yDomain != nil || !yVisible)
         let yHasLabels = yVisible && (configuration.yAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
         if yHasLabels && !yInside && !model.y.ticks.isEmpty && yOptions.preset != .inset {
             let widest = (model.y.ticks.map(\.label) + model.y.outsideLabels).map { labelWidth($0) }.max() ?? 0
             // A turned label's column is its box; the spacing is the label's own or 4 pt.
             let whole = (yOptions.turn != 0 && !model.y.isNominal ? _ChartGeometry.labelBox : widest.rounded(.up)) + (model.y.isNominal ? _ChartGeometry.labelGap : yOptions.across ?? _ChartGeometry.labelGap)
+            if model.y.isNominal { nameColumn = whole }
             let column = max(0, whole - cornerColumn)
             cornerColumn = max(0, cornerColumn - whole)
-            if yLeading { plot.origin.x += column }
+            if besideLeading { plot.origin.x += column }
             plot.size.width -= column
         }
         // A y tick widens the column by its length (4 for an automatic one) without moving the
@@ -722,12 +735,13 @@ package struct _ChartPainter {
             case .label, .longestLabel: extra = 0
             }
             let more = max(0, extra - cornerColumn)
-            if yLeading { plot.origin.x += more }
+            if besideLeading { plot.origin.x += more }
             plot.size.width -= more
         }
         _ChartModel.finish(&model.x, length: plot.width, marks: configuration.xAxis.marks, fixedDomain: configuration.xDomain != nil || !xVisible)
-        var geometry = _ChartGeometry(plot: plot, labelHeight: labelHeight, xLabelsVisible: xHasLabels, yLabelsVisible: yHasLabels, yAxisLeading: yLeading, yLabelsInside: yInside && yHasLabels)
+        var geometry = _ChartGeometry(plot: plot, labelHeight: labelHeight, xLabelsVisible: xHasLabels, yLabelsVisible: yHasLabels, yAxisLeading: besideLeading, yLabelsInside: yInside && yHasLabels)
         geometry.titles = titles
+        geometry.nameColumn = nameColumn
         geometry.xLabelBlock = xBlock
         // Under extended or inset marks, or turned labels, Swift Charts draws the plot a
         // quarter point lower in its chart, and the labels below it a quarter more (measured,
@@ -964,8 +978,9 @@ package struct _ChartPainter {
             } else {
                 positions = model.y.ticks.enumerated().map { (plot.maxY - $0.element.fraction * plot.height, gridPart(yParts(for: $0.element, index: $0.offset, count: model.y.ticks.count))) }
             }
-            // Extended marks' lines run on under their labels to the chart's edge.
-            let extended = Self.labelOptions(configuration.yAxis).preset == .extended && geometry.yLabelsVisible && !model.y.isNominal && !phone
+            // Extended marks' lines run on under their labels to the chart's edge; on an
+            // iPhone only those of a column of names do (`ios/charts/trailing-names`).
+            let extended = Self.labelOptions(configuration.yAxis).preset == .extended && geometry.yLabelsVisible && (model.y.isNominal ? !geometry.yLabelsInside : !phone)
             for (y, part) in positions {
                 guard let part else { continue }
                 var line = Path()
@@ -1046,9 +1061,12 @@ package struct _ChartPainter {
                 case .longestLabel(let past): length = (widest > 0 ? _ChartGeometry.labelGap + widest : 0) + past
                 }
                 let start = geometry.yAxisLeading ? plot.minX : plot.maxX
+                // A tick of an axis of names runs into the plot, though its length still comes
+                // off the plot (`charts/trailing-names`).
+                let backward = geometry.yAxisLeading != model.y.isNominal
                 var line = Path()
                 line.move(to: CGPoint(x: start, y: y))
-                line.addLine(to: CGPoint(x: geometry.yAxisLeading ? start - length : start + length, y: y))
+                line.addLine(to: CGPoint(x: backward ? start - length : start + length, y: y))
                 context.stroke(line, with: .color(part.color ?? gridColor), style: stroke(part, dashed: false))
             }
         }
@@ -1082,7 +1100,14 @@ package struct _ChartPainter {
         if layer == .all {
             // Painted to find the edge, and thrown away.
             paintLabels(geometry)
-            if let edge = leadingText, edge < 40 { return CGSize(width: toPixel(edge), height: 0) }
+            // Down, the top of the first name in a column of its own does (`charts/trailing-names`
+            // and 20 more charts, each as predicted).
+            var down: CGFloat = 0
+            if geometry.yLabelsVisible, geometry.nameColumn > 0, let first = model.y.ticks.first {
+                down = toPixel(geometry.plot.maxY - first.fraction * geometry.plot.height - 7)
+            }
+            if let edge = leadingText, edge < 40 { return CGSize(width: toPixel(edge), height: down) }
+            if down != 0 { return CGSize(width: 0, height: down) }
             let before = recorder.list.commands.count
             paintGrid(geometry); paintTicks(geometry)
             guard recorder.list.commands.count == before else { return .zero }
@@ -1246,19 +1271,26 @@ package struct _ChartPainter {
                 guard let part = labelPart(yParts(for: tick, index: i, count: count)) else { continue }
                 let text = context.resolve(label(labelText(for: tick, part: part)))
                 if geometry.yLabelsInside {
-                    // Inside the band's top, leading (horizontal bar charts).
+                    // At the band's top, leading (horizontal bar charts) or past the plot.
                     let top = plot.maxY - tick.bandEnd * plot.height
+                    let x = (geometry.yAxisLeading ? plot.minX : plot.maxX) + _ChartGeometry.labelGap
                     if phone {
-                        drawLabel(text, at: CGPoint(x: plot.minX + _ChartGeometry.labelGap, y: top), anchor: .leading)
+                        drawLabel(text, at: CGPoint(x: x, y: top), anchor: .leading)
                     } else {
-                        drawLabel(text, at: CGPoint(x: plot.minX + _ChartGeometry.labelGap, y: top + _ChartGeometry.labelBelow), anchor: .topLeading)
+                        drawLabel(text, at: CGPoint(x: x, y: top + _ChartGeometry.labelBelow), anchor: .topLeading)
                     }
                 } else if model.y.isNominal {
-                    let center = plot.maxY - tick.fraction * plot.height
-                    if geometry.yAxisLeading {
-                        drawLabel(text, at: CGPoint(x: plot.minX - _ChartGeometry.labelGap, y: center), anchor: .trailing)
+                    // In the middle of the band, on an iPhone on its upper edge. Extended marks'
+                    // start or end at their column's outer edge; aligned marks' end before the
+                    // plot's edge at that side, so at the trailing one inside the plot, under
+                    // the bars.
+                    let y = plot.maxY - (phone ? tick.bandEnd : tick.fraction) * plot.height
+                    if Self.labelOptions(configuration.yAxis).preset == .aligned {
+                        drawLabel(text, at: CGPoint(x: (geometry.yAxisLeading ? plot.minX : plot.maxX) - _ChartGeometry.labelGap, y: y), anchor: .trailing)
+                    } else if geometry.yAxisLeading {
+                        drawLabel(text, at: CGPoint(x: plot.minX - geometry.nameColumn, y: y), anchor: .leading)
                     } else {
-                        drawLabel(text, at: CGPoint(x: plot.maxX + _ChartGeometry.labelGap, y: center), anchor: .leading)
+                        drawLabel(text, at: CGPoint(x: plot.maxX + geometry.nameColumn, y: y), anchor: .trailing)
                     }
                 } else {
                     var y = plot.maxY - tick.fraction * plot.height

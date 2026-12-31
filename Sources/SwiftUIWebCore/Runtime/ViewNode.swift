@@ -361,7 +361,8 @@ open class ViewNode {
 
     /// Ghosts of removed subtrees still animating out, at the frames they last had.
     package func paintExiting(into list: inout DisplayList, context: PaintContext) {
-        for ghost in collectExiting() {
+        // One beside others that leaves at once, or has finished before them, is not drawn.
+        for ghost in collectExiting() where ghost.presentation?.transition != nil {
             ghost.paint(into: &list, context: context.child(at: ghost.presentedFrame))
         }
     }

@@ -119,6 +119,8 @@ public struct _MarkRecord {
     package var sampler: _FunctionSampler?
     /// The samples of one function plot join into their own line or area.
     package var lineGroup: Int?
+    /// The axes whose automatic scale leaves this sample out (`_FunctionSampler.scaled`).
+    package var unscaled: Axis.Set = []
     /// What assistive technology reads for the mark (`accessibilityLabel`, `accessibilityValue`,
     /// `accessibilityIdentifier`, `accessibilityHidden`).
     package var accessibility = _MarkAccessibility()
@@ -155,8 +157,19 @@ package struct _MarkAccessibility {
 /// How a function plot is sampled: over its own domain, or the chart's x domain when it has none.
 package struct _FunctionSampler {
     package let domain: ClosedRange<Double>?
-    /// The samples over a domain, at the given count: x, and y (or yStart) with yEnd for a band.
-    package let sample: (ClosedRange<Double>, Int) -> [(x: Double, y: Double, yEnd: Double?)]
+    /// Whether x is the function's too.
+    package var parametric = false
+    /// The samples over a domain, one for each of `fractions`: x, and y (or yStart) with yEnd for
+    /// a band.
+    package let sample: (ClosedRange<Double>) -> [(x: Double, y: Double, yEnd: Double?)]
+
+    /// The part of the domain an automatic scale is read from: Swift Charts takes it from points
+    /// of its own, the first 0.0128 and the last 0.9960 of the way (measured with functions that
+    /// rise and fall, macOS 27.0.1 and iOS 27.2, `charts/function-ends`), so a curve that is
+    /// steep at its end runs past the plot.
+    package static let scaled = 0.0128183309943526...0.9960250929140169
+    /// Where a function is sampled: 200 even steps, and the ends of `scaled`.
+    package static let fractions: [Double] = ((0...200).map { Double($0) / 200 } + [scaled.lowerBound, scaled.upperBound]).sorted()
 }
 
 /// An annotation a mark carries: a view placed against the mark's frame.

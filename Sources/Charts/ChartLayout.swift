@@ -232,9 +232,13 @@ package struct _ChartModel {
     /// `_Scale.defaultCalendar`.
     package var calendar: Calendar
 
-    package init(records: [_MarkRecord], configuration: _ChartConfiguration, calendar: Calendar = _Scale.defaultCalendar) {
+    /// The records as given, when a function among them has no domain and the chart fixes none.
+    private var openFunctions: [_MarkRecord]?
+
+    package init(records: [_MarkRecord], configuration: _ChartConfiguration, calendar: Calendar = _Scale.defaultCalendar, functionAxis: ClosedRange<Double>? = nil) {
         self.calendar = calendar
-        self.records = Self.sampleFunctions(records, configured: configuration.xDomain)
+        self.records = Self.sampleFunctions(records, configuration: configuration, axis: functionAxis, calendar: calendar)
+        if configuration.xDomain == nil, records.contains(where: { $0.sampler != nil && $0.sampler?.domain == nil }) { openFunctions = records }
         resolveSeries(configuration)
         stack()
         x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero ?? (_ScaleTransform(configuration.xScaleType) == .log ? false : nil), modify: configuration.xModifyInferred, marks: configuration.xAxis.marks, calendar: calendar)
@@ -255,16 +259,27 @@ package struct _ChartModel {
     }
 
     /// Replaces each function plot's record with its samples: over the plot's own domain, else
-    /// the chart's fixed x domain, else the x extent of the other marks (0 to 1 with none).
-    static func sampleFunctions(_ records: [_MarkRecord], configured: _ScaleDomain?) -> [_MarkRecord] {
+    /// the chart's x domain. That is the fixed one, or `axis`, the finished axis of the other
+    /// marks, or before the axis is finished their extent and zero; alone it is -10 to 10
+    /// (measured on macOS 27.0.1 and iOS 27.2: beside points at 3 and 47 a function runs from 0
+    /// to 60, without axes beside 2 and 9 from 0 to 9. Not followed: a function of its own scale
+    /// alone, sin from -3π to 3π and exp(-x²) from -2 to 2).
+    static func sampleFunctions(_ records: [_MarkRecord], configuration: _ChartConfiguration, axis: ClosedRange<Double>?, calendar: Calendar) -> [_MarkRecord] {
         guard records.contains(where: { $0.sampler != nil }) else { return records }
-        var fallback: ClosedRange<Double> = 0...1
-        if case .numbers(let range)? = configured {
+        var fallback = axis ?? -10...10
+        if case .numbers(let range)? = configuration.xDomain {
             fallback = range
-        } else {
-            let xs = records.filter { $0.sampler == nil }.flatMap { [$0.x, $0.xStart, $0.xEnd].compactMap { $0?.number } }
-            if let low = xs.min(), let high = xs.max(), low < high { fallback = low...high }
+        } else if axis == nil {
+            let others = sampled(records.filter { $0.sampler == nil || $0.sampler?.domain != nil }, over: fallback)
+            if others.contains(where: { r in [r.x, r.xStart, r.xEnd].contains { $0?.number != nil } }) {
+                let scale = makeScale(records: others, axis: .horizontal, configured: nil, includesZero: configuration.xIncludesZero, marks: nil, calendar: calendar)
+                if scale.kind == .quantitative, scale.domain.lowerBound < scale.domain.upperBound { fallback = scale.domain }
+            }
         }
+        return sampled(records, over: fallback)
+    }
+
+    private static func sampled(_ records: [_MarkRecord], over fallback: ClosedRange<Double>) -> [_MarkRecord] {
         var out: [_MarkRecord] = []
         for (n, record) in records.enumerated() {
             guard let sampler = record.sampler else {
@@ -273,12 +288,13 @@ package struct _ChartModel {
                 out.append(copy)
                 continue
             }
-            for point in sampler.sample(sampler.domain ?? fallback, _functionSamples) where point.x.isFinite && point.y.isFinite {
+            for (at, point) in zip(_FunctionSampler.fractions, sampler.sample(sampler.domain ?? fallback)) where point.x.isFinite && point.y.isFinite {
                 var sample = record
                 sample.sampler = nil
                 sample.lineGroup = n
                 sample.index = out.count
                 sample.x = .number(point.x)
+                if !_FunctionSampler.scaled.contains(at) { sample.unscaled = sampler.parametric ? [.horizontal, .vertical] : .vertical }
                 if let end = point.yEnd {
                     guard end.isFinite else { continue }
                     sample.y = nil
@@ -293,8 +309,16 @@ package struct _ChartModel {
         return out
     }
 
-    /// How many intervals a function plot is sampled at.
-    static let _functionSamples = 200
+    /// Samples the functions without a domain again over the finished x axis, for a chart `width`
+    /// wide.
+    package mutating func sampleFunctionsOverAxis(_ configuration: _ChartConfiguration, width: CGFloat) {
+        guard let open = openFunctions, configuration.xAxis.visibility != .hidden, x.kind == .quantitative else { return }
+        var axis = x
+        Self.finish(&axis, length: max(width, 1), marks: configuration.xAxis.marks, fixedDomain: false)
+        guard axis.domain != x.domain else { return }
+        self = _ChartModel(records: open, configuration: configuration, calendar: calendar, functionAxis: axis.domain)
+        openFunctions = nil
+    }
 
     private mutating func resolveSeries(_ configuration: _ChartConfiguration) {
         var names: [String] = []
@@ -455,16 +479,22 @@ package struct _ChartModel {
         func stacks(_ r: _MarkRecord) -> Bool {
             // An area's `series:` names its series and does not dodge it: such areas stack
             // (measured, `charts/plots`).
-            (r.kind == .bar || r.kind == .area) && r.stacking != .unstacked
+            // A function's area never does, with a series or beside marks: each fills from zero
+            // (measured on macOS 27.0.1 and iOS 27.2).
+            (r.kind == .bar || r.kind == .area) && r.stacking != .unstacked && r.lineGroup == nil
         }
         /// The position a record would stack at and its value, up y or (bars only) along x.
         func position(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
             guard stacks(r) else { return nil }
-            // A date's place is its calendar unit when it has one, else the date itself (its
-            // label is only the day's number: four months' first days are four places).
+            // A number's place is the number itself, not its label, which is rounded: marks
+            // 1e-15 apart are two places (measured on macOS 27.0.1 and iOS 27.2). A date's is its calendar
+            // unit when it has one, else the date itself.
             func place(_ value: _PlotValue, _ unit: Calendar.Component?) -> String {
-                guard let date = value.date else { return value.label }
-                return _PlotValue.date(unit.flatMap { _unitStart(calendar, $0, date) } ?? date).seriesName
+                if let date = value.date {
+                    return "\((unit.flatMap { _unitStart(calendar, $0, date) } ?? date).timeIntervalSinceReferenceDate)"
+                }
+                if let number = value.number { return "\(number + 0)" }   // -0 is 0
+                return value.label
             }
             // Dodged marks stack with those of their own group only: three bars of one group
             // at one x reach their sum beside the other group's, and a dodged area stays on
@@ -562,7 +592,7 @@ package struct _ChartModel {
         var values: [_PlotValue] = []
         var unit: Calendar.Component?
         var includesZero = false
-        for r in records {
+        for r in records where !r.unscaled.contains(axis == .horizontal ? .horizontal : .vertical) {
             // A stacked mark spans its start and end; the value it was given is its length, not
             // a place on the axis (a centred stack of 45 and -30 reaches 37.5, not 45).
             var own: [_PlotValue?] = axis == .horizontal ? [r.x, r.xStart, r.xEnd] : [r.y, r.yStart, r.yEnd]
@@ -993,6 +1023,8 @@ package struct _ChartGeometry {
     package var yAxisLeading: Bool
     /// Nominal y labels are drawn inside the band's top (leading position).
     package var yLabelsInside: Bool
+    /// The column of a y axis of names, its gap included.
+    package var nameColumn: CGFloat = 0
     /// The axis titles and the strips they took.
     package var titles: [_AxisTitleSlot] = []
     /// The height of the x labels' block below the plot.
