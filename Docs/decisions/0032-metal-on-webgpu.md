@@ -119,13 +119,13 @@ that check: a display link's `timestamp` counts from the first frame and `CACurr
 ## Browsers
 
 - Chrome on Linux (software GPU) and on Corey's Mac: every scene draws, no errors.
-- Safari: unproven. GitHub's Macs and the iPhone simulator (Safari 26.5) offer it no GPU; there the
-  demo says so on screen instead of staying blank. On the laptop its window had no visible session
-  and drew no frame.
+- Safari: unproven. The iPhone simulator (Safari 26.5) offers it no GPU; there the demo says so on
+  screen instead of staying blank. On the laptop the CI runner's Safari never answered, with frames
+  from a timer too: it needs a Safari somebody is signed in to and can see.
 
 ## Next
 
-1. A real iPhone.
+1. Safari on a Mac in use, and a real iPhone.
 2. One clock for display links in UIKitWeb, then the rest of OldOS's camera screen. No app of the
    corpus has a compute kernel.
 3. Copy the headers beside the `.metal` files, and paint under a clear view.
