@@ -24,7 +24,7 @@ jobs:
             --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: Examples/MetalDemo/.build
           key: metal-demo-${{ github.sha }}
@@ -35,6 +35,11 @@ jobs:
           python3 Packages/WebGPUMetal/embed.py --check
           scripts/build-wasm.sh Examples/MetalDemo > results/build.log 2>&1 || { tail -c 20000 results/build.log; exit 1; }
           bash Playwright/webgpu-metal/pack.sh results/site; du -sh results/site/app/*.wasm | tee results/size.txt; brotli -c results/site/app/*.wasm | wc -c | tee -a results/size.txt
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: Examples/MetalDemo/.build
+          key: metal-demo-${{ github.sha }}
       - name: Draw
         run: |
           (cd Playwright && npm install && npm install --no-save playwright@latest && npx playwright install --with-deps chromium) > playwright.log 2>&1

@@ -4,8 +4,8 @@
 // the drawable's size, then asks it to draw, all within that one page task.
 #if os(WASI)
 @_exported import Metal
-import CoreGraphics
 import UIKitWebCore
+import WebGraphics
 import WebFoundation
 
 /// The methods a Metal view calls to have its contents drawn.
@@ -199,22 +199,25 @@ public final class MTKTextureLoader: @unchecked Sendable {
     public let device: any MTLDevice
     public init(device: any MTLDevice) { self.device = device }
 
-    /// The picture's pixels, premultiplied, first row first.
+    /// The picture's pixels, premultiplied, first row first. A picture file's come once the
+    /// browser has decoded it, a moment after the texture is made; until then it is clear.
     public func newTexture(cgImage: CGImage, options: [Option: Any]? = nil) throws -> any MTLTexture {
-        let width = cgImage.width, height = cgImage.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        pixels.withUnsafeMutableBytes { bytes in
-            let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            context?.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
-        }
-        let mipmapped = options?[.generateMipmaps] as? Bool == true
+        let width = cgImage.width, height = cgImage.height, mipmapped = options?[.generateMipmaps] as? Bool == true
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: options?[.SRGB] as? Bool == false ? .rgba8Unorm : .rgba8Unorm_srgb, width: width, height: height, mipmapped: mipmapped)
+        descriptor.usage = [.shaderRead, .renderTarget]
         guard let texture = device.makeTexture(descriptor: descriptor) else { throw MTLLibraryError(.internal) }
-        texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: pixels, bytesPerRow: width * 4)
-        if mipmapped, let buffer = device.makeCommandQueue()?.makeCommandBuffer(), let blit = buffer.makeBlitCommandEncoder() {
-            blit.generateMipmaps(for: texture)
-            blit.endEncoding()
-            buffer.commit()
+        switch cgImage._content {
+        case .bitmap(let bitmap):
+            let start = (Int(cgImage._crop.minY) * bitmap.width + Int(cgImage._crop.minX)) * 4
+            bitmap.pixels.withUnsafeBytes { texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: $0.baseAddress! + start, bytesPerRow: bitmap.width * 4) }
+            if mipmapped, let buffer = device.makeCommandQueue()?.makeCommandBuffer(), let blit = buffer.makeBlitCommandEncoder() {
+                blit.generateMipmaps(for: texture)
+                blit.endEncoding()
+                buffer.commit()
+            }
+        case .file(let data, _, _):
+            (texture as? _WebGPUTexture)?.fill(picture: Array(data), x: Int(cgImage._crop.minX), y: Int(cgImage._crop.minY))
+        case .recording: throw MTLLibraryError(.unsupported)
         }
         return texture
     }

@@ -381,6 +381,9 @@ public final class _WebGPUTexture: MTLTexture, @unchecked Sendable {
         }
     }
 
+    /// Fills the texture from a picture file, once the browser has decoded it.
+    public func fill(picture bytes: [UInt8], x: Int, y: Int) { _ = gpu.runtime.picture!(id, JSTypedArray<UInt8>(bytes), x, y) }
+
     func receive(_ bytes: [UInt8]) {
         readBack[0] = bytes
         isWrittenByGPU = false

@@ -46,6 +46,11 @@
       mipLevelCount: d.levels, sampleCount: d.samples, usage, viewFormats: srgb ? [plain(format), plain(format) + '-srgb'] : [] });
     textures.set(id, { id, texture, format, type: d.type, views: new Map(), levels: d.levels, layers: d.layers, samples: d.samples, width: d.width, height: d.height });
   };
+  M.picture = (id, bytes, x, y) => createImageBitmap(new Blob([bytes]), { premultiplyAlpha: 'premultiply' }).then(image => {
+    const t = textures.get(id); if (!t) return;
+    queue.copyExternalImageToTexture({ source: image, origin: [x, y] }, { texture: t.texture, premultipliedAlpha: true }, [Math.min(t.width, image.width - x), Math.min(t.height, image.height - y)]);
+    if (t.levels > 1) { const e = dev.createCommandEncoder(); mipmaps(e, t); queue.submit([e.finish()]); }
+  }, e => say('a picture did not decode: ' + e));
   M.sampler = (id, text) => {
     const d = JSON.parse(text);
     samplers.set(id, { id, linear: d.magFilter === 'linear' || d.minFilter === 'linear' || d.mipmapFilter === 'linear', sampler: dev.createSampler(d) });
