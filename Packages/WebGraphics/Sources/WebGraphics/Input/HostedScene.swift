@@ -195,12 +195,21 @@ public protocol HostedScene: AnyObject {
     func hostElements() -> [HostElement]
     /// A host element's page script sent `message` (`HostElement.Kind.script`).
     func hostElement(_ identifier: Int, sent message: String)
+    /// A host element's page script asked `message` and waits for the answer, within the same
+    /// task (a map asking a custom layer to draw while it draws its frame).
+    func hostElement(_ identifier: Int, asked message: String) -> String
 }
 
 /// The object behind a host element that hears what its page script sends.
 @MainActor
 public protocol _HostElementReceiving: AnyObject {
     func _hostElementReceived(_ message: String)
+}
+
+/// The object behind a host element that answers what its page script asks, at once.
+@MainActor
+public protocol _HostElementAnswering: AnyObject {
+    func _hostElementAsked(_ message: String) -> String
 }
 
 /// An element a host shows over the canvas at a view's frame (`VideoPlayer`, `WebView`, a
@@ -222,7 +231,8 @@ public struct HostElement: Equatable, Sendable {
         /// state)` and `unmount(element)`, and hands it an element beneath the canvas at the
         /// view's frame and `state` (JSON) whenever it changes. The view clears its frame so the
         /// element shows through, under what is painted above it. `send(text)` comes back as
-        /// `HostedScene.hostElement(_:sent:)`.
+        /// `HostedScene.hostElement(_:sent:)`; `ask(text)`, the fourth argument to `mount`,
+        /// returns `HostedScene.hostElement(_:asked:)`'s answer at once.
         case script(name: String, code: String, state: String)
 
         public var isVideo: Bool { if case .video = self { return true } else { return false } }
@@ -338,6 +348,7 @@ public struct ColorPanelRequest: Equatable, Sendable {
 extension HostedScene {
     public func hostElements() -> [HostElement] { [] }
     public func hostElement(_ identifier: Int, sent message: String) {}
+    public func hostElement(_ identifier: Int, asked message: String) -> String { "" }
     public func colorPanel(_ identifier: Int, didPick color: RGBA) {}
     public func colorPanelDidClose(_ identifier: Int) {}
     public func textField(_ semanticsIdentifier: Int, selectionStart start: Int, end: Int) {}

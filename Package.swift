@@ -329,7 +329,7 @@ let package = Package(
         .target(name: "WeatherKit", dependencies: ["CoreLocation", .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // MapLibre (decision 0029): its map view, style, sources, layers, shapes and expressions.
-        .target(name: "WebMetal", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebSIMD", package: "WebGraphics")],
+        .target(name: "WebMetal", dependencies: ["MetalShaderTranslator", .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebSIMD", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "MapLibre", dependencies: ["CoreLocation", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics"),
                                                  .target(name: "WebMetal", condition: .when(platforms: [.wasi])),

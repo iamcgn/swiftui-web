@@ -7,6 +7,12 @@
 // draws without it; the tool says which and why.
 //
 //   MetalShadersGen <output.swift> <file.metal>...
+//   MetalShadersGen --render <output.json> <file.metal|file.swift>...
+//
+// The second form writes what the WebGL2 device makes of a file's `vertex` and `fragment`
+// functions (decision 0031), as JSON for Playwright/metal-corpus-probe.mjs: from a `.metal`
+// file, or from the multi-line string literals of a `.swift` file that compiles Metal source at
+// run time with `makeLibrary(source:)`.
 
 #if os(WASI)
 print("MetalShadersGen runs on the build host")
@@ -15,6 +21,42 @@ import Foundation
 import MetalShaderTranslator
 
 let arguments = CommandLine.arguments.dropFirst()
+
+/// The Metal sources in a file: the whole of a `.metal` file, or each `"""` literal of a Swift
+/// file that holds a `vertex` or `fragment` function.
+func metalSources(_ text: String, path: String) -> [String] {
+    guard path.hasSuffix(".swift") else { return [text] }
+    let parts = text.components(separatedBy: "\"\"\"")
+    return stride(from: 1, to: parts.count, by: 2).map { parts[$0] }.filter { $0.contains("vertex ") || $0.contains("fragment ") }
+}
+
+if arguments.first == "--render" {
+    let rest = Array(arguments.dropFirst())
+    guard let jsonPath = rest.first else {
+        FileHandle.standardError.write(Data("usage: MetalShadersGen --render <output.json> <file>...\n".utf8))
+        exit(1)
+    }
+    var libraries: [[String: Any]] = []
+    for path in rest.dropFirst().sorted() {
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { continue }
+        for source in metalSources(text, path: path) {
+            let result = MetalShaderTranslator.translateRender(source)
+            libraries.append([
+                "file": (path as NSString).lastPathComponent,
+                "functions": result.functions.map { ["name": $0.name, "stage": $0.stage.rawValue, "glsl": $0.glsl] },
+                "skipped": result.skipped.map { ["name": $0.name, "reason": $0.reason] },
+            ])
+        }
+    }
+    do {
+        let data = try JSONSerialization.data(withJSONObject: libraries, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: URL(fileURLWithPath: jsonPath))
+    } catch {
+        FileHandle.standardError.write(Data("MetalShadersGen: \(error)\n".utf8))
+        exit(1)
+    }
+    exit(0)
+}
 guard let outputPath = arguments.first else {
     FileHandle.standardError.write(Data("usage: MetalShadersGen <output.swift> <file.metal>...\n".utf8))
     exit(1)

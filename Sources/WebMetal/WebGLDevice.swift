@@ -1,0 +1,755 @@
+// Metal drawing on WebGL2 (decision 0031): a device whose buffers, textures, libraries and
+// pipelines live in Swift, and whose render encoders record each draw with everything it reads
+// resolved — the translated programs, the textures with their sampler settings in WebGL's
+// numbers, the uniforms read out of the bytes Metal would have bound. A host that draws into a
+// WebGL2 context (MapLibre's custom layers) opens a frame, lets the app encode, and takes the
+// frame as JSON for the page to replay on its own context; only what that context hasn't had yet,
+// or what changed since, rides along. `MTLCreateSystemDefaultDevice()` stays nil, since nothing
+// presents a drawable yet: the device reaches apps through the host that draws its frames.
+#if os(WASI)
+import MetalShaderTranslator
+
+/// The WebGL2-backed device: one per page, shared by the hosts that draw with it.
+public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
+    public static let shared = _WebGLDevice()
+
+    /// Metal sources `makeDefaultLibrary()` adds to the app's own `.metal` files (which the
+    /// build copies beside the assets, under `metal/`).
+    public nonisolated(unsafe) static var defaultLibrarySources: [String] = []
+    private var defaultLibrary: _WebGLLibrary??
+
+    /// The app's `.metal` files, read from the bundle (synchronously, as a file read is).
+    private func bundledMetalSources() -> [String] {
+        Bundle.main.paths(forResourcesOfType: "metal", inDirectory: "metal").compactMap { path in
+            guard let url = URL(string: path), let data = try? Data(contentsOf: url) else { return nil }
+            return String(data: data, encoding: .utf8)
+        }
+    }
+
+    public let name = "WebGL2"
+    public let registryID: UInt64 = 1
+    public var maxThreadsPerThreadgroup: MTLSize { MTLSize(width: 1, height: 1, depth: 1) }
+    public let maxBufferLength = 256 << 20
+    public let hasUnifiedMemory = true
+    public let recommendedMaxWorkingSetSize: UInt64 = 512 << 20
+
+    private var nextIdentifier = 0
+    func identifier() -> Int {
+        nextIdentifier += 1
+        return nextIdentifier
+    }
+
+    /// The frame being recorded, while a host has one open.
+    var frame: _WebGLFrame?
+    /// What each context has been sent: resource identifier to revision.
+    private var sent: [String: [Int: Int]] = [:]
+
+    public init() {}
+
+    public func supportsFamily(_ gpuFamily: MTLGPUFamily) -> Bool { gpuFamily == .common1 || gpuFamily == .common2 }
+    public func supportsTextureSampleCount(_ sampleCount: Int) -> Bool { sampleCount == 1 }
+    public func makeCommandQueue() -> (any MTLCommandQueue)? { _WebGLCommandQueue(device: self) }
+    public func makeCommandQueue(maxCommandBufferCount: Int) -> (any MTLCommandQueue)? { _WebGLCommandQueue(device: self) }
+    public func makeBuffer(length: Int, options: MTLResourceOptions) -> (any MTLBuffer)? {
+        guard length > 0, length <= maxBufferLength else { return nil }
+        return _WebGLBuffer(device: self, length: length)
+    }
+    public func makeBuffer(bytes pointer: UnsafeRawPointer, length: Int, options: MTLResourceOptions) -> (any MTLBuffer)? {
+        guard length > 0, length <= maxBufferLength else { return nil }
+        let buffer = _WebGLBuffer(device: self, length: length)
+        buffer.contents().copyMemory(from: pointer, byteCount: length)
+        return buffer
+    }
+    public func makeTexture(descriptor: MTLTextureDescriptor) -> (any MTLTexture)? {
+        guard descriptor.textureType == .type2D, descriptor.width > 0, descriptor.height > 0,
+              _WebGLTexture.layout(descriptor.pixelFormat) != nil else { return nil }
+        return _WebGLTexture(device: self, descriptor: descriptor)
+    }
+    public func makeSamplerState(descriptor: MTLSamplerDescriptor) -> (any MTLSamplerState)? {
+        _WebGLSamplerState(device: self, descriptor: descriptor)
+    }
+    public func makeDepthStencilState(descriptor: MTLDepthStencilDescriptor) -> (any MTLDepthStencilState)? {
+        _WebGLDepthStencilState(device: self, descriptor: descriptor)
+    }
+    public func makeDefaultLibrary() -> (any MTLLibrary)? {
+        if let defaultLibrary { return defaultLibrary }
+        let sources = Self.defaultLibrarySources + bundledMetalSources()
+        let library = sources.isEmpty ? nil : (try? makeLibrary(source: sources.joined(separator: "\n"), options: nil)) as? _WebGLLibrary
+        defaultLibrary = .some(library)
+        return library
+    }
+    public func makeDefaultLibrary(bundle: Bundle) throws -> any MTLLibrary {
+        guard let library = makeDefaultLibrary() else { throw MTLLibraryError(.fileNotFound) }
+        return library
+    }
+    public func makeLibrary(source: String, options: MTLCompileOptions?) throws -> any MTLLibrary {
+        let translated = MetalShaderTranslator.translateRender(source)
+        // What's left out goes to the console, as Metal's compiler reports to Xcode's.
+        for skipped in translated.skipped { print("Metal library: \(skipped.name) is left out, as \(skipped.reason)") }
+        guard !translated.functions.isEmpty else { throw MTLLibraryError(.compileFailure) }
+        return _WebGLLibrary(device: self, functions: translated.functions)
+    }
+    public func makeLibrary(URL url: URL) throws -> any MTLLibrary {
+        guard let data = try? Data(contentsOf: url), let source = String(data: data, encoding: .utf8) else {
+            throw MTLLibraryError(.fileNotFound)
+        }
+        return try makeLibrary(source: source, options: nil)
+    }
+    public func makeRenderPipelineState(descriptor: MTLRenderPipelineDescriptor) throws -> any MTLRenderPipelineState {
+        guard let vertex = descriptor.vertexFunction as? _WebGLFunction, vertex.function.stage == .vertex,
+              let fragment = descriptor.fragmentFunction as? _WebGLFunction, fragment.function.stage == .fragment else {
+            throw MTLLibraryError(.functionNotFound)
+        }
+        return _WebGLRenderPipelineState(device: self, label: descriptor.label, vertex: vertex.function, fragment: fragment.function,
+                                         color: descriptor.colorAttachments[0])
+    }
+    /// Compute needs WebGPU (decision 0031).
+    public func makeComputePipelineState(function computeFunction: any MTLFunction) throws -> any MTLComputePipelineState {
+        throw MTLLibraryError(.unsupported)
+    }
+
+    // MARK: Frames
+
+    /// Opens a frame for the context `context` (a map's own WebGL context), drawn at
+    /// `width` × `height` pixels. What's encoded until `_endFrame` is recorded.
+    public func _beginFrame(context: String, width: Int, height: Int) {
+        frame = _WebGLFrame(context: context, width: width, height: height)
+    }
+
+    /// The frame as JSON for the page: the programs, textures and buffers its context hasn't
+    /// had at their current revision, then the draws.
+    public func _endFrame() -> String {
+        guard let frame else { return "" }
+        self.frame = nil
+        var known = sent[frame.context] ?? [:]
+        var programs: [[String: Any]] = []
+        var textures: [[String: Any]] = []
+        var buffers: [[String: Any]] = []
+        for pipeline in frame.pipelines where known[pipeline.id] == nil {
+            programs.append(["id": pipeline.id, "vs": pipeline.vertex.glsl, "fs": pipeline.fragment.glsl])
+            known[pipeline.id] = 0
+        }
+        for texture in frame.textures where known[texture.id] != texture.revision {
+            textures.append(texture.upload())
+            known[texture.id] = texture.revision
+        }
+        for buffer in frame.buffers where known[buffer.id] != buffer.revision() {
+            buffers.append(["id": buffer.id, "d": buffer.base64()])
+            known[buffer.id] = buffer.revision()
+        }
+        sent[frame.context] = known
+        let object: [String: Any] = ["programs": programs, "textures": textures, "buffers": buffers, "draws": frame.draws]
+        guard let data = try? JSONSerialization.data(withJSONObject: object) else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    /// A context was made afresh (or lost): it gets everything again.
+    public func _resetContext(_ context: String) { sent[context] = nil }
+}
+
+/// A frame being recorded: the draws, and the resources they read.
+final class _WebGLFrame {
+    let context: String
+    let width: Int
+    let height: Int
+    var draws: [[String: Any]] = []
+    var pipelines: [_WebGLRenderPipelineState] = []
+    var textures: [_WebGLTexture] = []
+    var buffers: [_WebGLBuffer] = []
+
+    init(context: String, width: Int, height: Int) {
+        self.context = context
+        self.width = width
+        self.height = height
+    }
+
+    func use(_ pipeline: _WebGLRenderPipelineState) { if !pipelines.contains(where: { $0 === pipeline }) { pipelines.append(pipeline) } }
+    func use(_ texture: _WebGLTexture) { if !textures.contains(where: { $0 === texture }) { textures.append(texture) } }
+    func use(_ buffer: _WebGLBuffer) { if !buffers.contains(where: { $0 === buffer }) { buffers.append(buffer) } }
+}
+
+// MARK: - Resources
+
+public final class _WebGLBuffer: MTLBuffer, @unchecked Sendable {
+    public var label: String?
+    public let device: any MTLDevice
+    public let length: Int
+    public var storageMode: MTLStorageMode { .shared }
+    public var cpuCacheMode: MTLCPUCacheMode { .defaultCache }
+    public var allocatedSize: Int { length }
+    let id: Int
+    private let storage: UnsafeMutableRawPointer
+    /// The bytes as last sent, to tell whether the app wrote since (it writes through `contents()`).
+    private var sentBytes: [UInt8] = []
+    private var sentRevision = 0
+
+    init(device: _WebGLDevice, length: Int) {
+        self.device = device
+        self.length = length
+        id = device.identifier()
+        storage = UnsafeMutableRawPointer.allocate(byteCount: length, alignment: 16)
+        storage.initializeMemory(as: UInt8.self, repeating: 0, count: length)
+    }
+
+    deinit { storage.deallocate() }
+
+    public func contents() -> UnsafeMutableRawPointer { storage }
+    public func didModifyRange(_ range: Range<Int>) {}
+
+    var bytes: UnsafeRawBufferPointer { UnsafeRawBufferPointer(start: storage, count: length) }
+
+    /// The revision of the contents: it moves when they differ from what was last sent.
+    func revision() -> Int {
+        if !bytes.elementsEqual(sentBytes) {
+            sentBytes = Array(bytes)
+            sentRevision += 1
+        }
+        return sentRevision
+    }
+
+    func base64() -> String { Data(bytes).base64EncodedString() }
+}
+
+public final class _WebGLTexture: MTLTexture, @unchecked Sendable {
+    public var label: String?
+    public let device: any MTLDevice
+    public let textureType: MTLTextureType
+    public let pixelFormat: MTLPixelFormat
+    public let width: Int
+    public let height: Int
+    public var depth: Int { 1 }
+    public let mipmapLevelCount: Int
+    public var arrayLength: Int { 1 }
+    public var sampleCount: Int { 1 }
+    public let usage: MTLTextureUsage
+    public let storageMode: MTLStorageMode
+    public var cpuCacheMode: MTLCPUCacheMode { .defaultCache }
+    public var allocatedSize: Int { levels.reduce(0) { $0 + $1.count } }
+    let id: Int
+    var revision = 1
+    /// Each level's pixels, tightly packed, first row first.
+    private(set) var levels: [[UInt8]]
+    let bytesPerPixel: Int
+    let format: String
+
+    init(device: _WebGLDevice, descriptor: MTLTextureDescriptor) {
+        self.device = device
+        textureType = descriptor.textureType
+        pixelFormat = descriptor.pixelFormat
+        width = descriptor.width
+        height = descriptor.height
+        mipmapLevelCount = max(1, descriptor.mipmapLevelCount)
+        usage = descriptor.usage
+        storageMode = descriptor.storageMode
+        let layout = Self.layout(descriptor.pixelFormat) ?? (4, "rgba8")
+        bytesPerPixel = layout.bytes
+        format = layout.format
+        id = device.identifier()
+        levels = (0..<max(1, descriptor.mipmapLevelCount)).map { level in
+            [UInt8](repeating: 0, count: max(1, descriptor.width >> level) * max(1, descriptor.height >> level) * layout.bytes)
+        }
+    }
+
+    /// Bytes a pixel and the format the page uploads it as. `bgra8` is swapped to RGBA on upload.
+    static func layout(_ format: MTLPixelFormat) -> (bytes: Int, format: String)? {
+        switch format {
+        case .r8Unorm, .a8Unorm: return (1, "r8")
+        case .rg8Unorm: return (2, "rg8")
+        case .rgba8Unorm, .rgba8Unorm_srgb: return (4, "rgba8")
+        case .bgra8Unorm, .bgra8Unorm_srgb: return (4, "bgra8")
+        case .r16Float: return (2, "r16f")
+        case .rg16Float: return (4, "rg16f")
+        case .rgba16Float: return (8, "rgba16f")
+        case .r32Float: return (4, "r32f")
+        case .rg32Float: return (8, "rg32f")
+        case .rgba32Float: return (16, "rgba32f")
+        default: return nil
+        }
+    }
+
+    func size(_ level: Int) -> (width: Int, height: Int) { (max(1, width >> level), max(1, height >> level)) }
+
+    public func replace(region: MTLRegion, mipmapLevel level: Int, withBytes pixelBytes: UnsafeRawPointer, bytesPerRow: Int) {
+        guard levels.indices.contains(level) else { return }
+        let (levelWidth, levelHeight) = size(level)
+        let x = max(0, region.origin.x), y = max(0, region.origin.y)
+        let w = min(region.size.width, levelWidth - x), h = min(region.size.height, levelHeight - y)
+        guard w > 0, h > 0 else { return }
+        let rowBytes = w * bytesPerPixel
+        levels[level].withUnsafeMutableBytes { target in
+            for row in 0..<h {
+                let source = pixelBytes.advanced(by: row * bytesPerRow)
+                let start = ((y + row) * levelWidth + x) * bytesPerPixel
+                target.baseAddress!.advanced(by: start).copyMemory(from: source, byteCount: rowBytes)
+            }
+        }
+        revision += 1
+    }
+
+    public func replace(region: MTLRegion, mipmapLevel level: Int, slice: Int, withBytes pixelBytes: UnsafeRawPointer,
+                        bytesPerRow: Int, bytesPerImage: Int) {
+        guard slice == 0 else { return }
+        replace(region: region, mipmapLevel: level, withBytes: pixelBytes, bytesPerRow: bytesPerRow)
+    }
+
+    public func getBytes(_ pixelBytes: UnsafeMutableRawPointer, bytesPerRow: Int, from region: MTLRegion, mipmapLevel level: Int) {
+        guard levels.indices.contains(level) else { return }
+        let (levelWidth, levelHeight) = size(level)
+        let x = max(0, region.origin.x), y = max(0, region.origin.y)
+        let w = min(region.size.width, levelWidth - x), h = min(region.size.height, levelHeight - y)
+        guard w > 0, h > 0 else { return }
+        levels[level].withUnsafeBytes { source in
+            for row in 0..<h {
+                let start = ((y + row) * levelWidth + x) * bytesPerPixel
+                pixelBytes.advanced(by: row * bytesPerRow).copyMemory(from: source.baseAddress!.advanced(by: start), byteCount: w * bytesPerPixel)
+            }
+        }
+    }
+
+    /// Fills the levels below the first by averaging (`generateMipmaps`).
+    func generateMipmaps() {
+        guard levels.count > 1, !format.hasSuffix("f") else { return }
+        for level in 1..<levels.count {
+            let (w, h) = size(level)
+            let (pw, ph) = size(level - 1)
+            let previous = levels[level - 1]
+            var next = [UInt8](repeating: 0, count: w * h * bytesPerPixel)
+            for y in 0..<h {
+                for x in 0..<w {
+                    for c in 0..<bytesPerPixel {
+                        var total = 0
+                        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                            let sx = min(pw - 1, 2 * x + dx), sy = min(ph - 1, 2 * y + dy)
+                            total += Int(previous[(sy * pw + sx) * bytesPerPixel + c])
+                        }
+                        next[(y * w + x) * bytesPerPixel + c] = UInt8(total / 4)
+                    }
+                }
+            }
+            levels[level] = next
+        }
+        revision += 1
+    }
+
+    /// The texture as the page uploads it: size, format and each level's pixels (BGRA swapped).
+    func upload() -> [String: Any] {
+        let data: [String] = levels.map { level in
+            guard format == "bgra8" else { return Data(level).base64EncodedString() }
+            var swapped = level
+            var i = 0
+            while i + 3 < swapped.count {
+                swapped.swapAt(i, i + 2)
+                i += 4
+            }
+            return Data(swapped).base64EncodedString()
+        }
+        return ["id": id, "w": width, "h": height, "f": format == "bgra8" ? "rgba8" : format, "levels": data]
+    }
+}
+
+public final class _WebGLSamplerState: MTLSamplerState, @unchecked Sendable {
+    public let label: String?
+    public let device: any MTLDevice
+    /// WebGL's minification and magnification filters and wrap modes.
+    let parameters: [Int]
+
+    init(device: _WebGLDevice, descriptor: MTLSamplerDescriptor) {
+        label = descriptor.label
+        self.device = device
+        parameters = _WebGLConstants.sampler(min: descriptor.minFilter == .linear, mag: descriptor.magFilter == .linear,
+                                             mip: descriptor.mipFilter == .notMipmapped ? nil : descriptor.mipFilter == .linear,
+                                             s: _WebGLConstants.wrap(descriptor.sAddressMode), t: _WebGLConstants.wrap(descriptor.tAddressMode))
+    }
+}
+
+public final class _WebGLDepthStencilState: MTLDepthStencilState, @unchecked Sendable {
+    public let label: String?
+    public let device: any MTLDevice
+    let compare: MTLCompareFunction
+    let writes: Bool
+
+    init(device: _WebGLDevice, descriptor: MTLDepthStencilDescriptor) {
+        label = descriptor.label
+        self.device = device
+        compare = descriptor.depthCompareFunction
+        writes = descriptor.isDepthWriteEnabled
+    }
+}
+
+// MARK: - Libraries and pipelines
+
+public final class _WebGLLibrary: MTLLibrary, @unchecked Sendable {
+    public var label: String?
+    public let device: any MTLDevice
+    let functions: [MetalRenderFunction]
+    public var functionNames: [String] { functions.map(\.name) }
+
+    init(device: _WebGLDevice, functions: [MetalRenderFunction]) {
+        self.device = device
+        self.functions = functions
+    }
+
+    public func makeFunction(name functionName: String) -> (any MTLFunction)? {
+        functions.first { $0.name == functionName }.map { _WebGLFunction(device: device, function: $0) }
+    }
+}
+
+public final class _WebGLFunction: MTLFunction, @unchecked Sendable {
+    public var label: String?
+    public let device: any MTLDevice
+    let function: MetalRenderFunction
+    public var name: String { function.name }
+    public var functionType: MTLFunctionType { function.stage == .vertex ? .vertex : .fragment }
+
+    init(device: any MTLDevice, function: MetalRenderFunction) {
+        self.device = device
+        self.function = function
+    }
+}
+
+public final class _WebGLRenderPipelineState: MTLRenderPipelineState, @unchecked Sendable {
+    public let label: String?
+    public let device: any MTLDevice
+    let id: Int
+    let vertex: MetalRenderFunction
+    let fragment: MetalRenderFunction
+    /// WebGL's blend factors and equations (source and destination colour, then alpha, then the
+    /// two equations), or nil when blending is off.
+    let blend: [Int]?
+    let writeMask: [Bool]
+
+    init(device: _WebGLDevice, label: String?, vertex: MetalRenderFunction, fragment: MetalRenderFunction,
+         color: MTLRenderPipelineColorAttachmentDescriptor) {
+        self.label = label
+        self.device = device
+        id = device.identifier()
+        self.vertex = vertex
+        self.fragment = fragment
+        blend = color.isBlendingEnabled
+            ? [_WebGLConstants.factor(color.sourceRGBBlendFactor), _WebGLConstants.factor(color.destinationRGBBlendFactor),
+               _WebGLConstants.factor(color.sourceAlphaBlendFactor), _WebGLConstants.factor(color.destinationAlphaBlendFactor),
+               _WebGLConstants.equation(color.rgbBlendOperation), _WebGLConstants.equation(color.alphaBlendOperation)]
+            : nil
+        writeMask = [color.writeMask.contains(.red), color.writeMask.contains(.green), color.writeMask.contains(.blue), color.writeMask.contains(.alpha)]
+    }
+}
+
+// MARK: - Commands
+
+public final class _WebGLCommandQueue: MTLCommandQueue, @unchecked Sendable {
+    public var label: String?
+    public let device: any MTLDevice
+    init(device: _WebGLDevice) { self.device = device }
+    public func makeCommandBuffer() -> (any MTLCommandBuffer)? { _WebGLCommandBuffer(device: device) }
+}
+
+public final class _WebGLCommandBuffer: MTLCommandBuffer, @unchecked Sendable {
+    public var label: String?
+    public let device: any MTLDevice
+    public private(set) var status: MTLCommandBufferStatus = .notEnqueued
+    public var error: (any Error)? { nil }
+    private var handlers: [@Sendable (any MTLCommandBuffer) -> Void] = []
+
+    public init(device: any MTLDevice) { self.device = device }
+
+    public func makeRenderCommandEncoder(descriptor renderPassDescriptor: MTLRenderPassDescriptor) -> (any MTLRenderCommandEncoder)? {
+        guard let device = device as? _WebGLDevice else { return nil }
+        return _WebGLRenderCommandEncoder(device: device)
+    }
+    public func makeComputeCommandEncoder() -> (any MTLComputeCommandEncoder)? { nil }
+    public func makeBlitCommandEncoder() -> (any MTLBlitCommandEncoder)? { _WebGLBlitCommandEncoder(device: device) }
+    public func present(_ drawable: any MTLDrawable) {}
+    public func addCompletedHandler(_ block: @escaping @Sendable (any MTLCommandBuffer) -> Void) { handlers.append(block) }
+    /// The draws were recorded as they were encoded; the buffer completes at once.
+    public func commit() {
+        status = .completed
+        let handlers = handlers
+        self.handlers = []
+        for handler in handlers { handler(self) }
+    }
+    public func waitUntilCompleted() {}
+}
+
+public final class _WebGLBlitCommandEncoder: MTLBlitCommandEncoder {
+    public var label: String?
+    public let device: any MTLDevice
+    init(device: any MTLDevice) { self.device = device }
+    public func endEncoding() {}
+    public func copy(from sourceBuffer: any MTLBuffer, sourceOffset: Int, to destinationBuffer: any MTLBuffer, destinationOffset: Int, size: Int) {
+        guard size > 0, sourceOffset + size <= sourceBuffer.length, destinationOffset + size <= destinationBuffer.length else { return }
+        destinationBuffer.contents().advanced(by: destinationOffset).copyMemory(from: sourceBuffer.contents().advanced(by: sourceOffset), byteCount: size)
+    }
+    public func generateMipmaps(for texture: any MTLTexture) { (texture as? _WebGLTexture)?.generateMipmaps() }
+}
+
+/// What a draw reads at a buffer index: a buffer from an offset, or bytes set inline.
+enum _WebGLBufferBinding {
+    case buffer(_WebGLBuffer, offset: Int)
+    case bytes([UInt8])
+
+    func withBytes<R>(_ body: (UnsafeRawBufferPointer) -> R) -> R {
+        switch self {
+        case .buffer(let buffer, let offset):
+            let all = buffer.bytes
+            return body(UnsafeRawBufferPointer(rebasing: all[min(offset, all.count)...]))
+        case .bytes(let bytes):
+            return bytes.withUnsafeBytes(body)
+        }
+    }
+}
+
+public final class _WebGLRenderCommandEncoder: MTLRenderCommandEncoder {
+    public var label: String?
+    public var device: any MTLDevice { webDevice }
+    let webDevice: _WebGLDevice
+    private var pipeline: _WebGLRenderPipelineState?
+    private var depthState: _WebGLDepthStencilState?
+    private var cull: MTLCullMode = .none
+    private var winding: MTLWinding = .clockwise
+    private var viewport: MTLViewport?
+    private var scissor: MTLScissorRect?
+    private var vertexBuffers: [Int: _WebGLBufferBinding] = [:]
+    private var fragmentBuffers: [Int: _WebGLBufferBinding] = [:]
+    private var vertexTextures: [Int: _WebGLTexture] = [:]
+    private var fragmentTextures: [Int: _WebGLTexture] = [:]
+    private var fragmentSamplers: [Int: _WebGLSamplerState] = [:]
+
+    init(device: _WebGLDevice) { webDevice = device }
+
+    public func endEncoding() {}
+    public func setRenderPipelineState(_ pipelineState: any MTLRenderPipelineState) { pipeline = pipelineState as? _WebGLRenderPipelineState }
+    public func setDepthStencilState(_ depthStencilState: (any MTLDepthStencilState)?) { depthState = depthStencilState as? _WebGLDepthStencilState }
+    public func setCullMode(_ cullMode: MTLCullMode) { cull = cullMode }
+    public func setFrontFacing(_ frontFacingWinding: MTLWinding) { winding = frontFacingWinding }
+    public func setTriangleFillMode(_ fillMode: MTLTriangleFillMode) {}
+    public func setViewport(_ viewport: MTLViewport) { self.viewport = viewport }
+    public func setScissorRect(_ rect: MTLScissorRect) { scissor = rect }
+    public func setVertexBuffer(_ buffer: (any MTLBuffer)?, offset: Int, index: Int) {
+        vertexBuffers[index] = (buffer as? _WebGLBuffer).map { .buffer($0, offset: offset) }
+    }
+    public func setVertexBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int) {
+        vertexBuffers[index] = .bytes(Array(UnsafeRawBufferPointer(start: bytes, count: length)))
+    }
+    public func setVertexTexture(_ texture: (any MTLTexture)?, index: Int) { vertexTextures[index] = texture as? _WebGLTexture }
+    public func setFragmentBuffer(_ buffer: (any MTLBuffer)?, offset: Int, index: Int) {
+        fragmentBuffers[index] = (buffer as? _WebGLBuffer).map { .buffer($0, offset: offset) }
+    }
+    public func setFragmentBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int) {
+        fragmentBuffers[index] = .bytes(Array(UnsafeRawBufferPointer(start: bytes, count: length)))
+    }
+    public func setFragmentTexture(_ texture: (any MTLTexture)?, index: Int) { fragmentTextures[index] = texture as? _WebGLTexture }
+    public func setFragmentSamplerState(_ sampler: (any MTLSamplerState)?, index: Int) { fragmentSamplers[index] = sampler as? _WebGLSamplerState }
+
+    public func drawPrimitives(type primitiveType: MTLPrimitiveType, vertexStart: Int, vertexCount: Int) {
+        draw(primitiveType, start: vertexStart, count: vertexCount, instances: 1, indices: nil)
+    }
+    public func drawPrimitives(type primitiveType: MTLPrimitiveType, vertexStart: Int, vertexCount: Int, instanceCount: Int) {
+        draw(primitiveType, start: vertexStart, count: vertexCount, instances: instanceCount, indices: nil)
+    }
+    public func drawIndexedPrimitives(type primitiveType: MTLPrimitiveType, indexCount: Int, indexType: MTLIndexType,
+                                      indexBuffer: any MTLBuffer, indexBufferOffset: Int) {
+        guard let indexBuffer = indexBuffer as? _WebGLBuffer else { return }
+        draw(primitiveType, start: 0, count: indexCount, instances: 1, indices: (indexBuffer, indexBufferOffset, indexType))
+    }
+
+    /// Records a draw with what it reads resolved for the page.
+    private func draw(_ primitive: MTLPrimitiveType, start: Int, count: Int, instances: Int,
+                      indices: (_WebGLBuffer, Int, MTLIndexType)?) {
+        guard let frame = webDevice.frame, let pipeline, count > 0, instances > 0 else { return }
+        frame.use(pipeline)
+        var data: [[String: Any]] = []
+        var uniforms: [[String: Any]] = []
+        var textures: [[String: Any]] = []
+        var sizes: [[String: Any]] = []
+        for (stage, function, buffers, stageTextures) in [("v", pipeline.vertex, vertexBuffers, vertexTextures),
+                                                          ("f", pipeline.fragment, fragmentBuffers, fragmentTextures)] {
+            for binding in function.bindings {
+                switch binding {
+                case .bufferData(let index, let texture, let offset):
+                    var entry: [String: Any] = ["s": stage, "u": texture, "o": offset]
+                    switch buffers[index] {
+                    case .buffer(let buffer, let byteOffset)?:
+                        frame.use(buffer)
+                        entry["b"] = buffer.id
+                        entry["off"] = byteOffset / 4
+                    case .bytes(let bytes)?:
+                        entry["d"] = Data(bytes).base64EncodedString()
+                        entry["off"] = 0
+                    case nil:
+                        entry["d"] = ""
+                        entry["off"] = 0
+                    }
+                    data.append(entry)
+                case .bufferUniform(let index, _, let fields):
+                    guard let source = buffers[index] else { continue }
+                    source.withBytes { bytes in
+                        for field in fields {
+                            uniforms.append(["s": stage, "n": field.name, "t": field.type, "v": _WebGLConstants.values(field, in: bytes)])
+                        }
+                    }
+                case .texture(let index, let uniform, let sampler):
+                    guard let texture = stageTextures[index] else { continue }
+                    frame.use(texture)
+                    let parameters: [Int]
+                    switch sampler {
+                    case .constant(let description):
+                        parameters = _WebGLConstants.sampler(description)
+                    case .argument(let samplerIndex):
+                        parameters = (stage == "f" ? fragmentSamplers[samplerIndex]?.parameters : nil) ?? _WebGLConstants.sampler(MetalSamplerDescription())
+                    }
+                    textures.append(["s": stage, "u": uniform, "t": texture.id, "p": parameters])
+                case .textureSize(let index, let uniform):
+                    let texture = stageTextures[index]
+                    sizes.append(["s": stage, "u": uniform, "v": [texture?.width ?? 0, texture?.height ?? 0]])
+                }
+            }
+        }
+        var draw: [String: Any] = [
+            "p": pipeline.id, "prim": _WebGLConstants.primitive(primitive), "first": start, "count": count, "inst": instances,
+            "data": data, "uni": uniforms, "tex": textures, "size": sizes, "mask": pipeline.writeMask,
+            "cull": cull == .none ? 0 : (cull == .front ? 0x0404 : 0x0405), "front": winding == .clockwise ? 0x0900 : 0x0901,
+        ]
+        if let blend = pipeline.blend { draw["blend"] = blend }
+        if let depthState, depthState.compare != .always || depthState.writes {
+            draw["depth"] = [0x0200 + Int(depthState.compare.rawValue), depthState.writes ? 1 : 0]
+        }
+        if let viewport { draw["vp"] = [viewport.originX, viewport.originY, viewport.width, viewport.height] }
+        if let scissor { draw["sc"] = [scissor.x, scissor.y, scissor.width, scissor.height] }
+        if case let (buffer, offset, type)? = indices {
+            frame.use(buffer)
+            draw["idx"] = ["b": buffer.id, "o": offset, "t": type == .uint16 ? 0x1403 : 0x1405]
+        }
+        frame.draws.append(draw)
+    }
+}
+
+// MARK: - WebGL's numbers
+
+enum _WebGLConstants {
+    static func factor(_ factor: MTLBlendFactor) -> Int {
+        switch factor {
+        case .zero: return 0
+        case .one: return 1
+        case .sourceColor: return 0x0300
+        case .oneMinusSourceColor: return 0x0301
+        case .sourceAlpha: return 0x0302
+        case .oneMinusSourceAlpha: return 0x0303
+        case .destinationAlpha: return 0x0304
+        case .oneMinusDestinationAlpha: return 0x0305
+        case .destinationColor: return 0x0306
+        case .oneMinusDestinationColor: return 0x0307
+        case .sourceAlphaSaturated: return 0x0308
+        case .blendColor: return 0x8001
+        case .oneMinusBlendColor: return 0x8002
+        case .blendAlpha: return 0x8003
+        case .oneMinusBlendAlpha: return 0x8004
+        }
+    }
+
+    static func equation(_ operation: MTLBlendOperation) -> Int {
+        switch operation {
+        case .add: return 0x8006
+        case .subtract: return 0x800A
+        case .reverseSubtract: return 0x800B
+        case .min: return 0x8007
+        case .max: return 0x8008
+        }
+    }
+
+    static func primitive(_ type: MTLPrimitiveType) -> Int {
+        switch type {
+        case .point: return 0
+        case .line: return 1
+        case .lineStrip: return 3
+        case .triangle: return 4
+        case .triangleStrip: return 5
+        }
+    }
+
+    static func wrap(_ mode: MTLSamplerAddressMode) -> Int {
+        switch mode {
+        case .repeat: return 0x2901
+        case .mirrorRepeat: return 0x8370
+        default: return 0x812F
+        }
+    }
+
+    static func wrap(_ address: MetalSamplerDescription.Address) -> Int {
+        switch address {
+        case .repeatAddress: return 0x2901
+        case .mirroredRepeat: return 0x8370
+        case .clampToEdge, .clampToZero: return 0x812F
+        }
+    }
+
+    /// Minification and magnification filters, then the wrap modes.
+    static func sampler(min: Bool, mag: Bool, mip: Bool?, s: Int, t: Int) -> [Int] {
+        let minFilter: Int
+        switch (min, mip) {
+        case (false, nil): minFilter = 0x2600
+        case (true, nil): minFilter = 0x2601
+        case (false, false?): minFilter = 0x2700
+        case (true, false?): minFilter = 0x2701
+        case (false, true?): minFilter = 0x2702
+        case (true, true?): minFilter = 0x2703
+        }
+        return [minFilter, mag ? 0x2601 : 0x2600, s, t]
+    }
+
+    static func sampler(_ description: MetalSamplerDescription) -> [Int] {
+        sampler(min: description.minFilter == .linear, mag: description.magFilter == .linear,
+                mip: description.mipFilter == .none ? nil : description.mipFilter == .linear,
+                s: wrap(description.sAddress), t: wrap(description.tAddress))
+    }
+
+    /// A uniform's numbers read from the bytes Metal would have bound: floats (from halves where
+    /// the field holds halves), integers, and matrices without the padding Metal puts after each
+    /// column of a `float3x3`.
+    static func values(_ field: MetalUniformField, in bytes: UnsafeRawBufferPointer) -> [Double] {
+        func float(_ offset: Int) -> Double {
+            if field.isHalf {
+                guard offset + 2 <= bytes.count else { return 0 }
+                return Double(Float(halfBits: UInt16(bytes[offset]) | UInt16(bytes[offset + 1]) << 8))
+            }
+            guard offset + 4 <= bytes.count else { return 0 }
+            let bits = UInt32(bytes[offset]) | UInt32(bytes[offset + 1]) << 8 | UInt32(bytes[offset + 2]) << 16 | UInt32(bytes[offset + 3]) << 24
+            return Double(Float(bitPattern: bits))
+        }
+        func int(_ offset: Int) -> Double {
+            guard offset + 4 <= bytes.count else { return 0 }
+            let bits = UInt32(bytes[offset]) | UInt32(bytes[offset + 1]) << 8 | UInt32(bytes[offset + 2]) << 16 | UInt32(bytes[offset + 3]) << 24
+            return Double(Int32(bitPattern: bits))
+        }
+        let step = field.isHalf ? 2 : 4
+        let o = field.offset
+        switch field.type {
+        case "float": return [float(o)]
+        case "vec2": return (0..<2).map { float(o + $0 * step) }
+        case "vec3": return (0..<3).map { float(o + $0 * step) }
+        case "vec4": return (0..<4).map { float(o + $0 * step) }
+        case "int", "bool": return [int(o)]
+        case "ivec2": return (0..<2).map { int(o + $0 * 4) }
+        case "ivec3": return (0..<3).map { int(o + $0 * 4) }
+        case "ivec4": return (0..<4).map { int(o + $0 * 4) }
+        case "mat2": return (0..<4).map { float(o + $0 * 4) }
+        case "mat3": return (0..<3).flatMap { column in (0..<3).map { float(o + column * 16 + $0 * 4) } }
+        case "mat4": return (0..<16).map { float(o + $0 * 4) }
+        default: return []
+        }
+    }
+}
+
+extension Float {
+    /// A 16-bit float's value.
+    fileprivate init(halfBits bits: UInt16) {
+        let sign: Float = bits & 0x8000 != 0 ? -1 : 1
+        let exponent = Int((bits >> 10) & 0x1f)
+        let mantissa = Float(bits & 0x3ff)
+        switch exponent {
+        case 0: self = sign * mantissa * Float(sign: .plus, exponent: -24, significand: 1)
+        case 31: self = mantissa == 0 ? sign * .infinity : .nan
+        default: self = sign * (1 + mantissa / 1024) * Float(sign: .plus, exponent: exponent - 15, significand: 1)
+        }
+    }
+}
+#endif

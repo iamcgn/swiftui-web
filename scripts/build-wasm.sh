@@ -115,6 +115,12 @@ for RES in ${RESOURCE_DIRS[@]+"${RESOURCE_DIRS[@]}"}; do
     mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"; done)
   echo "package resources: ${RES##*/}: $(find "$RES" -type f | sed "s|^$RES/||" | head -20 | tr '\n' ' ')"
 done
+# The package's Metal source files (decision 0031): SwiftPM builds `.metal` only on Apple's
+# platforms, so they join the resources under `metal/`, and the WebGL2 device's
+# `makeDefaultLibrary()` translates them when the app asks for its default library.
+while IFS= read -r f; do
+  mkdir -p "$BUNDLE/assets/metal" && cp "$f" "$BUNDLE/assets/metal/${f##*/}" && echo "metal/${f##*/}" >> "$RESOURCE_LIST"
+done < <(find . -name '*.metal' -not -path './.build/*' -not -path '*/.build/*' -not -path '*/checkouts/*' 2>/dev/null | sort)
 echo "package resources: listed $(grep -c . "$RESOURCE_LIST" || true) file(s)"
 python3 -I - "$RESOURCE_LIST" "$BUNDLE/assets/manifest.js" <<'PY'
 import json, sys
