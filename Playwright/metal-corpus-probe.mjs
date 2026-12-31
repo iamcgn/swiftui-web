@@ -49,7 +49,7 @@ for (const library of libraries) {
   }, library.functions);
   if (result.error) { check(`${library.file}: WebGL2`, false, result.error); continue; }
   for (const [name, s] of Object.entries(result.shaders)) check(`${library.file}: ${name} (${s.stage}) compiles`, s.ok, s.log);
-  for (const [name, l] of Object.entries(result.links)) check(`${library.file}: ${name} links${l.linked ? ` with ${l.linked}` : ''}`, !!l.linked, l.log);
+  for (const [name, l] of Object.entries(result.links)) check(`${library.file}: ${name} links${l.linked ? ` with ${l.linked}` : ''}`, !!l.linked, l.linked ? '' : l.log);
 }
 await browser.close();
 console.log(failures === 0 ? 'metal corpus probe: all passed' : `metal corpus probe: ${failures} failed`);

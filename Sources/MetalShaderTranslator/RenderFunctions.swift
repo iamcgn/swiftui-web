@@ -711,7 +711,7 @@ struct RenderTranslation {
                 out.append(ident("int"))
                 out.append(ident(declaration.name))
                 out.append(sym("="))
-                out.append(contentsOf: try resolve(declaration.value, scope: &scope))
+                out.append(contentsOf: Self.integerLiterals(try resolve(declaration.value, scope: &scope)))
                 out.append(sym(";"))
                 i = declaration.end
                 continue
@@ -838,7 +838,7 @@ struct RenderTranslation {
                !(i > 0 && tokens[i - 1].text == ".") {
                 guard let element = Self.element(pointer.element) else { throw TranslationError("it reads \(pointer.element) through a pointer") }
                 let close = Parser.matching(tokens, i + 1)
-                let index = try resolve(Array(tokens[(i + 2)..<close]), scope: &scope)
+                let index = Self.integerLiterals(try resolve(Array(tokens[(i + 2)..<close]), scope: &scope))
                 out.append(contentsOf: [ident(element.load), sym("("), ident("\(prefix)b\(pointer.buffer)"), sym(","), ident(t.text), sym("+"), sym("(")])
                 out.append(contentsOf: index)
                 out.append(contentsOf: [sym(")"), sym("*"), Token(kind: .number, text: "0x\(String(element.stride, radix: 16))"), sym(")")])
@@ -865,6 +865,19 @@ struct RenderTranslation {
         }
         tokens = out
         return tokens
+    }
+
+    /// An index's integer literals in hex, which the rewriter keeps as integers: out of its
+    /// brackets (`p[max(i - 1, 0)]` read as a load), it would read `0` beside a call as a float.
+    static func integerLiterals(_ tokens: [Token]) -> [Token] {
+        tokens.map { token in
+            guard token.kind == .number else { return token }
+            var text = token.text.lowercased()
+            guard !text.hasPrefix("0x"), !text.contains("."), !text.contains("e") else { return token }
+            while let last = text.last, last == "u" || last == "l" { text.removeLast() }
+            guard let value = Int(text) else { return token }
+            return Token(kind: .number, text: "0x" + String(value, radix: 16))
+        }
     }
 
     /// A sampler to read a texture's size or texels with: the first pair already made for it,
