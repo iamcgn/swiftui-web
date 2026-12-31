@@ -58,11 +58,11 @@ private struct HUDState: Equatable {
         stream.open()
         #expect(stream.streamStatus == .error)
         // EhPanda's call: the Objective-C form, unretained, read back as an input stream.
-        let unmanaged = try #require(DeprecatedAPI.getCFReadStream(kCFAllocatorDefault, message)
+        let unmanaged: InputStream? = DeprecatedAPI.getCFReadStream(kCFAllocatorDefault, message)
             .autorelease()
-            .takeUnretainedValue() as InputStream?)
-        unmanaged.open()
-        #expect(unmanaged.streamStatus == .error)
+            .takeUnretainedValue() as InputStream?
+        unmanaged?.open()
+        #expect(unmanaged?.streamStatus == .error)
     }
     #endif
 }
