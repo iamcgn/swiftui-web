@@ -23,9 +23,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="${SWIFTUIWEB_WASM_SDK:-swift-$(cat "$ROOT/.swift-version")-RELEASE_wasm}"
 STOCK_SDK="swift-$(cat "$ROOT/.swift-version")-RELEASE_wasm"
 # On wasm32 Swift's Int is 32 bits, and a larger number stops the build (a literal) or the app.
-# The -int64 variant of an SDK has a 64-bit Int over the same 32-bit memory (decision 0031).
+# The -objc-int64 SDK has a 64-bit Int over the same 32-bit memory (decision 0031).
 if grep -qE "^// swiftui-web: int64( *| .*\b${PRODUCT:-$(basename "$PKG")}\b.*)$" "$PKG/Package.swift" 2>/dev/null; then INT64=1; fi
-[[ "$INT64" == 1 && "$SDK" != *-int64 ]] && SDK="$SDK-int64"
+[[ "$INT64" == 1 && "$SDK" != *-int64 ]] && SDK="$STOCK_SDK-objc-int64"
 # shellcheck disable=SC1091
 . "$(dirname "$0")/env.sh"
 case "$PKG" in *Gallery|*Gallery/) python3 "$(dirname "$0")/gen-fixture-sources.py";; esac   # fixture code shown in the gallery
@@ -34,6 +34,10 @@ case "$PKG" in *Examples/Landing|*Examples/Landing/|*Examples/Progress|*Examples
 # The apps whose `#if os(iOS)` branches are the app the browser runs build from a copy with
 # that condition read as true (decision 0025, Apps/ios-conditions.txt).
 case "$PKG" in Apps|Apps/|*/Apps|*/Apps/) python3 "$ROOT/scripts/ios-conditions.py";; esac
+if [[ "$SDK" == *-int64 ]]; then
+  SDKS="$(swift sdk list 2>/dev/null || true)"
+  [[ $'\n'"$SDKS"$'\n' == *$'\n'"$SDK"$'\n'* ]] || { echo "error: a 64-bit Int needs the Swift SDK $SDK: run scripts/objc-sdk/install-int64.sh" >&2; exit 1; }
+fi
 cd "$PKG"
 # A number that doesn't fit is an error about a literal; say what makes it fit.
 INT_LOG="$(mktemp)"; trap 'rm -f "$INT_LOG"' EXIT

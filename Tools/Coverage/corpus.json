@@ -30,7 +30,7 @@
     {"name": "GistHub", "repo": "ldakhoa/GistHub"},
     {"name": "LilWallet", "repo": "jordansinger/lil-wallet"},
     {"name": "Hipstapaper", "repo": "jeffreybergier/Hipstapaper"},
-    {"name": "EasyCrypto", "repo": "mehrankmlf/EasyCrypto"},
+    {"name": "EasyCrypto", "repo": "mehrankmlf/EasyCrypto", "int64": true},
     {"name": "Gem", "repo": "Livinglist/Gem"},
     {"name": "OscarWeather", "repo": "strumswell/oscar-weather"},
     {"name": "Pompaddo", "repo": "amikhaylin/pompaddo"}

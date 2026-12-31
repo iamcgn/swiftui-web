@@ -89,7 +89,9 @@ be fetched stays empty.
   build, though the sweep puts every target into one generated package;
 - apps are grouped into batches whose module names do not collide (two apps pinning a package
   at the same revision share it), one generated package per batch, so SwiftUIWeb builds once a
-  batch; the batches run in parallel.
+  batch; the batches run in parallel. An app that `corpus.json` marks `int64` (EasyCrypto, whose
+  market caps don't fit 32 bits) is built as it would ask to be, with the SDK whose `Int` is 64
+  bits wide (decision 0031), in a batch of its own on a Linux machine.
 
 To see below the first missing import, the copies (never the clones) have every `import` of a
 module wasm does not have turned into `import Foundation` (Apple's frameworks all re-export it)
