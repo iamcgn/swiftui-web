@@ -18,11 +18,25 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
     public nonisolated(unsafe) static var defaultLibrarySources: [String] = []
     private var defaultLibrary: _WebGLLibrary??
 
-    /// The app's `.metal` files, read from the bundle (synchronously, as a file read is).
+    /// The app's `.metal` files, read from the bundle (synchronously, as a file read is), with
+    /// the headers they include (`#include "Common.h"`, copied beside them) read in once each.
     private func bundledMetalSources() -> [String] {
-        Bundle.main.paths(forResourcesOfType: "metal", inDirectory: "metal").compactMap { path in
-            guard let url = URL(string: path), let data = try? Data(contentsOf: url) else { return nil }
-            return String(data: data, encoding: .utf8)
+        func read(_ type: String) -> [(path: String, text: String)] {
+            Bundle.main.paths(forResourcesOfType: type, inDirectory: "metal").compactMap { path in
+                guard let url = URL(string: path), let data = try? Data(contentsOf: url),
+                      let text = String(data: data, encoding: .utf8) else { return nil }
+                // The path below the library's `metal/` folder.
+                let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+                let relative = parts.lastIndex(of: "metal").map { parts[($0 + 1)...].joined(separator: "/") } ?? path
+                return (relative, text)
+            }
+        }
+        var headers: [String: String] = [:]
+        for type in ["h", "hpp"] { for header in read(type) { headers[header.path] = header.text } }
+        var included = Set<String>()
+        return read("metal").map { file in
+            let folder = file.path.split(separator: "/").dropLast().joined(separator: "/")
+            return MetalShaderTranslator.inlineIncludes(file.text, directory: folder, headers: headers, included: &included)
         }
     }
 
