@@ -55,7 +55,7 @@
         const device = await adapter.requestDevice();
         const errors = [], make = device.createShaderModule.bind(device);
         device.createShaderModule = d => { const m = make(d); if (m.getCompilationInfo) m.getCompilationInfo().then(i => i.messages.forEach(x => x.type === 'error' && errors.length < 5 && errors.push(`wgsl ${x.lineNum}: ${x.message}`))).catch(() => {}); return m; };
-        device.lost.then(l => errors.push('device lost: ' + l.reason + ' ' + l.message)).catch(() => {});
+        device.lost.then(l => { if (l.reason !== 'destroyed') { errors.push('device lost: ' + l.reason + ' ' + l.message); if (painters.webgpu) painters.webgpu.dead = true; } }).catch(() => {});
         device.addEventListener('uncapturederror', e => { if (errors.length < 5) errors.push(String(e.error.message).slice(0, 300)); });
         const c = canvas(host), ctx = c.getContext('webgpu'), format = navigator.gpu.getPreferredCanvasFormat();
         ctx.configure({ device, format, alphaMode: 'premultiplied' });
@@ -75,6 +75,7 @@
           const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(o, W, H), 0, 0);
           return { canvas: c, data: o };
         };
+        painters.webgpu.end = () => { ctx.unconfigure(); device.destroy(); };
         painters.webgpu.finished = () => device.queue.onSubmittedWorkDone();
         const i = adapter.info || {};
         notes.webgpu = () => ({ vendor: i.vendor, architecture: i.architecture, description: i.description, errors });
@@ -84,7 +85,19 @@
       const p = { canvas: c, build: 0, paint: f => { size(c, f); const frame = front.build(f.buf, f.strings, f.dpr, f.w, f.h, f.bitmaps); p.stats = frame.stats; go(frame); }, buildOnly: f => front.build(f.buf, f.strings, f.dpr, f.w, f.h, f.bitmaps), pending: () => 0 };
       return p;
     }
-    return { painters, notes: () => Object.fromEntries(Object.entries(notes).map(([k, v]) => [k, v()])) };
+    // Whether a painter still draws by itself: a lost context or a fall back to Canvas2D is no result.
+    const trouble = name => {
+      const p = painters[name];
+      if (p.dead) return 'the GPU device was lost';
+      if (name.startsWith('webgl')) { const gl = p.canvas.getContext('webgl2'); if (!gl || gl.isContextLost()) return 'the WebGL context was lost'; }
+      if (name === 'webgl' && window.__swiftuiwebGL.fallbacks) return 'fell back to Canvas2D: ' + String(window.__swiftuiwebGL.errors[0]).slice(0, 120);
+      return null;
+    };
+    const end = () => {
+      for (const [name, p] of Object.entries(painters)) try { if (p.end) p.end(); if (name.startsWith('webgl')) { const gl = p.canvas.getContext('webgl2'), x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } p.canvas.width = p.canvas.height = 1; } catch (e) { /* gone already */ }
+      host.replaceChildren();
+    };
+    return { painters, trouble, end, notes: () => Object.fromEntries(Object.entries(notes).map(([k, v]) => [k, v()])) };
   }
   function show(set, name) { for (const [k, p] of Object.entries(set.painters)) (p.shown || p.canvas).style.visibility = k === name ? 'visible' : 'hidden'; }
   const decode64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
@@ -114,8 +127,8 @@
     // Frames sent one after another and waited for once: what the painter can sustain, without the
     // read-back's own cost. Not for Canvas2D, which may drop a frame that the next one covers.
     if (name !== 'canvas2d') {
-      const k = Math.max(10, Math.min(120, n)), ks = [];
-      for (let b = 0; b < 5; b++) { const t0 = performance.now(); for (let i = 0; i < k; i++) p.paint(f); if (p.finished) await p.finished(); else settle(p.canvas); ks.push((performance.now() - t0) / k); await frame(); }
+      const k = 12, ks = [];   // few enough that no GPU's queue fills up
+      for (let b = 0; b < 12; b++) { const t0 = performance.now(); for (let i = 0; i < k; i++) p.paint(f); if (p.finished) await p.finished(); else settle(p.canvas); ks.push((performance.now() - t0) / k); await frame(); }
       r.sustained = median(ks);
     }
     return r;

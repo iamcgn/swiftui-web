@@ -42,7 +42,7 @@ textarea{width:100%;height:110px;font:13px/1.4 ui-monospace,Menlo,monospace;back
 <div class="band"><div class="top">
   <div class="intro">
     <h1>Painter speed test</h1>
-    <p>Draws real screens from your SwiftUI Web apps with today's painters and the WebGPU one, and times each on this device. It takes about a minute and a half. Keep this page in front until it finishes.</p>
+    <p>Draws real screens from your SwiftUI Web apps with today's painters and the WebGPU one, and times each on this device. It takes about two minutes. Keep this page in front until it finishes.</p>
     <div class="row"><button id="start" disabled>Loading screens</button></div>
     <progress id="bar" max="1" value="0" hidden></progress>
     <p class="note" id="env"></p>
@@ -83,10 +83,11 @@ $('start').onclick = async () => {
   let wake = null, hiddenDuring = false; try { wake = await navigator.wakeLock.request('screen'); } catch {}
   const seen = () => { if (document.hidden) hiddenDuring = true; }; document.addEventListener('visibilitychange', seen);
   try {
-    $('host').replaceChildren();
-    const set = await B.create($('host'), ORDER, {}), names = ORDER.filter(n => set.painters[n]);
-    results.painters = names; let k = 0; const total = screens.length * names.length;
+    let k = 0;
     for (const s of screens) {
+      // New painters for each screen, so one screen's memory or a lost GPU never reaches the next.
+      const set = await B.create($('host'), ORDER, {}), names = ORDER.filter(n => set.painters[n]), total = screens.length * names.length;
+      results.painters = names;
       B.setAssets(s.files || {});
       const frames = s.frames.map(B.decode); fit(frames[0]);
       const row = { name: s.name, values: frames[0].buf.length, size: `${Math.round(frames[0].w * frames[0].dpr)}x${Math.round(frames[0].h * frames[0].dpr)}`, rows: {} };
@@ -94,12 +95,14 @@ $('start').onclick = async () => {
       const turn = names.map((_, i) => names[(i + screens.indexOf(s)) % names.length]);
       for (const n of turn) {
         $('now').textContent = `${s.name}: ${B.NAMES[n]}`;
-        try { row.rows[n] = frames.length > 1 ? await B.live(set, n, frames, 2) : await B.still(set, n, frames[0], 110); } catch (e) { row.rows[n] = { error: String(e && e.message || e) }; }
+        try { row.rows[n] = frames.length > 1 ? await B.live(set, n, frames, 2) : await B.still(set, n, frames[0], 110); const t = set.trouble(n); if (t) row.rows[n] = { error: t }; } catch (e) { row.rows[n] = { error: String(e && e.message || e) }; }
         $('bar').value = ++k / total;
       }
       results[frames.length > 1 ? 'live' : 'still'].push(row); draw(row, frames.length > 1);
+      const notes = set.notes(); results.notes = results.notes || notes;
+      if (notes.webgpu && notes.webgpu.errors && notes.webgpu.errors.length) results.notes.webgpu = notes.webgpu;
+      set.end(); await B.wait(60);
     }
-    results.notes = set.notes();
   } catch (e) { results.error = String(e && e.stack || e); }
   document.removeEventListener('visibilitychange', seen); if (wake) wake.release().catch(() => {});
   results.hidden = hiddenDuring;
