@@ -3,7 +3,7 @@
 // or, where there is an Objective-C runtime, iOS's `CADisplayLink(target:selector:)`.
 // `add(to:forMode:)` starts it (the run loop and mode are accepted and ignored), `invalidate`
 // ends it, `isPaused` holds it. `timestamp`, `targetTimestamp` and `duration` follow the frames
-// the host delivers.
+// the host delivers, on `CACurrentMediaTime()`'s clock.
 
 #if os(WASI)
 import WebFoundation
@@ -76,6 +76,7 @@ public final class CADisplayLink: _CADisplayLinkBase {
     public func add(to runLoop: RunLoop, forMode mode: RunLoop.Mode) {
         guard isValid, !isAdded else { return }
         isAdded = true
+        if !UIKitScene.shared.displayLinks.contains(where: { $0.link != nil }) { UIKitScene.shared.displayLinksStart = true }
         UIKitScene.shared.displayLinks.append(WeakDisplayLink(link: self))
         UIKitScene.shared.setNeedsFrame()
     }
