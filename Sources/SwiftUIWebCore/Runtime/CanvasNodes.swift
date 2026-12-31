@@ -39,6 +39,7 @@ package final class CanvasNode<Symbols: View>: LeafNode<Canvas<Symbols>> {
         let recorder = _GraphicsRecorder(environment: environment, textEngine: runtime.textEngine, scale: context.scale)
         recorder.node = self
         recorder.symbols = taggedSymbols
+        recorder.pastPixel = CGSize(width: context.origin.x - bounds.minX, height: context.origin.y - bounds.minY)
         var graphics = GraphicsContext(recorder: recorder)
         graphics.translateBy(x: bounds.minX, y: bounds.minY)
         graphics._base = graphics._ctm

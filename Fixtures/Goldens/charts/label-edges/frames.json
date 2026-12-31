@@ -1,0 +1,105 @@
+{
+  "fixture" : "charts\/label-edges",
+  "frames" : {
+    "extended60" : {
+      "height" : 60,
+      "width" : 96,
+      "x" : 12,
+      "y" : 15.5
+    },
+    "extended64" : {
+      "height" : 64,
+      "width" : 96,
+      "x" : 122,
+      "y" : 15.5
+    },
+    "extended68" : {
+      "height" : 68,
+      "width" : 96,
+      "x" : 232,
+      "y" : 15.5
+    },
+    "extended83" : {
+      "height" : 83,
+      "width" : 96,
+      "x" : 342,
+      "y" : 15.5
+    },
+    "extended97" : {
+      "height" : 97,
+      "width" : 96,
+      "x" : 452,
+      "y" : 15.5
+    },
+    "over60" : {
+      "height" : 60,
+      "width" : 96,
+      "x" : 12,
+      "y" : 126.5
+    },
+    "over64" : {
+      "height" : 64,
+      "width" : 96,
+      "x" : 122,
+      "y" : 126.5
+    },
+    "over68" : {
+      "height" : 68,
+      "width" : 96,
+      "x" : 232,
+      "y" : 126.5
+    },
+    "over83" : {
+      "height" : 83,
+      "width" : 96,
+      "x" : 342,
+      "y" : 126.5
+    },
+    "over97" : {
+      "height" : 97,
+      "width" : 96,
+      "x" : 452,
+      "y" : 126.5
+    },
+    "stack" : {
+      "height" : 343,
+      "width" : 560,
+      "x" : 0,
+      "y" : 3.5
+    },
+    "under60" : {
+      "height" : 60,
+      "width" : 96,
+      "x" : 12,
+      "y" : 237.5
+    },
+    "under64" : {
+      "height" : 64,
+      "width" : 96,
+      "x" : 122,
+      "y" : 237.5
+    },
+    "under68" : {
+      "height" : 68,
+      "width" : 96,
+      "x" : 232,
+      "y" : 237.5
+    },
+    "under83" : {
+      "height" : 83,
+      "width" : 96,
+      "x" : 342,
+      "y" : 237.5
+    },
+    "under97" : {
+      "height" : 97,
+      "width" : 96,
+      "x" : 452,
+      "y" : 237.5
+    }
+  },
+  "size" : {
+    "height" : 350,
+    "width" : 560
+  }
+}
