@@ -79,8 +79,9 @@ package struct _Scale {
     package var categories: [String] = []
     package var domain: ClosedRange<Double> = 0...1
     /// A scrollable axis at rest shows a window of its domain: of the length given or a
-    /// third of the domain, from the domain's start or (a vertical axis) its end.
-    package var window: (length: Double?, fromEnd: Bool)?
+    /// third of the domain, from the domain's start or (a vertical axis) its end; scrolled, from
+    /// the start it was scrolled to, kept inside the domain.
+    package var window: (length: Double?, fromEnd: Bool, start: Double?)?
     /// The whole domain of a windowed scale, kept from its first finishing.
     package var wholeDomain: ClosedRange<Double>?
     package var unit: Calendar.Component?
@@ -244,8 +245,8 @@ package struct _ChartModel {
         x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero ?? (_ScaleTransform(configuration.xScaleType) == .log ? false : nil), modify: configuration.xModifyInferred, marks: configuration.xAxis.marks, calendar: calendar)
         y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero ?? (_ScaleTransform(configuration.yScaleType) == .log ? false : nil), modify: configuration.yModifyInferred, marks: configuration.yAxis.marks, calendar: calendar)
         x.calendar = calendar; y.calendar = calendar
-        if configuration.scrollableAxes.contains(.horizontal), x.kind == .quantitative { x.window = (configuration.xVisibleLength, false) }
-        if configuration.scrollableAxes.contains(.vertical), y.kind == .quantitative { y.window = (configuration.yVisibleLength, true) }
+        if configuration.scrollableAxes.contains(.horizontal), x.kind != .nominal { x.window = (configuration.xVisibleLength, false, configuration.xScrollStart) }
+        if configuration.scrollableAxes.contains(.vertical), y.kind == .quantitative { y.window = (configuration.yVisibleLength, true, configuration.yScrollStart) }
         y.reversed = y.isNominal
         x.transform = _ScaleTransform(configuration.xScaleType); y.transform = _ScaleTransform(configuration.yScaleType)
         x.flipped = configuration.xReversed ?? false
@@ -663,7 +664,7 @@ package struct _ChartModel {
         // it shows a third of its whole domain with the whole domain's marks (0 to 15 by 5
         // shows 0 to 5); with one, that length marked as a domain of its own (4 of 0 to 15
         // shows 0 to 4 by 1). A vertical axis shows its upper end.
-        if let window = scale.window, scale.kind == .quantitative, scale.transform == .linear {
+        if let window = scale.window, scale.kind != .nominal, scale.transform == .linear {
             var whole = scale
             whole.window = nil
             if let kept = scale.wholeDomain { whole.domain = kept }
@@ -671,7 +672,13 @@ package struct _ChartModel {
             let low = whole.domain.lowerBound, high = whole.domain.upperBound
             let shownLength = min(window.length.flatMap { $0 > 0 ? $0 : nil } ?? (high - low) / 3, high - low)
             if shownLength > 0 {
-                let shown = window.fromEnd ? (high - shownLength)...high : low...(low + shownLength)
+                let shown: ClosedRange<Double>
+                if let start = window.start {
+                    let from = min(max(start, low), high - shownLength)
+                    shown = from...(from + shownLength)
+                } else {
+                    shown = window.fromEnd ? (high - shownLength)...high : low...(low + shownLength)
+                }
                 var part = whole
                 part.domain = shown
                 if window.length != nil {

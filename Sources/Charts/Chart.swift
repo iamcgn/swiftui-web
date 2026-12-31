@@ -44,6 +44,8 @@ public struct ChartProxy {
     package let geometry: _ChartGeometry
     /// Where the chart's plot coordinates start, in the root view's.
     package var origin: CGPoint = .zero
+    /// The chart's selection modifiers, which `selectXValue(at:)` and the others set.
+    package var selections: [_ChartSelection] = []
 
     /// The plot area's size.
     public var plotSize: CGSize { geometry.plot.size }
@@ -83,8 +85,130 @@ public struct ChartProxy {
         return (x, y)
     }
 
-    public func angle<A: Plottable>(forValue value: A) -> Angle? { nil }
+    /// A pie's angle for a running total of its sectors' values, clockwise from the top: half
+    /// the total is half a turn.
+    public func angle<A: Plottable>(forValue value: A) -> Angle? {
+        guard let total = _sectorTotal, let v = _chartNumber(value) else { return nil }
+        return Angle(radians: v / total * 2 * .pi)
+    }
+
+    /// The sum of a pie's sectors' values, or nil for a chart without sectors.
+    var _sectorTotal: Double? {
+        let total = model.records.filter { $0.kind == .sector }.reduce(0) { $0 + max($1.angle?.number ?? 0, 0) }
+        return total > 0 ? total : nil
+    }
+
+    /// The running total at a point in the plot's coordinates: its angle about the plot's centre,
+    /// clockwise from the top, as a share of the sectors' sum.
+    func _angleValue(at point: CGPoint) -> Double? {
+        guard let total = _sectorTotal else { return nil }
+        return min(angle(at: point).radians / (2 * .pi), 1) * total
+    }
     public func selectedValue<X: Plottable>(atX position: CGFloat, as type: X.Type = X.self) -> X? { value(atX: position) }
+}
+
+extension _ChartBody {
+    /// Over the plot area, the press the selection modifiers read (or the app's own gesture
+    /// from `chartGesture`): its start and current place in the plot's coordinates, the current
+    /// one kept inside the plot. A press that starts outside the plot area selects nothing.
+    @ViewBuilder
+    func selectionLayer(_ proxy: ChartProxy, size: CGSize) -> some View {
+        let area = proxy.geometry.plot
+        let selections = configuration.selections
+        if let gesture = configuration.gesture {
+            // Placed by layout (padding to the plot's corner), so the press lands where it is
+            // drawn and the gesture's locations are in the plot's coordinates.
+            Color.clear.contentShape(Rectangle())
+                .frame(width: max(area.width, 0), height: max(area.height, 0))
+                .gesture(gesture(proxy))
+                .padding(.leading, max(area.minX, 0))
+                .padding(.top, max(area.minY, 0))
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+        } else if !selections.isEmpty {
+            Color.clear.contentShape(Rectangle())
+                .frame(width: size.width, height: size.height)
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { drag in
+                        guard area.contains(drag.startLocation) else { return }
+                        let start = CGPoint(x: drag.startLocation.x - area.minX, y: drag.startLocation.y - area.minY)
+                        let now = CGPoint(x: min(max(drag.location.x, area.minX), area.maxX) - area.minX,
+                                          y: min(max(drag.location.y, area.minY), area.maxY) - area.minY)
+                        for selection in selections { selection.changed(proxy, start, now) }
+                    }
+                    .onEnded { _ in
+                        for selection in selections { selection.ended() }
+                    })
+        } else if !configuration.scrollableAxes.isEmpty {
+            Color.clear.contentShape(Rectangle())
+                .frame(width: size.width, height: size.height)
+                .gesture(DragGesture(minimumDistance: 4)
+                    .onChanged { drag in scroll(by: drag.translation, area: area) }
+                    .onEnded { drag in settle(drag, proxy: proxy, area: area) })
+        }
+    }
+
+    /// Where a scroll comes to rest when its drag lifts: the chart's scroll target behavior is
+    /// handed the throw's projected rest, as a rect in the whole domain's content coordinates, and
+    /// the windows move to the target it settles on. Without a behavior the chart stays where
+    /// the drag left it.
+    private func settle(_ drag: DragGesture.Value, proxy: ChartProxy, area: CGRect) {
+        defer { dragOrigin = nil }
+        guard let behavior = configuration.scrollTargetBehavior, let origin = dragOrigin else { return }
+        let axes = configuration.scrollableAxes
+        let x = axes.contains(.horizontal) ? _ChartScrollAxis(proxy.model.x, points: area.width, fromEnd: false) : nil
+        let y = axes.contains(.vertical) ? _ChartScrollAxis(proxy.model.y, points: area.height, fromEnd: true) : nil
+        guard x != nil || y != nil else { return }
+        // The content follows the finger, so a throw to the left moves the x window later and a
+        // throw down moves the y window higher (its offset from the top smaller).
+        let restX = x.map { $0.clamped(Double(origin.x) - Double(drag.predictedEndTranslation.width) / $0.pointsPerValue) }
+        let restY = y.map { $0.clamped(Double(origin.y) + Double(drag.predictedEndTranslation.height) / $0.pointsPerValue) }
+        let rest = CGRect(x: x.flatMap { axis in restX.map { axis.offset(ofStart: $0) } } ?? 0,
+                          y: y.flatMap { axis in restY.map { axis.offset(ofStart: $0) } } ?? 0,
+                          width: area.width, height: area.height)
+        let began = CGPoint(x: x?.offset(ofStart: Double(origin.x)) ?? 0, y: y?.offset(ofStart: Double(origin.y)) ?? 0)
+        var target = ScrollTarget(rect: rest)
+        let scrollContext = ScrollTargetBehaviorContext(originalTarget: target, velocity: CGVector(dx: -drag.velocity.width, dy: -drag.velocity.height),
+                                                        contentSize: CGSize(width: x?.contentLength ?? area.width, height: y?.contentLength ?? area.height),
+                                                        containerSize: area.size, axes: axes, environment: environment, targets: [],
+                                                        startOffset: began, contentInsets: EdgeInsets())
+        behavior.updateTarget(&target, context: ChartScrollTargetBehaviorContext(chartProxy: proxy, scrollContext: scrollContext))
+        if let x {
+            let start = x.clamped(x.start(atOffset: target.rect.minX))
+            if let binding = configuration.xScrollBinding { binding.write(start) } else { scrolledX = start }
+        }
+        if let y {
+            let start = y.clamped(y.start(atOffset: target.rect.minY))
+            if let binding = configuration.yScrollBinding { binding.write(start) } else { scrolledY = start }
+        }
+    }
+
+    /// Moves the scrollable axes' windows by a drag's translation: the content follows the
+    /// finger, so dragging left shows later x values and dragging down higher y values. The
+    /// window's length is the visible domain given, else a third of the domain, and its start
+    /// stays inside the domain.
+    private func scroll(by translation: CGSize, area: CGRect) {
+        let configuration = self.configuration
+        let model = self.model
+        func window(_ scale: _Scale, length: Double?, start: Double?, fromEnd: Bool) -> (start: Double, length: Double, low: Double, high: Double)? {
+            guard scale.kind != .nominal else { return nil }
+            let low = scale.domain.lowerBound, high = scale.domain.upperBound
+            let shown = min(length.flatMap { $0 > 0 ? $0 : nil } ?? (high - low) / 3, high - low)
+            guard shown > 0 else { return nil }
+            return (start ?? (fromEnd ? high - shown : low), shown, low, high)
+        }
+        let x = configuration.scrollableAxes.contains(.horizontal) ? window(model.x, length: configuration.xVisibleLength, start: configuration.xScrollStart, fromEnd: false) : nil
+        let y = configuration.scrollableAxes.contains(.vertical) ? window(model.y, length: configuration.yVisibleLength, start: configuration.yScrollStart, fromEnd: true) : nil
+        let origin = dragOrigin ?? CGPoint(x: x?.start ?? 0, y: y?.start ?? 0)
+        if dragOrigin == nil { dragOrigin = origin }
+        if let x, area.width > 0 {
+            let start = min(max(Double(origin.x) - Double(translation.width) / Double(area.width) * x.length, x.low), x.high - x.length)
+            if let binding = configuration.xScrollBinding { binding.write(start) } else { scrolledX = start }
+        }
+        if let y, area.height > 0 {
+            let start = min(max(Double(origin.y) + Double(translation.height) / Double(area.height) * y.length, y.low), y.high - y.length)
+            if let binding = configuration.yScrollBinding { binding.write(start) } else { scrolledY = start }
+        }
+    }
 }
 
 /// The chart's body: the plot canvas and the legend.
@@ -94,8 +218,16 @@ struct _ChartBody: View {
     /// The chart's configuration, an axis hidden when the marks are rules with no value along it and
     /// the app gave it no domain: rules across the plot at y values alone have no x axis, and the
     /// plot runs down to where its labels would end (`charts/plot-axes-more`).
+    /// Where the chart was scrolled to by a drag, when no `chartScrollPosition` binding holds it,
+    /// and the windows' starts when the drag began.
+    @State private var scrolledX: Double?
+    @State private var scrolledY: Double?
+    @State private var dragOrigin: CGPoint?
+
     private var configuration: _ChartConfiguration {
         var configuration = givenConfiguration
+        if let start = configuration.xScrollBinding?.read() ?? scrolledX { configuration.xScrollStart = start }
+        if let start = configuration.yScrollBinding?.read() ?? scrolledY { configuration.yScrollStart = start }
         let marks = records.filter { $0.kind != .sector }
         // Only rules are measured; the other marks keep both axes.
         guard !marks.isEmpty, marks.allSatisfy({ $0.kind == .rule }) else { return configuration }
@@ -149,7 +281,8 @@ struct _ChartBody: View {
         let styled = ownsItsSize ? styledPlot(model, annotations: annotations, style: configuration.plotStyle ?? { AnyView($0) })
             : configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
         let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
-        let needsProxy = configuration.overlay != nil || configuration.background != nil
+        let needsProxy = configuration.overlay != nil || configuration.background != nil || !configuration.selections.isEmpty || configuration.gesture != nil
+            || (!configuration.scrollableAxes.isEmpty && !model.isPie)
         // The legend's places (measured, `charts/line`, `charts/legend-scales`,
         // `charts/legend-sides`): above or below the plot's block, 5.68 pt from it (4 for a
         // legend of the app's own) or the spacing given, at the leading end or where the
@@ -177,6 +310,7 @@ struct _ChartBody: View {
                             if let background = configuration.background { background(proxy) }
                             plot
                             if let overlay = configuration.overlay { overlay(proxy) }
+                            selectionLayer(proxy, size: geometry.size)
                         }
                     }
                 } else if legendVisible, let over {
@@ -272,7 +406,9 @@ struct _ChartBody: View {
         var finished = model
         var geometry = _ChartPainter.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: _axisLabelLineHeight(platform), labelWidth: { estimatedWidth($0) })
         if platform.name == "iOS" { geometry.insideBlock = 20.5 }
-        return ChartProxy(model: finished, geometry: geometry, origin: origin)
+        var proxy = ChartProxy(model: finished, geometry: geometry, origin: origin)
+        proxy.selections = configuration.selections
+        return proxy
     }
 
     /// An element over each mark that has a label, value or identifier and isn't hidden, in the
