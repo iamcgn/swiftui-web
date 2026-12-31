@@ -78,7 +78,19 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         }.flatMap(\.items)
     }
 
-    /// Inside a sheet (ios/sheet/nav) the bar sits `sheetNavigationBarTopInset` lower.
+    /// Whether the stack's top edge meets an unsafe region (a status bar), as last placed.
+    private var underSafeArea = false
+
+    /// Reads `underSafeArea` from the placement; the screens' environments carry the bar's height.
+    private func settleSafeArea() {
+        guard environment.platformProfile.isIOS, underSafeArea != (safeAreaExtension.top > 0) else { return }
+        underSafeArea.toggle()
+        root.update(view: view.root, environment: contentEnvironment(large: rootLarge, subtitled: rootSubtitled))
+        for entry in entries { refresh(entry, force: false) }
+    }
+
+    /// Inside a sheet (ios/sheet/nav) the bar sits `sheetNavigationBarTopInset` lower. Under a
+    /// status bar it starts at the safe area, without the gap the bar's heights include.
     private var barTopInset: CGFloat {
         guard environment.platformProfile.isIOS else { return 0 }
         var current = parent
@@ -89,7 +101,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             if node is NavigationStackNode { return 0 }
             current = node.parent
         }
-        return 0
+        return underSafeArea ? -PlatformMetrics.navigationBarWindowGap : 0
     }
 
     package init(_ context: _NodeContext<_NavigationStackHost>) {
@@ -810,6 +822,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     }
 
     override package func layoutContents(proposal: ProposedViewSize) {
+        settleSafeArea()
         // A search presented since the last update hides the bar: the screens read the bar
         // modes again before they are placed (the list under it drops its top inset).
         settleBarModes(force: false)

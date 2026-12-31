@@ -1272,6 +1272,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // than at the window's top (the row under an inline untitled bar at 104.5 from the card's
     // top, under the large title at 122; 99 and 116.5 at the window's top).
     package var sheetNavigationBarTopInset: CGFloat = 0
+    package var navigationBarWindowGap: CGFloat = 10                      // in the bar's heights: the gap over it at a window's edge with no safe area; none under a status bar (iOS 27.2)
     package var navigationBackButtonInset: CGFloat = 10
     package var navigationBackButtonDiameter: CGFloat = 44
     package var navigationBackFill = RGBA(r: 246, g: 246, b: 246, a: 0.66)    // white → 249.5, the grey ground → 243
