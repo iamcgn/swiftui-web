@@ -153,7 +153,9 @@ final class _FirestoreEncoder: Swift.Encoder {
         mutating func encode(_ value: UInt32) throws { box.unkeyed?.append(Box(value)) }
         mutating func encode(_ value: UInt64) throws { box.unkeyed?.append(Box(value)) }
         mutating func encode<T: Encodable>(_ value: T) throws {
-            box.unkeyed?.append(Box(try _FirestoreEncoder.box(value, at: codingPath + [key], userInfo: encoder.userInfo)))
+            // Boxed first: the index key reads the array, which the append is changing.
+            let boxed = try _FirestoreEncoder.box(value, at: codingPath + [key], userInfo: encoder.userInfo)
+            box.unkeyed?.append(Box(boxed))
         }
         mutating func nestedContainer<NestedKey: CodingKey>(keyedBy keyType: NestedKey.Type) -> KeyedEncodingContainer<NestedKey> {
             let child = Box()
