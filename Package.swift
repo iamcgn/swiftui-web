@@ -84,6 +84,9 @@ let package = Package(
         .library(name: "WebMetal", targets: ["WebMetal"]),
         .library(name: "Sentry", targets: ["Sentry"]),
         .library(name: "MailCore2", targets: ["MailCore2"]),
+        .library(name: "iCarousel", targets: ["iCarousel"]),
+        .library(name: "XBCurlView", targets: ["XBCurlView"]),
+        .library(name: "DALinedTextView", targets: ["DALinedTextView"]),
         .library(name: "SentrySwiftUI", targets: ["SentrySwiftUI"]),
         .library(name: "FirebaseCore", targets: ["FirebaseCore"]),
         .library(name: "FirebaseAuth", targets: ["FirebaseAuth"]),
@@ -349,6 +352,14 @@ let package = Package(
         // its IMAP and SMTP operations ending in the connection error a page without sockets gets.
         .target(name: "MailCore2", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // Objective-C views OldOS vendors and reaches through its bridging header (decision 0029):
+        // the sweep imports them into the app target implicitly (BRIDGED_PORTS).
+        .target(name: "iCarousel", dependencies: [.product(name: "UIKit", package: "UIKitWeb")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "XBCurlView", dependencies: [.product(name: "UIKit", package: "UIKitWeb")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "DALinedTextView", dependencies: [.product(name: "UIKit", package: "UIKitWeb")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
         // sentry-cocoa 8's SwiftUI module, whose view tracing Sentry 9 moved into Sentry itself.
         .target(name: "SentrySwiftUI", dependencies: ["Sentry"], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Firebase (decision 0029): Core, Auth, Firestore and Analytics under their module names.
@@ -487,7 +498,7 @@ let package = Package(
         // to load it. Disable overlay lookup for those test builds.
         .testTarget(
             name: "CoreRuntimeTests",
-            dependencies: ["SwiftUI", "MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "SentrySwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
+            dependencies: ["SwiftUI", "MapLibre", "iCarousel", "XBCurlView", "DALinedTextView", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "SentrySwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
             // MemberImportVisibility: on macOS the tests' modules load AppKit, which loads Apple's
             // SwiftUICore, and under Swift 6.4's build system its extension members reached these

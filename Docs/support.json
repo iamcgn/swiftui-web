@@ -3947,6 +3947,12 @@
           "status": "partial",
           "notes": "Mlem/OldOS thread (2026-12-31, OldOS's Mail app): what needs no server is real. Index sets keep merged ranges and spell IMAP sets, addresses parse from and render to header values, the builder writes a UTF-8 RFC 5322 message (text, HTML, related and attached files, encoded words) and the parser reads one back (multipart, base64, quoted-printable, encoded words, dates), and messages, headers and addresses archive with secure coding. A page has no TCP socket, so every IMAP and SMTP operation completes on its callback queue with MCOErrorDomain's connection error, its underlying error ENETDOWN, as on a device with no network; nothing is sent. Rendering a message on the server needs its parts, so that ends the same way; a parsed message renders. S/MIME and OpenPGP aren't there.",
           "noFixture": "FrameworkTests.MailCore2Tests (index sets, address parsing, a built message parsed back, a quoted-printable message with encoded words, archiving messages, the connection error); no page shows mail."
+        },
+        {
+          "api": "iCarousel, XBCurlView, DALinedTextView: Objective-C views an app vendors and reaches through its bridging header (decision 0029)",
+          "status": "partial",
+          "notes": "Mlem/OldOS thread (2026-12-31, OldOS's iPod Cover Flow, Maps and Photos page curl, Notes): the coverage sweep builds no Objective-C, so each is a module of SwiftUIWeb's that the app target imports implicitly when its bridging header names the class's header (BRIDGED_PORTS). iCarousel asks its data source for item views and lays them out with each type's 3D transform (linear, rotary, cylinder, wheel, Cover Flow, Time Machine, custom), scrolls with a pan that decelerates onto an item, selects with a tap and tells its delegate; a custom layout's transform comes from iCarouselTransformDelegate, since CATransform3D can't be in the Objective-C delegate here. XBCurlView folds a snapshot of the view back along the cylinder's line with the layer's 3D transform and unfolds it on uncurl, in place of the original's OpenGL cylinder. DALinedTextView rules a line under each line of text and a margin line behind its text.",
+          "noFixture": "CoreRuntimeTests.OldOSVendoredViewsTests (Cover Flow and linear layout and scrolling, the ruled text view's margins, curl and uncurl); no page shows them yet."
         }
       ]
     }
