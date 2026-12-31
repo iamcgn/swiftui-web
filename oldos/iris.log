@@ -1,0 +1,19 @@
+{"drawn":2,"seen":0.761,"size":[390,580],"over":true}
+{"drawn":1,"seen":1,"size":[390,580],"over":true}
+{"drawn":7,"seen":0.998,"size":[390,580],"over":true}
+{"drawn":4,"seen":0.989,"size":[390,580],"over":true}
+{"drawn":10,"seen":1,"size":[390,580],"over":false}
+{"drawn":4,"seen":1,"size":[390,580],"over":true}
+{"drawn":8,"seen":1,"size":[390,580],"over":true}
+{"drawn":1,"seen":1,"size":[390,580],"over":true}
+{"drawn":7,"seen":0.845,"size":[390,580],"over":true}
+{"drawn":1,"seen":0,"size":[390,580],"over":true}
+{"drawn":8,"seen":1,"size":[390,580],"over":true}
+{"drawn":4,"seen":1,"size":[390,580],"over":true}
+{"drawn":10,"seen":0.509,"size":[390,580],"over":true}
+{"drawn":4,"seen":0.981,"size":[390,580],"over":true}
+{"drawn":11,"seen":1,"size":[390,580],"over":true}
+{"drawn":4,"seen":1,"size":[390,580],"over":true}
+{"gpu":"google swiftshader","stats":{"draws":2871,"passes":92,"pipelines":2,"bindGroups":609,"uploaded":2505600,"scratch":0},"errors":[],"views":0,"videos":1}
+
+PASS 16 pictures, covering 0 to 1
