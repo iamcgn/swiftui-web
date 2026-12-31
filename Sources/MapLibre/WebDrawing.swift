@@ -258,7 +258,12 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           if (!map || !el.__ask) return;
           const m = (a && (a.modelViewProjectionMatrix || (a.defaultProjectionData && a.defaultProjectionData.mainMatrix))) || a;
           const ws = 512 * Math.pow(2, map.getZoom()), n = Array.from(m);
-          for (let i = 0; i < 4; i++) { n[i] /= ws; n[4 + i] /= ws; }
+          // Native's matrix takes world pixels: GL JS's takes Mercator units (0 to 1), which the
+          // map's centre shows, projecting to the middle of the screen.
+          const mc = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter());
+          const cw = n[3] * mc.x + n[7] * mc.y + n[15], cx = (n[0] * mc.x + n[4] * mc.y + n[12]) / cw;
+          el.__metalCentre = cx;
+          if (Math.abs(cx) < 0.5) for (let i = 0; i < 4; i++) { n[i] /= ws; n[4 + i] /= ws; }
           // GL's clip depth (-w to w) as Metal's (0 to w), as Native's Metal projection gives it.
           for (let c = 0; c < 4; c++) n[c * 4 + 2] = 0.5 * n[c * 4 + 2] + 0.5 * n[c * 4 + 3];
           const fresh = el.__context !== gl;
@@ -267,7 +272,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           const text = el.__ask(JSON.stringify({ event: 'draw', layer: id, ctx: el.__ctx, fresh, matrix: n, zoom: map.getZoom(),
             bearing: map.getBearing(), pitch: map.getPitch(), lat: c.lat, lng: c.lng, fov: (a && a.fov) || 0.6435011087932844,
             w: cv.clientWidth, h: cv.clientHeight, pw: gl.drawingBufferWidth, ph: gl.drawingBufferHeight }));
-          el.__metalFrames = (el.__metalFrames || 0) + 1; el.__metalLast = text ? text.length : 0;
+          el.__metalFrames = (el.__metalFrames || 0) + 1; el.__metalLast = text ? text.length : 0; el.__metalMatrix = n;
           if (text) { try { replay(gl, el.__gl, JSON.parse(text)); } catch (e) { console.warn('Metal layer:', e); } }
         } });
       // Custom layers join once the style has loaded, beneath the style layer each goes under.
