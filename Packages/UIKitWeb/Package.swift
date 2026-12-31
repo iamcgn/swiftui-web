@@ -71,7 +71,7 @@ let package = Package(
         .target(
             name: "UIKitWebCore",
             dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebGraphics", package: "WebGraphics"),
-                           "UIKitWebCTypes"],
+                           "UIKitWebCTypes", "UserNotificationsHost"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         // The fidelity loop (decision 0014): the UIKit fixture API, the fixtures themselves (a symlink

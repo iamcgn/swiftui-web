@@ -48,6 +48,14 @@ public enum _PrintfFormat {
     }
 
     public static func format(_ format: String, _ arguments: [Any], locale: Locale? = nil) -> String {
+        // A format a bundle looked up with plural forms (`.stringsdict`, a catalog's variations):
+        // its forms are chosen by the numbers filled in, as Foundation's are.
+        if let entry = _LocalizedText.registered[format] { return entry.format(arguments, locale: locale ?? .current) }
+        return formatPlain(format, arguments, locale: locale)
+    }
+
+    /// The format filled in, its `%` conversions alone.
+    static func formatPlain(_ format: String, _ arguments: [Any], locale: Locale? = nil) -> String {
         var out = ""
         var next = 0
         let characters = Array(format)

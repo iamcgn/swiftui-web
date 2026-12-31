@@ -13,8 +13,8 @@ Apple docs: [Link](https://developer.apple.com/documentation/swiftui/link),
 
 ## Behaviour
 
-A link is a plain-style `Button` whose label is coloured with the link blue (0, 104, 218; half
-opacity when disabled) and snapped to the pixel grid like other controls' labels; a press asks
+A link is a `Button` in the link style on macOS (the link blue (0, 104, 218), half strength when
+disabled, darker while held: Button.md) and a plain one on iOS, its label snapped to the pixel grid like other controls' labels; a press asks
 the `openURL` action, which runs a custom handler from the environment first and otherwise the
 host's opener. The font is the environment's (a title link is 33 tall).
 

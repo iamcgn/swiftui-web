@@ -330,5 +330,71 @@ private func symbolImage(_ rows: [String], scale: Int = 6) throws -> CIImage {
         let multiply = CIFilter.multiplyBlendMode()
         #expect(multiply.outputImage == nil)
     }
+
+    /// Gradients, checkerboards and stripes are endless images drawn into the part rendered;
+    /// the Lanczos scale is a scale transform.
+    @Test func gradientAndPatternGenerators() throws {
+        let context = CIContext()
+        let linear = CIFilter.linearGradient()
+        #expect(linear.point1 == CGPoint(x: 200, y: 200) && linear.color0.red == 1)
+        linear.point0 = CGPoint(x: 0, y: 0)
+        linear.point1 = CGPoint(x: 10, y: 0)
+        linear.color0 = CIColor(red: 1, green: 0, blue: 0)
+        linear.color1 = CIColor(red: 0, green: 0, blue: 1)
+        let gradientImage = try #require(linear.outputImage)
+        #expect(gradientImage.extent.isInfinite)
+        let drawn = recording(context.createCGImage(gradientImage, from: CGRect(x: 0, y: 0, width: 10, height: 4)))
+        let gradients = drawn.compactMap { command -> DisplayGradient? in
+            if case .fillGradient(_, let gradient, _) = command { return gradient } else { return nil }
+        }
+        #expect(gradients.count == 1)
+        #expect(gradients.first?.kind == .linear(start: CGPoint(x: 0, y: 0), end: CGPoint(x: 10, y: 0)))
+        #expect(gradients.first?.stops.map(\.color) == [RGBA(red: 1, green: 0, blue: 0), RGBA(red: 0, green: 0, blue: 1)])
+
+        let smooth = CIFilter.smoothLinearGradient()
+        let smoothDrawn = recording(context.createCGImage(try #require(smooth.outputImage), from: CGRect(x: 0, y: 0, width: 4, height: 4)))
+        let smoothStops = smoothDrawn.compactMap { command -> [DisplayGradient.Stop]? in
+            if case .fillGradient(_, let gradient, _) = command { return gradient.stops } else { return nil }
+        }.first ?? []
+        #expect(smoothStops.count == 11)
+        // Smoothstep at a fifth of the way is 0.104 of the change from white to black.
+        #expect(abs((smoothStops.first { $0.location == 0.2 }?.color.red ?? 0) - (1 - 0.104)) < 0.001)
+
+        let radial = CIFilter.radialGradient()
+        #expect(radial.radius0 == 5 && radial.radius1 == 100 && radial.center == CGPoint(x: 150, y: 150))
+        let radialDrawn = recording(context.createCGImage(try #require(radial.outputImage), from: CGRect(x: 0, y: 0, width: 300, height: 300)))
+        #expect(radialDrawn.contains { command in
+            if case .fillGradient(_, let gradient, _) = command { return gradient.kind == .radial(center: CGPoint(x: 150, y: 150), startRadius: 5, endRadius: 100) }
+            return false
+        })
+
+        let checks = CIFilter.checkerboardGenerator()
+        checks.center = .zero
+        checks.width = 10
+        let cells = recording(context.createCGImage(try #require(checks.outputImage), from: CGRect(x: 0, y: 0, width: 40, height: 20)))
+        let squares = cells.compactMap { command -> CGRect? in
+            if case .fillRect(let rect, let color) = command, color == .white { return rect } else { return nil }
+        }
+        // Eight cells in a 4-by-2 grid, half of them the first colour; the first sits at the centre.
+        #expect(squares.count == 4)
+        #expect(squares.contains(CGRect(x: 0, y: 0, width: 10, height: 10)))
+        #expect(!squares.contains(CGRect(x: 10, y: 0, width: 10, height: 10)))
+
+        let stripes = CIFilter.stripesGenerator()
+        stripes.center = .zero
+        stripes.width = 10
+        let bands = recording(context.createCGImage(try #require(stripes.outputImage), from: CGRect(x: 0, y: 0, width: 40, height: 20)))
+        #expect(bands.filter { if case .fillRect(_, let color) = $0 { return color == .white } else { return false } }.count == 2)
+
+        let lanczos = CIFilter.lanczosScaleTransform()
+        lanczos.inputImage = CIImage(cgImage: bitmap(4, 2))
+        lanczos.scale = 3
+        lanczos.aspectRatio = 2
+        #expect(try #require(lanczos.outputImage).extent == CGRect(x: 0, y: 0, width: 24, height: 6))
+        let affine = CIFilter.affineTransform()
+        affine.inputImage = CIImage(cgImage: bitmap(4, 2))
+        affine.transform = CGAffineTransform(translationX: 2, y: 3)
+        #expect(try #require(affine.outputImage).extent == CGRect(x: 2, y: 3, width: 4, height: 2))
+    }
 }
 #endif

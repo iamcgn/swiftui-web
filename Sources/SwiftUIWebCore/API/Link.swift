@@ -24,17 +24,24 @@ public struct Link<Label: View>: View {
         let destination = destination
         let openURL = openURL
         // The label snaps to the pixel grid like a control's (link/basic `customLabel`); the
-        // plain style dims a disabled link to 50 % (`buttonPlainDisabledAlpha`).
+        // styles dim a disabled link to 50 %.
         // Hovered, the pointer is the pointing hand (`pointerStyle(.link)`: the browser's and
         // AppKit's hand cursor); the text keeps its look (sw-sharelink, 2026-10-11).
         // iOS 27.2 (ios/link/basic, ios/dark/controls): the accent colour, not macOS's link
         // blue; disabled, (60, 60, 67) at 76/255, which is the secondary colour under the plain
         // style's half opacity.
-        let ink: Color = profile.isIOS ? (isEnabled ? Color.accentColor : Color.secondary) : Color(storage: .system(.link))
-        return Button(action: { openURL(destination) }) {
-            label.foregroundColor(ink)._pixelAligned()
+        // On macOS a link is a button in the link style (held, the two read the same).
+        Group {
+            if profile.isIOS {
+                Button(action: { openURL(destination) }) {
+                    label.foregroundColor(isEnabled ? Color.accentColor : Color.secondary)._pixelAligned()
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button(action: { openURL(destination) }) { label._pixelAligned() }
+                    .buttonStyle(.link)
+            }
         }
-        .buttonStyle(.plain)
         .pointerStyle(.link)
     }
 }

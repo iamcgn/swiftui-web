@@ -131,12 +131,20 @@ navigation stack above it the row is a disabled link's: label and value at half 
 iOS list now end there too (`linkRowChevronReserve`).
 
 Ours: the checkmark is the `checkmark` symbol at body semibold, whose ink is 14.5 × 11.5,
-so it is 3 pt shorter than Apple's; its trailing edge matches. Pressing the link row pushes
-a list of the options as checkable rows.
+so it is 3 pt shorter than Apple's; its trailing edge matches.
 
-Not measured: the pushed page (its title, whether choosing pops it), the inline style
-outside a list on iOS, a label with `labelsHidden`, the pressed row's highlight, the
-`.wheel` style (still a menu here). The dark appearance is measured in
+**The link picker's page** (2026-12-30, a probe app on a 375 pt wide window, two agreeing runs).
+The pushed page is a list of the options as checkable rows, 56 each, the first 35 below the
+bar. Its title is the first text of the picker's label, always inline: a `Label`'s title, or
+the first text of an `HStack` or `VStack`. Options in sections keep their sections and
+headers (the first rows 44.5 and 218.5 below the bar). Choosing another option sets it and
+goes back at once; choosing the selected one leaves the page open. `labelsHidden` changes
+neither the row, whose label still shows, nor the title. Ours does the same; the probe
+presses rows that no fixture can reach, so `IOSPickerRowsTests` holds it.
+
+Not measured: the inline style outside a list on iOS, an inline picker's label with
+`labelsHidden`, a page for a label without any text (ours has no title), the pressed row's
+highlight, the `.wheel` style (still a menu here). The dark appearance is measured in
 `ios/dark/form-controls` (Docs/elements/iOS.md): the same frames, the dark accent and labels.
 
 ## The palette style outside a menu (macOS 27.0.1 `picker/palette`, iOS 27.2 `ios/picker/palette`, 2026-12-27)

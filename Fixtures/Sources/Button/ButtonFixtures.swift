@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import FixtureKit
 
@@ -55,5 +56,61 @@ public enum ButtonFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, styles, looks]
+    /// The styles without a filled bezel at rest (link, accessory bar), the accessory bar's action
+    /// style and the borderless one by control size, disabled and tinted, and button toggles in
+    /// every style (Docs/elements/Button.md "Link and accessory bar styles").
+    @MainActor private static func kindSamples() -> some View {
+        @ViewBuilder func row(_ name: String) -> some View {
+            HStack(spacing: 8) {
+                Button("Mini") {}.controlSize(.mini).probe("\(name)Mini")
+                Button("Small") {}.controlSize(.small).probe("\(name)Small")
+                Button("Regular") {}.probe("\(name)Regular")
+                Button("Large") {}.controlSize(.large).probe("\(name)Large")
+                Button("Plain") {}.disabled(true).probe("\(name)Disabled")
+                Button("Tinted") {}.tint(.red).probe("\(name)Tinted")
+                Button("Delete") {}.tint(.red).disabled(true).probe("\(name)TintedDisabled")
+            }
+        }
+        @ViewBuilder func toggles(_ name: String) -> some View {
+            Toggle("On", isOn: .constant(true)).probe("\(name)On")
+            Toggle("Off", isOn: .constant(false)).probe("\(name)Off")
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            row("link").buttonStyle(.link)
+            row("bar").buttonStyle(.accessoryBar)
+            row("action").buttonStyle(.accessoryBarAction)
+            row("borderless").buttonStyle(.borderless)
+            HStack(spacing: 8) {
+                Toggle("Mini", isOn: .constant(true)).controlSize(.mini).probe("toggleMini")
+                Toggle("Small", isOn: .constant(false)).controlSize(.small).probe("toggleSmall")
+                Toggle("Large", isOn: .constant(true)).controlSize(.large).probe("toggleLarge")
+                Toggle("Tinted", isOn: .constant(true)).tint(.red).probe("toggleTintedOn")
+                Toggle("Delete", isOn: .constant(false)).tint(.red).probe("toggleTintedOff")
+            }
+            HStack(spacing: 8) {
+                HStack(spacing: 8) { toggles("bar") }.buttonStyle(.accessoryBar)
+                HStack(spacing: 8) { toggles("borderless") }.buttonStyle(.borderless)
+                HStack(spacing: 8) { toggles("link") }.buttonStyle(.link)
+                HStack(spacing: 8) { toggles("plain") }.buttonStyle(.plain)
+            }
+            HStack(spacing: 8) {
+                HStack(spacing: 8) { toggles("action") }.buttonStyle(.accessoryBarAction)
+                HStack(spacing: 8) { toggles("bordered") }.buttonStyle(.bordered)
+                HStack(spacing: 8) { toggles("prominent") }.buttonStyle(.borderedProminent)
+            }
+            HStack(spacing: 8) {
+                Link("Small", destination: URL(string: "https://example.com")!).controlSize(.small).probe("linkViewSmall")
+                Link("Link", destination: URL(string: "https://example.com")!).probe("linkView")
+                Toggle("On", isOn: .constant(true)).buttonStyle(.accessoryBar).disabled(true).probe("barOnDisabled")
+                Toggle("On", isOn: .constant(true)).buttonStyle(.borderless).disabled(true).probe("borderlessOnDisabled")
+            }
+        }
+        .toggleStyle(.button)
+        .probe("stack")
+    }
+
+    public static let kinds = Fixture("button/kinds", size: CGSize(width: 460, height: 300)) { kindSamples() }
+    public static let darkKinds = Fixture("dark/button-kinds", size: CGSize(width: 460, height: 300)) { kindSamples() }.colorScheme(.dark)
+
+    public static let all: [Fixture] = [basic, styles, looks, kinds, darkKinds]
 }

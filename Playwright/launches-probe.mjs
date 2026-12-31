@@ -96,6 +96,14 @@ for (let load = 1; load <= 3; load++) {
   const data = shown.find(t => t.startsWith('data: ')) || '';
   const expectedData = `data: ${load} visits, ${load} notes linked, last ${load}, reopened ${load} launch ${load}`;
   if (data !== expectedData) problems.push(`load ${load}: data "${data}", expected "${expectedData}"`);
+  // Localized text (Text keys looked up in the package's .stringsdict and string catalog, plural
+  // forms chosen by the values, numbers in the locale's format). The line may wrap and its runs
+  // may draw apart: join from "localized:" up to the resources line, spaces collapsed.
+  const localizedStart = shown.findIndex(t => t.startsWith('localized: '));
+  const localizedEnd = shown.findIndex(t => t.startsWith('resources: '));
+  const localized = localizedStart < 0 ? '' : shown.slice(localizedStart, localizedEnd > localizedStart ? localizedEnd : localizedStart + 1).join(' ').replace(/\s+/g, ' ').trim();
+  const expectedLocalized = 'localized: no rockets | 1 rocket | 1,250 rockets | 2 rockets | Launch day | 1 booster landed | Ada has 1 astronaut';
+  if (localized !== expectedLocalized) problems.push(`load ${load}: localized "${localized}", expected "${expectedLocalized}"`);
   // The package target's resources (Bundle.module): the JSON decoded, two string-table entries,
   // the PNG's 75 bytes with its signature, one JSON file listed. The line may wrap: join from
   // "resources:" up to the line that starts the network check.

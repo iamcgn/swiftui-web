@@ -1,0 +1,87 @@
+{
+  "fixture" : "charts\/trailing-names",
+  "frames" : {
+    "aligned" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 393,
+      "y" : 262
+    },
+    "automaticAligned" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 217,
+      "y" : 382
+    },
+    "automaticTicks" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 393,
+      "y" : 382
+    },
+    "bare" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 41,
+      "y" : 262
+    },
+    "bars" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 217,
+      "y" : 22
+    },
+    "cells" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 41,
+      "y" : 22
+    },
+    "extended" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 393,
+      "y" : 142
+    },
+    "inset" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 217,
+      "y" : 142
+    },
+    "leadingExtended" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 41,
+      "y" : 382
+    },
+    "points" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 393,
+      "y" : 22
+    },
+    "stack" : {
+      "height" : 506,
+      "width" : 518,
+      "x" : 21,
+      "y" : 2
+    },
+    "thin" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 217,
+      "y" : 262
+    },
+    "ticks" : {
+      "height" : 106,
+      "width" : 126,
+      "x" : 41,
+      "y" : 142
+    }
+  },
+  "size" : {
+    "height" : 510,
+    "width" : 560
+  }
+}
