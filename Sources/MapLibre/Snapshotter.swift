@@ -71,9 +71,10 @@ func _MLNMercator(_ c: CLLocationCoordinate2D) -> (x: Double, y: Double) {
 
 /// The drawing context of a snapshot's overlay, and its coordinate mapping.
 open class MLNMapSnapshotOverlay: NSObject, @unchecked Sendable {
-    public let context: CGContext
+    /// The recording context, which is what `CGContext` names on wasm (UIKit's drawing).
+    public let context: UIGraphicsRecordingContext
     private let snapshot: MLNMapSnapshot
-    init(context: CGContext, snapshot: MLNMapSnapshot) {
+    init(context: UIGraphicsRecordingContext, snapshot: MLNMapSnapshot) {
         self.context = context
         self.snapshot = snapshot
         super.init()
