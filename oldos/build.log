@@ -3,73 +3,72 @@ Fetching https://github.com/swiftlang/swift-toolchain-sqlite
 Fetching https://github.com/swiftlang/swift-syntax.git
 [1/427] Fetching swift-toolchain-sqlite
 [428/45656] Fetching swift-toolchain-sqlite, javascriptkit
-[881/128583] Fetching swift-toolchain-sqlite, javascriptkit, swift-syntax
-Fetched https://github.com/swiftlang/swift-toolchain-sqlite (1.22s)
-[15455/128156] Fetching javascriptkit, swift-syntax
-Fetched https://github.com/swiftwasm/JavaScriptKit.git (4.37s)
-Fetched https://github.com/swiftlang/swift-syntax.git (4.39s)
+[2238/128583] Fetching swift-toolchain-sqlite, javascriptkit, swift-syntax
+Fetched https://github.com/swiftlang/swift-toolchain-sqlite (0.99s)
+[5655/128156] Fetching javascriptkit, swift-syntax
+Fetched https://github.com/swiftwasm/JavaScriptKit.git (3.90s)
+Fetched https://github.com/swiftlang/swift-syntax.git (3.91s)
 Computing version for https://github.com/swiftlang/swift-toolchain-sqlite
-Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (4.59s)
+Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (4.26s)
 Computing version for https://github.com/swiftlang/swift-syntax.git
-Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (1.13s)
+Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (2.07s)
 Computing version for https://github.com/swiftwasm/JavaScriptKit.git
-Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.65.0 (0.20s)
+Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.65.0 (0.21s)
+Creating working copy for https://github.com/swiftlang/swift-toolchain-sqlite
+Working copy of https://github.com/swiftlang/swift-toolchain-sqlite resolved at 1.0.13
 Creating working copy for https://github.com/swiftlang/swift-syntax.git
 Working copy of https://github.com/swiftlang/swift-syntax.git resolved at 601.0.1
 Creating working copy for https://github.com/swiftwasm/JavaScriptKit.git
 Working copy of https://github.com/swiftwasm/JavaScriptKit.git resolved at 0.65.0
-Creating working copy for https://github.com/swiftlang/swift-toolchain-sqlite
-Working copy of https://github.com/swiftlang/swift-toolchain-sqlite resolved at 1.0.13
 warning: 'webgraphics': you may be able to install cairo using your system-packager:
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
+[Provisioning 3 / 90]
 [Pre-planning 1 / 1922]
-[Planning 724 / 1922]
-[Planning 1667 / 1922]
-[Planning 1897 / 1922]
-[Constructing 110 / 4138]
+[Planning 953 / 1922]
+[Planning 1368 / 1922]
+[Creating build graph]
 [Starting]
-[218 / 697] SwiftFoundation
-[342 / 703]
-[358 / 706] UserNotificationsHost-product
-[378 / 713] SwiftSyntax509
-[403 / 719] SwiftSyntax
-[412 / 721] SpeechRecognitionHost
-[422 / 725] SwiftFoundation
-[437 / 731] CoreMotionHost
-[438 / 731] WebDecimalDivision
-[451 / 733] BackgroundTasksHost
-[452 / 733] CoreLocationHost
-[469 / 738] AuthenticationServicesHost
-[470 / 738] MetalShaderTranslator
-[482 / 739] WebDecimalDivision
+[6 / 697] SwiftCompilerPlugin-product
+[330 / 697]
+[343 / 703] WebCGFloat
+[361 / 707]
+[391 / 717] SwiftSyntax510
+[412 / 721] SwiftSyntax
+[428 / 727] MSLCompiler
+[429 / 727] MediaPlayerHost
+[445 / 731] CoreMotionHost
+[453 / 731] CoreMotionHost
+[461 / 735] BackgroundTasksHost
+[464 / 736] CoreLocationHost
+[481 / 737]
+[483 / 739] AuthenticationServicesHost
 [489 / 739] MSLCompiler
 [494 / 739] WebFoundation
-[505 / 745] AVFAudioHost
-[515 / 747] WebFoundation
-[523 / 749] AVFAudio
+[508 / 745]
+[521 / 748] UserNotifications
+[522 / 749] UserNotifications
 [529 / 749] WebCombine
 [534 / 749] WebGraphics
-[553 / 756] WebGraphicsNative
-[555 / 757] WebGraphicsNative
-[569 / 760] CoreTransferable
-[570 / 761] WebGraphicsHeadless
-[578 / 762]
-[580 / 763] WebCoreImage
-[587 / 765] WebSIMD
-[596 / 767] WebMetal
+[551 / 756] WebGraphicsHeadless
+[554 / 757] WebGraphicsHeadless
+[562 / 760] CoreTransferable
+[565 / 761] WebGraphicsNative
+[579 / 763] WebCoreImage
+[587 / 765] WebMetal
+[596 / 767] CoreTransferable
 [601 / 767] UIKitWebCore
 [609 / 769] AVFoundation
-[614 / 769] SwiftSyntax
-[624 / 773] SwiftSyntax
-[628 / 775] SwiftBasicFormat
-[633 / 775] SwiftDiagnostics
-[638 / 775] SwiftParser
-[649 / 779] SwiftOperators
-[654 / 779] SwiftUIWebCore
-[662 / 781] SwiftUIWebCore
-[662 / 781] SwiftUIWebUIKit
+[614 / 769] SwiftUIWebCore
+[622 / 771] SwiftUIWebCore
+[622 / 771] SwiftUIWebUIKit
+[627 / 771] SwiftSyntax
+[641 / 777] SwiftParser
+[641 / 777] SwiftBasicFormat
+[646 / 777] SwiftDiagnostics
+[651 / 777] SwiftParser
+[662 / 781] SwiftOperators
 [667 / 781] SwiftParserDiagnostics
 [675 / 783] SwiftSyntaxBuilder
 [683 / 785] SwiftSyntaxMacros
@@ -93,26 +92,32 @@ Building for production...
     [0;36m|[0;0m            `- [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m20 |[0;0m 
  [0;36m21 |[0;0m     private var defaultLibrary: _WebGPULibrary??
-[783 / 809] WebGPUMetal
+[794 / 813] Metal
 [799 / 813] WebGPUMetalKit
-error: SwiftCompile normal wasm32 failed with a nonzero exit code. Command line:     cd /home/runner/work/_temp/iris
-    
-/home/runner/work/_temp/iris/app/Sources/Iris/App.swift:376:6: [1;31merror: [1;39mObjective-C interoperability is disabled[0;0m
-[0;36m374 |[0;0m     }
-[0;36m375 |[0;0m 
-[0;36m376 |[0;0m     @objc private func displayLinkDidFire(_ link: CADisplayLink) {
-    [0;36m|[0;0m      `- [1;31merror: [1;39mObjective-C interoperability is disabled[0;0m
-[0;36m377 |[0;0m                                                                                    
-[0;36m378 |[0;0m                                                                                     
-
-/home/runner/work/_temp/iris/app/Sources/Iris/App.swift:366:58: [1;31merror: [1;39m'#selector' can only be used with the Objective-C runtime[0;0m
-[0;36m364 |[0;0m     private func ensureDisplayLink() {
-[0;36m365 |[0;0m         guard displayLink == nil else { return }
-[0;36m366 |[0;0m         let link = CADisplayLink(target: self, selector: #selector(displayLinkDidFire(_:)))
-    [0;36m|[0;0m                                                          `- [1;31merror: [1;39m'#selector' can only be used with the Objective-C runtime[0;0m
-[0;36m367 |[0;0m         link.add(to: .main, forMode: .common)
-[0;36m368 |[0;0m         displayLink = link
-Failed frontend command:
-/home/runner/.local/share/swiftly/toolchains/6.4.4/usr/bin/swift-frontend -frontend -c /home/runner/work/_temp/iris/app/Sources/Iris/App.swift -emit-module-path /home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/Objects-normal/wasm32/Modules/Iris.swiftmodule -emit-module-doc-path /home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/Objects-normal/wasm32/Modules/Iris.swiftdoc -emit-module-source-info-path /home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/Objects-normal/wasm32/Modules/Iris.swiftsourceinfo -emit-dependencies-path /home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/Objects-normal/wasm32/Iris-primary.d -emit-const-values-path /home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/Objects-normal/wasm32/Iris-primary.swiftconstvalues -serialize-diagnostics-path /home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/Objects-normal/wasm32/Iris-primary.dia -target wasm32-unknown-wasip1 -disable-objc-interop -sdk /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/WASI.sdk -sysroot /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/WASI.sdk -I /home/runner/work/_temp/iris/app/.build/wasm/out/Products/Release-webassembly-wasm32 -module-cache-path /home/runner/work/_temp/iris/app/.build/wasm/out/ModuleCache.noindex -color-diagnostics -Xcc -fcolor-diagnostics -g -debug-info-format\=dwarf -dwarf-version\=4 -swift-version 5 -Osize -D SWIFT_PACKAGE -D Xcode -disable-incremental-llvm-codegen -internalize-at-link -serialize-debugging-options -load-plugin-executable /home/runner/work/_temp/iris/app/.build/wasm/out/Products/Release-linux-x86_64/BridgeJSMacros\#BridgeJSMacros -load-plugin-executable /home/runner/work/_temp/iris/app/.build/wasm/out/Products/Release-linux-x86_64/SwiftUIWebMacros\#SwiftUIWebMacros -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -external-plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/plugins/testing\#/home/runner/.local/share/swiftly/toolchains/6.4.4/usr/bin/swift-plugin-server -validate-clang-modules-once -clang-build-session-file /home/runner/work/_temp/iris/app/.build/wasm/out/ModuleCache.noindex/Session.modulevalidation -disable-sandbox -Xcc -working-directory -Xcc /home/runner/work/_temp/iris -resource-dir /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/swift.xctoolchain/usr/lib/swift_static -use-static-resource-dir -file-compilation-dir /home/runner/work/_temp/iris -Xcc -resource-dir -Xcc /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/swift.xctoolchain/usr/lib/swift_static/clang -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/UIKitWeb/Sources/UIKitWebCTypes/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebCGGeometry/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebNSRange/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/GeneratedModuleMaps-webassembly-wasm32/WebObjCBlocks.modulemap -Xcc -fmodule-map-file\=/home/runner/work/_temp/iris/app/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptEventLoop/include/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/_temp/iris/app/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptKit/include/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/UIKitWeb/Sources/UIKitSubmodules/include/module.modulemap -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebObjCBlocks/include -Xcc -I/home/runner/work/_temp/iris/app/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptEventLoop/include -Xcc -I/home/runner/work/_temp/iris/app/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptKit/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Packages/UIKitWeb/Sources/UIKitSubmodules/include -Xcc -I/home/runner/work/_temp/iris/app/.build/wasm/out/Products/Release-webassembly-wasm32/include -Xcc -I/home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/DerivedSources-normal/wasm32 -Xcc -I/home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/DerivedSources/wasm32 -Xcc -I/home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -no-auto-bridging-header-chaining -module-name Iris -package-name app -const-gather-protocols-file /home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/Objects-normal/wasm32/Iris_const_extract_protocols.json -in-process-plugin-server-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/plugins -plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/local/lib/swift/host/plugins -enable-default-cmo -parse-as-library -num-threads 4 -o /home/runner/work/_temp/iris/app/.build/wasm/out/Intermediates.noindex/Iris.build/Release-webassembly-wasm32/Iris-p.build/Objects-normal/wasm32/App.o -index-unit-output-path /Iris.build/Release-webassembly-wasm32/Iris-p.build/Objects-normal/wasm32/App.o
-error: Build failed
-error: Plugin ended with exit code 1
+[815 / 817] Iris-product
+[817 / 817] Iris-product
+Build complete! (309.38 secs)
+Build graph changed, cleaning...
+Packaging...
+[1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
+[2/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/Iris.wasm.no-dwarf: [32mbuilding[0m
+Stripping DWARF debug info...
+[3/15] .build/wasm/plugins/PackageToJS/outputs/Package/Iris.wasm: [32mbuilding[0m
+Optimizing the wasm file...
+[4/15] .build/wasm/plugins/PackageToJS/outputs/Package/index.d.ts: [32mbuilding[0m
+[5/15] .build/wasm/plugins/PackageToJS/outputs/Package/index.js: [32mbuilding[0m
+[6/15] .build/wasm/plugins/PackageToJS/outputs/Package/instantiate.d.ts: [32mbuilding[0m
+[7/15] .build/wasm/plugins/PackageToJS/outputs/Package/instantiate.js: [32mbuilding[0m
+[8/15] .build/wasm/plugins/PackageToJS/outputs/Package/package.json: [32mbuilding[0m
+[9/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.d.ts: [32mbuilding[0m
+[10/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.js: [32mbuilding[0m
+[11/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.worker.js: [32mbuilding[0m
+[12/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/node.d.ts: [32mbuilding[0m
+[13/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/node.js: [32mbuilding[0m
+[14/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.d.ts: [32mbuilding[0m
+[15/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.js: [32mbuilding[0m
+Packaging finished
+assets: 1 image set(s), 0 colour set(s), 0 data set(s) from 1 catalog(s), 0 font(s)
+package resources: 0 bundle(s)
+package resources: listed 0 file(s)
+Bundle: /home/runner/work/_temp/iris/app/.build/wasm/plugins/PackageToJS/outputs/Package
