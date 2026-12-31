@@ -1,0 +1,4 @@
+mikelikesdesign/SwiftUI-experiments: 1 shader files
+== mikelikesdesign__SwiftUI-experiments
+LEFT OUT CaretTrail.metal caretTrail: line 27: it's a SwiftUI shader function, which runs in the painter (decision 0030)
+1 files: 0 functions run, 0 refused by the browser, 1 left out by the compiler
