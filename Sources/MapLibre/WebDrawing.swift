@@ -96,8 +96,57 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
     }
 
     private static func jsonText(_ object: Any) -> String? {
-        guard JSONSerialization.isValidJSONObject(object), let data = try? JSONSerialization.data(withJSONObject: object) else { return nil }
+        var replaced: [String] = []
+        let safe = jsonSafe(object, path: "", replaced: &replaced)
+        if !replaced.isEmpty { _MLNDebug.log("values JSON can't hold went to the page as null or text: \(replaced.prefix(8).joined(separator: ", "))") }
+        guard JSONSerialization.isValidJSONObject(safe), let data = try? JSONSerialization.data(withJSONObject: safe) else {
+            _MLNDebug.log("the page's state couldn't be written as JSON")
+            return nil
+        }
         return String(data: data, encoding: .utf8)
+    }
+
+    /// The value as only what JSON holds: an app's style can carry a number JSON has no form for
+    /// (NaN or an infinity), a Float or CGFloat, an Optional, or an object of its own, any of
+    /// which made the whole style fail to go to the page. Each becomes the nearest JSON value.
+    static func jsonSafe(_ value: Any, path: String, replaced: inout [String]) -> Any {
+        if let dictionary = value as? [String: Any] {
+            var out: [String: Any] = [:]
+            for (key, item) in dictionary { out[key] = jsonSafe(item, path: path + "." + key, replaced: &replaced) }
+            return out
+        }
+        if let array = value as? [Any] {
+            return array.enumerated().map { jsonSafe($0.element, path: path + "[\($0.offset)]", replaced: &replaced) }
+        }
+        let mirror = Mirror(reflecting: value)
+        if mirror.displayStyle == .optional {
+            guard let wrapped = mirror.children.first?.value else { return NSNull() }
+            return jsonSafe(wrapped, path: path, replaced: &replaced)
+        }
+        switch value {
+        case let text as String: return text
+        case let flag as Bool: return flag
+        case let number as Int: return number
+        case let number as Int32: return Int(number)
+        case let number as Int64: return Int(truncatingIfNeeded: number)
+        case let number as UInt: return Int(truncatingIfNeeded: number)
+        case let number as UInt32: return Int(number)
+        case let number as Double: return finite(number, path, &replaced)
+        case let number as Float: return finite(Double(number), path, &replaced)
+        case let number as CGFloat: return finite(Double(number), path, &replaced)
+        case is NSNull: return value
+        case let number as NSNumber: return finite(number.doubleValue, path, &replaced)
+        case let url as URL: return url.absoluteString
+        default:
+            replaced.append(path + " (\(type(of: value)))")
+            return String(describing: value)
+        }
+    }
+
+    private static func finite(_ number: Double, _ path: String, _ replaced: inout [String]) -> Any {
+        if number.isFinite { return number }
+        replaced.append(path + " (\(number))")
+        return NSNull()
     }
 
     /// Registers `maplibre` with the page's element registry: loads MapLibre GL JS once, makes a

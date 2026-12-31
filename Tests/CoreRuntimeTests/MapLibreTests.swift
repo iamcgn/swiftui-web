@@ -174,6 +174,28 @@ private let collection = Data("""
         #expect(((images["pin"] as? [String: Any])?["url"] as? String)?.hasPrefix("data:image/png;base64,iVBOR") == true)
     }
 
+    /// A value JSON has no form for (NaN, a Float) doesn't keep the whole style from the page:
+    /// OscarWeather's style reached the page as the camera alone, so its radar layer never joined.
+    @Test @MainActor func aStyleWithValuesJSONCantHoldStillGoesToThePage() throws {
+        let map = try mapOnFileStyle()
+        let tint = MLNBackgroundStyleLayer(identifier: "tint")
+        tint.backgroundOpacity = NSExpression(forConstantValue: Double.nan)
+        map.style?.addLayer(tint)
+        let dim = MLNBackgroundStyleLayer(identifier: "dim")
+        dim.backgroundOpacity = NSExpression(forConstantValue: Float(0.25))
+        map.style?.addLayer(dim)
+        guard case .script(_, _, let state)? = map._hostElementKind else { Issue.record("no element"); return }
+        let lines = state.split(separator: "\n", maxSplits: 1).map(String.init)
+        try #require(lines.count == 2)
+        let payload = try #require(try JSONSerialization.jsonObject(with: Data(lines[1].utf8)) as? [String: Any])
+        let layers = try #require((payload["style"] as? [String: Any])?["layers"] as? [[String: Any]])
+        let ids = layers.compactMap { $0["id"] as? String }
+        #expect(ids.contains("tint") && ids.contains("dim"), "\(ids)")
+        let dimPaint = layers.first { $0["id"] as? String == "dim" }?["paint"] as? [String: Any]
+        let opacity = (dimPaint?["background-opacity"] as? Double) ?? (dimPaint?["background-opacity"] as? Int).map(Double.init)
+        #expect(opacity == 0.25, "\(String(describing: dimPaint))")
+    }
+
     @Test @MainActor func thePageReportsDrawingAndFailures() throws {
         let map = try mapOnFileStyle()
         let recorder = Recorder()
