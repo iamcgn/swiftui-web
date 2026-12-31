@@ -342,6 +342,15 @@ public let kCFStreamSocketSecurityLevelSSLv3: CFString = "kCFStreamSocketSecurit
 public let kCFStreamSocketSecurityLevelTLSv1: CFString = "kCFStreamSocketSecurityLevelTLSv1"
 public let kCFStreamSocketSecurityLevelNegotiatedSSL: CFString = "kCFStreamSocketSecurityLevelNegotiatedSSL"
 
+/// A read stream that sends `request` and reads its response, as Core Foundation's deprecated
+/// HTTP stream does. A page has no sockets, so it opens into an error, as a device with no
+/// network's does; URLSession is the way a page makes the request.
+public func CFReadStreamCreateForHTTPRequest(_ alloc: CFAllocator?, _ request: CFHTTPMessage) -> Unmanaged<CFReadStream> {
+    let input = InputStream(data: Data())
+    input._openFailure = NSError(domain: NSPOSIXErrorDomain, code: 50, userInfo: [NSLocalizedDescriptionKey: "Network is down"])
+    return .passRetained(input)
+}
+
 /// A read and write stream to `host` on `port`. A page has no sockets, so both open into an
 /// error, as a device with no network's do.
 public func CFStreamCreatePairWithSocketToHost(_ alloc: CFAllocator?, _ host: CFString, _ port: UInt32,
