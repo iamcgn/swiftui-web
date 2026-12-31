@@ -1,0 +1,46 @@
+# Metal on WebGPU (Docs/decisions/0032-metal-on-webgpu.md), this branch only, GitHub's Linux
+# machines: the parts of ci.yml that build on what this branch changes, before a pull request.
+name: webgpu-metal-checks
+on:
+  push:
+    branches: [claude/metal-webgpu]
+    paths: ['Playwright/webgpu-metal/RUN-checks']
+permissions:
+  contents: read
+concurrency: { group: webgpu-metal-checks, cancel-in-progress: true }
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { part: [native, map, launches, ember] } }
+    env: { SWIFT_VERSION: "6.4.4" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/ci-git-auth.sh
+      - if: matrix.part == 'native'
+        run: scripts/apt-install.sh pkg-config libcairo2-dev
+      - name: Swift, the wasm SDK and Chromium
+        run: |
+          scripts/ci-linux-browser-setup.sh > setup.log 2>&1 || { tail -30 setup.log; exit 1; }
+          . ~/.swiftly/env.sh
+          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
+            --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: matrix.part != 'native'
+        run: |
+          (cd Playwright && npm install && npx playwright install --with-deps chromium) > playwright.log 2>&1
+          real=$(command -v node); mkdir -p "$RUNNER_TEMP/softgl-bin"
+          printf '#!/bin/bash\nexec "%s" --import="file://%s/Playwright/ci-local-shim.mjs" --import="file://%s/Playwright/ci-software-gl.mjs" "$@"\n' "$real" "$PWD" "$PWD" > "$RUNNER_TEMP/softgl-bin/node"
+          chmod +x "$RUNNER_TEMP/softgl-bin/node"; echo "$RUNNER_TEMP/softgl-bin" >> "$GITHUB_PATH"
+      - if: matrix.part == 'native'
+        run: . ~/.swiftly/env.sh; swift test --scratch-path .build/native 2>&1 | tail -60; exit ${PIPESTATUS[0]}
+      - if: matrix.part == 'map'
+        run: |
+          . ~/.swiftly/env.sh; scripts/build-wasm.sh Examples/MetalMapDemo
+          python3 -m http.server 8788 --bind 127.0.0.1 --directory Examples/MetalMapDemo >/dev/null 2>&1 & sleep 2
+          cd Playwright && node metal-map-probe.mjs http://127.0.0.1:8788/index.html --out ../.build/apps/metal-map-probe
+      - if: matrix.part == 'launches'
+        run: . ~/.swiftly/env.sh; scripts/build-wasm.sh Examples/Launches --debug; ! grep -q __swiftuiwebGPUReady Examples/Launches/.build/wasm/plugins/PackageToJS/outputs/Package/index.js
+      - if: matrix.part == 'ember'
+        run: . ~/.swiftly/env.sh; scripts/build-wasm.sh Apps --product Ember; ! grep -q __swiftuiwebGPUReady Apps/.build/wasm/plugins/PackageToJS/outputs/Package/index.js

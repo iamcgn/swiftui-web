@@ -20,7 +20,7 @@ if [ "$3" = safari ] || [ "$3" = only-safari ]; then
   else
     defaults read /Applications/Safari.app/Contents/Info.plist CFBundleShortVersionString >> "$out/machine.txt"
     only=$(node -p 'encodeURIComponent("^(1,000 draw|10,000|Lit|100,000|Fractal|Blurred)")')
-    open -g -a Safari "$url?report=safari&timer&pictures&only=$only"; waitfor safari 100; pkill -u "$(id -u)" -x Safari
+    open -g -a Safari "$url?report=safari&timer&pictures&only=$only"; sleep 3; safari=$(pgrep -u "$(id -u)" -x Safari | head -1); waitfor safari 100; [ -n "$safari" ] && kill "$safari"
   fi
 fi
 kill $server; node "$here/pictures.mjs" "$out"
