@@ -153,7 +153,7 @@ public enum _FourierDSP {
             let value: Double
             switch window {
             case .hann(let normalized):
-                value = (normalized ? (2.0 / 3.0).squareRoot() : 1) * 0.5 * (1 - one)
+                value = normalized ? (2.0 / 3.0).squareRoot() * (1 - one) : 0.5 * (1 - one)
             case .hamming:
                 value = 0.54 - 0.46 * one
             case .blackman:
