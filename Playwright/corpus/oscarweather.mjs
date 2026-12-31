@@ -27,7 +27,13 @@ const refused = [];
 page.on('pageerror', e => problems.push('pageerror: ' + String(e.message).slice(0, 300)));
 // The app's own map log lines (its Logger's, through print): why a layer isn't added yet.
 const mapLog = [];
-page.on('console', m => { if (/sync blocked|style loaded|map view created|radar|custom layer|MapLibre:|Metal/i.test(m.text()) && mapLog.length < 40) mapLog.push(m.text().slice(0, 200)); });
+// The first 15 lines, then the last 45, so the end of a long run (what the page took) shows too.
+const mapLogTail = [];
+page.on('console', m => {
+  if (!/sync blocked|style loaded|map view created|radar|custom layer|MapLibre|Metal/i.test(m.text())) return;
+  const line = m.text().slice(0, 200);
+  if (mapLog.length < 15) mapLog.push(line); else { mapLogTail.push(line); if (mapLogTail.length > 45) mapLogTail.shift(); }
+});
 page.on('console', m => { if (m.type() === 'error' || /^Metal /.test(m.text())) problems.push(`console ${m.type()}: ${m.text().slice(0, 300)}`); });
 page.on('request', r => {
   const u = new URL(r.url());
@@ -180,6 +186,7 @@ if (launched) {
 }
 info('network requests (host and path)', [...requests.entries()].map(([k, n]) => `${k} x${n}`).slice(0, 60));
 info('the app\'s map log', [...new Set(mapLog)]);
+if (mapLogTail.length) info('the end of the map log', mapLogTail);
 info('refused or failed requests', [...new Set(refused)].slice(0, 30));
 if (relayLive) info('relayed answers from the app\'s server (status, type, size, JSON shape)', Object.fromEntries(relayed));
 check('no page errors', problems.length === 0, [...problems.filter(p => p.startsWith('HTTP')), ...problems.filter(p => !p.startsWith('HTTP'))].slice(0, 8).join(' | '));

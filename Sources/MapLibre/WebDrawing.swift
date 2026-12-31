@@ -27,7 +27,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
     /// URLs with their scale (JSON text never holds a raw line break).
     func hostState() -> String {
         if let hostStateCache { return hostStateCache }
-        let camera: [String: Any] = [
+        var camera: [String: Any] = [
             "center": [cameraCenter.longitude, cameraCenter.latitude],
             "zoom": zoom,
             "bearing": heading,
@@ -35,6 +35,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
             "styleRevision": styleRevision,
             "repaint": customLayerRevision,
         ]
+        if _MLNDebug.enabled { camera["debug"] = true }
         var text = Self.jsonText(camera) ?? "{}"
         if drawnStyleRevision != styleRevision, let style {
             var images: [String: Any] = [:]
@@ -133,6 +134,8 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
         img.src = entry.url;
       };
       const styled = (el, c) => el.__send(JSON.stringify({ event: 'styled', revision: c.styleRevision }));
+      // With -MLNDebugCustomLayers YES the page says what it did with each state (StyleModel.swift).
+      const debug = (el, ...words) => { const c = el.__debugCamera; if (c && c.debug) console.log('MapLibre page:', ...words); };
       const view = (c) => ({ center: c.center, zoom: c.zoom, bearing: c.bearing, pitch: c.pitch });
       // Custom layers (MetalBackend.swift): GL JS asks the app to draw each while it draws its
       // frame, with its projection in world pixels as Native's is, and replays the frame the app
@@ -284,6 +287,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           return;
         }
         const want = el.__custom || [];
+        debug(el, 'custom layers join', JSON.stringify(want.map((w) => w.id)), 'style layers', (map.getStyle().layers || []).length);
         for (const id of el.__customHave || []) if (map.getLayer(id)) map.removeLayer(id);
         for (const w of want) {
           if (map.getLayer(w.id)) map.removeLayer(w.id);
@@ -297,6 +301,8 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           load().then(() => {
             if (!el.isConnected || el.__map) return;
             const { c, s } = parse(el.__state);
+            el.__debugCamera = c;
+            debug(el, 'mount: revision', c.styleRevision, s ? 'with its style, custom ' + JSON.stringify((s.custom || []).map((w) => w.id)) : 'without a style, asks for it');
             const map = new maplibregl.Map(Object.assign({ container: el, interactive: false,
               style: s ? s.style : { version: 8, sources: {}, layers: [] } }, view(c)));
             el.__map = map;
@@ -316,6 +322,8 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           const map = el.__map;
           if (!map) return;
           const { c, s } = parse(t);
+          el.__debugCamera = c;
+          if (s) debug(el, 'update: revision', c.styleRevision, 'with its style, custom', JSON.stringify((s.custom || []).map((w) => w.id)));
           if (s) { images(el, map, s.images); map.setStyle(s.style); styled(el, c); el.__custom = s.custom || []; customs(el, map); }
           map.jumpTo(view(c));
           if (c.repaint !== el.__repaint) { el.__repaint = c.repaint; map.triggerRepaint(); }
