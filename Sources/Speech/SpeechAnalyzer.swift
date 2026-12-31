@@ -155,7 +155,7 @@ public actor SpeechAnalyzer {
                 volatileRangeChangedHandler: (@Sendable (_ range: CMTimeRange, _ changedStart: Bool, _ changedEnd: Bool) -> Void)? = nil) async throws {
         self.init(modules: modules, options: options)
         try await setContext(analysisContext)
-        await setVolatileRangeChangedHandler(volatileRangeChangedHandler)
+        setVolatileRangeChangedHandler(volatileRangeChangedHandler)
         try await _start(Self._inputs(inputAudioFile), finishAfterFile: finishAfterFile)
     }
 
