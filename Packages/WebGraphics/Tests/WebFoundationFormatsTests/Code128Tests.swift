@@ -81,11 +81,14 @@ import CoreGraphics
     #if canImport(CoreImage)
     /// The dark pixels across the middle row of Apple's barcode, and the image's size.
     static func applesBars(_ message: String) throws -> (dark: [Bool], width: Int, height: Int) {
-        let filter = try #require(CoreImage.CIFilter(name: "CICode128BarcodeGenerator"))
+        let made: CIFilter? = CIFilter(name: "CICode128BarcodeGenerator")
+        let filter = try #require(made)
         filter.setValue(Data(message.utf8), forKey: "inputMessage")
-        let image = try #require(filter.outputImage)
+        let output: CIImage? = filter.outputImage
+        let image = try #require(output)
         let width = Int(image.extent.width), height = Int(image.extent.height)
-        let picture = try #require(CIContext().createCGImage(image, from: image.extent))
+        let drawn: CGImage? = CIContext().createCGImage(image, from: image.extent)
+        let picture = try #require(drawn)
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         let space = CGColorSpaceCreateDeviceRGB()
         let info: UInt32 = CGImageAlphaInfo.premultipliedLast.rawValue
