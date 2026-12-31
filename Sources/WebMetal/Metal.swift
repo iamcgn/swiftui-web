@@ -15,11 +15,12 @@
 
 // MARK: - Devices
 
-/// The device Metal draws with: none on the web.
-public func MTLCreateSystemDefaultDevice() -> (any MTLDevice)? { nil }
+/// The device Metal draws with: none on the web. A module with a device declares its own (WebGPUMetal,
+/// decision 0032), which is the one an app that sees both gets.
+@_disfavoredOverload public func MTLCreateSystemDefaultDevice() -> (any MTLDevice)? { nil }
 
 /// Every device on the system: none on the web.
-public func MTLCopyAllDevices() -> [any MTLDevice] { [] }
+@_disfavoredOverload public func MTLCopyAllDevices() -> [any MTLDevice] { [] }
 
 /// A GPU that makes the other Metal objects.
 public protocol MTLDevice: AnyObject, Sendable {
