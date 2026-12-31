@@ -2,7 +2,7 @@
 // DeprecatedAPI, gone from GitHub) that wraps Core Foundation calls Apple deprecated, so the app
 // can call them without warnings. EhPanda opens its domain-fronting HTTP stream through it. A page
 // has no sockets, so the stream opens into an error (CFReadStreamCreateForHTTPRequest's).
-import Foundation
+import WebFoundation
 
 // On Apple platforms the app links its own package, so this builds only for wasm.
 #if os(WASI)
