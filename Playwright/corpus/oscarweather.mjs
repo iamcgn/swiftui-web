@@ -25,6 +25,9 @@ const problems = [];
 const requests = new Map();
 const refused = [];
 page.on('pageerror', e => problems.push('pageerror: ' + String(e.message).slice(0, 300)));
+// The app's own map log lines (its Logger's, through print): why a layer isn't added yet.
+const mapLog = [];
+page.on('console', m => { if (/sync blocked|style loaded|map view created|radar/i.test(m.text()) && mapLog.length < 40) mapLog.push(m.text().slice(0, 200)); });
 page.on('console', m => { if (m.type() === 'error' || /^Metal /.test(m.text())) problems.push(`console ${m.type()}: ${m.text().slice(0, 300)}`); });
 page.on('request', r => {
   const u = new URL(r.url());
@@ -151,9 +154,10 @@ if (launched) {
   }
 }
 info('network requests (host and path)', [...requests.entries()].map(([k, n]) => `${k} x${n}`).slice(0, 60));
+info('the app\'s map log', [...new Set(mapLog)]);
 info('refused or failed requests', [...new Set(refused)].slice(0, 30));
 if (relayLive) info('relayed answers from the app\'s server (status, type, size, JSON shape)', Object.fromEntries(relayed));
-check('no page errors', problems.length === 0, problems.slice(0, 8).join(' | '));
+check('no page errors', problems.length === 0, [...problems.filter(p => p.startsWith('HTTP')), ...problems.filter(p => !p.startsWith('HTTP'))].slice(0, 8).join(' | '));
 await browser.close();
 console.log(failures === 0 ? 'OscarWeather run: all passed' : `OscarWeather run: ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);
