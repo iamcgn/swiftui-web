@@ -8,15 +8,15 @@ import WebCombine
 
 /// An object that announces its changes after they happen on `didChange` (beta 1 to 4).
 @available(*, deprecated, renamed: "ObservableObject")
-public protocol BindableObject: ObservableObject {
-    associatedtype PublisherType: Publisher where PublisherType.Failure == Never
+public protocol BindableObject: WebCombine.ObservableObject {
+    associatedtype PublisherType: WebCombine.Publisher where PublisherType.Failure == Never
     var didChange: PublisherType { get }
 }
 
 private struct BindableLink {
     weak var object: AnyObject?
-    let publisher: ObservableObjectPublisher
-    let link: AnyCancellable
+    let publisher: WebCombine.ObservableObjectPublisher
+    let link: WebCombine.AnyCancellable
 }
 
 @MainActor private var bindablePublishers: [ObjectIdentifier: BindableLink] = [:]
@@ -24,12 +24,12 @@ private struct BindableLink {
 @available(*, deprecated)
 extension BindableObject {
     /// Each `didChange` reaches the views watching the object, as `objectWillChange` does.
-    public var objectWillChange: ObservableObjectPublisher {
+    public var objectWillChange: WebCombine.ObservableObjectPublisher {
         nonisolated(unsafe) let object = self
         return MainActor.assumeIsolated {
             let key = ObjectIdentifier(object)
             if let kept = bindablePublishers[key], kept.object === object { return kept.publisher }
-            let publisher = ObservableObjectPublisher()
+            let publisher = WebCombine.ObservableObjectPublisher()
             let link = object.didChange.sink { _ in publisher.send() }
             bindablePublishers[key] = BindableLink(object: object, publisher: publisher, link: link)
             return publisher
