@@ -1,7 +1,7 @@
 // The comparison as a page, so any browser runs it with nothing installed: each scene opens in a
 // frame, is stepped by hand and timed, and the two devices' pictures of one moment are compared.
 // With a server that takes /report (serve.mjs) the numbers are posted there too.
-//   bench.html?report=<name>&quick
+//   bench.html?report=<name>[&quick][&timer][&only=<words of a scene's name>]
 (() => {
   const ask = new URLSearchParams(location.search), $ = (s) => document.querySelector(s), say = (t, bad) => { $('#say').textContent = t; $('#say').className = bad ? 'bad' : ''; };
   const post = (o) => ask.get('report') && fetch('/report', { method: 'POST', body: JSON.stringify({ name: ask.get('report'), ...o }) }).catch(() => {});
@@ -10,7 +10,7 @@
   addEventListener('unhandledrejection', (e) => { say('Something went wrong: ' + (e.reason?.message || e.reason), true); post({ failed: String(e.reason) }); });
   const open = async (query) => {
     const f = document.createElement('iframe'), errors = []; $('#stage').replaceChildren(f);
-    f.src = `index.html?bare&${query}`;
+    f.src = `index.html?bare&${query}${ask.has('timer') ? '&timer' : ''}`;
     for (let n = 0; n < 400; n++) {
       await wait(50); const w = f.contentWindow;
       if (w && !w.__watched && w.location.href !== 'about:blank') { w.__watched = true; w.addEventListener('error', (e) => errors.push(String(e.message))); w.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason?.stack || e.reason).slice(0, 500))); }
@@ -66,7 +66,7 @@
   };
   const cases = [['200 draw calls', 'scene=swarm&kind=draws&count=200', 1], ['1,000 draw calls', 'scene=swarm&kind=draws&count=1000', 1], ['4,000 draw calls', 'scene=swarm&kind=draws&count=4000', 1],
     ['1,000 instances, one draw', 'scene=swarm&kind=instances&count=1000', 1], ['10,000 instances, one draw', 'scene=swarm&kind=instances&count=10000', 1], ['50,000 instances, one draw', 'scene=swarm&kind=instances&count=50000', 1],
-    ['Lit cubes', 'scene=cubes'], ['100,000 particles (compute)', 'scene=particles'], ['Fractal', 'scene=fractal'], ['Blurred glow (compute)', 'scene=glow']].filter((c, i) => !ask.has('quick') || i % 3 === 1);
+    ['Lit cubes', 'scene=cubes'], ['100,000 particles (compute)', 'scene=particles'], ['Fractal', 'scene=fractal'], ['Blurred glow (compute)', 'scene=glow']].filter((c, i) => (!ask.has('quick') || i % 3 === 1) && (!ask.get('only') || new RegExp(ask.get('only')).test(c[0])));
   (async () => {
     if (!navigator.gpu) { say(isSecureContext ? 'This browser has no WebGPU, so Metal can\u2019t draw here.' : 'WebGPU needs a secure page.', true); post({ failed: 'no navigator.gpu' }); return; }
     const rows = []; $('table').hidden = false;

@@ -1,8 +1,8 @@
 #!/bin/bash
-# What Metal on WebGPU adds to an app: four small apps, built as the site's are, in brotli bytes.
+# What Metal on WebGPU adds to an app: five small apps, built as the site's are, in brotli bytes.
 #   size.sh <work dir> <out.txt>
 # base: a UIKit view in SwiftUI. nil: it also asks for a Metal device, and gets WebMetal's nil.
-# check: the same question to the WebGPU modules. view: it clears an MTKView through WebGPU.
+# import: it imports the WebGPU modules and never asks. check: the same question to the WebGPU modules. view: it clears an MTKView through WebGPU.
 set -e; root=$(cd "$(dirname "$0")/../.." && pwd); mkdir -p "$1"; cd "$1"
 app() {   # name, import, the view's body
   mkdir -p "Sources/$1"; cat > "Sources/$1/App.swift" <<A
@@ -26,6 +26,7 @@ ${check/DEVICE/MTLCreateSystemDefaultDevice()}
 app SizeCheck "import WebGPUMetal" "    func makeUIView(context: Context) -> UIView {
 ${check/DEVICE/_WebGPUDevice.shared}
     }"
+app SizeImport "import WebGPUMetalKit" "    func makeUIView(context: Context) -> UIView { $plain }"
 app SizeView "import WebGPUMetalKit" "    final class Painter: NSObject, MTKViewDelegate {
         let queue = _WebGPUDevice.shared?.makeCommandQueue()
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
@@ -48,12 +49,12 @@ let package = Package(name: "Size", platforms: [.macOS(.v14)], dependencies: [
     .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.49.0"),
 ], targets: [
     app("SizeBase", []), app("SizeNil", [.product(name: "WebMetal", package: "SwiftUIWeb")]),
-    app("SizeCheck", [.product(name: "WebGPUMetal", package: "WebGPUMetal")]), app("SizeView", [.product(name: "WebGPUMetalKit", package: "WebGPUMetal")]),
+    app("SizeImport", [.product(name: "WebGPUMetalKit", package: "WebGPUMetal")]), app("SizeCheck", [.product(name: "WebGPUMetal", package: "WebGPUMetal")]), app("SizeView", [.product(name: "WebGPUMetalKit", package: "WebGPUMetal")]),
 ])
 P
 } > Package.swift
 : > "$2"
-for p in SizeBase SizeNil SizeCheck SizeView; do
+for p in SizeBase SizeNil SizeImport SizeCheck SizeView; do
   "$root/scripts/build-wasm.sh" "$PWD" --product $p > "$2.$p.log" 2>&1 || { grep "error:" "$2.$p.log" | sort -u | head; continue; }
   node -e 'const z=require("zlib"),f=require("fs"),b=f.readFileSync(process.argv[1]);console.log(process.argv[2],b.length,z.brotliCompressSync(b,{params:{[z.constants.BROTLI_PARAM_QUALITY]:11,[z.constants.BROTLI_PARAM_LGWIN]:24}}).length)' .build/wasm/plugins/PackageToJS/outputs/Package/*.wasm $p | tee -a "$2"
 done

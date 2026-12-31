@@ -59,7 +59,12 @@ struct Content: View {
 }
 
 '''
-open('app/Sources/Iris/App.swift', 'w').write(app + cut('private struct OldOSCameraIrisOverlay') + '\n\n' + cut('private final class OldOSCameraIrisUIView') + '\n')
+iris = cut('private struct OldOSCameraIrisOverlay') + '\n\n' + cut('private final class OldOSCameraIrisUIView') + '\n'
+import os
+if not os.environ.get('SWIFTUIWEB_WASM_SDK'):   # selectors need the Objective-C runtime's SDK, which exists on a Mac only
+    link = 'CADisplayLink(target: self, selector: #selector(displayLinkDidFire(_:)))'
+    assert link in iris; iris = iris.replace(link, 'CADisplayLink(target: self) { [unowned self] in displayLinkDidFire($0) }').replace('@objc ', '')
+open('app/Sources/Iris/App.swift', 'w').write(app + iris)
 P
 cat > app/Package.swift <<P
 // swift-tools-version: 6.2

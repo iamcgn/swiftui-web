@@ -1,5 +1,8 @@
 // For browsers no script drives (Safari in a simulator): with ?report=<name>, the page says after
 // a few seconds what it drew with and what went wrong.
+// With ?timer frames come from a timer: a browser gives a page no refreshes in a window nobody
+// sees, as on a runner whose user isn't the one at the screen.
+if (new URLSearchParams(location.search).has('timer')) { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 16); window.cancelAnimationFrame = clearTimeout; }
 (() => {
   const name = new URLSearchParams(location.search).get('report'); if (!name) return;
   const errors = []; addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => errors.push('rejected: ' + String(e.reason && e.reason.message || e.reason)));
