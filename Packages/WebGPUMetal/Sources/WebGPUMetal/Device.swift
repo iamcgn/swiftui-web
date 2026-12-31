@@ -432,6 +432,7 @@ enum _WebGPUNames {
         let names: [UInt: String] = [
             1: "uint8x2", 3: "uint8x4", 4: "sint8x2", 6: "sint8x4", 7: "unorm8x2", 9: "unorm8x4", 10: "snorm8x2", 12: "snorm8x4", 13: "uint16x2", 15: "uint16x4", 16: "sint16x2", 18: "sint16x4", 19: "unorm16x2", 21: "unorm16x4", 22: "snorm16x2", 24: "snorm16x4",
             25: "float16x2", 27: "float16x4", 28: "float32", 29: "float32x2", 30: "float32x3", 31: "float32x4", 32: "sint32", 33: "sint32x2", 34: "sint32x3", 35: "sint32x4", 36: "uint32", 37: "uint32x2", 38: "uint32x3", 39: "uint32x4", 41: "unorm10-10-10-2", 42: "unorm8x4-bgra",
+            45: "uint8", 46: "sint8", 47: "unorm8", 48: "snorm8", 49: "uint16", 50: "sint16", 51: "unorm16", 52: "snorm16", 53: "float16",
         ]
         return names[raw]
     }
@@ -477,9 +478,16 @@ public final class _WebGPUDepthStencilState: MTLDepthStencilState, @unchecked Se
         self.device = device
         gpu = device
         id = device.identifier()
-        _ = device.runtime.depthState!(id, _WebGPUDevice.json(["compare": _WebGPUNames.compare(descriptor.depthCompareFunction), "write": descriptor.isDepthWriteEnabled] as [String: Any]))
+        let front = descriptor.frontFaceStencil ?? MTLStencilDescriptor()   // WebGPU has one pair of masks for both faces
+        _ = device.runtime.depthState!(id, _WebGPUDevice.json(["compare": _WebGPUNames.compare(descriptor.depthCompareFunction), "write": descriptor.isDepthWriteEnabled, "readMask": Int(truncatingIfNeeded: front.readMask) & 0xFF, "writeMask": Int(truncatingIfNeeded: front.writeMask) & 0xFF,
+                                                                "front": Self.face(front), "back": Self.face(descriptor.backFaceStencil ?? front)] as [String: Any]))
     }
     deinit { gpu.release(4, id) }
+
+    private static func face(_ face: MTLStencilDescriptor) -> [String: Any] {
+        func name(_ operation: MTLStencilOperation) -> String { ["keep", "zero", "replace", "increment-clamp", "decrement-clamp", "invert", "increment-wrap", "decrement-wrap"][Int(operation.rawValue)] }
+        return ["compare": _WebGPUNames.compare(face.stencilCompareFunction), "fail": name(face.stencilFailureOperation), "depthFail": name(face.depthFailureOperation), "pass": name(face.depthStencilPassOperation)]
+    }
 }
 
 // MARK: - Libraries and pipelines
@@ -505,9 +513,10 @@ public final class _WebGPULibrary: MTLLibrary, @unchecked Sendable {
         compilers = made
     }
 
-    func makeFunction(name: String, constants: [String: String]) -> (any MTLFunction)? {
-        for compiler in compilers { if let entry = compiler.entries.first(where: { $0.name == name }) { return _WebGPUFunction(device: device, compiler: compiler.specialized(constants), name: name, stage: entry.stage) } }
-        return nil
+    /// The function with its constants given: the file is read again with them.
+    public func makeFunction(name: String, constantValues: MTLFunctionConstantValues) throws -> any MTLFunction {
+        for compiler in compilers { if let entry = compiler.entries.first(where: { $0.name == name }) { return _WebGPUFunction(device: device, compiler: compiler.specialized(constantValues._values), name: name, stage: entry.stage) } }
+        throw MTLLibraryError(.functionNotFound)
     }
 
     public func makeFunction(name functionName: String) -> (any MTLFunction)? {
