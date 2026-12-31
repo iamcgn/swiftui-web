@@ -16,8 +16,8 @@ await page.addInitScript(() => {   // a software GPU's canvases can't be read, s
   };
 });
 await page.goto(url, { waitUntil: 'commit' });
-let shots = 0, tries = 0, last = -1;
-while (shots < 10 && tries++ < 300) {
+let shots = 0, most = 0, least = 1, tries = 0, last = -1;
+while (shots < 16 && tries++ < 300) {
   await page.waitForTimeout(60);
   const got = await page.evaluate(async (last) => {
     const M = globalThis.__swiftuiwebMetal, v = M && [...M.views][0], c = v?.canvas, t = c?.__stand?.texture; if (!t || c.__drawn === last) return null;
@@ -29,8 +29,8 @@ while (shots < 10 && tries++ < 300) {
     return { drawn, seen: +(seen / t.width / t.height).toFixed(3), size: [t.width, t.height], over: !!c.closest('[data-metal-over]'), url: f.toDataURL('image/png') };
   }, last).catch(e => ({ error: String(e) }));
   if (!got) continue; if (got.error) { console.log(got.error); break; }
-  last = got.drawn; writeFileSync(`${out}/iris-${String(shots).padStart(2, '0')}.png`, Buffer.from(got.url.split(',')[1], 'base64')); delete got.url; shots++; console.log(JSON.stringify(got));
+  last = got.drawn; writeFileSync(`${out}/iris-${String(shots).padStart(2, '0')}.png`, Buffer.from(got.url.split(',')[1], 'base64')); delete got.url; shots++; most = Math.max(most, got.seen); least = Math.min(least, got.seen); console.log(JSON.stringify(got));
 }
 await page.screenshot({ path: `${out}/page.png` });
 console.log(JSON.stringify(await page.evaluate(() => ({ gpu: globalThis.__swiftuiwebGPU?.name, stats: globalThis.__swiftuiwebMetal?.stats, errors: globalThis.__swiftuiwebMetal?.errors, views: globalThis.__swiftuiwebMetal?.views.size, videos: document.querySelectorAll('video').length }))));
-console.log(log.filter(l => !/favicon/.test(l)).slice(0, 20).join('\n')); console.log(shots >= 5 ? 'PASS' : 'FAIL', shots, 'pictures'); await browser.close();
+console.log(log.filter(l => !/favicon/.test(l)).slice(0, 20).join('\n')); console.log(most > 0.9 && least < 0.9 ? 'PASS' : 'FAIL', shots, 'pictures, covering', least, 'to', most); await browser.close();

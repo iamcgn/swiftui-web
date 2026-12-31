@@ -14,10 +14,13 @@ Metal's by other names. It can't draw into MapLibre's WebGL context, so 0031 kee
 
 ## Decision
 
-- **A WebGPU device behind the same protocols** (`Packages/WebGPUMetal`, products `Metal` and
-  `MetalKit`). `MTLCreateSystemDefaultDevice()` returns it, or nil where the browser has none, as
-  Metal does on a Mac without a GPU. A page has to ask for the GPU before the app starts
-  (`Runtime/boot.js`), because Metal's call answers at once and WebGPU's doesn't.
+- **A WebGPU device behind the same protocols** (`Packages/WebGPUMetal`), which Shadows' `Metal` and
+  `MetalKit` re-export, so an app's `import Metal` has it. `MTLCreateSystemDefaultDevice()` returns
+  it, or nil where the browser has none, as Metal does on a Mac without a GPU. Map layers keep
+  0031's device, which MapLibre hands them itself.
+- **The page asks for its GPU before the app starts** (`Runtime/boot.js`), because Metal's call
+  answers at once and WebGPU's doesn't. `scripts/build-wasm.sh` puts that ahead of the bundle's
+  start for an app whose wasm names the page's GPU, so other apps never wait for one.
 - **Command buffers are recorded in Swift** as a list of numbers and one block of bytes, handed
   over once at `commit()` and replayed by `Runtime/metal.js`. A draw costs no call out of wasm.
 - **Buffers are wasm memory.** `contents()` is a real pointer; `commit()` uploads the 4 KB pages
@@ -28,7 +31,8 @@ Metal's by other names. It can't draw into MapLibre's WebGL context, so 0031 kee
   each buffer it's given, and lays structs out by Metal's rules. A function it can't take is left
   out with its line and reason; the rest of the file works.
 - **`MTKView` is a canvas of its own beneath the app's**, asked for a frame as the display
-  refreshes, with at most three frames in flight.
+  refreshes, with at most three frames in flight. An app that calls `draw()` itself is drawn when it
+  says; a view that isn't opaque has its canvas over the app's instead, and over a camera's picture.
 
 ## What works
 
@@ -42,7 +46,7 @@ and `Examples/MetalDemo` in Chromium.
 | Compute | kernels, `dispatchThreads` and `dispatchThreadgroups`, threadgroup memory (declared or `[[threadgroup(n)]]`), barriers, integer atomics, reading and writing textures, kernels that write the drawable |
 | Resources | shared, private and managed buffers, `setBytes`, 2D, array, cube, 3D, depth and mipmapped textures, samplers (made or declared), blits, mipmap generation, `MTKTextureLoader` |
 | Shaders | structs of any layout, `packed_`, `half`, `short`, `uchar` and `bool` in buffers, helpers with references and pointers, overloads, function templates, struct methods, constants, enums, function constants, MRT, depth output, derivatives, gather, comparison sampling |
-| Libraries | `makeLibrary(source:)`, `makeFunction(name:constantValues:)`. `makeDefaultLibrary()` compiles the app's `.metal` files, but the build plugin doesn't hand them over yet |
+| Libraries | `makeLibrary(source:)`, `makeFunction(name:constantValues:)`. `makeDefaultLibrary()` compiles the app's `.metal` files, which the build copies beside the assets |
 
 ## What doesn't
 
@@ -55,6 +59,8 @@ and `Examples/MetalDemo` in Chromium.
 | SIMD-group functions | WebGPU has them only as an extra some browsers offer |
 | Struct templates, constructors and default member values, unions | ordinary compiler work, not done |
 | MetalFX, Metal Performance Shaders, MetalKit meshes | whole libraries of their own |
+| What the app itself paints behind a view that isn't opaque | the canvas is cleared under every page element; a camera's or a video's picture does show |
+| Headers a `.metal` file shares with the app | the build copies `.metal` files only |
 | Drawing inside MapLibre | a WebGL canvas (decision 0031) |
 
 ## Speed
@@ -92,9 +98,7 @@ can draw.
 
 ## Next
 
-1. Make these modules what an app gets from `import Metal` and `import MetalKit`, with maps
-   staying on 0031's device, and hand over `.metal` files at build time.
-2. `WebMetal`'s protocols take in the calls this package adds as extensions, the missing
-   `MTLVertexFormat` cases and stencil descriptors.
-3. A real iPhone.
-4. OldOS's camera, the corpus's one `MTKView`. No app of the corpus has a compute kernel.
+1. A real iPhone.
+2. The rest of OldOS's camera screen around its iris. No app of the corpus has a compute kernel.
+3. Copy the headers beside the `.metal` files, and paint under a clear view.
+4. A step of ci.yml for `Examples/MetalDemo`, in place of this branch's own workflows.
