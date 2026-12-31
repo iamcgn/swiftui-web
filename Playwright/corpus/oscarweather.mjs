@@ -109,12 +109,17 @@ if (launched) {
   if (welcome) { info('closing the welcome sheet with', welcome.label); await page.touchscreen.tap(welcome.x, welcome.y); await page.waitForTimeout(3000); }
   let state = await mapState();
   if (!state) {
-    const all = await controls();
-    const target = all.find(c => /^(Karten|Maps?|Radar)$/i.test(c.label)) || all.find(c => /map|radar|karte/i.test(c.label + ' ' + c.id));
-    info('opening the map with', target ? (target.label || target.id) : 'nothing found');
-    if (target) { await page.touchscreen.tap(target.x, target.y); await page.waitForTimeout(8000); }
-    // The map view mounts its element once MapLibre GL JS has loaded from jsDelivr.
-    for (let i = 0; i < 60 && !state; i++) { await page.waitForTimeout(500); state = await mapState(); }
+    // A slow machine (SwiftShader on Linux) can still be animating the sheet away when the first tap
+    // lands, so tap the tab again, from fresh positions, until the map mounts: three tries at most.
+    for (let attempt = 1; attempt <= 3 && !state; attempt++) {
+      const all = await controls();
+      const target = all.find(c => /^(Karten|Maps?|Radar)$/i.test(c.label)) || all.find(c => /map|radar|karte/i.test(c.label + ' ' + c.id));
+      info('opening the map with', (target ? (target.label || target.id) : 'nothing found') + (attempt > 1 ? ' (try ' + attempt + ')' : ''));
+      if (!target) break;
+      await page.touchscreen.tap(target.x, target.y);
+      // The map view mounts its element once MapLibre GL JS has loaded from jsDelivr.
+      for (let i = 0; i < 40 && !state; i++) { await page.waitForTimeout(500); state = await mapState(); }
+    }
     if (!state) {
       info('host elements', await page.evaluate(() => ({
         maplibreLoaded: typeof window.maplibregl !== 'undefined',
