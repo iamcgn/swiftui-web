@@ -174,19 +174,29 @@ public struct _ShaderSource: Hashable, Sendable {
         self.glsl = glsl
     }
 
-    /// The parameters the app's arguments fill (after the position, colour or layer).
-    var argumentParameters: [Parameter] { parameters.filter { $0 != .position && $0 != .color && $0 != .layer } }
+    /// The parameters as `use` fills them. The translator marks a second `half4` or `float4` as the
+    /// pixel's colour, which only a colour effect passes in: for every other use (a fill, say) it is
+    /// an ordinary uniform the app supplies (#1291).
+    func parameters(for use: Shader.UsageType) -> [Parameter] {
+        use == .colorEffect ? parameters : parameters.map { $0 == .color ? .float4 : $0 }
+    }
+
+    /// The parameters the app's arguments fill for `use` (after the position, colour or layer).
+    func argumentParameters(for use: Shader.UsageType) -> [Parameter] {
+        parameters(for: use).filter { $0 != .position && $0 != .color && $0 != .layer }
+    }
 
     /// Whether the function can serve as `use` with `arguments`.
     func fits(_ use: Shader.UsageType, arguments: [Shader.Argument]) -> Bool {
+        let kinds = self.parameters(for: use)
         let shape: Bool
         switch use {
-        case .colorEffect: shape = returnsColor && parameters.starts(with: [.position, .color])
-        case .distortionEffect: shape = !returnsColor && parameters.first == .position && !parameters.contains(.color) && !parameters.contains(.layer)
-        case .layerEffect: shape = returnsColor && parameters.starts(with: [.position, .layer])
-        default: shape = returnsColor && parameters.first == .position && !parameters.contains(.color) && !parameters.contains(.layer)
+        case .colorEffect: shape = returnsColor && kinds.starts(with: [.position, .color])
+        case .distortionEffect: shape = !returnsColor && kinds.first == .position && !kinds.contains(.color) && !kinds.contains(.layer)
+        case .layerEffect: shape = returnsColor && kinds.starts(with: [.position, .layer])
+        default: shape = returnsColor && kinds.first == .position && !kinds.contains(.color) && !kinds.contains(.layer)
         }
-        let expected = argumentParameters
+        let expected = argumentParameters(for: use)
         guard shape, expected.count == arguments.count else { return false }
         return zip(expected, arguments).allSatisfy { parameter, argument in
             switch (parameter, argument.value) {
@@ -219,7 +229,7 @@ extension Shader {
             return [c.red * c.alpha, c.green * c.alpha, c.blue * c.alpha, c.alpha]
         }
         var values: [DisplayShader.Value] = []
-        for (parameter, argument) in zip(source.argumentParameters, arguments) {
+        for (parameter, argument) in zip(source.argumentParameters(for: use), arguments) {
             switch argument.value {
             case .float(let v): values.append(parameter == .int ? .int(Int(v[0])) : .float(v.map { Double($0) }))
             case .floatArray(let v): values.append(.floatArray(v.map { Double($0) }))
