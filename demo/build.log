@@ -1,44 +1,38 @@
-Fetching https://github.com/swiftlang/swift-syntax
 Fetching https://github.com/swiftwasm/JavaScriptKit.git
+Fetching https://github.com/swiftlang/swift-syntax
 Fetching https://github.com/swiftlang/swift-toolchain-sqlite
 [1/427] Fetching swift-toolchain-sqlite
-[428/45656] Fetching swift-toolchain-sqlite, javascriptkit
-[881/128583] Fetching swift-toolchain-sqlite, javascriptkit, swift-syntax
-Fetched https://github.com/swiftwasm/JavaScriptKit.git (2.00s)
-Fetched https://github.com/swiftlang/swift-toolchain-sqlite (4.07s)
-Fetched https://github.com/swiftlang/swift-syntax (4.10s)
+[428/83354] Fetching swift-toolchain-sqlite, swift-syntax
+[2087/128583] Fetching swift-toolchain-sqlite, swift-syntax, javascriptkit
+Fetched https://github.com/swiftlang/swift-toolchain-sqlite (1.01s)
+[25708/128156] Fetching swift-syntax, javascriptkit
+Fetched https://github.com/swiftwasm/JavaScriptKit.git (3.85s)
+Fetched https://github.com/swiftlang/swift-syntax (3.87s)
 Computing version for https://github.com/swiftwasm/JavaScriptKit.git
-Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.58.0 (4.87s)
+Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.58.0 (4.71s)
 Computing version for https://github.com/swiftlang/swift-toolchain-sqlite
-Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (0.94s)
+Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (0.60s)
 Computing version for https://github.com/swiftlang/swift-syntax.git
-Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (1.37s)
-Creating working copy for https://github.com/swiftlang/swift-syntax
-Working copy of https://github.com/swiftlang/swift-syntax resolved at 601.0.1
+Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (1.40s)
 Creating working copy for https://github.com/swiftlang/swift-toolchain-sqlite
 Working copy of https://github.com/swiftlang/swift-toolchain-sqlite resolved at 1.0.13
+Creating working copy for https://github.com/swiftlang/swift-syntax
+Working copy of https://github.com/swiftlang/swift-syntax resolved at 601.0.1
 Creating working copy for https://github.com/swiftwasm/JavaScriptKit.git
 Working copy of https://github.com/swiftwasm/JavaScriptKit.git resolved at 0.58.0
 warning: 'webgraphics': you may be able to install cairo using your system-packager:
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Provisioning 1 / 85]
+[Provisioning 34 / 85]
 [Pre-planning 1 / 1833]
-[Planning 1124 / 1833]
+[Planning 1291 / 1833]
 [Planning deferred tasks]
 [Starting]
-[15 / 664] _CJavaScriptKit
-[318 / 664]
-[337 / 672] TranslationHost
-[367 / 679] SwiftSyntax601
-[389 / 686] SwiftSyntax
-[396 / 688] SwiftDataHost
-[412 / 693] MSLCompiler
-[414 / 694] WebDecimalDivision
-[428 / 696] MetalShaderTranslator
-[438 / 701] CoreLocationHost
-[447 / 702] CoreLocationHost
-[466 / 704]
-[468 / 706] AuthenticationServicesHost
-[474 / 706] MSLCompiler
+[285 / 664] CoreTransferable
+[326 / 670] WebCGFloat
+[347 / 680] SwiftSyntax600
+[372 / 684] SwiftSyntax510
+[397 / 688] MetalShaderTranslator
+[413 / 694] MSLCompiler
+[413 / 694] WebDecimalDivision
