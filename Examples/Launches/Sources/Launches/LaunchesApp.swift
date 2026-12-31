@@ -19,6 +19,7 @@ struct LaunchesApp: App {
                 Text(keyboard.summary).font(.caption)
                 TextField("A field for the keyboard", text: .constant(""))
                 Text(data).font(.caption)
+                LocalizedCheck.text.font(.caption).fixedSize(horizontal: false, vertical: true)
                 Text(resources).font(.caption).fixedSize(horizontal: false, vertical: true)
                 Text(network.summary).font(.caption).fixedSize(horizontal: false, vertical: true)
                 if !speech.summary.isEmpty { Text(speech.summary).font(.caption).fixedSize(horizontal: false, vertical: true) }

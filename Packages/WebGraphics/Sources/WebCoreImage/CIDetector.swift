@@ -125,7 +125,7 @@ extension CIImage.Recipe {
     /// Whether every step can be sampled pixel by pixel here.
     private var canSample: Bool {
         switch self {
-        case .empty, .color: return true
+        case .empty, .color, .linearGradient, .radialGradient, .pattern: return true
         case .bitmap(let image):
             if case .bitmap = image._content { return true }
             return false
@@ -155,8 +155,30 @@ extension CIImage.Recipe {
         case .over(let top, let bottom):
             let (a, b) = (top.color(at: p), bottom.color(at: p))
             return (a.r + b.r * (1 - a.a), a.g + b.g * (1 - a.a), a.b + b.b * (1 - a.a), a.a + b.a * (1 - a.a))
+        case .linearGradient(let p0, let p1, let c0, let c1, let smooth):
+            let (dx, dy) = (Double(p1.x - p0.x), Double(p1.y - p0.y))
+            let length = dx * dx + dy * dy
+            var t = length > 0 ? min(1, max(0, (Double(p.x - p0.x) * dx + Double(p.y - p0.y) * dy) / length)) : 1
+            if smooth { t = t * t * (3 - 2 * t) }
+            return Self.premultiplied(c0.mixed(with: c1, by: t))
+        case .radialGradient(let center, let r0, let r1, let c0, let c1):
+            let (ex, ey) = (Double(p.x - center.x), Double(p.y - center.y))
+            let d = (ex * ex + ey * ey).squareRoot()
+            let (inner, outer) = (Double(min(r0, r1)), Double(max(r0, r1)))
+            var t = outer > inner ? min(1, max(0, (d - inner) / (outer - inner))) : 1
+            if r0 > r1 { t = 1 - t }
+            return Self.premultiplied(c0.mixed(with: c1, by: t))
+        case .pattern(let origin, let c0, let c1, let width, let stripes):
+            guard width > 0 else { return Self.premultiplied(c1) }
+            let column = Int((Double(p.x - origin.x) / Double(width)).rounded(.down))
+            let row = stripes ? 0 : Int((Double(p.y - origin.y) / Double(width)).rounded(.down))
+            return Self.premultiplied((column + row).isMultiple(of: 2) ? c0 : c1)
         case .matrix, .blur, .blend: return (0, 0, 0, 0)
         }
+    }
+
+    private static func premultiplied(_ c: RGBA) -> (r: Double, g: Double, b: Double, a: Double) {
+        (c.red * c.alpha, c.green * c.alpha, c.blue * c.alpha, c.alpha)
     }
 
     private func grey(at p: CGPoint) -> UInt8 {

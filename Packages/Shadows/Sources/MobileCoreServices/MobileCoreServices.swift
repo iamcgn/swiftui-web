@@ -39,7 +39,8 @@ public let kUTTagClassFilenameExtension: CFString = "public.filename-extension"
 public let kUTTagClassMIMEType: CFString = "public.mime-type"
 
 /// A string a Create or Copy function hands back. Apple's is an `Unmanaged<CFString>`; a
-/// `CFString` is a Swift `String` here, so this carries it with the same two methods.
+/// `CFString` here is a Swift `String` (or, with the Objective-C runtime, a string object that
+/// needs no retaining), so this carries it with the same two methods.
 public struct _CFStringReturn: Sendable {
     let value: CFString
     public func takeRetainedValue() -> CFString { value }
@@ -77,26 +78,29 @@ private let tagged: [(String, [String], [String])] = [
 /// The type a tag names (`kUTTagClassFilenameExtension` or `kUTTagClassMIMEType`); a tag no
 /// type here knows gets a dynamic identifier, as on Apple platforms.
 public func UTTypeCreatePreferredIdentifierForTag(_ inTagClass: CFString, _ inTag: CFString, _ inConformingToUTI: CFString?) -> _CFStringReturn? {
-    let tag = inTag.lowercased()
+    let tag = (inTag as String).lowercased()
+    let tagClass = inTagClass as String
     let found: (String, [String], [String])?
-    switch inTagClass {
-    case kUTTagClassFilenameExtension: found = tagged.first { $0.1.contains(tag) }
-    case kUTTagClassMIMEType: found = tagged.first { $0.2.contains(tag) }
-    default: return nil
+    if tagClass == kUTTagClassFilenameExtension as String {
+        found = tagged.first { $0.1.contains(tag) }
+    } else if tagClass == kUTTagClassMIMEType as String {
+        found = tagged.first { $0.2.contains(tag) }
+    } else {
+        return nil
     }
-    return _CFStringReturn(value: found?.0 ?? "dyn." + tag)
+    return _CFStringReturn(value: (found?.0 ?? "dyn." + tag) as CFString)
 }
 
 /// The type's preferred tag of the class; nil when none is known.
 public func UTTypeCopyPreferredTagWithClass(_ inUTI: CFString, _ inTagClass: CFString) -> _CFStringReturn? {
-    guard let entry = tagged.first(where: { $0.0 == inUTI }) else { return nil }
-    switch inTagClass {
-    case kUTTagClassFilenameExtension: return entry.1.first.map { _CFStringReturn(value: $0) }
-    case kUTTagClassMIMEType: return entry.2.first.map { _CFStringReturn(value: $0) }
-    default: return nil
-    }
+    let identifier = inUTI as String
+    guard let entry = tagged.first(where: { $0.0 == identifier }) else { return nil }
+    let tagClass = inTagClass as String
+    if tagClass == kUTTagClassFilenameExtension as String { return entry.1.first.map { _CFStringReturn(value: $0 as CFString) } }
+    if tagClass == kUTTagClassMIMEType as String { return entry.2.first.map { _CFStringReturn(value: $0 as CFString) } }
+    return nil
 }
 
 /// Whether two identifiers name the same type.
-public func UTTypeEqual(_ inUTI1: CFString, _ inUTI2: CFString) -> Bool { inUTI1 == inUTI2 }
+public func UTTypeEqual(_ inUTI1: CFString, _ inUTI2: CFString) -> Bool { (inUTI1 as String) == (inUTI2 as String) }
 #endif

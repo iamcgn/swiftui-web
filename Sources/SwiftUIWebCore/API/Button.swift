@@ -273,16 +273,15 @@ extension DefaultButtonStyle: PrimitiveButtonStyle {
 /// Picks the platform's look for a style: macOS's bordered buttons, or iOS's (a body-font label
 /// in the accent colour, borderless by default, a capsule when bordered; ios/button/basic).
 struct _PlatformButtonBody: View {
-    enum Kind { case automatic, bordered, prominent, borderless }
+    enum Kind { case automatic, bordered, prominent, borderless, link, accessoryBar }
     let configuration: ButtonStyleConfiguration
     let kind: Kind
     @Environment(\.platformProfile) private var profile
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         if profile.isIOS {
             switch kind {
-            case .automatic, .borderless: _IOSBorderlessButtonBody(configuration: configuration, metrics: profile.metrics)
+            case .automatic, .borderless, .link, .accessoryBar: _IOSBorderlessButtonBody(configuration: configuration, metrics: profile.metrics)
             case .bordered: _IOSBorderedButtonBody(configuration: configuration, metrics: profile.metrics, prominent: false)
             case .prominent: _IOSBorderedButtonBody(configuration: configuration, metrics: profile.metrics, prominent: true)
             }
@@ -291,11 +290,11 @@ struct _PlatformButtonBody: View {
             case .automatic, .bordered: _MacBorderedButtonBody(configuration: configuration)
             case .prominent: _MacProminentButtonBody(configuration: configuration)
             case .borderless:
-                // The label is the ink at half strength, whatever the role (button/styles,
-                // button/looks); disabled, the bordered label's dimming.
-                configuration.label
-                    .foregroundStyle((_macButtonLabel(configuration.role, enabled: isEnabled, metrics: profile.metrics) ?? profile.metrics.buttonBorderlessLabel)
-                        .opacity(configuration.isPressed ? 0.6 : 1))
+                _MacTextButtonBody(configuration: configuration, look: .borderless)
+            case .link:
+                _MacTextButtonBody(configuration: configuration, look: .link)
+            case .accessoryBar:
+                _MacTextButtonBody(configuration: configuration, look: .accessoryBar)
             }
         }
     }
@@ -445,6 +444,67 @@ func _macButtonLabel(_ role: ButtonRole?, enabled: Bool, metrics: PlatformMetric
     return Color(red: red.red, green: red.green, blue: red.blue)
 }
 
+/// macOS: what a held control lays over its filled bezel: the ink at a tenth, black in light and
+/// white in dark ((0, 123, 255) reads (0, 111, 230) and (25, 136, 255)).
+@MainActor func _macPressedOverlay(_ metrics: PlatformMetricsTable) -> Color {
+    Color(storage: .system(.controlInk), opacityMultiplier: metrics.buttonPressedOverlayAlpha)
+}
+
+/// macOS: a coloured label while its button is held (macOS 27.0.1; fitted to the link blue and a
+/// red tint, seven channels in light and five in dark): each channel at 0.92 less 19.5 in light,
+/// 46 more in dark.
+func _macPressedLabel(_ color: RGBA, dark: Bool) -> Color {
+    func held(_ value: Double) -> Double { min(max(dark ? value + 46.0 / 255 : value * 0.92 - 19.5 / 255, 0), 1) }
+    return Color(red: held(color.red), green: held(color.green), blue: held(color.blue), opacity: color.alpha)
+}
+
+/// macOS: the styles that show a label alone: borderless, link and, until it is held, the
+/// accessory bar's (button/kinds, dark/button-kinds). The label follows the control size; its own
+/// colours stay as they are. The role changes nothing.
+struct _MacTextButtonBody: View {
+    enum Look { case borderless, link, accessoryBar }
+    let configuration: ButtonStyleConfiguration
+    let look: Look
+    @Environment(\.self) private var environment
+
+    var body: some View {
+        let metrics = environment.platformProfile.metrics
+        let size = _ButtonSizeMetrics(environment.controlSize, metrics: metrics, isIOS: false)
+        let held = configuration.isPressed
+        let label = _macTextButtonLabel(look, held: held, environment: environment)
+        let text = configuration.label
+            .font(_macTextButtonFont(look, size, environment: environment))
+            .foregroundStyle(label)
+        if look == .accessoryBar {
+            text
+                .padding(.horizontal, size.horizontal)
+                .padding(.vertical, size.vertical)
+                .frame(minHeight: size.height)
+                .background { if held { size.bezel(metrics.buttonPressedFill) } }
+        } else {
+            text
+        }
+    }
+}
+
+/// The label's font: the one around it, else the control size's; the accessory bar's, as the
+/// bordered, always has the control size's.
+@MainActor func _macTextButtonFont(_ look: _MacTextButtonBody.Look, _ size: _ButtonSizeMetrics, environment: EnvironmentValues) -> Font? {
+    if look == .accessoryBar { return size.font }
+    return environment.controlSize == .mini || environment.controlSize == .small ? environment.font ?? size.font : environment.font
+}
+
+/// The label's colour: the link blue, a borderless button's tint, or the ink at half strength;
+/// disabled, the colour at half strength or the ink at a quarter.
+@MainActor func _macTextButtonLabel(_ look: _MacTextButtonBody.Look, held: Bool, own: Color? = nil, environment: EnvironmentValues) -> Color {
+    let metrics = environment.platformProfile.metrics
+    let own: Color? = own ?? (look == .link ? Color(storage: .system(.link)) : look == .borderless ? environment._tint : nil)
+    guard environment.isEnabled else { return own?.opacity(0.5) ?? Color(storage: .system(.controlInk), opacityMultiplier: metrics.buttonBorderlessDisabledAlpha) }
+    if let own { return held ? _macPressedLabel(own.resolve(in: environment), dark: environment._isDark) : own }
+    if held { return look == .accessoryBar ? .primary : Color(storage: .system(.controlInk), opacityMultiplier: metrics.buttonBorderlessPressedAlpha) }
+    return metrics.buttonBorderlessLabel
+}
+
 struct _MacBorderedButtonBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
@@ -461,7 +521,7 @@ struct _MacBorderedButtonBody: View {
         let metrics = profile.metrics
         let disabledTint = isEnabled ? nil : metrics.buttonTintedDisabledFillAlpha.flatMap { alpha in ownTint.map { ($0.opacity(alpha), $0.opacity(metrics.buttonTintedDisabledLabelAlpha)) } }
         let tinted = isEnabled ? ownTint : nil
-        let fill = disabledTint?.0 ?? (tinted.map { _tintedButtonFill($0, metrics: metrics, scheme: colorScheme) }
+        let fill = disabledTint?.0 ?? (tinted.map { configuration.isPressed ? $0.opacity(metrics.buttonTintedPressedFillAlpha) : _tintedButtonFill($0, metrics: metrics, scheme: colorScheme) }
             ?? (configuration.isPressed ? PlatformMetrics.buttonPressedFill : PlatformMetrics.buttonFill).opacity(isEnabled ? 1 : PlatformMetrics.buttonDisabledFillAlpha))
         configuration.label
             .font(size.font)
@@ -508,7 +568,9 @@ struct _MacProminentButtonBody: View {
             .padding(.horizontal, size.horizontal)
             .padding(.vertical, size.vertical)
             .frame(minHeight: size.height)
-            .background(size.bezel(isEnabled ? tint.opacity(configuration.isPressed ? 0.8 : 1) : disabledFill))
+            // Held, the ink at a tenth lies over the fill and under the label.
+            .background { if configuration.isPressed { size.bezel(_macPressedOverlay(metrics)) } }
+            .background(size.bezel(isEnabled ? tint : disabledFill))
     }
 }
 
@@ -560,13 +622,51 @@ extension PlainButtonStyle: PrimitiveButtonStyle {
     }
 }
 
-/// The plain style: the label, at 70 % while pressed and 50 % while disabled (ios/button/looks
+/// The plain style: the label, at 75 % while held on macOS (black reads 64, the label's 39 reads
+/// 93), 70 % on iOS (not measured), and 50 % while disabled (ios/button/looks
 /// `disabledPlain` reads (127) for the black label; button/looks the same on macOS).
 struct _PlainButtonBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.platformProfile) private var profile
     var body: some View {
-        configuration.label.opacity(configuration.isPressed ? 0.7 : (isEnabled ? 1 : PlatformMetrics.buttonPlainDisabledAlpha))
+        configuration.label.opacity(configuration.isPressed ? (profile.isIOS ? 0.7 : profile.metrics.buttonPlainPressedAlpha) : (isEnabled ? 1 : PlatformMetrics.buttonPlainDisabledAlpha))
+    }
+}
+
+/// A button style for buttons that emulate links (macOS): the label in the link blue, whatever the
+/// tint, in the control size's font. On iOS, where Apple has none, a borderless button.
+public struct LinkButtonStyle {
+    @preconcurrency nonisolated public init() {}
+}
+
+extension LinkButtonStyle: PrimitiveButtonStyle {
+    public func makeBody(configuration: Configuration) -> some View {
+        Button(configuration).buttonStyle(_StandardButtonBodyStyle(kind: .link))
+    }
+}
+
+/// A button style for the buttons of an accessory toolbar that narrow a search or a list (macOS):
+/// a bordered button's size without its fill, which shows while the button is held or, as a
+/// toggle, on.
+public struct AccessoryBarButtonStyle {
+    @preconcurrency nonisolated public init() {}
+}
+
+extension AccessoryBarButtonStyle: PrimitiveButtonStyle {
+    public func makeBody(configuration: Configuration) -> some View {
+        Button(configuration).buttonStyle(_StandardButtonBodyStyle(kind: .accessoryBar))
+    }
+}
+
+/// A button style for the buttons of an accessory toolbar that act (macOS): the bordered look.
+public struct AccessoryBarActionButtonStyle {
+    @preconcurrency nonisolated public init() {}
+}
+
+extension AccessoryBarActionButtonStyle: PrimitiveButtonStyle {
+    public func makeBody(configuration: Configuration) -> some View {
+        Button(configuration).buttonStyle(_StandardButtonBodyStyle(kind: .bordered))
     }
 }
 
@@ -590,6 +690,15 @@ struct _PlainButtonBodyStyle: ButtonStyle {
 
 extension PrimitiveButtonStyle where Self == DefaultButtonStyle {
     public static var automatic: DefaultButtonStyle { DefaultButtonStyle() }
+}
+extension PrimitiveButtonStyle where Self == LinkButtonStyle {
+    public static var link: LinkButtonStyle { LinkButtonStyle() }
+}
+extension PrimitiveButtonStyle where Self == AccessoryBarButtonStyle {
+    public static var accessoryBar: AccessoryBarButtonStyle { AccessoryBarButtonStyle() }
+}
+extension PrimitiveButtonStyle where Self == AccessoryBarActionButtonStyle {
+    public static var accessoryBarAction: AccessoryBarActionButtonStyle { AccessoryBarActionButtonStyle() }
 }
 extension PrimitiveButtonStyle where Self == BorderedButtonStyle {
     public static var bordered: BorderedButtonStyle { BorderedButtonStyle() }

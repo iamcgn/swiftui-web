@@ -1291,8 +1291,36 @@ package final class NavigationTitleDisplayModeNode<Content: View>: UnaryLayoutMo
 /// A title inside a sheet or other presentation is that presentation's, not the window's.
 @MainActor
 package final class NavigationTitleNode<Content: View>: UnaryLayoutModifierNode<Content, _NavigationTitleModifier>, _NavigationTitleProviding {
-    package var _navigationTitle: String { modifier.title }
+    package var _navigationTitle: String {
+        guard let label else { return modifier.title }
+        return (label.descendants(where: { $0 is TextNode }).first as? TextNode)?.view.resolvedString ?? ""
+    }
     package var _navigationTitleBinding: Binding<String>? { modifier.binding }
+
+    /// The nodes of `modifier.label`: never laid out or drawn, only read for the title.
+    private var label: TypedNode<AnyView>?
+
+    private func updateLabel(force: Bool) {
+        guard let view = modifier.label else { label?.unmount(); label = nil; return }
+        if let label { label.update(view: view, environment: environment, force: force) } else {
+            label = AnyView._makeNode(_NodeContext(view: view, parent: self, environment: environment))
+        }
+    }
+
+    override package func unmount() {
+        label?.unmount()
+        super.unmount()
+        runtime.navigationTitleNodes.removeAll { $0.node === self || $0.node == nil }
+        // The title goes back to the latest one left: the screen under a popped one.
+        guard runtime.navigationTitleOwner === self, let last = runtime.navigationTitleNodes.last?.node else { return }
+        runtime.navigationTitleOwner = last
+        runtime.navigationTitle = (last as? any _NavigationTitleProviding)?._navigationTitle
+    }
+
+    private func applyTitle() {
+        runtime.navigationTitle = _navigationTitle
+        runtime.navigationTitleOwner = self
+    }
 
     private var isPresented: Bool {
         var current = parent
@@ -1305,12 +1333,17 @@ package final class NavigationTitleNode<Content: View>: UnaryLayoutModifierNode<
 
     override package init(_ context: _NodeContext<ModifiedContent<Content, _NavigationTitleModifier>>) {
         super.init(context)
-        if !isPresented { runtime.navigationTitle = modifier.title }
+        updateLabel(force: false)
+        if !isPresented {
+            runtime.navigationTitleNodes.append(WeakNode(node: self))
+            applyTitle()
+        }
     }
 
     override package func update(view: ModifiedContent<Content, _NavigationTitleModifier>, environment: EnvironmentValues, force: Bool) {
         super.update(view: view, environment: environment, force: force)
-        if !isPresented { runtime.navigationTitle = modifier.title }
+        updateLabel(force: force)
+        if !isPresented { applyTitle() }
     }
 }
 

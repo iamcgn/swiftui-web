@@ -1,4 +1,5 @@
 import WebFoundation   // Foundation everywhere, and the Selector stand-in where ObjectiveC is absent
+import UserNotificationsHost   // the app badge it shares with UserNotifications
 
 // The window, the screen and the application: what the scene owns and the app touches first.
 
@@ -194,7 +195,12 @@ public final class UIApplication: UIResponder {
     /// The responder chain's end: a press nobody took is unhandled (Events/Keyboard.swift).
     override public func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) { UIKitScene.shared.pressUnhandled = true }
     override public func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) { UIKitScene.shared.pressUnhandled = true }
-    public var applicationIconBadgeNumber = 0
+    /// The app's badge, shared with `UNUserNotificationCenter.setBadgeCount`: the browser's app
+    /// badge where an installed web app has one.
+    public var applicationIconBadgeNumber: Int {
+        get { _UserNotificationsHost.badgeCount }
+        set { _UserNotificationsHost.showBadge(newValue) }
+    }
 
     /// Sends an action message: to `target`, or with a nil target up the responder chain from
     /// the first responder (the application itself at the end, then its delegate). Whether

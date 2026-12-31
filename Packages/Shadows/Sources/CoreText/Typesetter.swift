@@ -183,7 +183,7 @@ public func CTRunGetTextMatrix(_ run: CTRun) -> CGAffineTransform { .identity }
 
 /// The run's attributes, keyed by their names.
 public func CTRunGetAttributes(_ run: CTRun) -> CFDictionary {
-    Dictionary(uniqueKeysWithValues: run.run.attributes.map { ($0.key.rawValue, $0.value) })
+    _cfDictionary(Dictionary(uniqueKeysWithValues: run.run.attributes.map { ($0.key.rawValue, $0.value) }))
 }
 
 /// The glyphs `range` covers (a length of 0 runs to the end of the run).

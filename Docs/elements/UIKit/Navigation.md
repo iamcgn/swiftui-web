@@ -140,8 +140,15 @@ view's pan).
   change ends the turn in flight, and any turn its completion starts, first.
 - Pixels: `scroll` 0.2 %, its `forward` step 0.2 %, `curl` 0.2 %.
 
-Open: the curl of the paper and its shadow, a finger curling the page, two-page spreads
-(`spineLocation.mid`, `isDoubleSided`).
+A controller whose spine is in the middle (`SpineLocation.mid`) shows a spread: the two
+pages of `viewControllers` side by side, one above the other in a vertical book. A drag moves
+a whole spread, the data source's pages taken two at a time (the two before the first page, in
+reading order, or the two after the last), and an animated change folds the leaving page (the
+trailing one going forward, the leading one going back) to the spine, then unfolds the arriving
+page on the other side from it, each in half the turn's time (2026-12-30, PageSpreadTests,
+modelled, not measured).
+
+Open: the curl of the paper and its shadow, a finger curling the page.
 
 ## Tab bar badges and the More tab (uk-tabbar, `uikit/tabs/more` on the iOS 27 simulator, 2026-10-12)
 

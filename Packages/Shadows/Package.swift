@@ -227,7 +227,7 @@ let package = Package(
         ),
         .target(
             name: "Metal",
-            dependencies: ["Foundation"],
+            dependencies: ["Foundation", .product(name: "WebMetal", package: "SwiftUIWeb")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(

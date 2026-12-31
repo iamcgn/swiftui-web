@@ -107,13 +107,28 @@ extension ChartProxy {
         return Angle(radians: radians)
     }
 
-    /// Accepted; angle values are not looked up yet.
-    public func value<P: Plottable>(atAngle angle: Angle, as type: P.Type = P.self) -> P? { nil }
+    /// The running total of a pie's sectors at an angle clockwise from the top.
+    public func value<P: Plottable>(atAngle angle: Angle, as type: P.Type = P.self) -> P? {
+        guard let total = _sectorTotal else { return nil }
+        var turn = angle.radians / (2 * .pi)
+        turn -= turn.rounded(.down)
+        return _plottable(type, from: .number(turn * total))
+    }
 
-    /// Accepted; chart selection is not wired yet.
-    public func selectXValue(at position: CGFloat) {}
-    public func selectYValue(at position: CGFloat) {}
-    public func selectXRange(from start: CGFloat, to end: CGFloat) {}
-    public func selectYRange(from start: CGFloat, to end: CGFloat) {}
-    public func selectAngleValue(at angle: Angle) {}
+    /// Sets the chart's selection bindings as a press there would (from an app's
+    /// `chartGesture`), positions in the plot's coordinates.
+    @MainActor public func selectXValue(at position: CGFloat) { select(.x, CGPoint(x: position, y: 0), CGPoint(x: position, y: 0)) }
+    @MainActor public func selectYValue(at position: CGFloat) { select(.y, CGPoint(x: 0, y: position), CGPoint(x: 0, y: position)) }
+    @MainActor public func selectXRange(from start: CGFloat, to end: CGFloat) { select(.xRange, CGPoint(x: start, y: 0), CGPoint(x: end, y: 0)) }
+    @MainActor public func selectYRange(from start: CGFloat, to end: CGFloat) { select(.yRange, CGPoint(x: 0, y: start), CGPoint(x: 0, y: end)) }
+    @MainActor public func selectAngleValue(at angle: Angle) {
+        let radius = Double(min(geometry.plot.width, geometry.plot.height)) / 4
+        let point = CGPoint(x: geometry.plot.width / 2 + CGFloat(radius * _sin(angle.radians)),
+                            y: geometry.plot.height / 2 - CGFloat(radius * _cos(angle.radians)))
+        select(.angle, point, point)
+    }
+
+    @MainActor private func select(_ kind: _ChartSelection.Kind, _ start: CGPoint, _ point: CGPoint) {
+        for selection in selections where selection.kind == kind { selection.changed(self, start, point) }
+    }
 }

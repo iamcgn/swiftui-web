@@ -305,7 +305,7 @@ import Charts
         #expect(labels(nil) == ["0"])
         var scale = _Scale()
         scale.domain = 0...11
-        scale.window = (nil, true)
+        scale.window = (nil, true, nil)
         _ChartModel.finish(&scale, length: 100, marks: nil, fixedDomain: false)
         #expect(scale.domain == 10...15 && scale.wholeDomain == 0...15 && scale.ticks.map(\.label) == ["10", "15"], "\(scale.domain) \(scale.ticks.map(\.label))")
         // Finishing again starts from the whole domain.

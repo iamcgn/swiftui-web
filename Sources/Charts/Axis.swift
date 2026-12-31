@@ -435,8 +435,21 @@ package struct _ChartConfiguration {
     package var scrollableAxes: Axis.Set = []
     package var xVisibleLength: Double?
     package var yVisibleLength: Double?
+    /// Where a scrollable axis's window starts: `chartScrollPosition(initialX:)`, or where the
+    /// chart was scrolled to; and `chartScrollPosition(x:)`'s binding, which follows the scroll.
+    package var xScrollStart: Double?
+    package var yScrollStart: Double?
+    package var xScrollBinding: _ChartScrollBinding?
+    package var yScrollBinding: _ChartScrollBinding?
+    /// `chartScrollTargetBehavior`: where a scroll comes to rest when the drag lifts.
+    package var scrollTargetBehavior: (any ChartScrollTargetBehavior)?
     package var overlay: ((ChartProxy) -> AnyView)?
     package var background: ((ChartProxy) -> AnyView)?
+    /// `chartXSelection` / `chartYSelection` (values and ranges): what a press and drag in the
+    /// plot area sets, and clears when it lifts.
+    package var selections: [_ChartSelection] = []
+    /// `chartGesture`: the app's gesture over the plot area, in place of the selection's.
+    package var gesture: (@MainActor (ChartProxy) -> AnyGesture<Void>)?
     package var symbolScale: [(String, _SymbolShape)]?
     /// `chartSymbolSizeScale`: the areas the scale's domain maps onto, the domain when it is
     /// not the data's, and sizes given value by value.
@@ -455,6 +468,37 @@ package struct _ChartConfiguration {
     package var yAxisLabelIsText = true
 
     package init() {}
+}
+
+/// A scroll position binding as a number along its axis (a date's seconds).
+package struct _ChartScrollBinding {
+    let read: @MainActor () -> Double?
+    let write: @MainActor (Double) -> Void
+}
+
+/// A scroll position as the binding's type: the number, the nearest whole number for an
+/// integer binding, or the date that many seconds after the reference date.
+func _scrollValue<V: Plottable>(_ type: V.Type, _ n: Double) -> V? {
+    _plottable(V.self, from: .number(n)) ?? _plottable(V.self, from: .number(n.rounded()))
+        ?? _plottable(V.self, from: .date(Date(timeIntervalSinceReferenceDate: n)))
+}
+
+/// A plottable value as a number along a continuous axis, or nil for a category.
+func _chartNumber(_ value: some Plottable) -> Double? {
+    switch value.primitivePlottable._plotValue {
+    case .number(let n): return n
+    case .date(let d): return d.timeIntervalSinceReferenceDate
+    case .category: return nil
+    }
+}
+
+/// A selection modifier's binding, as a press in the plot area sets it: `changed` hears where the
+/// press started and where it is now, in the plot's coordinates; `ended` hears it lift.
+package struct _ChartSelection {
+    package enum Kind { case x, y, xRange, yRange, angle }
+    let kind: Kind
+    let changed: @MainActor (ChartProxy, CGPoint, CGPoint) -> Void
+    let ended: @MainActor () -> Void
 }
 
 struct _ChartConfigurationKey: EnvironmentKey {
@@ -602,24 +646,76 @@ extension View {
         _chart { $0.background = { AnyView(content($0)) } }
     }
 
-    /// Accepted; the scrolling, selection and gesture modifiers do nothing yet.
     /// The axes the chart scrolls along. At rest a scrollable axis of numbers shows the start
     /// of its domain (the top of a vertical one): the visible domain's length, or a third of
-    /// the domain (measured, `charts/axis-styles`). Scrolling itself is not implemented.
+    /// the domain (measured, `charts/axis-styles`). A drag in the plot area scrolls a numeric
+    /// axis's window along its domain, and a horizontal axis of dates the same way (a date
+    /// axis's visible length is in seconds).
     public func chartScrollableAxes(_ axes: Axis.Set) -> some View { _chart { $0.scrollableAxes = axes } }
     public func chartXVisibleDomain(length: some Numeric) -> some View {
         let value = _chartLength(length)
         return _chart { $0.xVisibleLength = value }
     }
-    public func chartScrollPosition<V: Plottable>(x: Binding<V>) -> some View { self }
-    public func chartScrollPosition<V: Plottable>(y: Binding<V>) -> some View { self }
-    public func chartScrollPosition(initialX: some Plottable) -> some View { self }
-    public func chartScrollPosition(initialY: some Plottable) -> some View { self }
-    public func chartXSelection<V: Plottable>(value: Binding<V?>) -> some View { self }
-    public func chartYSelection<V: Plottable>(value: Binding<V?>) -> some View { self }
-    public func chartXSelection<V: Plottable>(range: Binding<ClosedRange<V>?>) -> some View { self }
-    public func chartAngleSelection<V: Plottable>(value: Binding<V?>) -> some View { self }
-    public func chartGesture(_ gesture: @escaping (ChartProxy) -> some Gesture) -> some View { self }
+    /// The start of a scrollable x axis's window, which a drag in the plot area moves.
+    public func chartScrollPosition<V: Plottable>(x: Binding<V>) -> some View {
+        _chart { $0.xScrollBinding = _ChartScrollBinding(read: { _chartNumber(x.wrappedValue) },
+                                                         write: { n in if let v = _scrollValue(V.self, n) { x.wrappedValue = v } }) }
+    }
+    public func chartScrollPosition<V: Plottable>(y: Binding<V>) -> some View {
+        _chart { $0.yScrollBinding = _ChartScrollBinding(read: { _chartNumber(y.wrappedValue) },
+                                                         write: { n in if let v = _scrollValue(V.self, n) { y.wrappedValue = v } }) }
+    }
+    public func chartScrollPosition(initialX: some Plottable) -> some View {
+        let start = _chartNumber(initialX)
+        return _chart { $0.xScrollStart = start }
+    }
+    public func chartScrollPosition(initialY: some Plottable) -> some View {
+        let start = _chartNumber(initialY)
+        return _chart { $0.yScrollStart = start }
+    }
+    /// The x value under a press in the plot area, as the finger or pointer drags; nil again
+    /// when it lifts.
+    public func chartXSelection<V: Plottable>(value: Binding<V?>) -> some View {
+        _chart { $0.selections.append(_ChartSelection(kind: .x, changed: { proxy, _, point in value.wrappedValue = proxy.value(atX: point.x, as: V.self) },
+                                                      ended: { value.wrappedValue = nil })) }
+    }
+
+    /// The y value under a press in the plot area; nil again when it lifts.
+    public func chartYSelection<V: Plottable>(value: Binding<V?>) -> some View {
+        _chart { $0.selections.append(_ChartSelection(kind: .y, changed: { proxy, _, point in value.wrappedValue = proxy.value(atY: point.y, as: V.self) },
+                                                      ended: { value.wrappedValue = nil })) }
+    }
+
+    /// The x values between where a press in the plot area started and where it is now; nil
+    /// again when it lifts.
+    public func chartXSelection<V: Plottable>(range: Binding<ClosedRange<V>?>) -> some View {
+        _chart { $0.selections.append(_ChartSelection(kind: .xRange, changed: { proxy, start, point in
+            guard let a = proxy.value(atX: start.x, as: V.self), let b = proxy.value(atX: point.x, as: V.self) else { return }
+            range.wrappedValue = a <= b ? a...b : b...a
+        }, ended: { range.wrappedValue = nil })) }
+    }
+
+    /// The y values between where a press in the plot area started and where it is now.
+    public func chartYSelection<V: Plottable>(range: Binding<ClosedRange<V>?>) -> some View {
+        _chart { $0.selections.append(_ChartSelection(kind: .yRange, changed: { proxy, start, point in
+            guard let a = proxy.value(atY: start.y, as: V.self), let b = proxy.value(atY: point.y, as: V.self) else { return }
+            range.wrappedValue = a <= b ? a...b : b...a
+        }, ended: { range.wrappedValue = nil })) }
+    }
+
+    /// The running total of a pie's sector values at the angle of a press in the plot area,
+    /// clockwise from the top (the app finds the sector it falls in); nil again when it lifts.
+    public func chartAngleSelection<V: Plottable>(value: Binding<V?>) -> some View {
+        _chart { $0.selections.append(_ChartSelection(kind: .angle, changed: { proxy, _, point in
+            value.wrappedValue = proxy._angleValue(at: point).flatMap { _plottable(V.self, from: .number($0)) }
+        }, ended: { value.wrappedValue = nil })) }
+    }
+
+    /// The app's gesture over the plot area, made with the chart's proxy, in place of the
+    /// selection's press.
+    public func chartGesture(_ gesture: @escaping (ChartProxy) -> some Gesture) -> some View {
+        _chart { $0.gesture = { proxy in AnyGesture(gesture(proxy).map { _ in () }) } }
+    }
 }
 
 /// The view of a chart's axis that `chartXAxisStyle(content:)` and `chartYAxisStyle(content:)`

@@ -43,7 +43,11 @@ public final class UNNotificationSettings: @unchecked Sendable {
     public let authorizationStatus: UNAuthorizationStatus
     public var alertSetting: UNNotificationSetting { authorizationStatus == .authorized ? .enabled : .disabled }
     public var soundSetting: UNNotificationSetting { authorizationStatus == .authorized ? .enabled : .disabled }
-    public var badgeSetting: UNNotificationSetting { .notSupported }
+    /// Enabled with the permission where the browser can badge the app, as an installed web
+    /// app can; not supported in a page without the Badging API.
+    public var badgeSetting: UNNotificationSetting {
+        _UserNotificationsHost.setBadge == nil ? .notSupported : authorizationStatus == .authorized ? .enabled : .disabled
+    }
     public var lockScreenSetting: UNNotificationSetting { .notSupported }
     public var notificationCenterSetting: UNNotificationSetting { .notSupported }
     public var carPlaySetting: UNNotificationSetting { .notSupported }
@@ -566,6 +570,9 @@ public final class UNUserNotificationCenter: @unchecked Sendable {
         pendingRequests.removeAll { $0 === request }
         let notification = UNNotification(request: request)
         deliveredNotifications.append(notification)
+        // A request with a badge sets the app's badge when it is delivered, as on iOS; in the
+        // foreground only when the delegate presents it with `.badge`.
+        let badge = { if let count = request.content.badge { _UserNotificationsHost.showBadge(count) } }
         let show = { [weak self] in
             guard let self else { return }
             _UserNotificationsHost.show?(request.content.title, request.content.body, request.identifier) { [weak self] in
@@ -577,9 +584,11 @@ public final class UNUserNotificationCenter: @unchecked Sendable {
         if let delegate {
             // The foreground rule: the delegate chooses what to present; nothing means nothing shown.
             delegate.userNotificationCenter(self, willPresent: notification) { options in
-                if !options.isEmpty { show() }
+                if options.contains(.badge) { badge() }
+                if !options.subtracting(.badge).isEmpty { show() }
             }
         } else {
+            badge()
             show()
         }
     }
@@ -592,9 +601,11 @@ public final class UNUserNotificationCenter: @unchecked Sendable {
     public func deliveredNotifications() async -> [UNNotification] { deliveredNotifications }
     public func removeDeliveredNotifications(withIdentifiers identifiers: [String]) { deliveredNotifications.removeAll { identifiers.contains($0.request.identifier) } }
     public func removeAllDeliveredNotifications() { deliveredNotifications.removeAll() }
-    public func setBadgeCount(_ newBadgeCount: Int) async throws {}
-    /// The badge has nowhere to show in a browser tab; the handler is told it went through.
+    /// Sets the app's badge (0 clears it): the browser's app badge where an installed web app
+    /// has one; the count is kept either way and `UIApplication` reads the same one.
+    public func setBadgeCount(_ newBadgeCount: Int) async throws { _UserNotificationsHost.showBadge(newBadgeCount) }
     public func setBadgeCount(_ newBadgeCount: Int, withCompletionHandler completionHandler: (@Sendable (Error?) -> Void)? = nil) {
+        _UserNotificationsHost.showBadge(newBadgeCount)
         completionHandler?(nil)
     }
 
