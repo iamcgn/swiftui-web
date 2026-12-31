@@ -321,8 +321,24 @@ public struct CFStreamPropertyKey: Hashable, RawRepresentable, Sendable {
 }
 
 // The property names. On Apple platforms each is a CFString that bridges to a
-// `Stream.PropertyKey`; here each is the key itself, so `kCFStreamPropertySSLPeerTrust as
+// `Stream.PropertyKey`. With the Objective-C runtime they are the same here: CF strings
+// (NSString), so `kCFStreamPropertySSLSettings as String` and `key as Stream.PropertyKey` both
+// convert (EhPanda's domain fronting writes each). Without it a CF string is a String, which can't
+// convert to the key type, so each is the key itself and `kCFStreamPropertySSLPeerTrust as
 // Stream.PropertyKey` is the same value.
+#if canImport(ObjectiveC)
+public let kCFStreamPropertySocketSecurityLevel: CFString = "kCFStreamPropertySocketSecurityLevel"
+public let kCFStreamPropertySSLSettings: CFString = "kCFStreamPropertySSLSettings"
+public let kCFStreamPropertySSLPeerTrust: CFString = "kCFStreamPropertySSLPeerTrust"
+public let kCFStreamPropertySSLContext: CFString = "kCFStreamPropertySSLContext"
+public let kCFStreamPropertyShouldCloseNativeSocket: CFString = "kCFStreamPropertyShouldCloseNativeSocket"
+public let kCFStreamPropertySocketRemoteHostName: CFString = "kCFStreamPropertySocketRemoteHostName"
+public let kCFStreamPropertySocketRemotePortNumber: CFString = "kCFStreamPropertySocketRemotePortNumber"
+public let kCFStreamNetworkServiceType: CFString = "kCFStreamNetworkServiceType"
+public let kCFStreamSSLPeerName: CFString = "kCFStreamSSLPeerName"
+public let kCFStreamSSLValidatesCertificateChain: CFString = "kCFStreamSSLValidatesCertificateChain"
+public let kCFStreamSSLLevel: CFString = "kCFStreamSSLLevel"
+#else
 public let kCFStreamPropertySocketSecurityLevel = Stream.PropertyKey("kCFStreamPropertySocketSecurityLevel")
 public let kCFStreamPropertySSLSettings = Stream.PropertyKey("kCFStreamPropertySSLSettings")
 public let kCFStreamPropertySSLPeerTrust = Stream.PropertyKey("kCFStreamPropertySSLPeerTrust")
@@ -334,6 +350,7 @@ public let kCFStreamNetworkServiceType = Stream.PropertyKey("kCFStreamNetworkSer
 public let kCFStreamSSLPeerName = Stream.PropertyKey("kCFStreamSSLPeerName")
 public let kCFStreamSSLValidatesCertificateChain = Stream.PropertyKey("kCFStreamSSLValidatesCertificateChain")
 public let kCFStreamSSLLevel = Stream.PropertyKey("kCFStreamSSLLevel")
+#endif
 
 // The security levels a socket stream may ask for.
 public let kCFStreamSocketSecurityLevelNone: CFString = "kCFStreamSocketSecurityLevelNone"
@@ -359,10 +376,10 @@ public func CFStreamCreatePairWithSocketToHost(_ alloc: CFAllocator?, _ host: CF
     let failure = NSError(domain: NSPOSIXErrorDomain, code: 50, userInfo: [NSLocalizedDescriptionKey: "Network is down"])
     let input = InputStream(data: Data())
     input._openFailure = failure
-    input.properties[kCFStreamPropertySocketRemoteHostName] = host as String
+    input.properties[kCFStreamPropertySocketRemoteHostName as Stream.PropertyKey] = host as String
     let output = OutputStream(toMemory: ())
     output._openFailure = failure
-    output.properties[kCFStreamPropertySocketRemoteHostName] = host as String
+    output.properties[kCFStreamPropertySocketRemoteHostName as Stream.PropertyKey] = host as String
     readStream?.pointee = .passRetained(input)
     writeStream?.pointee = .passRetained(output)
 }
