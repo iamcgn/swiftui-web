@@ -13,3 +13,4 @@ while read -r repo _ <&3; do
     git -C "$dir" sparse-checkout set --no-cone '*.metal' '*.h' && git -C "$dir" checkout -q; echo "$repo: $(find "$dir" -name '*.metal' | wc -l) shader files"
   else echo "$repo: none"; rm -rf "$dir"; fi
 done 3< list
+# Read by .github/workflows/webgpu-metal-compiler.yml; nothing it fetches is kept.

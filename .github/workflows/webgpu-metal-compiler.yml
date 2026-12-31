@@ -4,7 +4,7 @@ name: webgpu-metal-compiler
 on:
   push:
     branches: [claude/metal-webgpu]
-    paths: ['Packages/MSLCompiler/**', 'Examples/MetalDemo/Sources/**']
+    paths: ['Packages/MSLCompiler/**', 'Playwright/webgpu-metal/corpus.sh', 'Playwright/webgpu-metal/validate.mjs', 'Examples/MetalDemo/Sources/**']
 permissions:
   contents: write
 concurrency: { group: webgpu-metal-compiler, cancel-in-progress: true }
