@@ -10,7 +10,7 @@
 
 /// A portion of a series, such as a string's UTF-16 units: where it starts and how long it is
 /// (both members import as `Int`: C's `long` has its width, and in a build with a 64-bit Int
-/// the compiler knows it as `__swift_int_t`, decision 0031).
+/// the compiler knows it as `__swift_int_t`, decision 0033).
 #if defined(SWIFT_WIDE_INT)
 typedef long long __swift_int_t;
 typedef __swift_int_t _WebNSInteger;

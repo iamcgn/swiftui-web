@@ -1814,7 +1814,7 @@ def gpu_census(root):
 
 def make_batches(apps, size):
     """Groups the apps and writes each one's `batch`: no module name twice in one sweep package, and
-    an app with a 64-bit Int (`int64` in corpus.json, decision 0031) only with others of its kind,
+    an app with a 64-bit Int (`int64` in corpus.json, decision 0033) only with others of its kind,
     since they build with another SDK."""
     batches = []
     for app in apps:

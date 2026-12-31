@@ -237,7 +237,7 @@ jobs:
           if-no-files-found: ignore
 
   sweep-int64:
-    # The apps that ask for a 64-bit Int (`int64` in corpus.json, decision 0031), with the SDK
+    # The apps that ask for a 64-bit Int (`int64` in corpus.json, decision 0033), with the SDK
     # that has one: it is made for Linux hosts, so they never wait for the laptop.
     needs: plan
     if: needs.plan.outputs.int64_batches != '[]'

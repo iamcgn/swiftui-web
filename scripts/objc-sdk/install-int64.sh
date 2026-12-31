@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the Swift SDK whose Int is 64 bits wide (decision 0031), which `scripts/build-wasm.sh
+# Installs the Swift SDK whose Int is 64 bits wide (decision 0033), which `scripts/build-wasm.sh
 # --int64` builds with: swift-objc-wasm's Objective-C runtime SDK with a second build of the
 # standard library. It carries its own compiler, so it runs on the hosts it is released for.
 set -euo pipefail

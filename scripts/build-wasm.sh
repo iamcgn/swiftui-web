@@ -2,7 +2,7 @@
 # Builds a wasm bundle for an example/app package using the JavaScriptKit PackageToJS plugin.
 # Usage: scripts/build-wasm.sh Examples/Counter [--debug] [--product Name]
 #        scripts/build-wasm.sh Apps --product Scrumdinger   (one of the apps of decision 0021)
-#        --int64: Int holds 64 bits, as on a phone (decision 0031). An app asks for it for good with
+#        --int64: Int holds 64 bits, as on a phone (decision 0033). An app asks for it for good with
 #        the line `// swiftui-web: int64` in its Package.swift (`// swiftui-web: int64 Name` for
 #        one product of a package).
 set -euo pipefail
@@ -23,7 +23,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="${SWIFTUIWEB_WASM_SDK:-swift-$(cat "$ROOT/.swift-version")-RELEASE_wasm}"
 STOCK_SDK="swift-$(cat "$ROOT/.swift-version")-RELEASE_wasm"
 # On wasm32 Swift's Int is 32 bits, and a larger number stops the build (a literal) or the app.
-# The -objc-int64 SDK has a 64-bit Int over the same 32-bit memory (decision 0031).
+# The -objc-int64 SDK has a 64-bit Int over the same 32-bit memory (decision 0033).
 if grep -qE "^// swiftui-web: int64( *| .*\b${PRODUCT:-$(basename "$PKG")}\b.*)$" "$PKG/Package.swift" 2>/dev/null; then INT64=1; fi
 [[ "$INT64" == 1 && "$SDK" != *-int64 ]] && SDK="$STOCK_SDK-objc-int64"
 # shellcheck disable=SC1091
@@ -45,7 +45,7 @@ wasm_build() {
   local status=0
   "$@" 2>&1 | tee "$INT_LOG" || status=$?
   if [[ $status != 0 && "$SDK" != *-int64 ]] && grep -qE "overflows when stored into 'U?Int'" "$INT_LOG"; then
-    echo "note: this app has a number too large for wasm32's 32-bit Int. Build it with --int64, or put the line \`// swiftui-web: int64\` in its Package.swift (decision 0031)." >&2
+    echo "note: this app has a number too large for wasm32's 32-bit Int. Build it with --int64, or put the line \`// swiftui-web: int64\` in its Package.swift (decision 0033)." >&2
   fi
   return $status
 }
