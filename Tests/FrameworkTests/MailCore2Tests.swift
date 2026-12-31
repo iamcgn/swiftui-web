@@ -1,9 +1,11 @@
 // MailCore2's web version (Sources/MailCore2): what OldOS's Mail app does without a server is
 // real (index sets, addresses, building and parsing messages, archiving them), and what needs
 // the server ends in MailCore's connection error, as on a device with no network.
-import Foundation
 import MailCore2
 import Testing
+#if os(WASI)
+import WebFoundationFormats
+#endif
 
 @Suite struct MailCore2Tests {
     @Test func indexSetsMergeRangesAndSpellIMAPSets() {
@@ -79,10 +81,11 @@ import Testing
         message.header.subject = "Lunch?"
         message.header.from = MCOAddress(displayName: "Woz", mailbox: "woz@example.org")
         message.header.to = [MCOAddress(mailbox: "steve@example.org")]
-        let data = try NSKeyedArchiver.archivedData(withRootObject: [message], requiringSecureCoding: true)
-        let classes: [AnyClass] = [NSArray.self, MCOIMAPMessage.self, MCOMessageHeader.self, MCOAddress.self,
-                                   NSString.self, NSDate.self, NSNumber.self]
-        let back = try #require(try NSKeyedUnarchiver.unarchivedObject(ofClasses: classes, from: data) as? [MCOIMAPMessage])
+        // OldOS keeps its inbox as an archive of its messages and reads it back unsecured.
+        let data = try NSKeyedArchiver.archivedData(withRootObject: [message], requiringSecureCoding: false)
+        let unarchiver = try NSKeyedUnarchiver(forReadingFrom: data)
+        unarchiver.requiresSecureCoding = false
+        let back = try #require(unarchiver.decodeObject(forKey: NSKeyedArchiveRootObjectKey) as? [MCOIMAPMessage])
         #expect(back.count == 1)
         #expect(back[0].uid == 1234)
         #expect(back[0].flags == [.seen, .flagged])

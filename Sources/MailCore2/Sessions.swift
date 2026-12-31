@@ -2,7 +2,6 @@
 // operation that would talk to the server completes, on its callback queue (main by default),
 // with MailCore's connection error, its underlying error ENETDOWN: what the app sees on a device
 // with no network. Rendering a message the app already has, and cancelling, work as in MailCore.
-import Foundation
 import WebFoundation
 
 /// An operation a session runs: started with a completion, cancellable.

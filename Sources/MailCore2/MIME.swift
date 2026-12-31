@@ -1,16 +1,39 @@
 // The MIME work behind MailCore2's parser and builder: header folding, encoded words
 // (RFC 2047), dates (RFC 5322), multipart bodies, base64 and quoted-printable.
-import Foundation
 import WebFoundation
 
 enum _MIME {
+    // MARK: Text
+
+    /// `text` without its leading and trailing whitespace and newlines.
+    static func trim(_ text: some StringProtocol) -> String {
+        String(text.drop { $0.isWhitespace }.reversed().drop { $0.isWhitespace }.reversed())
+    }
+
+    /// `text` with each match of `pattern` replaced by `template`.
+    static func replace(_ pattern: String, in text: String, with template: String,
+                        options: NSRegularExpression.Options = []) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { return text }
+        return regex.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: text.utf16.count), withTemplate: template)
+    }
+
+    static func lastPathComponent(_ path: String) -> String {
+        path.split(separator: "/").last.map(String.init) ?? path
+    }
+
+    static func pathExtension(_ path: String) -> String {
+        let name = lastPathComponent(path)
+        guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return "" }
+        return String(name[name.index(after: dot)...])
+    }
+
     // MARK: Header
 
     /// The header fields (unfolded) and the body of a message or part.
     static func splitHeader(_ text: String) -> ([(String, String)], String) {
         let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
         let headerText: Substring, body: String
-        if let range = normalized.range(of: "\n\n") {
+        if let range = normalized.firstRange(of: "\n\n") {
             headerText = normalized[..<range.lowerBound]
             body = String(normalized[range.upperBound...])
         } else if normalized.hasPrefix("\n") {
@@ -23,17 +46,16 @@ enum _MIME {
         var fields: [(String, String)] = []
         for line in headerText.split(separator: "\n", omittingEmptySubsequences: false) {
             if let first = line.first, first == " " || first == "\t", !fields.isEmpty {
-                fields[fields.count - 1].1 += " " + line.trimmingCharacters(in: .whitespaces)
+                fields[fields.count - 1].1 += " " + trim(line)
             } else if let colon = line.firstIndex(of: ":") {
-                fields.append((String(line[..<colon]).trimmingCharacters(in: .whitespaces),
-                               String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespaces)))
+                fields.append((trim(line[..<colon]), trim(line[line.index(after: colon)...])))
             }
         }
         return (fields, body)
     }
 
     static func field(_ fields: [(String, String)], _ name: String) -> String? {
-        fields.first { $0.0.caseInsensitiveCompare(name) == .orderedSame }?.1
+        fields.first { $0.0.lowercased() == name.lowercased() }?.1
     }
 
     /// A header value's main value and its `key=value` parameters (`text/plain; charset=utf-8`).
@@ -50,10 +72,10 @@ enum _MIME {
         for piece in pieces.dropFirst() {
             let parts = piece.split(separator: "=", maxSplits: 1)
             if parts.count == 2 {
-                params[parts[0].trimmingCharacters(in: .whitespaces).lowercased()] = parts[1].trimmingCharacters(in: .whitespaces)
+                params[trim(parts[0]).lowercased()] = trim(parts[1])
             }
         }
-        return (pieces[0].trimmingCharacters(in: .whitespaces).lowercased(), params)
+        return (trim(pieces[0]).lowercased(), params)
     }
 
     /// The addresses of a header value, split at commas outside quotes and angle brackets.
@@ -100,24 +122,27 @@ enum _MIME {
         guard value.contains("=?") else { return value }
         let pattern = #"=\?([^?]+)\?([bBqQ])\?([^?]*)\?="#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return value }
-        let ns = value as NSString
+        let units = Array(value.utf16)
+        func piece(_ range: NSRange) -> String {
+            String(decoding: units[range.location..<range.location + range.length], as: UTF16.self)
+        }
         var result = "", last = 0, lastWasWord = false
-        for match in regex.matches(in: value, range: NSRange(location: 0, length: ns.length)) {
-            let between = ns.substring(with: NSRange(location: last, length: match.range.location - last))
+        for match in regex.matches(in: value, range: NSRange(location: 0, length: units.count)) {
+            let between = piece(NSRange(location: last, length: match.range.location - last))
             if !(lastWasWord && between.allSatisfy(\.isWhitespace)) { result += between }
-            let charset = ns.substring(with: match.range(at: 1))
-            let kind = ns.substring(with: match.range(at: 2)).uppercased()
-            let text = ns.substring(with: match.range(at: 3))
+            let charset = piece(match.range(at: 1))
+            let kind = piece(match.range(at: 2)).uppercased()
+            let text = piece(match.range(at: 3))
             let bytes = kind == "B" ? Data(base64Encoded: padded(text)) : quotedPrintable(text, underscoreIsSpace: true)
             if let bytes, let decoded = String(data: bytes, encoding: encoding(charset)) {
                 result += decoded
             } else {
-                result += ns.substring(with: match.range)
+                result += piece(match.range)
             }
             last = match.range.location + match.range.length
             lastWasWord = true
         }
-        result += ns.substring(from: last)
+        result += piece(NSRange(location: last, length: units.count - last))
         return result
     }
 
@@ -204,7 +229,7 @@ enum _MIME {
             let multipart = MCOAbstractMultipart()
             multipart.mimeType = type
             let marker = "--" + boundary
-            var pieces = body.components(separatedBy: marker)
+            var pieces = body.split(separator: marker, omittingEmptySubsequences: false).map(String.init)
             pieces.removeFirst()  // the preamble
             for piece in pieces {
                 if piece.hasPrefix("--") { break }  // the closing marker
@@ -235,7 +260,7 @@ enum _MIME {
     }
 
     static func mimeType(_ filename: String) -> String {
-        switch (filename as NSString).pathExtension.lowercased() {
+        switch pathExtension(filename).lowercased() {
         case "jpg", "jpeg": return "image/jpeg"
         case "png": return "image/png"
         case "gif": return "image/gif"
@@ -259,13 +284,13 @@ enum _MIME {
     }
 
     static func textFromHTML(_ html: String) -> String {
-        var text = html.replacingOccurrences(of: #"(?is)<(script|style)[^>]*>.*?</\1>"#, with: "", options: .regularExpression)
-        text = text.replacingOccurrences(of: #"(?i)<br\s*/?>|</p>|</div>"#, with: "\n", options: .regularExpression)
-        text = text.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+        var text = replace(#"<(script|style)[^>]*>[\s\S]*?</\1>"#, in: html, with: "", options: [.caseInsensitive])
+        text = replace(#"<br\s*/?>|</p>|</div>"#, in: text, with: "\n", options: [.caseInsensitive])
+        text = replace("<[^>]+>", in: text, with: "")
         for (entity, char) in [("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")] {
             text = text.replacingOccurrences(of: entity, with: char)
         }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trim(text)
     }
 
     // MARK: Dates
@@ -279,8 +304,7 @@ enum _MIME {
     }
 
     static func parseDate(_ value: String) -> Date? {
-        var text = value.trimmingCharacters(in: .whitespaces)
-        if let comment = text.range(of: #"\s*\([^)]*\)$"#, options: .regularExpression) { text.removeSubrange(comment) }
+        let text = replace(#"\s*\([^)]*\)$"#, in: trim(value), with: "")
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         for format in ["EEE, d MMM yyyy HH:mm:ss Z", "d MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm Z", "EEE, d MMM yy HH:mm:ss Z"] {

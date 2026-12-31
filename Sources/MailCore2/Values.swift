@@ -4,8 +4,7 @@
 // message into RFC 5322 text and parsing one back, archiving messages. A page can't open the
 // IMAP or SMTP connection a session uses (no sockets), so each network operation completes with
 // MailCore's connection error, its underlying error ENETDOWN, as on a device with no network.
-import Foundation
-import WebFoundation
+@_exported import WebFoundation
 
 /// A range of message numbers or UIDs: `location` and the `length` numbers after it (a length
 /// of 0 is the one number at `location`, as in MailCore).
@@ -107,7 +106,7 @@ open class MCOIndexSet: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable
     open func nsIndexSet() -> IndexSet {
         var result = IndexSet()
         for (low, high) in ranges where low <= UInt64(Int.max) {
-            result.insert(integersIn: Int(low)...Int(min(high, UInt64(Int.max))))
+            result.insert(integersIn: Int(low)..<Int(min(high, UInt64(Int.max - 1))) + 1)
         }
         return result
     }
@@ -137,7 +136,7 @@ open class MCOIndexSet: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable
     }
     public required init?(coder: NSCoder) {
         super.init()
-        let bounds = (coder.decodeObject(of: [NSArray.self, NSNumber.self], forKey: "ranges") as? [UInt64]) ?? []
+        let bounds = (coder.decodeObject(forKey: "ranges") as? [UInt64]) ?? []
         var i = 0
         while i + 1 < bounds.count {
             insert(bounds[i], bounds[i + 1])
