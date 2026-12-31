@@ -28,14 +28,18 @@ jobs:
     # idle for three hours while 14 jobs waited for laptop-ci, and laptop-ci's own heartbeat,
     # waiting in that queue, made it look down. Sweeps, the SDK build, the site deploy and the
     # heartbeats stay pinned to their runner's own label. The heartbeats no longer steer this.
+    # While a full scan has batches waiting for laptop-sweep, these jobs take only laptop-ci
+    # (laptop-sweep-2), so the scan isn't starved: on Dec 31 a scan's batches waited nine hours
+    # while each newer pull request's Mac job took laptop-sweep the moment it came free.
     runs-on: ubuntu-24.04
-    permissions: {}
+    permissions: { actions: read }
     outputs:
       mac: ${{ steps.pick.outputs.mac }}
       native: ${{ steps.pick.outputs.native }}
     steps:
       - id: pick
         env:
+          GH_TOKEN: ${{ github.token }}
           OURS: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'claude/')) }}
         run: |
           mac=hosted; native=hosted
@@ -44,17 +48,29 @@ jobs:
           else
             mac=laptop; native=laptop
             why="the laptop's shared queue: whichever of its two runners is free"
+            # A Coverage run with a batch still queued: that batch can only take laptop-sweep.
+            waiting=0
+            for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/coverage.yml/runs?per_page=10" \
+                --jq '.workflow_runs[] | select(.status == "queued" or .status == "in_progress") | .id' 2>/dev/null); do
+              n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.status == "queued" and (.name | startswith("sweep")))] | length' 2>/dev/null || echo 0)
+              waiting=$((waiting + n))
+            done
+            if [ "$waiting" -gt 0 ]; then
+              mac=laptop-ci; native=laptop-ci
+              why="$waiting scan batches wait for laptop-sweep, so only laptop-ci (laptop-sweep-2)"
+            fi
           fi
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "native=$native" >> "$GITHUB_OUTPUT"
-          name() { case "$1" in laptop) echo "the laptop";; *) echo "GitHub's macos-15";; esac; }
+          name() { case "$1" in laptop) echo "the laptop";; laptop-ci) echo "the laptop's laptop-ci runner";; *) echo "GitHub's macos-15";; esac; }
           echo "::notice::browser runs on $(name $mac), macos on $(name $native) ($why)"
   macos:
     needs: pick
     # Even if the pick failed (then on GitHub's Mac): a skipped required check would pass. A
     # draft pull request skips it (nothing queued on the laptop); marking it ready runs it.
     if: ${{ !cancelled() && github.event.pull_request.draft != true }}
-    runs-on: ${{ needs.pick.outputs.native == 'laptop' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-15' }}
+    runs-on: ${{ needs.pick.outputs.native == 'laptop' && fromJSON('["self-hosted", "macOS", "ARM64"]') || needs.pick.outputs.native == 'laptop-ci' && fromJSON('["self-hosted", "laptop-ci"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -153,7 +169,7 @@ jobs:
     # Even if the pick failed (then on GitHub's Mac). A draft pull request queues nothing on the
     # laptop: this job and macos skip, browser then fails, and marking it ready runs them.
     if: ${{ !cancelled() && github.event.pull_request.draft != true }}
-    runs-on: ${{ needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-15' }}
+    runs-on: ${{ needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "macOS", "ARM64"]') || needs.pick.outputs.mac == 'laptop-ci' && fromJSON('["self-hosted", "laptop-ci"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with: { submodules: true, persist-credentials: false }   # Apps/upstream: the apps of decision 0021 at their pins
