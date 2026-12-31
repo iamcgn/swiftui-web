@@ -116,6 +116,36 @@ private func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as?
         #expect((fresh["programs"] as? [Any])?.count == 1 && (fresh["textures"] as? [Any])?.count == 1)
     }
 
+    // #1535: a blit's generateMipmaps averages float formats too, as Metal does (native Metal on
+    // macOS gives 5 for the level below 2, 4, 6 and 8 in r16Float).
+    @Test func mipmapsAverageEveryFormat() throws {
+      for format in [MTLPixelFormat.r8Unorm, .r16Float, .r32Float] {
+        let device = _WebGLDevice()
+        let texture = try #require(device.makeTexture(descriptor: .texture2DDescriptor(pixelFormat: format, width: 2, height: 2, mipmapped: true)))
+        #expect(texture.mipmapLevelCount == 2)
+        let values: [Float] = [2, 4, 6, 8]
+        func bytes(_ value: Float) -> [UInt8] {
+            switch format {
+            case .r16Float: let bits = Float16(value).bitPattern; return [UInt8(bits & 0xff), UInt8(bits >> 8)]
+            case .r32Float: let bits = value.bitPattern; return (0..<4).map { UInt8(truncatingIfNeeded: bits >> (8 * UInt32($0))) }
+            default: return [UInt8(value)]
+            }
+        }
+        let level0 = values.flatMap(bytes)
+        let row = level0.count / 2
+        level0.withUnsafeBytes { texture.replace(region: MTLRegionMake2D(0, 0, 2, 2), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: row) }
+        let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+        let blit = try #require(buffer.makeBlitCommandEncoder())
+        blit.generateMipmaps(for: texture)
+        blit.endEncoding()
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        var level1 = [UInt8](repeating: 0, count: row / 2)
+        level1.withUnsafeMutableBytes { texture.getBytes($0.baseAddress!, bytesPerRow: row / 2, from: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 1) }
+        #expect(level1 == bytes(5), "\(format)")
+      }
+    }
+
     @Test func drawsOutsideAFrameAreDropped() throws {
         let device = _WebGLDevice()
         let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())

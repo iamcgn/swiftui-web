@@ -320,9 +320,32 @@ public final class _WebGLTexture: MTLTexture, @unchecked Sendable {
         }
     }
 
-    /// Fills the levels below the first by averaging (`generateMipmaps`).
+    /// Fills the levels below the first by averaging (`generateMipmaps`): each channel of each
+    /// texel is the mean of the four below it, as 8-bit, 16-bit float or 32-bit float values.
     func generateMipmaps() {
-        guard levels.count > 1, !format.hasSuffix("f") else { return }
+        guard levels.count > 1 else { return }
+        // A channel's width in bytes: 1 for 8-bit, 2 for half floats, 4 for floats.
+        let channelBytes = format.hasSuffix("32f") ? 4 : format.hasSuffix("16f") ? 2 : 1
+        let channels = bytesPerPixel / channelBytes
+        func read(_ bytes: [UInt8], _ at: Int) -> Float {
+            switch channelBytes {
+            case 4: return Float(bitPattern: UInt32(bytes[at]) | UInt32(bytes[at + 1]) << 8 | UInt32(bytes[at + 2]) << 16 | UInt32(bytes[at + 3]) << 24)
+            case 2: return Float(halfBits: UInt16(bytes[at]) | UInt16(bytes[at + 1]) << 8)
+            default: return Float(bytes[at])
+            }
+        }
+        func write(_ value: Float, _ bytes: inout [UInt8], _ at: Int) {
+            switch channelBytes {
+            case 4:
+                let bits = value.bitPattern
+                for i in 0..<4 { bytes[at + i] = UInt8(truncatingIfNeeded: bits >> (8 * UInt32(i))) }
+            case 2:
+                let bits = value.halfBits
+                bytes[at] = UInt8(truncatingIfNeeded: bits); bytes[at + 1] = UInt8(truncatingIfNeeded: bits >> 8)
+            default:
+                bytes[at] = UInt8(max(0, min(255, value.rounded(.down))))
+            }
+        }
         for level in 1..<levels.count {
             let (w, h) = size(level)
             let (pw, ph) = size(level - 1)
@@ -330,13 +353,13 @@ public final class _WebGLTexture: MTLTexture, @unchecked Sendable {
             var next = [UInt8](repeating: 0, count: w * h * bytesPerPixel)
             for y in 0..<h {
                 for x in 0..<w {
-                    for c in 0..<bytesPerPixel {
-                        var total = 0
+                    for c in 0..<channels {
+                        var total: Float = 0
                         for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                             let sx = min(pw - 1, 2 * x + dx), sy = min(ph - 1, 2 * y + dy)
-                            total += Int(previous[(sy * pw + sx) * bytesPerPixel + c])
+                            total += read(previous, (sy * pw + sx) * bytesPerPixel + c * channelBytes)
                         }
-                        next[(y * w + x) * bytesPerPixel + c] = UInt8(total / 4)
+                        write(total / 4, &next, (y * w + x) * bytesPerPixel + c * channelBytes)
                     }
                 }
             }
@@ -754,6 +777,34 @@ enum _WebGLConstants {
 }
 
 extension Float {
+    /// The nearest 16-bit float, as its bits (rounding to nearest even; out-of-range values become
+    /// infinity, and values too small for a half become zero or a subnormal).
+    var halfBits: UInt16 {
+        let bits = bitPattern
+        let sign = UInt16((bits >> 16) & 0x8000)
+        let exponent = Int((bits >> 23) & 0xff)
+        var mantissa = bits & 0x7f_ffff
+        if exponent == 0xff { return sign | 0x7c00 | (mantissa != 0 ? 0x200 : 0) }
+        var e = exponent - 127 + 15
+        if e >= 0x1f { return sign | 0x7c00 }
+        if e <= 0 {
+            if e < -10 { return sign }
+            mantissa |= 0x80_0000
+            let shift = UInt32(14 - e)
+            var half = mantissa >> shift
+            let rest = mantissa & ((1 << shift) - 1), halfway = UInt32(1) << (shift - 1)
+            if rest > halfway || (rest == halfway && half & 1 == 1) { half += 1 }
+            return sign | UInt16(half)
+        }
+        var half = mantissa >> 13
+        let rest = mantissa & 0x1fff
+        if rest > 0x1000 || (rest == 0x1000 && half & 1 == 1) {
+            half += 1
+            if half == 0x400 { half = 0; e += 1; if e >= 0x1f { return sign | 0x7c00 } }
+        }
+        return sign | UInt16(e) << 10 | UInt16(half)
+    }
+
     /// A 16-bit float's value.
     fileprivate init(halfBits bits: UInt16) {
         let sign: Float = bits & 0x8000 != 0 ? -1 : 1
