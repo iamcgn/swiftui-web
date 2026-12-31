@@ -1310,6 +1310,16 @@ package final class NavigationTitleNode<Content: View>: UnaryLayoutModifierNode<
     override package func unmount() {
         label?.unmount()
         super.unmount()
+        runtime.navigationTitleNodes.removeAll { $0.node === self || $0.node == nil }
+        // The title goes back to the latest one left: the screen under a popped one.
+        guard runtime.navigationTitleOwner === self, let last = runtime.navigationTitleNodes.last?.node else { return }
+        runtime.navigationTitleOwner = last
+        runtime.navigationTitle = (last as? any _NavigationTitleProviding)?._navigationTitle
+    }
+
+    private func applyTitle() {
+        runtime.navigationTitle = _navigationTitle
+        runtime.navigationTitleOwner = self
     }
 
     private var isPresented: Bool {
@@ -1324,13 +1334,16 @@ package final class NavigationTitleNode<Content: View>: UnaryLayoutModifierNode<
     override package init(_ context: _NodeContext<ModifiedContent<Content, _NavigationTitleModifier>>) {
         super.init(context)
         updateLabel(force: false)
-        if !isPresented { runtime.navigationTitle = _navigationTitle }
+        if !isPresented {
+            runtime.navigationTitleNodes.append(WeakNode(node: self))
+            applyTitle()
+        }
     }
 
     override package func update(view: ModifiedContent<Content, _NavigationTitleModifier>, environment: EnvironmentValues, force: Bool) {
         super.update(view: view, environment: environment, force: force)
         updateLabel(force: force)
-        if !isPresented { runtime.navigationTitle = _navigationTitle }
+        if !isPresented { applyTitle() }
     }
 }
 

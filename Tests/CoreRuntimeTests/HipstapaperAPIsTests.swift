@@ -56,6 +56,34 @@ private struct ImportedImage: Transferable {
         #expect(runtime.navigationTitle == "Later")
     }
 
+    /// Going back gives the window the title of the screen underneath, on both systems.
+    @Test func theWindowTitleFollowsAPushAndAPop() {
+        for profile in [PlatformProfile.macOS, .iOS] {
+            var environment = EnvironmentValues()
+            environment.platformProfile = profile
+            let runtime = Runtime(environment: environment)
+            runtime.textEngine = MonospaceTextEngine()
+            let size = CGSize(width: 375, height: 600)
+            func settle() { for _ in 0..<90 { runtime.layout(in: size); _ = runtime.advanceAnimations(elapsed: 1.0 / 60) }; runtime.layout(in: size) }
+            func press(_ label: String) {
+                guard let item = runtime.semanticsTree().first(where: { $0.label == label }) else { Issue.record("no \(label)"); return }
+                runtime.activate(semanticsIdentifier: item.identifier); settle()
+            }
+            runtime.mount(NavigationStack {
+                NavigationLink("One") {
+                    NavigationLink("Two") { Text("End").navigationTitle("Second") }.navigationTitle("First")
+                }
+                .navigationTitle("Root")
+            })
+            settle()
+            #expect(runtime.navigationTitle == "Root")
+            press("One"); #expect(runtime.navigationTitle == "First")
+            press("Two"); #expect(runtime.navigationTitle == "Second")
+            runtime.navigateBack(); settle(); #expect(runtime.navigationTitle == "First")
+            runtime.navigateBack(); settle(); #expect(runtime.navigationTitle == "Root")
+        }
+    }
+
     /// On iOS a title bound to a string is a control (#649): pressing it opens the title menu,
     /// whose Rename turns the title into a field that writes the binding as the user types and
     /// gives the title back on submit.
