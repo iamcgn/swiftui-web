@@ -246,6 +246,18 @@ class Batches(unittest.TestCase):
 
 
 class SourcePorts(unittest.TestCase):
+    def test_a_port_target_reads_its_files_from_this_repository(self):
+        # Scan 52937521249 read NIOSSL's files from swift-nio-ssl's clone, failed, and built
+        # Thunderbird without any of its packages.
+        work, root = Path("/tmp/corpus"), Path("/tmp/corpus/Thunderbird")
+        port = {"module": "NIOSSL", "base": "_packages/swift-nio-ssl@x", "remote": "swift-nio-ssl@x", "port": True,
+                "files": ["Packages/NIOSSLWeb/Sources/NIOSSL/TLSConfiguration.swift"]}
+        self.assertEqual(sweep.target_base(port, work, root), sweep.REPO_ROOT)
+        self.assertTrue((sweep.target_base(port, work, root) / port["files"][0]).is_file())
+        clone = dict(port, port=False)
+        self.assertEqual(sweep.target_base(clone, work, root), work / "_packages/swift-nio-ssl@x")
+        self.assertEqual(sweep.target_base({"module": "IMAP"}, work, root), root)
+
     def test_each_source_port_folder_exists(self):
         for module, folder in sweep.SOURCE_PORTS.items():
             self.assertTrue(any((sweep.REPO_ROOT / folder).glob("*.swift")), module)

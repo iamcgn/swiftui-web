@@ -156,6 +156,23 @@ import UIKit
         #expect(abs(presentedX(view.layer) - 145) < 0.01)
     }
 
+    /// An animation that starts at `CACurrentMediaTime()` and moves by the link's timestamps, as
+    /// OldOS's camera iris does, also when no link has run for a while.
+    @Test(.drivenMediaClock) func displayLinksShareTheMediaClock() {
+        let (scene, _) = scene()
+        for _ in 0..<2 {
+            let start = layerMediaTime()
+            var times: [Double] = []
+            let link = CADisplayLink { times.append($0.targetTimestamp - start) }
+            link.add(to: .main, forMode: .common)
+            _ = scene.advanceFrame(elapsed: 0.02)
+            _ = scene.advanceFrame(elapsed: 0.05)
+            link.invalidate()
+            #expect(times.count == 2 && abs(times[0] - 0.04) < 1e-6 && abs(times[1] - 0.12) < 1e-6)
+            _ = scene.advanceFrame(elapsed: 3)
+        }
+    }
+
     @Test func displayLinksTickOnTheClock() {
         let (scene, _) = scene()
         var ticks: [(Double, Double)] = []

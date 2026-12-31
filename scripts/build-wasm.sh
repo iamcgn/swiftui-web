@@ -93,6 +93,13 @@ BUNDLE=".build/wasm/plugins/PackageToJS/outputs/Package"
 if [[ "$SCRATCH" != .build/wasm ]]; then
   rm -rf "$BUNDLE" && mkdir -p "$(dirname "$BUNDLE")" && cp -R "$SCRATCH/plugins/PackageToJS/outputs/Package" "$BUNDLE"
 fi
+# Metal on WebGPU (decision 0032): `MTLCreateSystemDefaultDevice()` answers at once and a page's
+# GPU doesn't, so an app that asks for a device (its wasm names the page's) starts once the page
+# has asked for one, or found it has none.
+if grep -qa __swiftuiwebGPU "$BUNDLE"/*.wasm && ! grep -q __swiftuiwebGPUReady "$BUNDLE/index.js"; then
+  { cat "$ROOT/Packages/WebGPUMetal/Runtime/boot.js"; echo "await globalThis.__swiftuiwebGPUReady;"; cat "$BUNDLE/index.js"; } > "$BUNDLE/index.js.new" && mv "$BUNDLE/index.js.new" "$BUNDLE/index.js"
+  echo "Metal: the page asks for its GPU before the app starts"
+fi
 # An app of decision 0021 takes the catalogs of its own upstream tree (Apps/README.md), not
 # every app's (three AccentColors).
 case "$PKG" in *Gallery|*Gallery/) ASSETS="$ROOT/Fixtures";; *) ASSETS=".";; esac

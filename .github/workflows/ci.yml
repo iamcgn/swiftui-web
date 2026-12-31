@@ -140,6 +140,8 @@ jobs:
         run: cd Packages/UIKitWeb && swift test
       - name: WebFoundation and Cairo painter tests
         run: cd Packages/WebGraphics && swift test
+      - name: Metal's shading language to WebGPU's (decision 0032)
+        run: cd Packages/MSLCompiler && swift test
       - name: GTK host builds and tests (no display needed)
         run: cd Packages/LinuxHost && swift build && swift test
       - name: WebKitGTK host builds
@@ -184,7 +186,7 @@ jobs:
       # Servers outside CI on the runner (a local checkout's own) can hold the usual ports too:
       # each step's server takes its usual port when it is free, else a free one ($PORT_<usual>).
       - name: Pick this job's local ports
-        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787 8788
+        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787 8788 8789
       - name: Install toolchain, wasm SDK and Xcode's macOS SDK
         run: |
           scripts/ci-mac-setup.sh binaryen brotli
@@ -402,7 +404,7 @@ jobs:
       # Servers outside CI on the runner (a local checkout's own) can hold the usual ports too:
       # each step's server takes its usual port when it is free, else a free one ($PORT_<usual>).
       - name: Pick this job's local ports
-        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787 8788
+        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787 8788 8789
       - name: Swift, the wasm SDK, binaryen and brotli (and Inter as the system font for the apps)
         run: |
           scripts/ci-linux-browser-setup.sh ${{ matrix.part == 'apps' && '--inter' || '' }}
@@ -494,6 +496,16 @@ jobs:
           python3 -m http.server ${PORT_8788} --bind 127.0.0.1 --directory Examples/MetalMapDemo >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8788}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node metal-map-probe.mjs http://127.0.0.1:${PORT_8788}/index.html --out ../.build/apps/metal-map-probe)
+      - name: Metal on WebGPU (Examples/MetalDemo) — cubes from a .metal file, particles, a fractal and a glow from compute kernels, and draw calls, each read back from its MTKView on a software GPU (decision 0032)
+        if: matrix.part == 'examples'
+        run: |
+          . ~/.swiftly/env.sh
+          python3 Packages/WebGPUMetal/embed.py --check   # Scripts.swift holds Runtime/*.js as they are
+          # In the machine's own Chrome: Playwright's Chromium 129 finds no GPU for WebGPU.
+          scripts/build-wasm.sh Examples/MetalDemo
+          python3 -m http.server ${PORT_8789} --bind 127.0.0.1 --directory Examples/MetalDemo >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8789}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node webgpu-metal/probe.mjs http://127.0.0.1:${PORT_8789}/index.html --channel chrome --out ../.build/apps/metal-demo-probe)
       - name: The corpus's Metal render shaders translate, compile and link in WebGL2 (OscarWeather's radar and wind, read at the commit the scan reads; decision 0031)
         if: matrix.part == 'examples'
         run: |
