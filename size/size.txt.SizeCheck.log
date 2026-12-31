@@ -2,25 +2,16 @@ warning: 'webgraphics': you may be able to install cairo using your system-packa
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Constructing description]
+[Provisioning 3 / 83]
 [Pre-planning 1 / 1775]
-[Planning 655 / 1775]
-[Planning 1269 / 1775]
-[Planning 1588 / 1775]
-[Constructing 778 / 3818]
+[Planning 497 / 1775]
+[Planning 950 / 1775]
+[Planning 1272 / 1775]
+[Creating build graph]
 [Starting]
-[17 / 31] MSLCompiler
-/home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Device.swift:19:12: [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
- [0;36m17 |[0;0m     /// The page's device, or nil without WebGPU; the page asked for it before the app started
- [0;36m18 |[0;0m     /// (Runtime/boot.js).
- [0;36m19 |[0;0m     public nonisolated(unsafe) static let shared: _WebGPUDevice? = _WebGPUDevice()
-    [0;36m|[0;0m            `- [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
- [0;36m20 |[0;0m 
- [0;36m21 |[0;0m     private var defaultLibrary: _WebGPULibrary??
-[25 / 33] WebGPUMetal
-[33 / 35] SizeCheck-product
-[35 / 35] SizeCheck-product
-Build complete! (24.67 secs)
+[7 / 9] SizeCheck-product
+[9 / 9] SizeCheck-product
+Build complete! (6.75 secs)
 Build graph changed, cleaning...
 Packaging...
 [1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m

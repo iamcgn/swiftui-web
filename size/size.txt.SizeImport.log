@@ -1,0 +1,49 @@
+warning: 'webgraphics': you may be able to install cairo using your system-packager:
+    apt-get install libcairo2-dev
+Building for production...
+[Computing dependencies]
+[Constructing description]
+[Pre-planning 1 / 1804]
+[Planning 452 / 1804]
+[Planning 1124 / 1804]
+[Planning 1551 / 1804]
+[Constructing 1 / 3878]
+[Starting]
+[22 / 42] MSLCompiler
+/home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Device.swift:19:12: [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
+ [0;36m17 |[0;0m     /// The page's device, or nil without WebGPU; the page asked for it before the app started
+ [0;36m18 |[0;0m     /// (Runtime/boot.js).
+ [0;36m19 |[0;0m     public nonisolated(unsafe) static let shared: _WebGPUDevice? = _WebGPUDevice()
+    [0;36m|[0;0m            `- [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
+ [0;36m20 |[0;0m 
+ [0;36m21 |[0;0m     private var defaultLibrary: _WebGPULibrary??
+[30 / 44] WebGPUMetal
+[38 / 46] WebGPUMetalKit
+[46 / 48] SizeImport-product
+[48 / 48] SizeImport-product
+Build complete! (30.44 secs)
+Build graph changed, cleaning...
+Packaging...
+[1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
+[2/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/SizeImport.wasm.no-dwarf: [32mbuilding[0m
+Stripping DWARF debug info...
+[3/15] .build/wasm/plugins/PackageToJS/outputs/Package/SizeImport.wasm: [32mbuilding[0m
+Optimizing the wasm file...
+[4/15] .build/wasm/plugins/PackageToJS/outputs/Package/index.d.ts: [32mbuilding[0m
+[5/15] .build/wasm/plugins/PackageToJS/outputs/Package/index.js: [32mbuilding[0m
+[6/15] .build/wasm/plugins/PackageToJS/outputs/Package/instantiate.d.ts: [32mbuilding[0m
+[7/15] .build/wasm/plugins/PackageToJS/outputs/Package/instantiate.js: [32mbuilding[0m
+[8/15] .build/wasm/plugins/PackageToJS/outputs/Package/package.json: [32mbuilding[0m
+[9/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.d.ts: [32mbuilding[0m
+[10/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.js: [32mbuilding[0m
+[11/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.worker.js: [32mbuilding[0m
+[12/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/node.d.ts: [32mbuilding[0m
+[13/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/node.js: [32mbuilding[0m
+[14/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.d.ts: [32mbuilding[0m
+[15/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.js: [32mbuilding[0m
+Packaging finished
+assets: no *.xcassets under /home/runner/work/_temp/size
+assets: 0 image set(s), 0 colour set(s), 0 data set(s) from 0 catalog(s), 0 font(s)
+package resources: 0 bundle(s)
+package resources: listed 0 file(s)
+Bundle: /home/runner/work/_temp/size/.build/wasm/plugins/PackageToJS/outputs/Package

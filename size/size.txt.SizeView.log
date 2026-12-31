@@ -2,16 +2,17 @@ warning: 'webgraphics': you may be able to install cairo using your system-packa
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
+[Constructing description]
 [Pre-planning 1 / 1804]
-[Planning 695 / 1804]
-[Planning 1545 / 1804]
-[Planning 1721 / 1804]
-[Constructing 485 / 3878]
-[Starting]
-[12 / 20] WebGPUMetalKit
-[20 / 22] SizeView-product
-[22 / 22] SizeView-product
-Build complete! (7.23 secs)
+[Planning 495 / 1804]
+[Planning 1248 / 1804]
+[Planning 1403 / 1804]
+[Planning deferred tasks]
+[Constructing 3274 / 3878]
+[4 / 7] SizeView-product
+[7 / 9] SizeView-product
+[9 / 9] SizeView-product
+Build complete! (6.98 secs)
 Build graph changed, cleaning...
 Packaging...
 [1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m

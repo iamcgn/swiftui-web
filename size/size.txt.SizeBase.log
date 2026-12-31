@@ -1,61 +1,66 @@
+Fetching https://github.com/swiftlang/swift-toolchain-sqlite
 Fetching https://github.com/swiftwasm/JavaScriptKit.git
 Fetching https://github.com/swiftlang/swift-syntax.git
-Fetching https://github.com/swiftlang/swift-toolchain-sqlite
 [1/427] Fetching swift-toolchain-sqlite
-[428/45656] Fetching swift-toolchain-sqlite, javascriptkit
-[881/128583] Fetching swift-toolchain-sqlite, javascriptkit, swift-syntax
-Fetched https://github.com/swiftwasm/JavaScriptKit.git (2.75s)
-Fetched https://github.com/swiftlang/swift-toolchain-sqlite (5.23s)
-Fetched https://github.com/swiftlang/swift-syntax.git (5.26s)
+[411/83354] Fetching swift-toolchain-sqlite, swift-syntax
+[3729/128583] Fetching swift-toolchain-sqlite, swift-syntax, javascriptkit
+Fetched https://github.com/swiftlang/swift-toolchain-sqlite (1.18s)
+[69882/128156] Fetching swift-syntax, javascriptkit
+Fetched https://github.com/swiftwasm/JavaScriptKit.git (4.74s)
+Fetched https://github.com/swiftlang/swift-syntax.git (4.77s)
 Computing version for https://github.com/swiftlang/swift-toolchain-sqlite
-Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (6.02s)
+Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (5.51s)
 Computing version for https://github.com/swiftlang/swift-syntax.git
-Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (1.74s)
+Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (1.76s)
 Computing version for https://github.com/swiftwasm/JavaScriptKit.git
-Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.65.0 (0.20s)
+Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.65.0 (0.24s)
 Creating working copy for https://github.com/swiftwasm/JavaScriptKit.git
 Working copy of https://github.com/swiftwasm/JavaScriptKit.git resolved at 0.65.0
-Creating working copy for https://github.com/swiftlang/swift-toolchain-sqlite
-Working copy of https://github.com/swiftlang/swift-toolchain-sqlite resolved at 1.0.13
 Creating working copy for https://github.com/swiftlang/swift-syntax.git
 Working copy of https://github.com/swiftlang/swift-syntax.git resolved at 601.0.1
+Creating working copy for https://github.com/swiftlang/swift-toolchain-sqlite
+Working copy of https://github.com/swiftlang/swift-toolchain-sqlite resolved at 1.0.13
 warning: 'webgraphics': you may be able to install cairo using your system-packager:
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Provisioning 51 / 74]
+[Constructing description]
 [Pre-planning 1 / 1626]
-[Planning 768 / 1626]
-[Planning deferred tasks]
+[Planning 488 / 1626]
+[Planning 1183 / 1626]
+[Planning 1321 / 1626]
+[Creating build graph]
 [Starting]
-[247 / 587] CoreMotionHost
-[289 / 592] UserNotificationsHost
-[302 / 595] TranslationHost
-[322 / 599] SwiftSyntax510
-[348 / 605]
-[361 / 611] MediaPlayerHost
-[363 / 613] MediaPlayerHost
-[379 / 617] CoreLocationHost
-[394 / 619] BackgroundTasksHost
-[421 / 624] WebFoundation
+[155 / 587] SwiftSyntax510
+[288 / 591] _CJavaScriptKit
+[298 / 595] TranslationHost
+[302 / 599] UserNotificationsHost
+[331 / 601]
+[352 / 611] SwiftDataHost
+[380 / 619] SwiftFoundation
+[386 / 619] CoreLocationHost
+[402 / 621] AuthenticationServicesHost
+[420 / 623] WebDecimalDivision
 [423 / 625] AVCaptureHost
 [428 / 625] WebFoundation
-[442 / 631]
-[448 / 633] WebGraphics
+[440 / 631] WebGraphics
+[448 / 633] UserNotifications
 [455 / 633] WebCombine
 [460 / 633] WebGraphics
-[481 / 641]
-[487 / 643] WebImageIO
-[496 / 645] WebGraphicsHeadless
-[506 / 647]
+[476 / 640] WebGraphicsHeadless
+[478 / 641] WebGraphicsHeadless
+[488 / 643] WebGraphicsNative
+[497 / 645] WebCoreImage
+[506 / 647] SwiftUIWebCore
 [511 / 647] UIKitWebCore
 [516 / 647] SwiftSyntax
-[525 / 651] SwiftSyntax
-[535 / 653] SwiftUIWebCore
-[538 / 655] SwiftUIWebUIKit
-[543 / 655] SwiftDiagnostics
-[548 / 655] SwiftUIWebUIKit
-[553 / 655] SwiftParser
+[527 / 651] SwiftParser
+[530 / 653] SwiftBasicFormat
+[535 / 653] SwiftDiagnostics
+[540 / 653] SwiftUIWebCore
+[548 / 655] SwiftUIWebCore
+[548 / 655] SwiftParser
+[559 / 659] SwiftUIWebUIKit
 [564 / 659] SwiftOperators
 [569 / 659] SwiftParserDiagnostics
 [577 / 661] SwiftSyntaxBuilder
@@ -75,7 +80,7 @@ Building for production...
 [677 / 685] SwiftUI
 [685 / 687] SizeBase-product
 [687 / 687] SizeBase-product
-Build complete! (360.36 secs)
+Build complete! (385.37 secs)
 Build graph changed, cleaning...
 Packaging...
 [1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m

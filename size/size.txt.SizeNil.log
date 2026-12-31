@@ -4,18 +4,17 @@ Building for production...
 [Computing dependencies]
 [Constructing description]
 [Pre-planning 1 / 1715]
-[Planning 452 / 1715]
-[Planning 971 / 1715]
-[Planning 1132 / 1715]
-[Planning 1214 / 1715]
-[Finalizing plan]
-[Constructing 3365 / 3678]
+[Planning 520 / 1715]
+[Planning 1112 / 1715]
+[Planning 1302 / 1715]
+[Constructing 1 / 3678]
+[Starting]
 [25 / 44] WebSIMD
 [30 / 44] MetalShaderTranslator
 [38 / 46] WebMetal
 [46 / 48] SizeNil-product
 [48 / 48] SizeNil-product
-Build complete! (18.75 secs)
+Build complete! (21.49 secs)
 Build graph changed, cleaning...
 Packaging...
 [1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
