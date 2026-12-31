@@ -128,7 +128,7 @@
     // read-back's own cost. Not for Canvas2D, which may drop a frame that the next one covers.
     if (name !== 'canvas2d') {
       const k = 12, ks = [];   // few enough that no GPU's queue fills up
-      for (let b = 0; b < 12; b++) { const t0 = performance.now(); for (let i = 0; i < k; i++) p.paint(f); if (p.finished) await p.finished(); else settle(p.canvas); ks.push((performance.now() - t0) / k); await frame(); }
+      for (let b = 0; b < 12; b++) { const t0 = performance.now(); for (let i = 0; i < k; i++) p.paint(f); if (queueWait) await p.finished(); else settle(p.canvas); ks.push((performance.now() - t0) / k); await frame(); }
       r.sustained = median(ks);
     }
     return r;
