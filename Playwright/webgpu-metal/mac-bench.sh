@@ -12,7 +12,7 @@ profile=$(mktemp -d)
 if [ "$3" != only-safari ]; then
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version >> "$out/machine.txt"
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --user-data-dir="$profile" --no-first-run --no-default-browser-check --force-device-scale-factor=2 --window-size=1100,1000 "$url?report=chrome&pictures" > "$out/chrome.log" 2>&1 & chrome=$!
-waitfor chrome 100; kill $chrome; wait $chrome 2>/dev/null; 
+waitfor chrome 100; kill $chrome; wait $chrome 2>/dev/null;
 fi
 rm -rf "$profile"
 if [ "$3" = safari ] || [ "$3" = only-safari ]; then
