@@ -98,8 +98,15 @@ if (launched) {
     const target = all.find(c => /^(Karten|Maps?|Radar)$/i.test(c.label)) || all.find(c => /map|radar|karte/i.test(c.label + ' ' + c.id));
     info('opening the map with', target ? (target.label || target.id) : 'nothing found');
     if (target) { await page.touchscreen.tap(target.x, target.y); await page.waitForTimeout(8000); }
-    state = await mapState();
+    // The map view mounts its element once MapLibre GL JS has loaded from jsDelivr.
+    for (let i = 0; i < 60 && !state; i++) { await page.waitForTimeout(500); state = await mapState(); }
     if (!state) {
+      info('host elements', await page.evaluate(() => ({
+        maplibreLoaded: typeof window.maplibregl !== 'undefined',
+        modules: Object.keys((window.__swiftuiwebElements || {}).modules || {}),
+        mounted: [...document.querySelectorAll('div')].filter(d => d.__state !== undefined).map(d => ({ ctx: !!d.__ctx, w: d.clientWidth, h: d.clientHeight })),
+        wrappers: [...document.querySelectorAll('div')].filter(d => d.style && d.style.position === 'absolute' && d.children.length === 1 && d.firstElementChild.tagName === 'DIV').length,
+      })));
       info('texts after', (await texts()).slice(0, 40));
       info('controls after', (await controls()).map(c => c.label || '#' + c.id).slice(0, 40));
     }

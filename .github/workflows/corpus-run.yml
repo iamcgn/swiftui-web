@@ -90,8 +90,9 @@ jobs:
           - app: OscarWeather
             commit: b623929feaac4e9e1db5149793230f965502ebf7
             flow: oscarweather.mjs
-            # Its own server sends no CORS header: its answers come through the test (the flow's notes).
-            flow_args: --relay-live
+            # Its own server refuses pages (no CORS header) and the test's own requests (403), so
+            # its data isn't relayed (--relay-live stays for a server that allows it).
+            flow_args: ''
     name: corpus run (${{ matrix.app }})
     steps:
       - uses: actions/checkout@v4
