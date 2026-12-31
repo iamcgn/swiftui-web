@@ -486,6 +486,8 @@ func _chartNumber(_ value: some Plottable) -> Double? {
 /// A selection modifier's binding, as a press in the plot area sets it: `changed` hears where the
 /// press started and where it is now, in the plot's coordinates; `ended` hears it lift.
 package struct _ChartSelection {
+    package enum Kind { case x, y, xRange, yRange, angle }
+    let kind: Kind
     let changed: @MainActor (ChartProxy, CGPoint, CGPoint) -> Void
     let ended: @MainActor () -> Void
 }
@@ -664,20 +666,20 @@ extension View {
     /// The x value under a press in the plot area, as the finger or pointer drags; nil again
     /// when it lifts.
     public func chartXSelection<V: Plottable>(value: Binding<V?>) -> some View {
-        _chart { $0.selections.append(_ChartSelection(changed: { proxy, _, point in value.wrappedValue = proxy.value(atX: point.x, as: V.self) },
+        _chart { $0.selections.append(_ChartSelection(kind: .x, changed: { proxy, _, point in value.wrappedValue = proxy.value(atX: point.x, as: V.self) },
                                                       ended: { value.wrappedValue = nil })) }
     }
 
     /// The y value under a press in the plot area; nil again when it lifts.
     public func chartYSelection<V: Plottable>(value: Binding<V?>) -> some View {
-        _chart { $0.selections.append(_ChartSelection(changed: { proxy, _, point in value.wrappedValue = proxy.value(atY: point.y, as: V.self) },
+        _chart { $0.selections.append(_ChartSelection(kind: .y, changed: { proxy, _, point in value.wrappedValue = proxy.value(atY: point.y, as: V.self) },
                                                       ended: { value.wrappedValue = nil })) }
     }
 
     /// The x values between where a press in the plot area started and where it is now; nil
     /// again when it lifts.
     public func chartXSelection<V: Plottable>(range: Binding<ClosedRange<V>?>) -> some View {
-        _chart { $0.selections.append(_ChartSelection(changed: { proxy, start, point in
+        _chart { $0.selections.append(_ChartSelection(kind: .xRange, changed: { proxy, start, point in
             guard let a = proxy.value(atX: start.x, as: V.self), let b = proxy.value(atX: point.x, as: V.self) else { return }
             range.wrappedValue = a <= b ? a...b : b...a
         }, ended: { range.wrappedValue = nil })) }
@@ -685,14 +687,19 @@ extension View {
 
     /// The y values between where a press in the plot area started and where it is now.
     public func chartYSelection<V: Plottable>(range: Binding<ClosedRange<V>?>) -> some View {
-        _chart { $0.selections.append(_ChartSelection(changed: { proxy, start, point in
+        _chart { $0.selections.append(_ChartSelection(kind: .yRange, changed: { proxy, start, point in
             guard let a = proxy.value(atY: start.y, as: V.self), let b = proxy.value(atY: point.y, as: V.self) else { return }
             range.wrappedValue = a <= b ? a...b : b...a
         }, ended: { range.wrappedValue = nil })) }
     }
 
-    /// Accepted; a pie's angles are not mapped back to values here.
-    public func chartAngleSelection<V: Plottable>(value: Binding<V?>) -> some View { self }
+    /// The running total of a pie's sector values at the angle of a press in the plot area,
+    /// clockwise from the top (the app finds the sector it falls in); nil again when it lifts.
+    public func chartAngleSelection<V: Plottable>(value: Binding<V?>) -> some View {
+        _chart { $0.selections.append(_ChartSelection(kind: .angle, changed: { proxy, _, point in
+            value.wrappedValue = proxy._angleValue(at: point).flatMap { _plottable(V.self, from: .number($0)) }
+        }, ended: { value.wrappedValue = nil })) }
+    }
 
     /// The app's gesture over the plot area, made with the chart's proxy, in place of the
     /// selection's press.

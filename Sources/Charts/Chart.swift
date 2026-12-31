@@ -44,6 +44,8 @@ public struct ChartProxy {
     package let geometry: _ChartGeometry
     /// Where the chart's plot coordinates start, in the root view's.
     package var origin: CGPoint = .zero
+    /// The chart's selection modifiers, which `selectXValue(at:)` and the others set.
+    package var selections: [_ChartSelection] = []
 
     /// The plot area's size.
     public var plotSize: CGSize { geometry.plot.size }
@@ -83,7 +85,25 @@ public struct ChartProxy {
         return (x, y)
     }
 
-    public func angle<A: Plottable>(forValue value: A) -> Angle? { nil }
+    /// A pie's angle for a running total of its sectors' values, clockwise from the top: half
+    /// the total is half a turn.
+    public func angle<A: Plottable>(forValue value: A) -> Angle? {
+        guard let total = _sectorTotal, let v = _chartNumber(value) else { return nil }
+        return Angle(radians: v / total * 2 * .pi)
+    }
+
+    /// The sum of a pie's sectors' values, or nil for a chart without sectors.
+    var _sectorTotal: Double? {
+        let total = model.records.filter { $0.kind == .sector }.reduce(0) { $0 + max($1.angle?.number ?? 0, 0) }
+        return total > 0 ? total : nil
+    }
+
+    /// The running total at a point in the plot's coordinates: its angle about the plot's centre,
+    /// clockwise from the top, as a share of the sectors' sum.
+    func _angleValue(at point: CGPoint) -> Double? {
+        guard let total = _sectorTotal else { return nil }
+        return min(angle(at: point).radians / (2 * .pi), 1) * total
+    }
     public func selectedValue<X: Plottable>(atX position: CGFloat, as type: X.Type = X.self) -> X? { value(atX: position) }
 }
 
@@ -347,7 +367,9 @@ struct _ChartBody: View {
         var finished = model
         var geometry = _ChartPainter.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: _axisLabelLineHeight(platform), labelWidth: { estimatedWidth($0) })
         if platform.name == "iOS" { geometry.insideBlock = 20.5 }
-        return ChartProxy(model: finished, geometry: geometry, origin: origin)
+        var proxy = ChartProxy(model: finished, geometry: geometry, origin: origin)
+        proxy.selections = configuration.selections
+        return proxy
     }
 
     /// An element over each mark that has a label, value or identifier and isn't hidden, in the

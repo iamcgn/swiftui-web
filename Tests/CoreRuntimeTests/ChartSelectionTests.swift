@@ -16,6 +16,8 @@ private final class Picked: @unchecked Sendable {
     var y: Double?
     var gestureValue: String?
     var scrolledTo: Double = 0
+    var angleValue: Double?
+    var halfTurn: Double?
 }
 
 private struct Sale: Identifiable {
@@ -81,6 +83,39 @@ private struct ScrollingChart: View {
     }
 }
 
+private struct PieChart: View {
+    let picked: Picked
+    var body: some View {
+        Chart {
+            SectorMark(angle: .value("Count", 1.0))
+            SectorMark(angle: .value("Count", 1.0))
+            SectorMark(angle: .value("Count", 2.0))
+        }
+        .chartAngleSelection(value: Binding(get: { picked.angleValue }, set: { picked.angleValue = $0 }))
+        .chartOverlay { proxy in
+            Color.clear.onAppear { picked.halfTurn = proxy.angle(forValue: 2.0)?.degrees }
+        }
+        .frame(width: 200, height: 200)
+        ._probe("chart")
+    }
+}
+
+/// A chart whose own gesture selects through the proxy.
+private struct ProxySelectingChart: View {
+    let picked: Picked
+    var body: some View {
+        Chart(sales) { sale in
+            BarMark(x: .value("Name", sale.id), y: .value("Amount", sale.amount))
+        }
+        .chartXSelection(value: Binding(get: { picked.x }, set: { picked.x = $0 }))
+        .chartGesture { proxy in
+            SpatialTapGesture().onEnded { tap in proxy.selectXValue(at: tap.location.x) }
+        }
+        .frame(width: 240, height: 160)
+        ._probe("chart")
+    }
+}
+
 @Suite @MainActor struct ChartSelectionTests {
     @Test func aPressSelectsTheValueUnderItUntilItLifts() throws {
         let picked = Picked()
@@ -134,6 +169,37 @@ private struct ScrollingChart: View {
         runtime.pointerMoved(to: CGPoint(x: chart.minX + 220, y: chart.midY))
         runtime.pointerUp(at: CGPoint(x: chart.minX + 220, y: chart.midY))
         #expect(first > 0 && picked.scrolledTo == 0)
+    }
+
+    /// A press on a pie selects the running total at its angle, clockwise from the top; the
+    /// proxy maps values to angles the same way.
+    @Test func aPressOnAPieSelectsTheRunningTotalAtItsAngle() throws {
+        let picked = Picked()
+        let runtime = Runtime()
+        runtime.mount(PieChart(picked: picked))
+        runtime.layout(in: CGSize(width: 300, height: 300))
+        let chart = try #require(runtime.probeFrames["chart"])
+        // Straight to the right of the centre: a quarter turn, a quarter of the total of 4.
+        runtime.pointerDown(at: CGPoint(x: chart.midX + 60, y: chart.midY))
+        runtime.pointerMoved(to: CGPoint(x: chart.midX + 61, y: chart.midY))
+        #expect(abs((picked.angleValue ?? -1) - 1) < 0.05)
+        // Straight below: half a turn.
+        runtime.pointerMoved(to: CGPoint(x: chart.midX, y: chart.midY + 60))
+        #expect(abs((picked.angleValue ?? -1) - 2) < 0.05)
+        runtime.pointerUp(at: CGPoint(x: chart.midX, y: chart.midY + 60))
+        #expect(picked.angleValue == nil)
+        #expect(abs((picked.halfTurn ?? 0) - 180) < 0.001)
+    }
+
+    @Test func anAppsGestureSelectsThroughTheProxy() throws {
+        let picked = Picked()
+        let runtime = Runtime()
+        runtime.mount(ProxySelectingChart(picked: picked))
+        runtime.layout(in: CGSize(width: 300, height: 200))
+        let chart = try #require(runtime.probeFrames["chart"])
+        runtime.pointerDown(at: CGPoint(x: chart.minX + 4, y: chart.midY))
+        runtime.pointerUp(at: CGPoint(x: chart.minX + 4, y: chart.midY))
+        #expect(picked.x == "A")
     }
 
     @Test func anAppsGestureRunsWithTheProxy() throws {
