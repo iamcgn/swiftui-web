@@ -2,41 +2,42 @@ warning: 'webgraphics': you may be able to install cairo using your system-packa
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Constructing description]
 [Pre-planning 1 / 1833]
-[Planning 706 / 1833]
-[Planning 1320 / 1833]
-[Planning 1587 / 1833]
-[Constructing 502 / 3938]
+[Planning 840 / 1833]
+[Planning 1828 / 1833]
+[Planning deferred tasks]
 [Starting]
-[13 / 123] SwiftUIWebMacros
-[20 / 122] WebCGFloat
-[25 / 123] SwiftDataHost
-[31 / 124] SwiftFoundation
-[36 / 125] MediaPlayerHost
-[41 / 125] CoreMotionHost
-[45 / 128] CoreLocationHost
-[52 / 129] AuthenticationServicesHost
-[58 / 130] WebObjCBlocks
-[62 / 130] UIKitSubmodules
-[69 / 130] SwiftFoundation
-[73 / 133] CoreMotionHost
-[78 / 135]
-[82 / 136] MetalShaderTranslator
-[84 / 135] MSLCompiler
-[86 / 134] WebFoundation
-[96 / 143] WebFoundation
-[101 / 146] UserNotifications
-[103 / 146] WebCombine
-[105 / 145] WebGraphics
-[118 / 161] WebGraphicsHeadless
-[121 / 160] WebImageIO
-[126 / 165] WebCoreImage
-[127 / 165] WebGraphicsNative
-[134 / 172] CoreTransferable
-[140 / 174] WebImageIO
-[151 / 177] WebMetal
-[156 / 180] WebGPUMetal
+[4 / 10] BackgroundTasksHost
+[7 / 13] WebDecimalDivision
+[10 / 16] SwiftFoundation
+[16 / 20] SwiftUIWebMacros
+[16 / 20] WebFoundation
+[22 / 26] WebGraphics
+[25 / 29] WebCombine
+[28 / 32] CoreTransferable
+[31 / 35] SwiftUIWebCore
+[35 / 39] UIKitWebCore
+[38 / 42] SwiftUIWebUIKit
+[44 / 48] AVCaptureHost
+[50 / 54] CoreLocationHost
+[56 / 60] SwiftDataHost
+[62 / 66] TranslationHost
+[68 / 72] UserNotificationsHost
+[71 / 75] JavaScriptKit
+[74 / 78] WebGraphicsCanvas
+[77 / 81] JavaScriptEventLoop
+[80 / 84] SwiftUIWebCanvas
+[83 / 87] UserNotifications
+[89 / 93] WebGraphicsNative
+[92 / 96] WebImageIO
+[95 / 99] WebCoreImage
+[98 / 102] UIKit
+[101 / 105] SwiftUI
+[104 / 108] MSLCompiler
+[107 / 111] MetalShaderTranslator
+[110 / 114] WebSIMD
+[113 / 117] WebMetal
+[116 / 120] WebGPUMetal
 /home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Device.swift:19:12: [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m17 |[0;0m     /// The page's device, or nil without WebGPU; the page asked for it before the app started
  [0;36m18 |[0;0m     /// (Runtime/boot.js).
@@ -44,68 +45,63 @@ Building for production...
     [0;36m|[0;0m            `- [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m20 |[0;0m 
  [0;36m21 |[0;0m     /// Metal sources for `makeDefaultLibrary()`, with the headers they include.
-[158 / 179] UIKitWebCore
-[164 / 183] UIKit
-[169 / 186] Metal
-[174 / 189] MetalKit
-[176 / 188] SwiftUIWebCore
-[183 / 194] SwiftUIWebCore
-[194 / 205] SwiftUIWebUIKit
-[196 / 204] SwiftUIWebCanvas
-[201 / 207] SwiftUI
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:81:33: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
- [0;36m79 |[0;0m         do {
- [0;36m80 |[0;0m             switch demo {
- [0;36m81 |[0;0m             case .cubes: return try Cubes(device)
+[120 / 124] Metal
+[123 / 127] MetalKit
+/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:83:33: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
+ [0;36m81 |[0;0m         do {
+ [0;36m82 |[0;0m             switch demo {
+ [0;36m83 |[0;0m             case .cubes: return try Cubes(device)
     [0;36m|[0;0m                                 `- [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
- [0;36m82 |[0;0m             case .particles: return try Particles(device)
- [0;36m83 |[0;0m             case .fractal: return try Fractal(device)
+ [0;36m84 |[0;0m             case .particles: return try Particles(device)
+ [0;36m85 |[0;0m             case .fractal: return try Fractal(device)
 
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:82:37: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
- [0;36m80 |[0;0m             switch demo {
- [0;36m81 |[0;0m             case .cubes: return try Cubes(device)
- [0;36m82 |[0;0m             case .particles: return try Particles(device)
+/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:84:37: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
+ [0;36m82 |[0;0m             switch demo {
+ [0;36m83 |[0;0m             case .cubes: return try Cubes(device)
+ [0;36m84 |[0;0m             case .particles: return try Particles(device)
     [0;36m|[0;0m                                     `- [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
- [0;36m83 |[0;0m             case .fractal: return try Fractal(device)
- [0;36m84 |[0;0m             case .glow: return try Glow(device)
+ [0;36m85 |[0;0m             case .fractal: return try Fractal(device)
+ [0;36m86 |[0;0m             case .glow: return try Glow(device)
 
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:83:35: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
- [0;36m81 |[0;0m             case .cubes: return try Cubes(device)
- [0;36m82 |[0;0m             case .particles: return try Particles(device)
- [0;36m83 |[0;0m             case .fractal: return try Fractal(device)
+/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:85:35: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
+ [0;36m83 |[0;0m             case .cubes: return try Cubes(device)
+ [0;36m84 |[0;0m             case .particles: return try Particles(device)
+ [0;36m85 |[0;0m             case .fractal: return try Fractal(device)
     [0;36m|[0;0m                                   `- [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
- [0;36m84 |[0;0m             case .glow: return try Glow(device)
- [0;36m85 |[0;0m             case .swarm: return try Swarm(device)
+ [0;36m86 |[0;0m             case .glow: return try Glow(device)
+ [0;36m87 |[0;0m             case .swarm: return try Swarm(device)
 
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:84:32: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
- [0;36m82 |[0;0m             case .particles: return try Particles(device)
- [0;36m83 |[0;0m             case .fractal: return try Fractal(device)
- [0;36m84 |[0;0m             case .glow: return try Glow(device)
+/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:86:32: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
+ [0;36m84 |[0;0m             case .particles: return try Particles(device)
+ [0;36m85 |[0;0m             case .fractal: return try Fractal(device)
+ [0;36m86 |[0;0m             case .glow: return try Glow(device)
     [0;36m|[0;0m                                `- [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
- [0;36m85 |[0;0m             case .swarm: return try Swarm(device)
- [0;36m86 |[0;0m             }
+ [0;36m87 |[0;0m             case .swarm: return try Swarm(device)
+ [0;36m88 |[0;0m             }
 
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:85:33: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
- [0;36m83 |[0;0m             case .fractal: return try Fractal(device)
- [0;36m84 |[0;0m             case .glow: return try Glow(device)
- [0;36m85 |[0;0m             case .swarm: return try Swarm(device)
+/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:87:33: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
+ [0;36m85 |[0;0m             case .fractal: return try Fractal(device)
+ [0;36m86 |[0;0m             case .glow: return try Glow(device)
+ [0;36m87 |[0;0m             case .swarm: return try Swarm(device)
     [0;36m|[0;0m                                 `- [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
- [0;36m86 |[0;0m             }
- [0;36m87 |[0;0m         } catch {
+ [0;36m88 |[0;0m             }
+ [0;36m89 |[0;0m         } catch {
 
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:87:11: [1;33mwarning: [1;39m'catch' block is unreachable because no errors are thrown in 'do' block[0;0m
- [0;36m85 |[0;0m             case .swarm: return try Swarm(device)
- [0;36m86 |[0;0m             }
- [0;36m87 |[0;0m         } catch {
+/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:89:11: [1;33mwarning: [1;39m'catch' block is unreachable because no errors are thrown in 'do' block[0;0m
+ [0;36m87 |[0;0m             case .swarm: return try Swarm(device)
+ [0;36m88 |[0;0m             }
+ [0;36m89 |[0;0m         } catch {
     [0;36m|[0;0m           `- [1;33mwarning: [1;39m'catch' block is unreachable because no errors are thrown in 'do' block[0;0m
- [0;36m88 |[0;0m             print("Metal demo: \(demo) didn't start: \(error)")
- [0;36m89 |[0;0m             return Renderer(device)
+ [0;36m90 |[0;0m             print("Metal demo: \(demo) didn't start: \(error)")
+ [0;36m91 |[0;0m             return Renderer(device)
 
 [#UnnecessaryEffectMarker]: <https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker>
-[206 / 208] MetalDemo-product
+[126 / 128] MetalDemo-product
+[152 / 176] WebObjCBlocks
+[182 / 189] UIKitWebCore
+[200 / 203] AuthenticationServicesHost
 [208 / 208] MetalDemo-product
-Build complete! (248.89 secs)
-Build graph changed, cleaning...
+Build complete! (301.99 secs)
 Packaging...
 [1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
 [2/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/MetalDemo.wasm.no-dwarf: [32mbuilding[0m

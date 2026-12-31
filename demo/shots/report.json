@@ -1,172 +1,42 @@
 {
  "wide-cubes": {
-  "frames": 40,
-  "held": 31,
-  "ms": 0.63,
-  "stats": {
-   "draws": 42,
-   "passes": 42,
-   "pipelines": 1,
-   "bindGroups": 2,
-   "uploaded": 29904,
-   "scratch": 0
-  },
-  "errors": [],
-  "size": [
-   900,
-   600
-  ],
-  "gpu": "google swiftshader",
-  "presents": 37,
+  "failed": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8790/index.html?scene=cubes\nCall log:\n  - navigating to \"http://127.0.0.1:8790/index.html?scene=cubes\", waiting until \"commit\"\n",
+  "state": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation",
   "log": []
  },
  "wide-particles": {
-  "frames": 40,
-  "held": 1445,
-  "ms": 0.98,
-  "stats": {
-   "draws": 84,
-   "passes": 84,
-   "pipelines": 2,
-   "bindGroups": 3,
-   "uploaded": 3200032,
-   "scratch": 0
-  },
-  "errors": [],
-  "size": [
-   900,
-   600
-  ],
-  "gpu": "google swiftshader",
-  "presents": 37,
-  "log": [
-   "log: Metal demo: the kernel made 100000 particles"
-  ]
+  "failed": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8790/index.html?scene=particles\nCall log:\n  - navigating to \"http://127.0.0.1:8790/index.html?scene=particles\", waiting until \"commit\"\n",
+  "state": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "log": []
  },
  "wide-fractal": {
-  "frames": 41,
-  "held": 1,
-  "ms": 0.46,
-  "stats": {
-   "draws": 42,
-   "passes": 42,
-   "pipelines": 1,
-   "bindGroups": 42,
-   "uploaded": 0,
-   "scratch": 0
-  },
-  "errors": [],
-  "size": [
-   900,
-   600
-  ],
-  "gpu": "google swiftshader",
-  "presents": 40,
+  "failed": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8790/index.html?scene=fractal\nCall log:\n  - navigating to \"http://127.0.0.1:8790/index.html?scene=fractal\", waiting until \"commit\"\n",
+  "state": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation",
   "log": []
  },
  "wide-glow": {
-  "frames": 40,
-  "held": 108,
-  "ms": 0.98,
-  "stats": {
-   "draws": 168,
-   "passes": 126,
-   "pipelines": 4,
-   "bindGroups": 6,
-   "uploaded": 0,
-   "scratch": 0
-  },
-  "errors": [],
-  "size": [
-   900,
-   600
-  ],
-  "gpu": "google swiftshader",
-  "presents": 37,
+  "failed": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8790/index.html?scene=glow\nCall log:\n  - navigating to \"http://127.0.0.1:8790/index.html?scene=glow\", waiting until \"commit\"\n",
+  "state": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation",
   "log": []
  },
  "wide-swarm": {
-  "frames": 41,
-  "held": 3,
-  "ms": 4.48,
-  "stats": {
-   "draws": 86000,
-   "passes": 43,
-   "pipelines": 1,
-   "bindGroups": 2001,
-   "uploaded": 0,
-   "scratch": 0
-  },
-  "errors": [],
-  "size": [
-   900,
-   600
-  ],
-  "gpu": "google swiftshader",
-  "presents": 40,
+  "failed": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8790/index.html?scene=swarm\nCall log:\n  - navigating to \"http://127.0.0.1:8790/index.html?scene=swarm\", waiting until \"commit\"\n",
+  "state": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation",
   "log": []
  },
  "wide-swarm-kind-instances-count-20000": {
-  "frames": 40,
-  "held": 236,
-  "ms": 2.07,
-  "stats": {
-   "draws": 43,
-   "passes": 43,
-   "pipelines": 1,
-   "bindGroups": 2,
-   "uploaded": 13760000,
-   "scratch": 0
-  },
-  "errors": [],
-  "size": [
-   900,
-   600
-  ],
-  "gpu": "google swiftshader",
-  "presents": 37,
+  "failed": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8790/index.html?scene=swarm&kind=instances&count=20000\nCall log:\n  - navigating to \"http://127.0.0.1:8790/index.html?scene=swarm&kind=instances&count=20000\", waiting until \"commit\"\n",
+  "state": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation",
   "log": []
  },
  "phone-cubes": {
-  "frames": 40,
-  "held": 34,
-  "ms": 0.75,
-  "stats": {
-   "draws": 43,
-   "passes": 43,
-   "pipelines": 1,
-   "bindGroups": 2,
-   "uploaded": 29904,
-   "scratch": 0
-  },
-  "errors": [],
-  "size": [
-   780,
-   1688
-  ],
-  "gpu": "google swiftshader",
-  "presents": 37,
+  "failed": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8790/index.html?scene=cubes\nCall log:\n  - navigating to \"http://127.0.0.1:8790/index.html?scene=cubes\", waiting until \"commit\"\n",
+  "state": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation",
   "log": []
  },
  "phone-glow": {
-  "frames": 40,
-  "held": 295,
-  "ms": 1.03,
-  "stats": {
-   "draws": 172,
-   "passes": 129,
-   "pipelines": 4,
-   "bindGroups": 6,
-   "uploaded": 0,
-   "scratch": 0
-  },
-  "errors": [],
-  "size": [
-   780,
-   1688
-  ],
-  "gpu": "google swiftshader",
-  "presents": 37,
+  "failed": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8790/index.html?scene=glow\nCall log:\n  - navigating to \"http://127.0.0.1:8790/index.html?scene=glow\", waiting until \"commit\"\n",
+  "state": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation",
   "log": []
  }
 }
