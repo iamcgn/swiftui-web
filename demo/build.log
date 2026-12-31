@@ -1,93 +1,42 @@
-Fetching https://github.com/swiftwasm/JavaScriptKit.git
-Fetching https://github.com/swiftlang/swift-toolchain-sqlite
-[1/427] Fetching swift-toolchain-sqlite
-[411/45656] Fetching swift-toolchain-sqlite, javascriptkit
-Fetched https://github.com/swiftlang/swift-toolchain-sqlite (1.13s)
-Fetching https://github.com/swiftlang/swift-syntax
-[1/82927] Fetching swift-syntax
-Fetched https://github.com/swiftwasm/JavaScriptKit.git (6.02s)
-Fetched https://github.com/swiftlang/swift-syntax (4.13s)
-Computing version for https://github.com/swiftwasm/JavaScriptKit.git
-Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.58.0 (6.31s)
-Computing version for https://github.com/swiftlang/swift-toolchain-sqlite
-Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (0.23s)
-Computing version for https://github.com/swiftlang/swift-syntax.git
-Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (1.61s)
-Creating working copy for https://github.com/swiftwasm/JavaScriptKit.git
-Working copy of https://github.com/swiftwasm/JavaScriptKit.git resolved at 0.58.0
-Creating working copy for https://github.com/swiftlang/swift-toolchain-sqlite
-Working copy of https://github.com/swiftlang/swift-toolchain-sqlite resolved at 1.0.13
-Creating working copy for https://github.com/swiftlang/swift-syntax
-Working copy of https://github.com/swiftlang/swift-syntax resolved at 601.0.1
 warning: 'webgraphics': you may be able to install cairo using your system-packager:
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Provisioning 34 / 85]
+[Constructing description]
 [Pre-planning 1 / 1833]
-[Planning 333 / 1833]
-[Planning 991 / 1833]
-[Planning 1149 / 1833]
-[Planning 1568 / 1833]
-[Describing: 3805 / 3938]
-[Constructing 3809 / 3938]
-[11 / 664] _CJavaScriptKit
-[215 / 664]
-[229 / 670] UserNotificationsHost
-[239 / 672] TranslationHost
-[247 / 674] SwiftFoundation
-[256 / 676]
-[267 / 680] MetalShaderTranslator
-[285 / 684] MSLCompiler
-[293 / 686] CoreMotionHost
-[300 / 688] CoreMotionHost
-[309 / 690] BackgroundTasksHost
-[316 / 692] BackgroundTasksHost
-[326 / 694] AuthenticationServicesHost
-[336 / 696] _SwiftSyntaxCShims
-[406 / 696] SwiftOperators
-[435 / 697]
-[442 / 698] SwiftSyntax601
-[451 / 702] SwiftSyntax600
-[461 / 704] SwiftSyntax509
-[468 / 706] MetalShaderTranslator
-[474 / 706] MSLCompiler
-[479 / 706] WebFoundation
-[494 / 714] UserNotifications
-[495 / 714] AVFAudioHost
-[506 / 714] WebCombine
-[511 / 714] WebGraphics
-[525 / 720] WebGraphicsHeadless
-[531 / 722] WebGraphics
-[539 / 724] WebGraphicsNative
-[546 / 726] CoreTransferable
-[556 / 728] WebCoreImage
-[565 / 732] SwiftUIWebCore
-[565 / 732] WebCoreImage
-[578 / 732] UIKitWebCore
-[583 / 732] SwiftSyntax
-[590 / 734]
-[593 / 736] SwiftSyntax
-[597 / 738] SwiftBasicFormat
-[602 / 738] SwiftDiagnostics
-[607 / 738] SwiftUIWebCore
-[615 / 740] SwiftUIWebCore
-[615 / 740] SwiftUIWebUIKit
-[620 / 740] SwiftParser
-[631 / 744] SwiftOperators
-[636 / 744] SwiftParserDiagnostics
-[644 / 746] SwiftSyntaxBuilder
-[652 / 748] SwiftSyntaxMacros
-[660 / 750] SwiftSyntaxMacroExpansion
-[668 / 752] SwiftCompilerPluginMessageHandling
-[676 / 754] SwiftCompilerPlugin
-[695 / 758] SwiftUIWebMacros
-[698 / 758] BridgeJSMacros
-[701 / 758] SwiftUIWebMacros
-[701 / 758] BridgeJSMacros
-[704 / 760] JavaScriptKit
-[718 / 766] JavaScriptEventLoop
-[723 / 766] WebGPUMetal
+[Planning 706 / 1833]
+[Planning 1320 / 1833]
+[Planning 1587 / 1833]
+[Constructing 502 / 3938]
+[Starting]
+[13 / 123] SwiftUIWebMacros
+[20 / 122] WebCGFloat
+[25 / 123] SwiftDataHost
+[31 / 124] SwiftFoundation
+[36 / 125] MediaPlayerHost
+[41 / 125] CoreMotionHost
+[45 / 128] CoreLocationHost
+[52 / 129] AuthenticationServicesHost
+[58 / 130] WebObjCBlocks
+[62 / 130] UIKitSubmodules
+[69 / 130] SwiftFoundation
+[73 / 133] CoreMotionHost
+[78 / 135]
+[82 / 136] MetalShaderTranslator
+[84 / 135] MSLCompiler
+[86 / 134] WebFoundation
+[96 / 143] WebFoundation
+[101 / 146] UserNotifications
+[103 / 146] WebCombine
+[105 / 145] WebGraphics
+[118 / 161] WebGraphicsHeadless
+[121 / 160] WebImageIO
+[126 / 165] WebCoreImage
+[127 / 165] WebGraphicsNative
+[134 / 172] CoreTransferable
+[140 / 174] WebImageIO
+[151 / 177] WebMetal
+[156 / 180] WebGPUMetal
 /home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Device.swift:19:12: [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m17 |[0;0m     /// The page's device, or nil without WebGPU; the page asked for it before the app started
  [0;36m18 |[0;0m     /// (Runtime/boot.js).
@@ -95,14 +44,15 @@ Building for production...
     [0;36m|[0;0m            `- [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m20 |[0;0m 
  [0;36m21 |[0;0m     /// Metal sources for `makeDefaultLibrary()`, with the headers they include.
-[728 / 766] WebGraphicsCanvas
-[739 / 770] UIKit
-[747 / 772] Metal
-[755 / 774] MetalKit
-[760 / 774] SwiftUIWebCanvas
-[768 / 776] SwiftUI
-error: SwiftCompile normal wasm32 failed with a nonzero exit code. Command line:     cd /home/runner/work/swiftui-web/swiftui-web/Examples
-    
+[158 / 179] UIKitWebCore
+[164 / 183] UIKit
+[169 / 186] Metal
+[174 / 189] MetalKit
+[176 / 188] SwiftUIWebCore
+[183 / 194] SwiftUIWebCore
+[194 / 205] SwiftUIWebUIKit
+[196 / 204] SwiftUIWebCanvas
+[201 / 207] SwiftUI
 /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:81:33: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
  [0;36m79 |[0;0m         do {
  [0;36m80 |[0;0m             switch demo {
@@ -151,108 +101,32 @@ error: SwiftCompile normal wasm32 failed with a nonzero exit code. Command line:
  [0;36m88 |[0;0m             print("Metal demo: \(demo) didn't start: \(error)")
  [0;36m89 |[0;0m             return Renderer(device)
 
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/Renderers.swift:6:17: [1;31merror: [1;39m'NSObject' is ambiguous for type lookup in this context[0;0m
-  [0;36m4 |[0;0m 
-  [0;36m5 |[0;0m /// What the renderers share: a queue, a clock and a way to make pipelines.
-  [0;36m6 |[0;0m class Renderer: [4;39mNSObject[0;0m, MTKViewDelegate {
-    [0;36m|[0;0m                 `- [1;31merror: [1;39m'NSObject' is ambiguous for type lookup in this context[0;0m
-  [0;36m7 |[0;0m     let device: any MTLDevice
-  [0;36m8 |[0;0m     let queue: any MTLCommandQueue
-
-Foundation.NSObject:1:12: [1;39mnote: [1;39mfound this candidate[0;0m
- [0;36m1 |[0;0m open class NSObject : NSObjectProtocol, Equatable, Hashable, ~Sendable {
-   [0;36m|[0;0m            `- [1;39mnote: [1;39mfound this candidate[0;0m
- [0;36m2 |[0;0m     public init()
- [0;36m3 |[0;0m     open func copy() -> Any
-
-SwiftFoundation.NSObject:1:12: [1;39mnote: [1;39mfound this candidate[0;0m
- [0;36m1 |[0;0m open class NSObject : SwiftFoundation.NSObjectProtocol, Hashable, CustomStringConvertible {
-   [0;36m|[0;0m            `- [1;39mnote: [1;39mfound this candidate[0;0m
- [0;36m2 |[0;0m     public init()
- [0;36m3 |[0;0m     open func isEqual(_ object: Any?) -> Bool
-
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/Renderers.swift:21:64: [1;31merror: [1;39m'CGSize' is ambiguous for type lookup in this context[0;0m
- [0;36m19 |[0;0m     func encode(_ view: MTKView, _ buffer: any MTLCommandBuffer) {}
- [0;36m20 |[0;0m 
- [0;36m21 |[0;0m     func mtkView(_ view: MTKView, drawableSizeWillChange size: [4;39mCGSize[0;0m) {}
-    [0;36m|[0;0m                                                                `- [1;31merror: [1;39m'CGSize' is ambiguous for type lookup in this context[0;0m
- [0;36m22 |[0;0m     func draw(in view: MTKView) {
- [0;36m23 |[0;0m         guard let buffer = queue.makeCommandBuffer() else { return }
-
-Foundation.CGSize:1:15: [1;39mnote: [1;39mfound this candidate[0;0m
-[0;36m1 |[0;0m public struct CGSize : Sendable {
-  [0;36m|[0;0m               `- [1;39mnote: [1;39mfound this candidate[0;0m
-[0;36m2 |[0;0m     public var width: CGFloat
-[0;36m3 |[0;0m     public var height: CGFloat
-
-WebGraphics.CGSize:1:15: [1;39mnote: [1;39mfound this candidate[0;0m
-[0;36m1 |[0;0m public struct CGSize : Equatable, Hashable, Sendable {
-  [0;36m|[0;0m               `- [1;39mnote: [1;39mfound this candidate[0;0m
-[0;36m2 |[0;0m     public var width: WebCGFloat.CGFloat
-[0;36m3 |[0;0m     public var height: WebCGFloat.CGFloat
-
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/Renderers.swift:429:73: [1;31merror: [1;39m'CGSize' is ambiguous for type lookup in this context[0;0m
-[0;36m427 |[0;0m     override func prepare(_ view: MTKView) { view.colorPixelFormat = .bgra8Unorm_srgb }
-[0;36m428 |[0;0m 
-[0;36m429 |[0;0m     override func mtkView(_ view: MTKView, drawableSizeWillChange size: [4;39mCGSize[0;0m) {
-    [0;36m|[0;0m                                                                         `- [1;31merror: [1;39m'CGSize' is ambiguous for type lookup in this context[0;0m
-[0;36m430 |[0;0m         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: max(1, Int(size.width) / 2), height: max(1, Int(size.height) / 2), mipmapped: false)
-[0;36m431 |[0;0m         descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
-
-Foundation.CGSize:1:15: [1;39mnote: [1;39mfound this candidate[0;0m
-[0;36m1 |[0;0m public struct CGSize : Sendable {
-  [0;36m|[0;0m               `- [1;39mnote: [1;39mfound this candidate[0;0m
-[0;36m2 |[0;0m     public var width: CGFloat
-[0;36m3 |[0;0m     public var height: CGFloat
-
-WebGraphics.CGSize:1:15: [1;39mnote: [1;39mfound this candidate[0;0m
-[0;36m1 |[0;0m public struct CGSize : Equatable, Hashable, Sendable {
-  [0;36m|[0;0m               `- [1;39mnote: [1;39mfound this candidate[0;0m
-[0;36m2 |[0;0m     public var width: WebCGFloat.CGFloat
-[0;36m3 |[0;0m     public var height: WebCGFloat.CGFloat
-
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/Renderers.swift:15:9: [1;31merror: [1;39m'super' cannot be used in class 'Renderer' because it has no superclass[0;0m
- [0;36m13 |[0;0m         self.device = device
- [0;36m14 |[0;0m         queue = device.makeCommandQueue()!
- [0;36m15 |[0;0m         super.init()
-    [0;36m|[0;0m         `- [1;31merror: [1;39m'super' cannot be used in class 'Renderer' because it has no superclass[0;0m
- [0;36m16 |[0;0m     }
- [0;36m17 |[0;0m 
-
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/Renderers.swift:431:30: [1;31merror: [1;39mreference to member 'shaderRead' cannot be resolved without a contextual type[0;0m
-[0;36m429 |[0;0m     override func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
-[0;36m430 |[0;0m         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: max(1, Int(size.width) / 2), height: max(1, Int(size.height) / 2), mipmapped: false)
-[0;36m431 |[0;0m         descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
-    [0;36m|[0;0m                              `- [1;31merror: [1;39mreference to member 'shaderRead' cannot be resolved without a contextual type[0;0m
-[0;36m432 |[0;0m         descriptor.storageMode = .private
-[0;36m433 |[0;0m         textures = (0..<3).compactMap { _ in device.makeTexture(descriptor: descriptor) }
-
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/Renderers.swift:431:43: [1;31merror: [1;39mreference to member 'shaderWrite' cannot be resolved without a contextual type[0;0m
-[0;36m429 |[0;0m     override func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
-[0;36m430 |[0;0m         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: max(1, Int(size.width) / 2), height: max(1, Int(size.height) / 2), mipmapped: false)
-[0;36m431 |[0;0m         descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
-    [0;36m|[0;0m                                           `- [1;31merror: [1;39mreference to member 'shaderWrite' cannot be resolved without a contextual type[0;0m
-[0;36m432 |[0;0m         descriptor.storageMode = .private
-[0;36m433 |[0;0m         textures = (0..<3).compactMap { _ in device.makeTexture(descriptor: descriptor) }
-
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/Renderers.swift:431:57: [1;31merror: [1;39mreference to member 'renderTarget' cannot be resolved without a contextual type[0;0m
-[0;36m429 |[0;0m     override func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
-[0;36m430 |[0;0m         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: max(1, Int(size.width) / 2), height: max(1, Int(size.height) / 2), mipmapped: false)
-[0;36m431 |[0;0m         descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
-    [0;36m|[0;0m                                                         `- [1;31merror: [1;39mreference to member 'renderTarget' cannot be resolved without a contextual type[0;0m
-[0;36m432 |[0;0m         descriptor.storageMode = .private
-[0;36m433 |[0;0m         textures = (0..<3).compactMap { _ in device.makeTexture(descriptor: descriptor) }
-
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/Renderers.swift:432:35: [1;31merror: [1;39mcannot infer contextual base in reference to member 'private'[0;0m
-[0;36m430 |[0;0m         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: max(1, Int(size.width) / 2), height: max(1, Int(size.height) / 2), mipmapped: false)
-[0;36m431 |[0;0m         descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
-[0;36m432 |[0;0m         descriptor.storageMode = [4;39m.private[0;0m
-    [0;36m|[0;0m                                   `- [1;31merror: [1;39mcannot infer contextual base in reference to member 'private'[0;0m
-[0;36m433 |[0;0m         textures = (0..<3).compactMap { _ in device.makeTexture(descriptor: descriptor) }
-[0;36m434 |[0;0m     }
-
 [#UnnecessaryEffectMarker]: <https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker>
-Failed frontend command:
-/home/runner/.local/share/swiftly/toolchains/6.4.4/usr/bin/swift-frontend -frontend -c /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/Renderers.swift -emit-module-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/Modules/MetalDemo.swiftmodule -emit-module-doc-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/Modules/MetalDemo.swiftdoc -emit-module-source-info-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/Modules/MetalDemo.swiftsourceinfo -emit-dependencies-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemo-primary.d -emit-const-values-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemo-primary.swiftconstvalues -serialize-diagnostics-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemo-primary.dia -target wasm32-unknown-wasip1 -disable-objc-interop -sdk /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/WASI.sdk -sysroot /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/WASI.sdk -I /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-webassembly-wasm32 -module-cache-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/ModuleCache.noindex -color-diagnostics -Xcc -fcolor-diagnostics -g -debug-info-format\=dwarf -dwarf-version\=4 -swift-version 6 -Osize -D SWIFT_PACKAGE -D Xcode -disable-incremental-llvm-codegen -internalize-at-link -serialize-debugging-options -load-plugin-executable /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-linux-x86_64/BridgeJSMacros\#BridgeJSMacros -load-plugin-executable /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-linux-x86_64/SwiftUIWebMacros\#SwiftUIWebMacros -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -external-plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/plugins/testing\#/home/runner/.local/share/swiftly/toolchains/6.4.4/usr/bin/swift-plugin-server -validate-clang-modules-once -clang-build-session-file /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/ModuleCache.noindex/Session.modulevalidation -disable-sandbox -Xcc -working-directory -Xcc /home/runner/work/swiftui-web/swiftui-web/Examples -resource-dir /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/swift.xctoolchain/usr/lib/swift_static -use-static-resource-dir -file-compilation-dir /home/runner/work/swiftui-web/swiftui-web/Examples -Xcc -resource-dir -Xcc /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/swift.xctoolchain/usr/lib/swift_static/clang -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/UIKitWeb/Sources/UIKitWebCTypes/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebCGGeometry/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebNSRange/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/GeneratedModuleMaps-webassembly-wasm32/WebObjCBlocks.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptEventLoop/include/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/UIKitWeb/Sources/UIKitSubmodules/include/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptKit/include/module.modulemap -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebObjCBlocks/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptEventLoop/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Packages/UIKitWeb/Sources/UIKitSubmodules/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptKit/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-webassembly-wasm32/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/DerivedSources-normal/wasm32 -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/DerivedSources/wasm32 -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -no-auto-bridging-header-chaining -module-name MetalDemo -package-name metaldemo -const-gather-protocols-file /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemo_const_extract_protocols.json -in-process-plugin-server-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/plugins -plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/local/lib/swift/host/plugins -enable-default-cmo -parse-as-library -num-threads 4 -o /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemoApp.o -o /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/Renderers.o -index-unit-output-path /MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemoApp.o -index-unit-output-path /MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/Renderers.o
-error: Build failed
-error: Plugin ended with exit code 1
+[206 / 208] MetalDemo-product
+[208 / 208] MetalDemo-product
+Build complete! (248.89 secs)
+Build graph changed, cleaning...
+Packaging...
+[1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
+[2/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/MetalDemo.wasm.no-dwarf: [32mbuilding[0m
+Stripping DWARF debug info...
+[3/15] .build/wasm/plugins/PackageToJS/outputs/Package/MetalDemo.wasm: [32mbuilding[0m
+Optimizing the wasm file...
+[4/15] .build/wasm/plugins/PackageToJS/outputs/Package/index.d.ts: [32mbuilding[0m
+[5/15] .build/wasm/plugins/PackageToJS/outputs/Package/index.js: [32mbuilding[0m
+[6/15] .build/wasm/plugins/PackageToJS/outputs/Package/instantiate.d.ts: [32mbuilding[0m
+[7/15] .build/wasm/plugins/PackageToJS/outputs/Package/instantiate.js: [32mbuilding[0m
+[8/15] .build/wasm/plugins/PackageToJS/outputs/Package/package.json: [32mbuilding[0m
+[9/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.d.ts: [32mbuilding[0m
+[10/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.js: [32mbuilding[0m
+[11/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.worker.js: [32mbuilding[0m
+[12/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/node.d.ts: [32mbuilding[0m
+[13/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/node.js: [32mbuilding[0m
+[14/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.d.ts: [32mbuilding[0m
+[15/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.js: [32mbuilding[0m
+Packaging finished
+assets: no *.xcassets under /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo
+assets: 0 image set(s), 0 colour set(s), 0 data set(s) from 0 catalog(s), 0 font(s)
+package resources: 0 bundle(s)
+package resources: listed 0 file(s)
+Bundle: Examples/MetalDemo/.build/wasm/plugins/PackageToJS/outputs/Package
