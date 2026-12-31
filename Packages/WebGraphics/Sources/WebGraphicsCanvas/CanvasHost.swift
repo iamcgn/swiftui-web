@@ -66,6 +66,15 @@ public final class CanvasSceneHost {
             TimeZone._hostSecondsFromGMT = -Int(minutes) * 60
         }
         IntlBridge.install()
+        // The launch arguments the page's URL gives (`?arg=-key&arg=value`), as a scheme's
+        // `-key value`: UserDefaults' argument domain.
+        if let search = window.location.object?.search.string {
+            UserDefaults._launchArguments = search.dropFirst().split(separator: "&").compactMap { pair in
+                let parts = pair.split(separator: "=", maxSplits: 1)
+                guard parts.count == 2, parts[0] == "arg" else { return nil }
+                return String(parts[1]).replacingOccurrences(of: "+", with: " ").removingPercentEncoding
+            }
+        }
         // `UserDefaults` suites live in localStorage as JSON (decision 0021).
         if let storage = JSObject.global.localStorage.object {
             UserDefaults._hostStore = (load: { storage.getItem?("swiftuiweb.defaults." + $0).string },
