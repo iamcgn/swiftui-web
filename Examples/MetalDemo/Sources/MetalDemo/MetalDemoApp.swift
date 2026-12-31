@@ -60,10 +60,12 @@ struct ContentView: View {
                         ForEach(Demo.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
-                .padding(12)
+                .padding(10)
                 .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 16))
-                .padding()
+                .padding(.horizontal, 8)
+                .padding(.bottom, 12)
             }
         }
     }

@@ -209,7 +209,7 @@ final class Particles: Renderer {
             p.velocity = float2(cos(angle), sin(angle)) * speed * params.scale;
             p.life = 1 + 5 * random(state);
             float t = random(state);
-            p.color = half4(half3(mix(float3(0.1, 0.35, 1.0), float3(1.0, 0.35, 0.2), t)), 1) * 0.6h;
+            p.color = half4(half3(mix(float3(0.1, 0.35, 1.0), float3(1.0, 0.35, 0.2), t)), 1) * 0.12h;
             p.seed = ushort(state);
             atomic_fetch_add_explicit(&born, 1, memory_order_relaxed);
         }

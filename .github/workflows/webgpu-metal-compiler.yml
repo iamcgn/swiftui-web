@@ -25,3 +25,20 @@ jobs:
         if: always()
         env: { URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" }
         run: bash Playwright/webgpu-metal/commit-results.sh compiler
+  apps:
+    # The test apps' own shaders: counted here, and nothing of them kept (they have no licence).
+    runs-on: ubuntu-24.04
+    needs: compiler
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          mkdir -p results; bash Playwright/webgpu-metal/corpus.sh /tmp/corpus 2>&1 | tee results/apps.log
+          docker run --rm -v "$PWD:/w" -v /tmp/corpus:/tmp/corpus -w /w/Packages/MSLCompiler swift:6.4.4 bash -c 'swift build > /tmp/b.log 2>&1 || cat /tmp/b.log; for a in /tmp/corpus/*/; do find $a -name "*.metal" -print0 | sort -z | xargs -0 .build/debug/mslc --headers $a > /tmp/corpus/$(basename $a).json; done; chmod -R a+rwX /tmp/corpus .build'
+          (cd Playwright && npm install && npm install --no-save playwright@latest && npx playwright install --with-deps chromium) > /tmp/pw.log 2>&1
+          for j in /tmp/corpus/*.json; do echo "== $(basename $j .json)"; node Playwright/webgpu-metal/validate.mjs $j --quiet-source; done 2>&1 | tee -a results/apps.log
+      - if: always()
+        env: { URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" }
+        run: bash Playwright/webgpu-metal/commit-results.sh apps

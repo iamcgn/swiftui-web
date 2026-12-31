@@ -10,6 +10,11 @@
       return s.auto ? [Math.max(1, Math.round(el.clientWidth * dpr)), Math.max(1, Math.round(el.clientHeight * dpr))] : [Math.max(1, s.w), Math.max(1, s.h)];
     };
     v.fit = () => { const [w, h] = size(), c = v.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } if (v.texture) { v.texture.width = w; v.texture.height = h; } return [w, h]; };
+    v.step = (now) => {
+      const [w, h] = v.fit(), a = performance.now(), answer = v.ask(`draw ${w} ${h} ${now / 1000}`);
+      if (answer && v.replay) v.replay(answer);
+      v.frames++; v.spent += performance.now() - a;
+    };
     const tick = (now) => {
       if (!el.isConnected || v.stopped) return;
       v.request = requestAnimationFrame(tick);
@@ -19,10 +24,7 @@
       if (!wanted && s.fps < 60 && now - last < 1000 / s.fps - 2) return;
       if (!el.clientWidth && s.auto) return;
       last = now; v.turn = s.turn;
-      const [w, h] = v.fit(), a = performance.now();
-      const answer = v.ask(`draw ${w} ${h} ${now / 1000}`);
-      if (answer && v.replay) v.replay(answer);
-      v.frames++; v.spent += performance.now() - a;
+      v.step(now);
     };
     v.request = requestAnimationFrame(tick);
   };
@@ -31,7 +33,7 @@
       const state = JSON.parse(text), canvas = document.createElement('canvas');
       canvas.style.cssText = 'display:block;width:100%;height:100%';
       const v = el.__metal = { state, canvas, ask, turn: 0, frames: 0, held: 0, spent: 0, failed: (why) => M.message(el, 'The GPU stopped: ' + why) };
-      el.append(canvas);
+      el.append(canvas); globalThis.__swiftuiwebMetalView = v;
       canvas.width = Math.max(1, state.w); canvas.height = Math.max(1, state.h);
       if (state.gl) {
         // The WebGL2 device (decision 0031) draws through the page's replay, for comparing the two.

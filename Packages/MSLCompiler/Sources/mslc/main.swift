@@ -1,7 +1,7 @@
 // mslc: a shader file's functions as WGSL, as JSON on standard output, for the checks that hand
 // the modules to a browser's WebGPU (Playwright/webgpu-metal).
 //
-//   mslc <file.metal>...
+//   mslc [--headers dir] <file.metal>...
 import Foundation
 import MSLCompiler
 
@@ -12,13 +12,22 @@ func describe(_ code: MSLStageCode) -> [String: Any] {
 }
 
 var out: [[String: Any]] = []
-for path in CommandLine.arguments.dropFirst() {
-    let source = try String(contentsOfFile: path, encoding: .utf8)
+var headers: [String: String] = [:]
+var paths = Array(CommandLine.arguments.dropFirst())
+if paths.first == "--headers", paths.count > 1 {
+    let root = URL(fileURLWithPath: paths[1])
+    for case let url as URL in FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) ?? .init() where ["h", "metal", "hpp"].contains(url.pathExtension) {
+        if let text = try? String(contentsOf: url, encoding: .utf8) { headers[url.lastPathComponent] = text }
+    }
+    paths.removeFirst(2)
+}
+for path in paths {
+    guard let source = try? String(contentsOfFile: path, encoding: .utf8) else { continue }
     var file: [String: Any] = ["file": (path as NSString).lastPathComponent]
     var codes: [[String: Any]] = []
     var errors: [String] = []
     do {
-        let compiler = try MSLCompiler(source: source)
+        let compiler = try MSLCompiler(source: source, headers: headers)
         errors += compiler.skipped.map { "\($0.name): \($0.reason)" }
         // A fragment function goes with the vertex function of the same name but for its stage,
         // or the first whose outputs it takes.
