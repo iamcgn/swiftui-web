@@ -25,3 +25,37 @@ jobs:
         if: always()
         env: { URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" }
         run: bash Playwright/webgpu-metal/commit-results.sh compiler
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env: { SWIFT_VERSION: "6.4.4" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift, the wasm SDK and Chromium
+        run: |
+          scripts/ci-linux-browser-setup.sh > setup.log 2>&1 || { tail -30 setup.log; exit 1; }
+          . ~/.swiftly/env.sh
+          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
+            --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/cache@v4
+        with:
+          path: Examples/MetalDemo/.build
+          key: metal-demo-${{ github.sha }}
+          restore-keys: metal-demo-
+      - name: Build
+        run: |
+          mkdir -p results; . ~/.swiftly/env.sh
+          python3 Packages/WebGPUMetal/embed.py --check
+          scripts/build-wasm.sh Examples/MetalDemo > results/build.log 2>&1 || { tail -c 20000 results/build.log; exit 1; }
+          bash Playwright/webgpu-metal/pack.sh results/site; du -sh results/site/app/*.wasm | tee results/size.txt; brotli -c results/site/app/*.wasm | wc -c | tee -a results/size.txt
+      - name: Draw
+        run: |
+          (cd Playwright && npm install && npm install --no-save playwright@latest && npx playwright install --with-deps chromium) > playwright.log 2>&1
+          python3 -m http.server 8790 --bind 127.0.0.1 --directory results/site >/dev/null 2>&1 & disown
+          sleep 1; cd Playwright/webgpu-metal; timeout 900 node --import ../ci-local-shim.mjs probe.mjs http://127.0.0.1:8790/index.html --out ../../results/shots > ../../results/probe.log 2>&1; cat ../../results/probe.log; true
+      - name: Commit the results
+        if: always()
+        env: { URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" }
+        run: bash Playwright/webgpu-metal/commit-results.sh demo
