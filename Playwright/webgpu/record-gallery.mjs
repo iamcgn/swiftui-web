@@ -1,14 +1,14 @@
 // The display list of every gallery fixture that has a golden, and of each of its steps, into one
-// file: a JSON line a render, gzipped.   node record-gallery.mjs <gallery url> <out.jsonl.gz>
+// file: a JSON line a render, gzipped.   node record-gallery.mjs <gallery url> <out.jsonl.gz> [part] [parts]
 import { chromium } from 'playwright';
 import { readFileSync, readdirSync, statSync, existsSync, createWriteStream } from 'node:fs';
 import { createGzip } from 'node:zlib';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..', '..');
-const [url, out] = process.argv.slice(2);
+const [url, out, part = 0, parts = 1] = process.argv.slice(2);
 const goldens = (dir, prefix = '') => readdirSync(dir).flatMap(e => { const p = join(dir, e); return !statSync(p).isDirectory() ? [] : existsSync(join(p, 'frames.json')) ? [prefix + e] : goldens(p, prefix + e + '/'); });
-const names = goldens(join(root, 'Fixtures', 'Goldens')).sort();
+const names = goldens(join(root, 'Fixtures', 'Goldens')).sort().filter((_, k) => k % parts == part);
 const browser = await chromium.launch();
 const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 1280, height: 900 } });
 await context.addInitScript(readFileSync(join(here, 'recorder-page.js'), 'utf8'));

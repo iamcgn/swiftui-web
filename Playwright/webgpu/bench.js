@@ -1,0 +1,118 @@
+// The four painters over recorded frames: pictures and times. Needs painter-gpu.js and the
+// shipped scripts (window.__shipped = { painter2d, painterGL }, see build-page.mjs). Used by the
+// page (page.html) and by compare.mjs.
+(function () {
+  'use strict';
+  const D = window.SwiftUIWebDeferred;
+  const NAMES = { canvas2d: 'Canvas2D (today)', webgl: 'WebGL (today)', webgl2: 'WebGL, new painter', webgpu: 'WebGPU, new painter' };
+  let assets = {};
+  // Image files come from the recordings: every painter loads them through this.
+  const srcOf = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get() { return srcOf.get.call(this); }, set(v) { srcOf.set.call(this, assets[v] || v); } });
+  const run = source => { const s = document.createElement('script'); s.textContent = source; document.head.appendChild(s); s.remove(); };
+  const canvas = host => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;visibility:hidden'; host.appendChild(c); return c; };
+  const probe = document.createElement('canvas'); probe.width = probe.height = 1;
+  const pctx = probe.getContext('2d', { willReadFrequently: true });
+  // Waits until a canvas's pixels exist, the same way for all four: one pixel of it is copied and read.
+  function settle(c) { pctx.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); return pctx.getImageData(0, 0, 1, 1).data[3]; }
+  const frontend = () => {
+    const images = new Map();
+    return D.createFrontend({
+      makeCanvas: (w, h) => new OffscreenCanvas(w, h),
+      makeImage: f => { let i = images.get(f); if (!i) { i = new Image(); i.src = f; images.set(f, i); } return i; },
+      imageReady: i => i.complete && i.naturalWidth > 0,
+    });
+  };
+  async function create(host, wanted, options) {
+    options = options || {};
+    const painters = {}, notes = {};
+    const size = (c, f) => { const W = Math.max(1, Math.round(f.w * f.dpr)), H = Math.max(1, Math.round(f.h * f.dpr)); if (c.width !== W) c.width = W; if (c.height !== H) c.height = H; };
+    delete window.__swiftuiweb;
+    run(window.__shipped.painter2d);
+    const bridge = window.__swiftuiweb, paint2d = bridge.paint;
+    if (wanted.includes('canvas2d')) {
+      const c = canvas(host), ctx = c.getContext('2d');
+      painters.canvas2d = { canvas: c, paint: f => { size(c, f); paint2d.call(bridge, ctx, f.buf, f.strings, f.dpr, f.w, f.h, f.bitmaps); }, pending: () => bridge.pendingImages() };
+    }
+    if (wanted.includes('webgl')) {
+      window.__swiftuiwebGLConfig = { mode: 'overlay' };
+      delete window.__swiftuiwebGL;
+      run(window.__shipped.painterGL);
+      const box = document.createElement('div'); box.style.cssText = 'position:absolute;inset:0;visibility:hidden'; host.appendChild(box);
+      const c = canvas(box), ctx = c.getContext('2d'), wrapped = window.__swiftuiweb;
+      painters.webgl = { get canvas() { return c.nextElementSibling || c; }, shown: box, paint: f => { size(c, f); wrapped.paint(ctx, f.buf, f.strings, f.dpr, f.w, f.h, f.bitmaps); const g = c.nextElementSibling; if (g) { g.style.width = '100%'; g.style.height = '100%'; } }, pending: () => wrapped.pendingImages(), get stats() { return window.__swiftuiwebGL.stats; } };
+      notes.webgl = () => ({ renderer: window.__swiftuiwebGL.renderer, fallbacks: window.__swiftuiwebGL.fallbacks, errors: window.__swiftuiwebGL.errors.slice(0, 3) });
+    }
+    if (wanted.includes('webgl2')) {
+      const c = canvas(host);
+      const gl = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+      if (gl) { const front = frontend(), back = D.webglBackend(gl); painters.webgl2 = deferred(c, front, frame => back.run(frame)); }
+      else notes.webgl2 = () => 'no WebGL2';
+    }
+    if (wanted.includes('webgpu')) {
+      const adapter = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (adapter) {
+        const device = await adapter.requestDevice();
+        const errors = [];
+        device.addEventListener('uncapturederror', e => { if (errors.length < 5) errors.push(String(e.error.message).slice(0, 300)); });
+        const c = canvas(host), ctx = c.getContext('webgpu'), format = navigator.gpu.getPreferredCanvasFormat();
+        ctx.configure({ device, format, alphaMode: 'premultiplied' });
+        const front = frontend(), back = D.webgpuBackend(device, Object.assign({ format }, options.webgpu));
+        painters.webgpu = deferred(c, front, frame => back.run(frame, ctx.getCurrentTexture().createView()));
+        const i = adapter.info || {};
+        notes.webgpu = () => ({ vendor: i.vendor, architecture: i.architecture, description: i.description, errors });
+      } else notes.webgpu = () => navigator.gpu ? 'no WebGPU adapter' : 'no WebGPU in this browser';
+    }
+    function deferred(c, front, go) {
+      const p = { canvas: c, build: 0, paint: f => { size(c, f); const frame = front.build(f.buf, f.strings, f.dpr, f.w, f.h, f.bitmaps); p.stats = frame.stats; go(frame); }, buildOnly: f => front.build(f.buf, f.strings, f.dpr, f.w, f.h, f.bitmaps), pending: () => 0 };
+      return p;
+    }
+    return { painters, notes: () => Object.fromEntries(Object.entries(notes).map(([k, v]) => [k, v()])) };
+  }
+  function show(set, name) { for (const [k, p] of Object.entries(set.painters)) (p.shown || p.canvas).style.visibility = k === name ? 'visible' : 'hidden'; }
+  const decode64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  const decode = f => ({ buf: typeof f.buf === 'string' ? new Float64Array(decode64(f.buf).buffer) : Float64Array.from(f.buf), strings: f.strings, dpr: f.dpr, w: f.w, h: f.h, bitmaps: (f.bitmaps || []).map(b => b && { width: b.width, height: b.height, pixels: decode64(b.pixels) }) });
+  const frame = () => new Promise(r => requestAnimationFrame(r));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  // Draws until the images a frame needs have loaded.
+  async function warm(p, f) { for (let k = 0; k < 40; k++) { p.paint(f); settle(p.canvas); await wait(k < 3 ? 20 : 50); if (k >= 3 && !p.pending()) break; } p.paint(f); settle(p.canvas); }
+  const median = xs => { const s = xs.slice().sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+
+  // One still screen: `total` is a frame from its display list to finished pixels, `script` the
+  // part the page's own thread is held for. Batches, since some browsers' clocks tick in whole ms.
+  async function still(set, name, f, budget) {
+    const p = set.painters[name];
+    show(set, name); await frame();
+    await warm(p, f);
+    let n = 4;
+    const batch = k => { let script = 0; const t0 = performance.now(); for (let i = 0; i < k; i++) { const a = performance.now(); p.paint(f); script += performance.now() - a; settle(p.canvas); } return { total: (performance.now() - t0) / k, script: script / k }; };
+    const first = batch(n); n = Math.max(4, Math.min(200, Math.round((budget || 120) / Math.max(first.total, 0.1))));
+    const totals = [], scripts = [];
+    for (let b = 0; b < 7; b++) { const r = batch(n); totals.push(r.total); scripts.push(r.script); await frame(); }
+    return { total: median(totals), script: median(scripts), n: n * 7, stats: p.stats };
+  }
+  // A recorded scroll, a new frame at each display refresh: how long the thread is held, and how
+  // often the screen misses a refresh.
+  async function live(set, name, frames, rounds) {
+    const p = set.painters[name];
+    show(set, name); await warm(p, frames[0]);
+    const gaps = [], script = []; let last = 0;
+    const order = frames.concat(frames.slice().reverse());
+    for (let r = 0; r < (rounds || 2); r++) for (const f of order) {
+      const t = await frame();
+      if (last) gaps.push(t - last); last = t;
+      const a = performance.now(); p.paint(f); script.push(performance.now() - a);
+    }
+    const refresh = median(gaps.slice().sort((a, b) => a - b).slice(0, Math.ceil(gaps.length / 2)));
+    const mean = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
+    return { script: mean(script), worst: Math.max(...script), refresh, gap: mean(gaps), late: gaps.filter(g => g > refresh * 1.5).length, frames: gaps.length };
+  }
+  function pixels(c, W, H) {
+    const t = document.createElement('canvas'); t.width = W; t.height = H;
+    const x = t.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(c, 0, 0);
+    return { canvas: t, data: x.getImageData(0, 0, W, H).data };
+  }
+  // Tier B's test: the share of pixels with a channel more than 32 away.
+  function differing(a, b) { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 32 || Math.abs(a[i + 1] - b[i + 1]) > 32 || Math.abs(a[i + 2] - b[i + 2]) > 32) n++; return n / (a.length / 4); }
+  window.PainterBench = { NAMES, create, show, decode, still, live, warm, pixels, differing, settle, setAssets(a) { assets = Object.assign(assets, a); }, wait };
+})();

@@ -1,0 +1,34 @@
+# The WebGPU painter experiment's comparison (Playwright/webgpu/README.md): the four painters over
+# the recordings of claude/webgpu-painter-spike-data, in Chromium on GitHub's hosted Linux (software
+# GPU: pictures only). Results go to claude/webgpu-painter-spike-results. Never on the laptop.
+name: webgpu-compare
+on:
+  push:
+    branches: [claude/webgpu-painter-spike]
+    paths: ['Playwright/webgpu/COMPARE']
+permissions:
+  contents: write
+concurrency: { group: webgpu-compare, cancel-in-progress: true }
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: claude/webgpu-painter-spike-data, path: .data }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter mesa-vulkan-drivers
+          cd Playwright && npm install && npm install --no-save playwright@latest && npx playwright install --with-deps chromium
+      - name: Compare
+        run: |
+          mkdir -p results
+          cd Playwright/webgpu && timeout 2400 node compare.mjs ../../.data --pixels --out ../../results/linux.json --shots ../../results/shots 2>&1 | tee ../../results/linux.log
+      - name: Commit the results
+        if: always()
+        run: |
+          cd results && git init -q -b r && git add -A
+          git -c user.name=webgpu-spike -c user.email=actions@users.noreply.github.com commit -q -m "Comparison of ${GITHUB_SHA::8}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" r:claude/webgpu-painter-spike-results

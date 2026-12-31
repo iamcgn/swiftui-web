@@ -12,7 +12,11 @@ concurrency: { group: webgpu-spike, cancel-in-progress: true }
 jobs:
   record:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ember, buttoncraft, charts, scrumdinger, simplescores, simpletodo, pompaddo, '2048', scroll, gallery-0, gallery-1, gallery-2, gallery-3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -27,25 +31,32 @@ jobs:
           printf '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><alias binding="strong"><family>system-ui</family><prefer><family>Inter</family></prefer></alias><alias binding="strong"><family>sans-serif</family><prefer><family>Inter</family></prefer></alias></fontconfig>' > ~/.config/fontconfig/fonts.conf
           fc-cache -f && fc-match system-ui
       - name: Record
+        env: { PART: "${{ matrix.part }}" }
         run: |
           mkdir -p data && export RECORD_DIR="$PWD/data"
           python3 -m http.server 8700 --bind 127.0.0.1 --directory .site >/dev/null 2>&1 &
           sleep 1; cd Playwright; S=http://127.0.0.1:8700/swiftui-web
           export NODE_OPTIONS="--import=file://$PWD/ci-local-shim.mjs"
-          R="--import=file://$PWD/webgpu/record-preload.mjs"
-          for a in ember:--fake-feed buttoncraft charts scrumdinger simplescores simpletodo pompaddo 2048; do
-            n=${a%%:*}; x=; [ "$a" != "$n" ] && x=${a#*:}
-            timeout 420 node $R $n-probe.mjs "$S/apps/$n/index.html?platform=ios&webgl=2d" --out /tmp/$n $x 2>&1 | tail -3 || true
-          done
-          timeout 300 node webgpu/record-scroll.mjs "$S/index.html?webgl=2d" "$RECORD_DIR/scroll-landing.json.gz" || true
-          timeout 300 node webgpu/record-scroll.mjs "$S/index.html?webgl=2d" "$RECORD_DIR/scroll-landing-phone.json.gz" --mobile || true
-          timeout 300 node webgpu/record-scroll.mjs "$S/apps/ember/index.html?platform=ios&webgl=2d" "$RECORD_DIR/scroll-ember.json.gz" --mobile --fake-feed --tap "Continue,Continue,Continue,Continue,Continue,Continue,Start Reading" || true
-          timeout 300 node webgpu/record-scroll.mjs "$S/apps/charts/index.html?platform=ios&webgl=2d" "$RECORD_DIR/scroll-charts.json.gz" --mobile || true
-          timeout 300 node webgpu/record-scroll.mjs "$S/progress/index.html?webgl=2d" "$RECORD_DIR/scroll-progress.json.gz" || true
-          timeout 1500 node webgpu/record-gallery.mjs "$S/gallery/index.html" "$RECORD_DIR/gallery.jsonl.gz" || true
-          cd ..; find data -type f | xargs ls -la
+          case "$PART" in
+            gallery-*) timeout 1200 node webgpu/record-gallery.mjs "$S/gallery/index.html" "$RECORD_DIR/$PART.jsonl.gz" ${PART#gallery-} 4 ;;
+            scroll)
+              scroll() { timeout 300 node webgpu/record-scroll.mjs "$S/$1" "$RECORD_DIR/scroll-$2.json.gz" "${@:3}" || true; }
+              scroll "index.html?webgl=2d" landing & scroll "index.html?webgl=2d" landing-phone --mobile &
+              scroll "apps/ember/index.html?platform=ios&webgl=2d" ember --mobile --fake-feed --tap "Continue,Continue,Continue,Continue,Continue,Continue,Start Reading" &
+              wait
+              scroll "apps/charts/index.html?platform=ios&webgl=2d" charts --mobile & scroll "progress/index.html?webgl=2d" progress &
+              wait ;;
+            *) x=; [ "$PART" = ember ] && x=--fake-feed
+              timeout 420 node "--import=file://$PWD/webgpu/record-preload.mjs" $PART-probe.mjs "$S/apps/$PART/index.html?platform=ios&webgl=2d" --out /tmp/out $x 2>&1 | tail -20 || true ;;
+          esac
+          cd ..; find data -type f | xargs -r ls -la
       - name: Commit the recordings to the data branch
         run: |
-          cd data && git init -q -b data && git add -A
-          git -c user.name=webgpu-spike -c user.email=actions@users.noreply.github.com commit -q -m "Recorded display lists (${GITHUB_SHA::8})"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data:claude/webgpu-painter-spike-data
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" b=claude/webgpu-painter-spike-data
+          for try in $(seq 1 15); do
+            rm -rf out; git clone -q --depth 1 -b $b "$url" out 2>/dev/null || { mkdir out; git -C out init -q -b $b; git -C out remote add origin "$url"; }
+            cp -R data/. out/; git -C out add -A
+            git -C out -c user.name=webgpu-spike -c user.email=actions@users.noreply.github.com commit -q -m "Recorded display lists: ${{ matrix.part }}" || exit 0
+            git -C out push -q origin HEAD:$b && exit 0
+            sleep $((RANDOM % 8 + 2))
+          done; exit 1
