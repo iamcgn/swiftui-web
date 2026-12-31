@@ -20,7 +20,7 @@ Apple docs: [Picker](https://developer.apple.com/documentation/swiftui/picker),
 | `PickerStyle`: `.automatic` (= pop-up on macOS), `.menu`, `.segmented`, `.radioGroup`, `.inline` (= radio group on macOS), `.palette` (= segmented outside a menu); `pickerStyle(_:)` | implemented; custom styles are not (Apple's protocol is closed) |
 | Opening the pop-up menu | implemented through the presentation layer (`Docs/elements/Presentation.md`): a menu of the options below the button, the selected row checked; a row press selects and closes, a press outside closes (look approximate) |
 | Segmented and radio selection by press | implemented |
-| `controlSize(_:)` on the pop-up | implemented 2026-12-23, measured (`picker/sizes`, below); the segmented control and the radio group keep one size |
+| `controlSize(_:)` on the pop-up | implemented 2026-12-23, measured (`picker/sizes`, below); the segmented control and the radio group too, 2026-12-31 (`picker/choice-sizes`, below) |
 | `labelsHidden()`, `disabled(_:)` | implemented (hidden: control only; disabled: lighter fill, dimmed titles, presses ignored) |
 | Option images, `Label` options, `Divider` in menus, `Section` in menus, keyboard navigation | missing (options contribute their text only in the pop-up and segmented styles) |
 
@@ -83,11 +83,29 @@ and 13.5 from the edge); `PlatformMetrics.popUpGeometries` holds them, read from
 and within half a point of Apple's. The regular control measures on macOS 27 as it does in the
 26.2 goldens. A plain `Text` under `controlSize(.mini)` or `.small` is itself drawn at 9 or
 11 pt on macOS 27 (20.5 × 11 and 24 × 14 for "Fruit"); the runtime does not do that, so the
-fixture sets the control size on each picker. The segmented control is not in the fixture:
-macOS 27 pads its segments by 24 where the 26.2 goldens have 21 (two segments 138 wide at
-regular; 97, 118, 146 and 162 at the other sizes, 16 to 36 tall).
+fixture sets the control size on each picker.
 
 Tier A exact (21 probes); Tier C 0.20 %.
+
+### Segments and radio buttons (macOS 27.0.1, `picker/choice-sizes`, 2026-12-31)
+
+Two agreeing captures, "Apple" and "Banana" without the label:
+
+| | mini | small | regular | large | extraLarge |
+|---|---|---|---|---|---|
+| Segments: height, and a segment's width past the widest title | 16 | 20 | 24 | 28 | 36 |
+| Corners | 4 | 5 | 6 | capsule | capsule |
+| First text baseline | 11.5 | 14 | 17 | 19 | 23 |
+| Radio circle | 12 | 14 | 16 | 18 | 18 |
+| Its dot | 4 | 5 | 5 | 5 | 5 |
+| Circle to title | 1 | 4 | 5 | 5 | 5 |
+| Radio row height | 12 | 14.12 | 18.5 | 18.5 | 18.5 |
+| Option font | 9 pt | 11 pt | 13 pt | 13 pt | 13 pt |
+
+Radio rows stay 6 apart and the colours are the regular size's. `PlatformMetrics.choiceGeometries`
+holds them: the frames are Apple's, the corners, dots and baselines are read from the pixels at 2×.
+Tier A exact; Tier C 0.12 %. A mini or small row whose title is taller than one line is not measured:
+it keeps the one-line height. Focus rings and held looks at these sizes follow the shapes, unmeasured.
 
 ## macOS 27.0.1 (`picker/basic`, `picker/forms`, `picker/steps`, 2026-12-24)
 

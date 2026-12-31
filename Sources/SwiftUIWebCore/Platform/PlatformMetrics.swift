@@ -142,6 +142,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // TextField (macOS 26.2: fixtures textfield/basic, textfield/styles; pixels sampled, Docs/elements/TextField.md)
     package var textFieldHeight: CGFloat = 24
+    /// A field's text at mini and small, and its border's and fill's corners at every size but
+    /// regular (textfield/sizes, macOS 27.0.1): the height is the line and 8.
+    package var textFieldFontSizes: [ControlSize: CGFloat] = [.mini: 9, .small: 11]
+    /// A small field's line: a point under the 14 a small `Text` takes (textfield/sizes).
+    package var textFieldLineHeights: [ControlSize: CGFloat] = [.small: 13]
+    package var textFieldSizedBorderRadii: [ControlSize: CGFloat] = [.mini: 5, .small: 6, .large: 8, .extraLarge: 10]
     /// A vertical field with several lines: the padding around its lines (textfield/vertical,
     /// ios/textfield/vertical `rounded`).
     package var textFieldMultilinePadding: CGFloat = 8
@@ -300,6 +306,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabDividerInset: CGFloat = 6
     // Picker: radio group
     package var radioSize: CGFloat = 16
+    /// The control sizes but regular (picker/choice-sizes, macOS 27.0.1, 2026-12-31).
+    package var choiceGeometries: [ControlSize: ChoiceGeometry] = [
+        .mini: ChoiceGeometry(segmentHeight: 16, segmentCornerRadius: 4, segmentBaseline: 11.5, radioSize: 12, radioDotSize: 4, radioLabelSpacing: 1, fontSize: 9, radioRowHeight: 12),
+        .small: ChoiceGeometry(segmentHeight: 20, segmentCornerRadius: 5, segmentBaseline: 14, radioSize: 14, radioDotSize: 5, radioLabelSpacing: 4, fontSize: 11, radioRowHeight: 14.124755859375),
+        .large: ChoiceGeometry(segmentHeight: 28, segmentCornerRadius: 14, segmentBaseline: 19, radioSize: 18, radioDotSize: 5, radioLabelSpacing: 5),
+        .extraLarge: ChoiceGeometry(segmentHeight: 36, segmentCornerRadius: 18, segmentBaseline: 23, radioSize: 18, radioDotSize: 5, radioLabelSpacing: 5),
+    ]
     package var radioLabelSpacing: CGFloat = 5
     package var radioRowSpacing: CGFloat = 6
     package var radioFillOff = 25.0 / 255
@@ -973,6 +986,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // ColorPicker (macOS 26.2: fixtures colorpicker/*, Docs/elements/ColorPicker.md)
     package var colorWellSize = CGSize(width: 48, height: 24)
+    /// The well's height at the other control sizes (colorpicker/sizes, macOS 27.0.1): twice as
+    /// wide, its corners a point under half the height.
+    package var colorWellHeights: [ControlSize: CGFloat] = [.mini: 16, .small: 20, .large: 28, .extraLarge: 36]
     package var colorWellIsRing = false                              // iOS: a disc inside a rainbow ring
     package var colorWellRingWidth: CGFloat = 3                      // ios/colorpicker/basic: radii 14 to 11
     package var colorWellRingGap: CGFloat = 2                        // then the disc, radius 9
@@ -1377,6 +1393,20 @@ package enum PlatformMetrics {
 
 extension PlatformMetricsTable {
     package static let macOS = PlatformMetricsTable()
+}
+
+/// macOS's segments and radio buttons at one control size (picker/choice-sizes, macOS 27.0.1).
+package struct ChoiceGeometry: Sendable {
+    /// The segmented control's height, which is also a segment's width past its widest title.
+    package var segmentHeight: CGFloat
+    package var segmentCornerRadius: CGFloat
+    package var segmentBaseline: CGFloat
+    package var radioSize: CGFloat
+    package var radioDotSize: CGFloat
+    package var radioLabelSpacing: CGFloat
+    /// The options' font size, and a radio row's height; nil keeps the regular size's body text.
+    package var fontSize: CGFloat?
+    package var radioRowHeight: CGFloat?
 }
 
 /// A macOS slider at one control size: its frame's height, the track, the knob (whose centre

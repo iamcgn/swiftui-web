@@ -72,5 +72,15 @@ public enum ColorPickerFixtures {
         ColorPicker("Accent", selection: Binding(get: { model.color }, set: { model.color = $0 })).probe("picker")
     }
 
-    public static let all: [Fixture] = [basic, labels, form, sized, steps]
+    /// The well at every control size, without its label.
+    public static let sizes = Fixture("colorpicker/sizes", size: CGSize(width: 160, height: 240)) {
+        VStack(spacing: 12) {
+            ForEach([("mini", ControlSize.mini), ("small", .small), ("regular", .regular), ("large", .large), ("extraLarge", .extraLarge)], id: \.0) { name, size in
+                ColorPicker("Tint", selection: .constant(Color(red: 0.2, green: 0.6, blue: 0.4))).labelsHidden().controlSize(size).probe(name)
+            }
+        }
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [sizes, basic, labels, form, sized, steps]
 }

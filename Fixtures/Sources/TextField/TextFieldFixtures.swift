@@ -66,5 +66,19 @@ public enum TextFieldFixtures {
         .probe("row")
     }
 
-    public static let all: [Fixture] = [basic, styles, steps]
+    /// The bordered field at every control size, filled and empty.
+    public static let sizes = Fixture("textfield/sizes", size: CGSize(width: 320, height: 240)) {
+        VStack(spacing: 10) {
+            ForEach([("mini", ControlSize.mini), ("small", .small), ("regular", .regular), ("large", .large), ("extraLarge", .extraLarge)], id: \.0) { name, size in
+                HStack(spacing: 10) {
+                    TextField("", text: .constant("Apple")).textFieldStyle(.roundedBorder).controlSize(size).frame(width: 90).probe("\(name)Bordered")
+                    TextField("", text: .constant("")).textFieldStyle(.roundedBorder).controlSize(size).frame(width: 90).probe("\(name)Empty")
+                    TextField("", text: .constant("Apple")).textFieldStyle(.plain).controlSize(size).frame(width: 90).probe("\(name)Plain")
+                }
+            }
+        }
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [sizes, basic, styles, steps]
 }

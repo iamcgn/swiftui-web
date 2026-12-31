@@ -1,0 +1,105 @@
+{
+  "fixture" : "textfield\/sizes",
+  "frames" : {
+    "extraLargeBordered" : {
+      "height" : 24,
+      "width" : 90,
+      "x" : 15,
+      "y" : 172
+    },
+    "extraLargeEmpty" : {
+      "height" : 24,
+      "width" : 90,
+      "x" : 115,
+      "y" : 172
+    },
+    "extraLargePlain" : {
+      "height" : 16,
+      "width" : 90,
+      "x" : 215,
+      "y" : 176
+    },
+    "largeBordered" : {
+      "height" : 24,
+      "width" : 90,
+      "x" : 15,
+      "y" : 138
+    },
+    "largeEmpty" : {
+      "height" : 24,
+      "width" : 90,
+      "x" : 115,
+      "y" : 138
+    },
+    "largePlain" : {
+      "height" : 16,
+      "width" : 90,
+      "x" : 215,
+      "y" : 142
+    },
+    "miniBordered" : {
+      "height" : 19,
+      "width" : 90,
+      "x" : 15,
+      "y" : 44
+    },
+    "miniEmpty" : {
+      "height" : 19,
+      "width" : 90,
+      "x" : 115,
+      "y" : 44
+    },
+    "miniPlain" : {
+      "height" : 11,
+      "width" : 90,
+      "x" : 215,
+      "y" : 48
+    },
+    "regularBordered" : {
+      "height" : 24,
+      "width" : 90,
+      "x" : 15,
+      "y" : 104
+    },
+    "regularEmpty" : {
+      "height" : 24,
+      "width" : 90,
+      "x" : 115,
+      "y" : 104
+    },
+    "regularPlain" : {
+      "height" : 16,
+      "width" : 90,
+      "x" : 215,
+      "y" : 108
+    },
+    "smallBordered" : {
+      "height" : 21,
+      "width" : 90,
+      "x" : 15,
+      "y" : 73
+    },
+    "smallEmpty" : {
+      "height" : 21,
+      "width" : 90,
+      "x" : 115,
+      "y" : 73
+    },
+    "smallPlain" : {
+      "height" : 13,
+      "width" : 90,
+      "x" : 215,
+      "y" : 77
+    },
+    "stack" : {
+      "height" : 152,
+      "width" : 290,
+      "x" : 15,
+      "y" : 44
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 320
+  }
+}

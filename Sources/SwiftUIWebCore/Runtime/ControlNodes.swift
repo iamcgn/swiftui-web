@@ -130,9 +130,17 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
     /// A grouped form's pop-up: the bare title and a round button around the chevrons.
     private var isRound: Bool { style == .menu && !isIOS && environment._roundPopUps }
 
+    /// Segments and radio buttons at the picker's control size (macOS; iOS has one size).
+    private var choice: ChoiceGeometry {
+        if !isIOS, let sized = environment.platformProfile.metrics.choiceGeometries[environment.controlSize] { return sized }
+        return ChoiceGeometry(segmentHeight: PlatformMetrics.segmentedHeight, segmentCornerRadius: PlatformMetrics.segmentedCornerRadius,
+                              segmentBaseline: PlatformMetrics.segmentedBaseline, radioSize: PlatformMetrics.radioSize,
+                              radioDotSize: PlatformMetrics.radioDotSize, radioLabelSpacing: PlatformMetrics.radioLabelSpacing)
+    }
+
     private func optionEnvironment() -> EnvironmentValues {
         var environment = environment
-        environment.font = style == .radioGroup ? .body : .system(size: PlatformMetrics.buttonLabelSize)
+        environment.font = style == .radioGroup ? choice.fontSize.map { .system(size: $0) } ?? .body : .system(size: PlatformMetrics.buttonLabelSize)
         if !enabled { environment.foregroundColor = PlatformMetrics.current.disabledLabelInk }
         return environment
     }
@@ -159,6 +167,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                 // own labels (iOS 27.2, 2026-12-30).
                 font = .system(size: PlatformMetrics.segmentedFontSize,
                                weight: Font.Weight(selected ? PlatformMetrics.segmentedSelectedFontWeight : PlatformMetrics.segmentedFontWeight))
+            } else if let size = choice.fontSize {
+                font = .system(size: size)
             }
         case .menu, .radioGroup:
             if isIOS && style == .menu {
@@ -351,10 +361,10 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         case .segmented:
             // Options that are symbols alone sit in narrower segments (picker/palette).
             let imagesOnly = !options.isEmpty && options.allSatisfy { $0.title.isEmpty && $0.shown === $0.node }
-            let segment = widest + (imagesOnly ? PlatformMetrics.segmentImagePadding : PlatformMetrics.segmentPadding)
+            let segment = widest + (imagesOnly ? PlatformMetrics.segmentImagePadding : PlatformMetrics.segmentPadding + choice.segmentHeight - PlatformMetrics.segmentedHeight)
             let width = segment * CGFloat(options.count)
-            let height = max(PlatformMetrics.segmentedHeight, labelSize.height)
-            let control = CGRect(x: labelWidth, y: (height - PlatformMetrics.segmentedHeight) / 2, width: width, height: PlatformMetrics.segmentedHeight)
+            let height = max(choice.segmentHeight, labelSize.height)
+            let control = CGRect(x: labelWidth, y: (height - choice.segmentHeight) / 2, width: width, height: choice.segmentHeight)
             for index in options.indices {
                 options[index].frame = CGRect(x: control.minX + segment * CGFloat(index), y: control.minY, width: segment, height: control.height)
             }
@@ -365,8 +375,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             var width: CGFloat = 0
             for index in options.indices {
                 if index > 0 { y += PlatformMetrics.radioRowSpacing }
-                let rowHeight = max(PlatformMetrics.radioSize, sizes[index].height)
-                let rowWidth = PlatformMetrics.radioSize + PlatformMetrics.radioLabelSpacing + sizes[index].width
+                let rowHeight = choice.radioRowHeight.map { max($0, choice.fontSize == nil ? sizes[index].height : 0) } ?? max(choice.radioSize, sizes[index].height)
+                let rowWidth = choice.radioSize + choice.radioLabelSpacing + sizes[index].width
                 options[index].frame = CGRect(x: labelWidth, y: y, width: rowWidth, height: rowHeight)
                 width = max(width, rowWidth)
                 y += rowHeight
@@ -389,8 +399,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.control.minY + popUp.baseline
             dims.explicit[VerticalAlignment.lastTextBaseline.key] = plan.control.minY + popUp.baseline
         } else if view.style == .segmented, !environment.platformProfile.isIOS {
-            dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.control.minY + PlatformMetrics.segmentedBaseline
-            dims.explicit[VerticalAlignment.lastTextBaseline.key] = plan.control.minY + PlatformMetrics.segmentedBaseline
+            dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.control.minY + choice.segmentBaseline
+            dims.explicit[VerticalAlignment.lastTextBaseline.key] = plan.control.minY + choice.segmentBaseline
         }
         return dims
     }
@@ -421,7 +431,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                 let top = PlatformMetrics.segmentedTextTop > 0 ? option.frame.minY + textTop : option.frame.midY - size.height / 2
                 origin = CGPoint(x: option.frame.midX - size.width / 2, y: top)
             case .radioGroup:
-                origin = CGPoint(x: option.frame.minX + PlatformMetrics.radioSize + PlatformMetrics.radioLabelSpacing,
+                origin = CGPoint(x: option.frame.minX + choice.radioSize + choice.radioLabelSpacing,
                                  y: option.frame.midY - size.height / 2)
             }
             shown.place(at: origin, anchor: .topLeading, proposal: ProposedViewSize(size), by: self)
@@ -564,7 +574,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             list.append(.fillRRect(drawn, cornerRadius: drawn.height / 2, tint.multiplyingAlpha(by: alpha)))
         } else {
             // A disabled control keeps its track (button/disabled-more: 20/255 either way).
-            list.append(.fillRRect(control, cornerRadius: PlatformMetrics.segmentedCornerRadius, black(PlatformMetrics.segmentedFill)))
+            list.append(.fillRRect(control, cornerRadius: choice.segmentCornerRadius, black(PlatformMetrics.segmentedFill)))
         }
         if let selectedIndex {
             let inset = PlatformMetrics.segmentedSelectedInset
@@ -574,7 +584,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                 ? (environment._isDark ? PlatformMetrics.segmentedSelectedDark : RGBA(r: 255, g: 255, b: 255))
                 : black(Self.over(PlatformMetrics.segmentedFill,
                                   toShow: enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedDisabledSelectedFill))
-            list.append(.fillRRect(cell, cornerRadius: overflow > 0 ? cell.height / 2 : min(PlatformMetrics.segmentedCornerRadius, cell.height / 2), fill))
+            list.append(.fillRRect(cell, cornerRadius: overflow > 0 ? cell.height / 2 : min(choice.segmentCornerRadius, cell.height / 2), fill))
         }
         // Held on macOS (27.0.1): another segment shows the ink at 43/255 over the track, the
         // selected one the ink at a tenth over its fill.
@@ -582,7 +592,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         if let heldIndex, options.indices.contains(heldIndex) {
             let inset = PlatformMetrics.segmentedSelectedInset
             let cell = context.absoluteRect(visual(options[heldIndex].frame)).insetBy(dx: inset.width, dy: inset.height)
-            list.append(.fillRRect(cell, cornerRadius: min(PlatformMetrics.segmentedCornerRadius, cell.height / 2),
+            list.append(.fillRRect(cell, cornerRadius: min(choice.segmentCornerRadius, cell.height / 2),
                                    black(heldIndex == selectedIndex ? PlatformMetrics.buttonPressedOverlayAlpha : PlatformMetrics.segmentedPressedFillAlpha)))
         }
         if fades { list.append(.endGroup) }
@@ -590,7 +600,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         // come from an unfocused window).
         if let selectedIndex, runtime.focusedIdentifier == identifier, runtime.focusVisible {
             let ring = context.absoluteRect(visual(options[selectedIndex].frame)).insetBy(dx: -PlatformMetrics.focusRingWidth / 2, dy: -PlatformMetrics.focusRingWidth / 2)
-            list.append(.strokePath(Path(roundedRect: ring, cornerRadius: PlatformMetrics.segmentedCornerRadius + PlatformMetrics.focusRingWidth / 2, style: .circular),
+            list.append(.strokePath(Path(roundedRect: ring, cornerRadius: choice.segmentCornerRadius + PlatformMetrics.focusRingWidth / 2, style: .circular),
                                     style: StrokeStyle(lineWidth: PlatformMetrics.focusRingWidth),
                                     Color.accentColor.opacity(PlatformMetrics.focusRingOpacity).resolve(in: environment)))
         }
@@ -619,8 +629,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             // Right to left the button is at the row's right end, its title on the left
             // (layout/rtl-radio, macOS 27.0.1).
             let row = visual(option.frame)
-            let circle = context.absoluteRect(CGRect(x: rightToLeft ? row.maxX - PlatformMetrics.radioSize : row.minX, y: option.frame.midY - PlatformMetrics.radioSize / 2,
-                                                     width: PlatformMetrics.radioSize, height: PlatformMetrics.radioSize))
+            let circle = context.absoluteRect(CGRect(x: rightToLeft ? row.maxX - choice.radioSize : row.minX, y: option.frame.midY - choice.radioSize / 2,
+                                                     width: choice.radioSize, height: choice.radioSize))
             // Held, an empty circle darkens as an empty checkbox does.
             var fill = selected ? PlatformMetrics.radioFillOn : held ? PlatformMetrics.checkboxPressedFillOff : PlatformMetrics.radioFillOff
             if !enabled { fill /= 2 }
@@ -639,8 +649,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                                         Color.accentColor.opacity(PlatformMetrics.focusRingOpacity).resolve(in: environment)))
             }
             if selected {
-                let dot = circle.insetBy(dx: (PlatformMetrics.radioSize - PlatformMetrics.radioDotSize) / 2,
-                                         dy: (PlatformMetrics.radioSize - PlatformMetrics.radioDotSize) / 2)
+                let dot = circle.insetBy(dx: (choice.radioSize - choice.radioDotSize) / 2,
+                                         dy: (choice.radioSize - choice.radioDotSize) / 2)
                 var dotPath = Path()
                 dotPath.addEllipse(in: dot)
                 list.append(.fillPath(dotPath, accent ? RGBA(r: 255, g: 255, b: 255) : black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.radioDotAlpha / 2)))

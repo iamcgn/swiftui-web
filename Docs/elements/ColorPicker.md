@@ -15,7 +15,8 @@ Apple docs: [ColorPicker](https://developer.apple.com/documentation/swiftui/colo
 | `CGColor` selection binding (`ColorPicker(_:selection: Binding<CGColor>)` ×2, `ColorPicker(selection:supportsOpacity:label:)`), `Color(cgColor:)`, `Color.cgColor` (nil for system, named and dynamic colours, as SwiftUI's) | implemented 2026-10-11 |
 | Keyboard activation | implemented: Space or Return on the focused well asks for the chooser as a press does (`ColorPickerTests`, `colorpicker-probe.mjs`) |
 | Drag and drop of colours | implemented 2026-10-11: `Color: Transferable` (the payload itself; the data form is the sRGB components as text under `UTType.color`); a dragged colour dropped on an enabled well becomes its selection (the opacity kept to 1 without opacity support) |
-| `tint`, `controlSize` | missing |
+| `controlSize` | implemented 2026-12-31 on macOS, measured (`colorpicker/sizes`): the well is 32 × 16, 40 × 20, 48 × 24, 56 × 28 and 72 × 36 from mini to extraLarge, the swatch 3 inside, the corners a point under half the height (read from the pixels). Tier C 0.32 %. The baseline a form row uses at the other sizes is assumed, 1.5 above the well's bottom as at regular |
+| `tint` | missing |
 
 ## Behaviour
 
@@ -77,7 +78,7 @@ press with the well's colour (`#ff383c`) under the well, an `input` event recolo
 ## Not yet covered
 
 The exact corner curve (continuous radius 11 fits the profile within the pixel tolerance),
-`controlSize`, `tint`; the dark appearance's active frame colour (the focus ring's dark blue is
+`tint`; the dark appearance's active frame colour (the focus ring's dark blue is
 used, unverified); the panel's own look is the host's.
 
 ## iOS (iOS 27.2, `ios/colorpicker/basic`, 2026-12-26)
