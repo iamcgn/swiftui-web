@@ -39,5 +39,32 @@ public enum DisclosureFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic]
+    /// An open group whose content hangs over its own bounds on every side, by a square on each
+    /// corner, and one whose content is wider than the group.
+    public static let clip = Fixture("disclosure/clip", size: CGSize(width: 240, height: 220)) {
+        VStack(spacing: 30) {
+            DisclosureGroup(isExpanded: .constant(true)) {
+                Color.green.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { Color.red.frame(width: 20, height: 20).offset(x: -10, y: -10) }
+                    .overlay(alignment: .topTrailing) { Color.blue.frame(width: 20, height: 20).offset(x: 10, y: -10) }
+                    .overlay(alignment: .bottomLeading) { Color.blue.frame(width: 20, height: 20).offset(x: -10, y: 10) }
+                    .overlay(alignment: .bottomTrailing) { Color.red.frame(width: 20, height: 20).offset(x: 10, y: 10) }
+                    .probe("inside")
+            } label: {
+                Color.gray.frame(width: 40, height: 16)
+            }
+            .frame(width: 120)
+            .probe("open")
+            DisclosureGroup(isExpanded: .constant(true)) {
+                Color.orange.frame(width: 160, height: 20).probe("wideInside")
+            } label: {
+                Color.gray.frame(width: 40, height: 16)
+            }
+            .frame(width: 100)
+            .probe("wide")
+        }
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [basic, clip]
 }

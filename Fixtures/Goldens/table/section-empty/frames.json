@@ -1,0 +1,51 @@
+{
+  "fixture" : "table\/section-empty",
+  "frames" : {
+    "color2" : {
+      "height" : 16,
+      "width" : 38.5,
+      "x" : 128,
+      "y" : 113
+    },
+    "color4" : {
+      "height" : 16,
+      "width" : 23.5,
+      "x" : 128,
+      "y" : 257
+    },
+    "color6" : {
+      "height" : 16,
+      "width" : 38.5,
+      "x" : 128,
+      "y" : 233
+    },
+    "count2" : {
+      "height" : 16,
+      "width" : 14,
+      "x" : 240,
+      "y" : 113
+    },
+    "count4" : {
+      "height" : 16,
+      "width" : 14,
+      "x" : 240,
+      "y" : 257
+    },
+    "count6" : {
+      "height" : 16,
+      "width" : 16.5,
+      "x" : 240,
+      "y" : 233
+    },
+    "table" : {
+      "height" : 400,
+      "width" : 360,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 400,
+    "width" : 360
+  }
+}
