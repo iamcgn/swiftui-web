@@ -125,7 +125,9 @@ if (launched) {
   check('a MapLibre map is on the page', !!state, JSON.stringify(state));
   if (state) {
     await page.waitForFunction(() => { const el = [...document.querySelectorAll('div')].find(d => d.__map); return el && el.__map.loaded(); }, null, { timeout: 60000 }).catch(() => {});
-    await page.waitForTimeout(10000);
+    // The app adds its radar layer once its radar data is in: up to 40 s more for it.
+    for (let i = 0; i < 80; i++) { state = await mapState(); if (state && state.present.length) break; await page.waitForTimeout(500); }
+    await page.waitForTimeout(3000);
     state = await mapState();
     info('map', state);
     check('the app added its custom layers to the map', state.present.length > 0, state.custom.join(', '));
