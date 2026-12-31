@@ -49,6 +49,12 @@ OURS = {
 PORTS = {"MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "Sentry", "SentrySwiftUI",
          "TTProgressHUD", "AlertKit", "DeprecatedAPI"}
 OURS |= PORTS
+# Web versions built on the pinned package's own dependencies (swift-nio-ssl's NIOSSL needs the
+# app's NIOCore, which the sweep builds from source, so SwiftUIWeb's product would bring a second
+# one): the sweep builds SwiftUIWeb's sources, from this repository's folder, in the package
+# target's place, with the dependencies they import.
+SOURCE_PORTS = {"NIOSSL": "Sources/NIOSSL"}
+REPO_ROOT = Path(__file__).resolve().parents[2]
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
 # SwiftUIWeb's Foundation, and packages import it on wasm where Apple's platforms look it up at
@@ -980,6 +986,27 @@ def describe_remote_packages(work: Path, keys, notes):
         traits = default_traits(dump)
         for t in dump["targets"]:
             kind = t["type"]
+            if t["name"] in SOURCE_PORTS and kind == "regular":
+                port = SOURCE_PORTS[t["name"]]
+                files = sorted(str(f.relative_to(REPO_ROOT)) for f in (REPO_ROOT / port).rglob("*.swift"))
+                imported = set()
+                for f in files:
+                    imported |= set(re.findall(r"^\s*import\s+(\w+)", (REPO_ROOT / f).read_text(), re.M))
+                deps = []
+                for d in t.get("dependencies", []):
+                    k, name, _ = dependency_names(d)
+                    if k in ("target", "byName") and name in names:
+                        deps.append(name)
+                    elif name in products and k in ("product", "byName"):
+                        deps.extend(products[name][1])
+                notes.append(f"package {identity}: target {t['name']} built from SwiftUIWeb's web version, {port} (decision 0029)")
+                targets.append({
+                    "module": t["name"], "source_root": port, "files": files, "base": f"{PACKAGES_DIR}/{key}",
+                    "remote": key, "port": True, "deps": sorted((set(deps) & imported) - {t["name"]}), "syntax": [],
+                    "third_party": [], "mode": language_mode_of_package(dump, t), "settings": swift_settings(t, traits),
+                    "resources": [], "models": [], "executable": False, "macro": False,
+                })
+                continue
             if t["name"] in PORTS:
                 notes.append(f"package {identity}: target {t['name']} is SwiftUIWeb's web version (decision 0029)")
                 from_sdk.add(t["name"])
@@ -2030,6 +2057,10 @@ MACRO_FOUNDATION = '.unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", 
 # pthread types nor the shadow's single-threaded mutex functions. The implicit Foundation import
 # brings both, as it does for a Foundation-qualified name.
 CALLS_PTHREAD = re.compile(r"(?<![\w.])pthread_[a-z_]+\s*\(")
+# A file that calls the C library's math with an import for Darwin and Glibc only (swift-nio-imap's
+# FramingParser, `floor(log10(...))`): the implicit Foundation import brings WASILibc's, as above.
+C_LIBRARY_ELSEWHERE = re.compile(r"canImport\(\s*(?:Glibc|Musl)\s*\)|^\s*(?:@\w+\s+)*import\s+(?:Glibc|Musl)\b", re.M)
+CALLS_C_MATH = re.compile(r"(?<![\w.])(?:floor|ceil|log10|log2|pow|fmod|sqrt|trunc|fabs|atan2|exp2)\s*\(")
 SEES_WASILIBC = re.compile(r"canImport\(\s*WASILibc\s*\)|^\s*(?:@\w+\s+)*import\s+WASILibc\b", re.M)
 
 
@@ -2180,10 +2211,14 @@ def wasm_active_text(text, ios=False):
 
 
 def names_foundation_without_importing(text, ios=False):
+    # Only math in a file that reaches the C library through a Glibc import: an app file that has
+    # it through `import SwiftUI` keeps what it sees.
+    math_from_glibc = bool(C_LIBRARY_ELSEWHERE.search(text))
     text = wasm_active_text(text, ios)
     if IMPORTS_FOUNDATION.search(text):
         return False
-    return bool(FOUNDATION_QUALIFIED.search(text)) or (bool(CALLS_PTHREAD.search(text)) and not SEES_WASILIBC.search(text))
+    calls_c = CALLS_PTHREAD.search(text) or (math_from_glibc and CALLS_C_MATH.search(text))
+    return bool(FOUNDATION_QUALIFIED.search(text)) or (bool(calls_c) and not SEES_WASILIBC.search(text))
 
 
 def names_core_text_without_importing(text, ios=False):
@@ -2484,7 +2519,7 @@ def cmd_prepare(args):
             if t["module"] in declared:
                 continue  # a package another app of the batch pins at the same revision
             declared.add(t["module"])
-            clone_dir = work / (t.get("base") or app["name"])
+            clone_dir = root if t.get("port") else work / (t.get("base") or app["name"])
             dest_root = pkg / "Sources" / t["module"]
             if t.get("c") == "sqlite":
                 sqlite_stand_in(clone_dir / t["source_root"], dest_root)
