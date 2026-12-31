@@ -330,8 +330,11 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           const cw = n[3] * mc.x + n[7] * mc.y + n[15], cx = (n[0] * mc.x + n[4] * mc.y + n[12]) / cw;
           el.__metalCentre = cx;
           if (Math.abs(cx) < 0.5) for (let i = 0; i < 4; i++) { n[i] /= ws; n[4 + i] /= ws; }
-          // GL's clip depth (-w to w) as Metal's (0 to w), as Native's Metal projection gives it.
-          for (let c = 0; c < 4; c++) n[c * 4 + 2] = 0.5 * n[c * 4 + 2] + 0.5 * n[c * 4 + 3];
+          // GL's clip depth (-w to w) as Metal's (0 to w), kept to the middle half (w/4 to 3w/4).
+          // GL JS puts the map's plane at its far plane: the 2D layers' points came out with a
+          // depth a few millionths of w from it, which rounding to 32-bit floats pushed past it,
+          // and the GPU clipped the whole layer (OscarWeather's radar drew nothing).
+          for (let c = 0; c < 4; c++) n[c * 4 + 2] = 0.25 * n[c * 4 + 2] + 0.5 * n[c * 4 + 3];
           const fresh = el.__context !== gl;
           if (fresh) { el.__context = gl; el.__gl = { programs: {}, textures: {}, buffers: {}, samplers: {}, scratch: [] }; }
           const c = map.getCenter(), cv = map.getCanvas();
