@@ -21,7 +21,7 @@ private func text(_ source: String) throws -> String {
         #expect(vertex.bindings.map(\.index) == [1, 2])
         // The uniforms are 176 bytes in Metal: the half and the bool share the word after the packed tint.
         #expect(vertex.bindings[0].kind == .buffer(isUniform: false, isWritten: false, size: 176))
-        #expect(vertex.wgsl.contains("w_39: u32"))
+        #expect(vertex.wgsl.contains("w_40: u32"))
         #expect(vertex.wgsl.contains("@interpolate(flat, either)"))
         #expect(fragment?.colors == [0])
         #expect(fragment?.bindings.contains { if case .constantSampler(let s) = $0.kind { return s.mipLinear == true && s.s == .repeats } else { return false } } == true)

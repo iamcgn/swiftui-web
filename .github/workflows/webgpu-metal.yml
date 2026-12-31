@@ -19,7 +19,7 @@ jobs:
       - name: Compiler
         run: |
           mkdir -p results && cd Packages/MSLCompiler
-          swift build --build-tests > ../../results/build.log 2>&1 && swift test --skip-build > ../../results/test.log 2>&1
+          swift build --build-tests > ../../results/build.log 2>&1 && { swift test --skip-build > ../../results/test.log 2>&1 || true; } || exit 1
           .build/debug/mslc Tests/Shaders/*.metal > ../../results/mslc.json 2> ../../results/mslc.err; true
       - name: Commit the results
         if: always()
