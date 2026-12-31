@@ -144,44 +144,9 @@ for RES in ${RESOURCE_DIRS[@]+"${RESOURCE_DIRS[@]}"}; do
     mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"; done)
   echo "package resources: ${RES##*/}: $(find "$RES" -type f | sed "s|^$RES/||" | head -20 | tr '\n' ' ')"
 done
-# The package's Metal source files (decision 0031): SwiftPM builds `.metal` only on Apple's
-# platforms, so they join the resources under `metal/`, and a device's `makeDefaultLibrary()`
-# (WebGL2's or WebGPU's) translates them when the app asks for its default library.
-while IFS= read -r f; do
-  mkdir -p "$BUNDLE/assets/metal" && cp "$f" "$BUNDLE/assets/metal/${f##*/}" && echo "metal/${f##*/}" >> "$RESOURCE_LIST"
-done < <(find . -name '*.metal' -not -path './.build/*' -not -path '*/.build/*' -not -path '*/checkouts/*' 2>/dev/null | sort)
-# The headers those files include (`#include "ShaderTypes.h"`), and the ones these include: beside
-# the file that names them, or anywhere in the package by that name, as Xcode finds them.
-python3 -I - "$BUNDLE/assets/metal" "$RESOURCE_LIST" <<'PY'
-import os, re, shutil, sys
-out, listed = sys.argv[1:]
-metal, headers = [], {}
-for folder, folders, files in os.walk("."):
-    folders[:] = sorted(d for d in folders if d not in (".build", ".git", "checkouts", "node_modules"))
-    for name in sorted(files):
-        path = os.path.join(folder, name)
-        if name.endswith(".metal"): metal.append(path)
-        elif name.endswith((".h", ".hpp")): headers.setdefault(name, []).append(path)
-copied, queue = {}, metal[:]
-while queue:
-    file = queue.pop(0)
-    with open(file, encoding="utf-8", errors="replace") as text:
-        named = re.findall(r'^[ \t]*#[ \t]*(?:include|import)[ \t]*"([^"]+)"', text.read(), re.M)
-    for name in named:
-        base = os.path.basename(name)
-        if base.endswith(".metal"): continue   # copied already
-        beside = os.path.normpath(os.path.join(os.path.dirname(file), name))
-        found = beside if os.path.isfile(beside) else next(iter(headers.get(base, [])), None)
-        if not found: print(f"metal: {file} includes {name}, which isn't in the package"); continue
-        if base in copied:
-            if not os.path.samefile(copied[base], found): print(f"metal: two headers are named {base}; {copied[base]} is used")
-            continue
-        copied[base] = found
-        shutil.copyfile(found, os.path.join(out, base))
-        with open(listed, "a", encoding="utf-8") as lines: lines.write(f"metal/{base}\n")
-        queue.append(found)
-if copied: print("metal: headers " + " ".join(sorted(copied)))
-PY
+# The package's Metal source files, and the headers they include, join the resources under `metal/`,
+# where a device's `makeDefaultLibrary()` (WebGL2's or WebGPU's) finds them.
+python3 -I "$ROOT/scripts/metal-sources.py" "$BUNDLE/assets/metal" "$RESOURCE_LIST"
 echo "package resources: listed $(grep -c . "$RESOURCE_LIST" || true) file(s)"
 python3 -I - "$RESOURCE_LIST" "$BUNDLE/assets/manifest.js" <<'PY'
 import json, sys
