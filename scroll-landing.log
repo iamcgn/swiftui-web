@@ -1,0 +1,7 @@
+on screen: S | SwiftUIWeb | Progress | Gallery | Docs | Roadmap | GitHub | This whole page is SwiftUI, painted on a canvas | Your SwiftUI. | In the browser. | SwiftUIWeb runs unmodified SwiftUI source in any browser through WebAssembly, and natively | on macOS. No custom compiler, no DOM translation: a layout engine written from the
+layout  median 0.10 ms, p90 0.20 (40 frames)
+render  median 2.80 ms, p90 6.10 (40 frames)
+encode  median 0.80 ms, p90 3.00 (40 frames)
+paint   median 9.30 ms, p90 14.80 (40 frames)
+total   median 15.50 ms, p90 22.60 (40 frames)
+/home/runner/work/swiftui-web/swiftui-web/data/scroll-landing.json.gz: 41 frames, 5373 5420 5420 5528 5528 5528 5528 5528 5528 5528 5528 5528 5537 5546 5546 5546 5424 4701 4692 4911 5452 5946 5790 5580 5652 5652 5652 5715 5715 5725 5898 5961 5849 5849 5858 5858 5858 5858 5822 5831 5491 values

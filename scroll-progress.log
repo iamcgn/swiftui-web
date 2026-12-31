@@ -1,0 +1,7 @@
+on screen: SwiftUIWeb | progress | Landing page | Gallery | Repository | What works, what is planned and what landed, from the repository's two tracking files ( | Docs/support.json |  and  | Docs/todo.json | , last edited 2026-12-30). | Every row that does something links to the fixtures that prove it in the gallery; every item links to the docs it refers to. | By the numbers
+layout  median 0.10 ms, p90 0.20 (40 frames)
+render  median 2.50 ms, p90 3.80 (40 frames)
+encode  median 0.60 ms, p90 0.80 (40 frames)
+paint   median 2.70 ms, p90 3.50 (40 frames)
+total   median 6.90 ms, p90 8.80 (40 frames)
+/home/runner/work/swiftui-web/swiftui-web/data/scroll-progress.json.gz: 41 frames, 3664 3684 3723 3723 3762 3762 3771 3771 3771 3810 3810 3849 3849 3888 3888 3933 4089 4045 4045 3991 4000 4000 4018 4018 4018 3991 4590 4422 3999 3999 3945 3315 3378 3378 3369 3369 3340 3340 3046 1835 1844 values

@@ -1,0 +1,7 @@
+on screen: S | GitHub | This page is SwiftUI on a canvas | Your SwiftUI. | In the browser. | SwiftUIWeb runs unmodified SwiftUI source in any | browser through WebAssembly, and natively on macOS. | No custom compiler, no DOM translation: a layout engine | written from the documented semantics and a painter that | draws exactly what Apple's SwiftUI draws, verified pixel | by pixel against goldens rendered by the real thing. | Get the source
+layout  median 0.20 ms, p90 0.50 (147 frames)
+render  median 1.20 ms, p90 2.40 (147 frames)
+encode  median 0.50 ms, p90 1.20 (147 frames)
+paint   median 3.30 ms, p90 9.70 (147 frames)
+total   median 6.50 ms, p90 14.80 (147 frames)
+/home/runner/work/swiftui-web/swiftui-web/data/scroll-landing-phone.json.gz: 60 frames, 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 3267 values

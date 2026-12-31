@@ -1,0 +1,7 @@
+on screen: 1 | Notes on WebAssembly from | issue 101 of a weekly letter | example.com | 120 | 3 | writer0 | · | 3h | 2 | Notes on browsers from issue | 102 of a weekly letter
+layout  median 5.00 ms, p90 66.90 (45 frames)
+render  median 6.70 ms, p90 6.90 (45 frames)
+encode  median 0.80 ms, p90 1.00 (45 frames)
+paint   median 41.20 ms, p90 47.70 (45 frames)
+total   median 54.70 ms, p90 119.60 (45 frames)
+/home/runner/work/swiftui-web/swiftui-web/data/scroll-ember.json.gz: 48 frames, 7969 7989 7998 8140 8140 8469 8478 8629 8958 9100 9429 9438 9571 9589 9492 9589 9607 9598 9679 9546 9546 9546 9546 9591 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 9688 values
