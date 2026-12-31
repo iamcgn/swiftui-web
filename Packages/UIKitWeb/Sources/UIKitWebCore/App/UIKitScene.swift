@@ -346,14 +346,21 @@ public final class UIKitScene: HostedScene {
     var spinners: [WeakActivityIndicator] = []
     /// The display links added to the run loop (Layers/CADisplayLink.swift); they tick every frame.
     var displayLinks: [WeakDisplayLink] = []
-    /// Seconds of frames delivered so far: the display links' timestamps.
+    /// The display links' timestamps: `CACurrentMediaTime()`'s clock, as on iOS, moved by the
+    /// frames' own times. Apps subtract one from the other (OldOS's camera iris).
     private var frameClock: Double = 0
+    /// A link was added while none ran, so the next frame takes the clock's reading.
+    var displayLinksStart = false
 
     /// Ticks the display links; true while any runs (a paused one keeps the loop alive).
     private func advanceDisplayLinks(elapsed: Double) -> Bool {
         displayLinks.removeAll { $0.link == nil }
         guard !displayLinks.isEmpty else { return false }
         frameClock += elapsed
+        // A host cuts a long frame to a tenth of a second (a stall, a tab out of sight), and the
+        // clock went on meanwhile.
+        if displayLinksStart || elapsed >= 0.1 { frameClock = max(frameClock, layerMediaTime()) }
+        displayLinksStart = false
         var alive = false
         for entry in displayLinks {
             if let link = entry.link, link.tick(elapsed: elapsed, now: frameClock) { alive = true }

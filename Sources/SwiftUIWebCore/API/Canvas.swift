@@ -89,6 +89,9 @@ package final class _GraphicsRecorder {
     package var blendsWithOwnLayer = false
     /// Whether the drawing is a chart's: a mark's shadow blurs at its radius on a Mac too.
     package var drawsChart = false
+    /// How far right and down of its drawing's origin, which is on the pixel grid, the canvas
+    /// itself starts.
+    package var pastPixel = CGSize.zero
 
     package init(environment: EnvironmentValues, textEngine: any TextEngine, scale: CGFloat) {
         self.environment = environment

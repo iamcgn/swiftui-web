@@ -9,7 +9,10 @@
 // page-curl controller turns the page about its spine (`turnPage`): forward, the old page folds
 // away to the spine and uncovers the new one; in reverse, the new page unfolds from the spine
 // over the old. The turn is drawn flat, the page narrowing towards the spine, with no curl of
-// the paper or shadow, over half a second (not measured).
+// the paper or shadow, over half a second (not measured). A controller whose spine is in the
+// middle shows two pages at once, a spread, side by side (one above the other in a vertical
+// book): a drag or a slide moves a whole spread, the data source's pages taken two at a time,
+// and a turn folds the leaving page to the spine, then unfolds the arriving one from it.
 import WebFoundation   // NSCoder, for init?(coder:)
 #if canImport(ObjectiveC)
 // `UIInterfaceOrientationMask` as C declares it, which `@objc` delegate methods can return.
@@ -104,7 +107,13 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
     let pageControl = UIPageControl()
     private var slots: [UIView] = []
     /// The controllers in the slots before and after the current page while a drag runs.
-    private var neighbours: (before: UIViewController?, after: UIViewController?) = (nil, nil)
+    private var neighbours: (before: [UIViewController], after: [UIViewController]) = ([], [])
+    /// Whether the controller shows two pages at once: a spine in the middle.
+    var showsSpreads: Bool { spineLocation == .mid }
+    /// The pages of `controllers` the controller shows: two for a spread, else one.
+    private func shown(_ controllers: [UIViewController]?) -> [UIViewController] {
+        Array((controllers ?? []).prefix(showsSpreads ? 2 : 1))
+    }
 
     public init(transitionStyle style: TransitionStyle, navigationOrientation: NavigationOrientation, options: [OptionsKey: Any]? = nil) {
         transitionStyle = style
@@ -132,10 +141,10 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
         pageControl.isHidden = true
         pageControl.addAction(UIAction { [weak self] _ in self?.pageControlChanged() }, for: .valueChanged)
         view.addSubview(pageControl)
-        if let current = viewControllers?.first { install(current, in: 1) }
+        install(shown(viewControllers), in: 1)
     }
 
-    /// Shows `viewControllers` (one page; two only with a mid spine, which shows the first).
+    /// Shows `viewControllers`: one page, or the two of a spread with a spine in the middle.
     /// Animated, a scrolling controller on screen slides the new page in from the side
     /// `direction` names and calls `completion` when it lands; `viewControllers` reads the new
     /// pages at once. A programmatic change tells the delegate nothing, as in UIKit, where only
@@ -159,7 +168,7 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
 
     /// A slide in flight: the page coming in, the slot it comes in from, and what to report.
     private struct Slide {
-        var target: UIViewController
+        var targets: [UIViewController]
         var slot: Int
         var previous: [UIViewController]
         var notifiesDelegate: Bool
@@ -175,15 +184,15 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
     /// Puts `pages`' first page in the slot after (or before) the current one and scrolls to it;
     /// the page moves to the middle slot when the scroll lands (`finishSlide`).
     private func slide(to pages: [UIViewController], forward: Bool, notifiesDelegate: Bool, completion: ((Bool) -> Void)?) {
-        guard let target = pages.first else { return }
+        let targets = shown(pages)
+        guard !targets.isEmpty else { return }
         let previous = viewControllers ?? []
         let slot = forward ? 2 : 0
         viewControllers = pages
         clear(slot: slot)
-        install(target, in: slot)
-        target.view.frame = CGRect(origin: .zero, size: slots[slot].bounds.size)
+        install(targets, in: slot)
         updatePageControl()
-        activeSlide = Slide(target: target, slot: slot, previous: previous, notifiesDelegate: notifiesDelegate, completion: completion)
+        activeSlide = Slide(targets: targets, slot: slot, previous: previous, notifiesDelegate: notifiesDelegate, completion: completion)
         let distance = CGFloat(slot) * pitch
         scrollView.setContentOffset(horizontal ? CGPoint(x: distance, y: 0) : CGPoint(x: 0, y: distance), animated: true)
     }
@@ -197,7 +206,7 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
         guard let slide = activeSlide else { return }
         activeSlide = nil
         for index in slots.indices where index != slide.slot { clear(slot: index) }
-        if let pageView = slide.target.viewIfLoaded { slots[1].addSubview(pageView) }
+        move(slide.targets, toMiddleFrom: slide.slot)
         scrollView.contentOffset = horizontal ? CGPoint(x: pitch, y: 0) : CGPoint(x: 0, y: pitch)
         viewIfLoaded?.setNeedsLayout()
         if slide.notifiesDelegate {
@@ -211,7 +220,7 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
         self.viewControllers = viewControllers
         if viewIfLoaded != nil {
             for slot in slots.indices { clear(slot: slot) }
-            if let current = viewControllers?.first { install(current, in: 1) }
+            install(shown(viewControllers), in: 1)
             viewIfLoaded?.setNeedsLayout()
         }
         updatePageControl()
@@ -262,6 +271,10 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
             picture.isUserInteractionEnabled = false
             return picture
         }
+        if showsSpreads {
+            turnSpread(from: before, to: after, frame: frame, forward: forward, completion: completion)
+            return
+        }
         let turning = picture(forward ? before : after)
         var pictures = [turning]
         if !forward {
@@ -283,6 +296,69 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
             // Finished on its own: a turn its completion starts is a new turn and runs.
             self.finishTurn(endingTurnsItStarts: false)
         })
+    }
+
+    /// Turns a spread: the leaving page (the trailing one going forward, the leading one going
+    /// back) folds to the spine over the arriving spread's page under it, then the arriving
+    /// spread's page on the other side unfolds from the spine over the old one, each in half
+    /// the turn's time.
+    private func turnSpread(from before: UIImage, to after: UIImage, frame: CGRect, forward: Bool, completion: ((Bool) -> Void)?) {
+        guard let view = viewIfLoaded else { return }
+        // The leaving side is the trailing half going forward; the arriving page shows on the other.
+        let leavingSide = forward ? 1 : 0
+        let arrivingSide = 1 - leavingSide
+        let staying = halfPicture(of: before, side: arrivingSide, in: frame)
+        let leaving = halfPicture(of: before, side: leavingSide, in: frame)
+        let arriving = halfPicture(of: after, side: arrivingSide, in: frame)
+        view.insertSubview(staying, aboveSubview: scrollView)
+        view.insertSubview(leaving, aboveSubview: staying)
+        view.insertSubview(arriving, aboveSubview: leaving)
+        arriving.transform = foldedToSpine(side: arrivingSide, size: staying.bounds.size)
+        turns += 1
+        let id = turns
+        activeTurn = Turn(id: id, pictures: [staying, leaving, arriving], completion: completion)
+        let half = Self.turnDuration / 2
+        let leavingFolded = foldedToSpine(side: leavingSide, size: leaving.bounds.size)
+        UIView.animate(withDuration: half, delay: 0, options: [.curveEaseIn], animations: {
+            leaving.transform = leavingFolded
+        }, completion: nil)
+        UIView.animate(withDuration: half, delay: half, options: [.curveEaseOut], animations: {
+            arriving.transform = .identity
+        }, completion: { [weak self] _ in
+            guard let self, self.activeTurn?.id == id else { return }
+            self.finishTurn(endingTurnsItStarts: false)
+        })
+    }
+
+    /// One half of a spread's picture (`side` 0 the leading half, 1 the trailing), cut from
+    /// `image` laid over `frame`.
+    private func halfPicture(of image: UIImage, side: Int, in frame: CGRect) -> UIView {
+        let half: CGRect
+        if horizontal {
+            let width = frame.width / 2
+            half = CGRect(x: frame.minX + CGFloat(side) * width, y: frame.minY, width: width, height: frame.height)
+        } else {
+            let height = frame.height / 2
+            half = CGRect(x: frame.minX, y: frame.minY + CGFloat(side) * height, width: frame.width, height: height)
+        }
+        let clip = UIView(frame: half)
+        clip.clipsToBounds = true
+        clip.isUserInteractionEnabled = false
+        let picture = UIImageView(image: image)
+        picture.frame = CGRect(x: frame.minX - half.minX, y: frame.minY - half.minY, width: frame.width, height: frame.height)
+        clip.addSubview(picture)
+        return clip
+    }
+
+    /// A spread's half folded to the spine at the middle: a sliver at its edge nearest the
+    /// spine (the trailing edge of the leading half, the leading edge of the trailing half).
+    func foldedToSpine(side: Int, size: CGSize) -> CGAffineTransform {
+        let sliver: CGFloat = 0.001
+        let sign: CGFloat = side == 0 ? 1 : -1
+        if horizontal {
+            return CGAffineTransform(translationX: sign * size.width * (1 - sliver) / 2, y: 0).scaledBy(x: sliver, y: 1)
+        }
+        return CGAffineTransform(translationX: 0, y: sign * size.height * (1 - sliver) / 2).scaledBy(x: 1, y: sliver)
     }
 
     /// Ends a turn in flight (as it finishes, or at once when the pages change again). When
@@ -323,6 +399,38 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
         controller.didMove(toParent: self)
     }
 
+    /// Installs a page or a spread's pages in `slot`, in reading order, and lays them out.
+    private func install(_ controllers: [UIViewController], in slot: Int) {
+        for controller in controllers { install(controller, in: slot) }
+        layOut(slot: slots[slot])
+    }
+
+    /// Moves the pages that came in at `slot` to the middle slot, in reading order.
+    private func move(_ controllers: [UIViewController], toMiddleFrom slot: Int) {
+        for controller in controllers { if let pageView = controller.viewIfLoaded { slots[1].addSubview(pageView) } }
+        layOut(slot: slots[1])
+    }
+
+    /// A slot's pages: one fills it; a spread's two share it, the first on the leading half
+    /// (the top in a vertical book).
+    private func layOut(slot: UIView) {
+        let views = slot.subviews
+        let size = slot.bounds.size
+        guard showsSpreads, views.count == 2 else {
+            for view in views { view.frame = CGRect(origin: .zero, size: size) }
+            return
+        }
+        if horizontal {
+            let half = size.width / 2
+            views[0].frame = CGRect(x: 0, y: 0, width: half, height: size.height)
+            views[1].frame = CGRect(x: half, y: 0, width: size.width - half, height: size.height)
+        } else {
+            let half = size.height / 2
+            views[0].frame = CGRect(x: 0, y: 0, width: size.width, height: half)
+            views[1].frame = CGRect(x: 0, y: half, width: size.width, height: size.height - half)
+        }
+    }
+
     private func clear(slot: Int) {
         for subview in slots[slot].subviews {
             if let child = children.first(where: { $0.viewIfLoaded === subview }) {
@@ -351,7 +459,7 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
             scrollView.contentSize = CGSize(width: size.width, height: 3 * (size.height + spacing))
             for (index, slot) in slots.enumerated() { slot.frame = CGRect(x: 0, y: spacing / 2 + CGFloat(index) * (size.height + spacing), width: size.width, height: size.height) }
         }
-        for slot in slots { for subview in slot.subviews { subview.frame = CGRect(origin: .zero, size: slot.bounds.size) } }
+        for slot in slots { layOut(slot: slot) }
         if !scrollView.isDragging, !scrollView.isDecelerating, activeSlide == nil { scrollView.contentOffset = horizontal ? CGPoint(x: pitch, y: 0) : CGPoint(x: 0, y: pitch) }
         pageControl.isHidden = !showsIndicator
         if showsIndicator {
@@ -385,20 +493,36 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
     public func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         finishSlide()
         finishTurn()
-        guard let current = viewControllers?.first, let dataSource else { return }
-        neighbours = (dataSource.pageViewController(self, viewControllerBefore: current), dataSource.pageViewController(self, viewControllerAfter: current))
-        if let before = neighbours.before { install(before, in: 0) }
-        if let after = neighbours.after { install(after, in: 2) }
+        let current = shown(viewControllers)
+        guard let first = current.first, let last = current.last, let dataSource else { return }
+        neighbours = (pages(before: first, from: dataSource), pages(after: last, from: dataSource))
+        install(neighbours.before, in: 0)
+        install(neighbours.after, in: 2)
         // Without a neighbour the content ends at the current page.
         let pitch = self.pitch
-        let start = neighbours.before == nil ? pitch : 0
-        let end = neighbours.after == nil ? 2 * pitch : 3 * pitch
+        let start = neighbours.before.isEmpty ? pitch : 0
+        let end = neighbours.after.isEmpty ? 2 * pitch : 3 * pitch
         if horizontal {
             scrollView.contentInset = UIEdgeInsets(top: 0, left: -start, bottom: 0, right: -(3 * pitch - end))
         } else {
             scrollView.contentInset = UIEdgeInsets(top: -start, left: 0, bottom: -(3 * pitch - end), right: 0)
         }
-        delegate?.pageViewController(self, willTransitionTo: [neighbours.before, neighbours.after].compactMap { $0 })
+        delegate?.pageViewController(self, willTransitionTo: neighbours.before + neighbours.after)
+    }
+
+    /// The page before `page`, or the spread before it: the data source's two pages before,
+    /// in reading order.
+    private func pages(before page: UIViewController, from dataSource: UIPageViewControllerDataSource) -> [UIViewController] {
+        guard let previous = dataSource.pageViewController(self, viewControllerBefore: page) else { return [] }
+        guard showsSpreads, let earlier = dataSource.pageViewController(self, viewControllerBefore: previous) else { return [previous] }
+        return [earlier, previous]
+    }
+
+    /// The page after `page`, or the spread after it: the data source's two pages after.
+    private func pages(after page: UIViewController, from dataSource: UIPageViewControllerDataSource) -> [UIViewController] {
+        guard let next = dataSource.pageViewController(self, viewControllerAfter: page) else { return [] }
+        guard showsSpreads, let later = dataSource.pageViewController(self, viewControllerAfter: next) else { return [next] }
+        return [next, later]
     }
 
     /// A paging scroll view always settles on a page with an animation that ends here.
@@ -409,20 +533,20 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
         let position = horizontal ? scrollView.contentOffset.x : scrollView.contentOffset.y
         let slot = Int((position / pitch).rounded())
         let previous = viewControllers ?? []
-        let target: UIViewController? = slot <= 0 ? neighbours.before : slot >= 2 ? neighbours.after : nil
+        let targets = slot <= 0 ? neighbours.before : slot >= 2 ? neighbours.after : []
         scrollView.contentInset = .zero
-        if let target {
-            viewControllers = [target]
+        if !targets.isEmpty {
+            viewControllers = targets
             for index in slots.indices where index != slot { clear(slot: index) }
-            // The page moves to the middle slot and the offset recentres on it.
-            if let pageView = target.viewIfLoaded { slots[1].addSubview(pageView) }
+            // The pages move to the middle slot and the offset recentres on them.
+            move(targets, toMiddleFrom: slot)
             updatePageControl()
             delegate?.pageViewController(self, didFinishAnimating: true, previousViewControllers: previous, transitionCompleted: true)
         } else {
             for index in [0, 2] { clear(slot: index) }
             delegate?.pageViewController(self, didFinishAnimating: true, previousViewControllers: previous, transitionCompleted: false)
         }
-        neighbours = (nil, nil)
+        neighbours = ([], [])
         scrollView.contentOffset = horizontal ? CGPoint(x: pitch, y: 0) : CGPoint(x: 0, y: pitch)
         viewIfLoaded?.setNeedsLayout()
     }

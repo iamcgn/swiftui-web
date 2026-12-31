@@ -63,6 +63,31 @@ import SwiftUIWebHeadless
         #expect(!painted.contains { $0.contains("#FBFBFB") || $0.contains("#C9C9C9") })
     }
 
+    /// A column is the container of what it shows, and its lengths follow the column's size
+    /// (splitview/container-relative, macOS 27.0.1).
+    @Test func containerRelativeFramesTakeTheirColumn() {
+        func bar(_ name: String) -> some View {
+            Color.red.frame(height: 10).containerRelativeFrame(.horizontal) { length, _ in length / 2 }._probe(name)
+        }
+        let r = runtime(NavigationSplitView {
+            bar("side").navigationSplitViewColumnWidth(150)
+        } detail: {
+            VStack(spacing: 0) {
+                bar("detail")
+                Color.blue.frame(width: 10).containerRelativeFrame(.vertical) { length, _ in length / 4 }._probe("tall")
+                ScrollView(.horizontal) { bar("scrolled") }.frame(width: 120, height: 20)
+            }
+        })
+        #expect(r.probeFrames["side"]?.width == 75 && r.probeFrames["detail"]?.width == 165)
+        #expect(r.probeFrames["tall"]?.height == 75 && r.probeFrames["scrolled"]?.width == 60)
+        // A wider window widens the detail; without the sidebar the detail has the whole width.
+        r.layout(in: CGSize(width: 600, height: 200))
+        #expect(r.probeFrames["side"]?.width == 75 && r.probeFrames["detail"]?.width == 225 && r.probeFrames["tall"]?.height == 50)
+        r.toggleSidebar()
+        r.layout(in: CGSize(width: 600, height: 200))
+        #expect(r.probeFrames["detail"]?.width == 300)
+    }
+
     @Test func threeColumnsAndWidths() {
         let r = runtime(NavigationSplitView {
             VStack { Text("Menu")._probe("menu") }.navigationSplitViewColumnWidth(min: 100, ideal: 120, max: 200)._probe("sidebar")

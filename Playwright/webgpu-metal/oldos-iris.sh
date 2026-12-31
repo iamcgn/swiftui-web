@@ -4,9 +4,6 @@
 # picture. Nothing of the app is kept here (it has no licence).
 #   oldos-iris.sh <work dir> <site dir>
 set -e; root=$(cd "$(dirname "$0")/../.." && pwd); commit=7792e45f2c2bf12d9b2112b68b526072794627e2
-# The iris sets a display link's targetTimestamp against CACurrentMediaTime(), one clock on iOS and
-# two in UIKitWeb, so it would never move. Mended in this checkout only, until UIKitWeb has it.
-sed -i.bak 's/link.tick(elapsed: elapsed, now: frameClock)/link.tick(elapsed: elapsed, now: layerMediaTime())/' "$root/Packages/UIKitWeb/Sources/UIKitWebCore/App/UIKitScene.swift" && rm "$root/Packages/UIKitWeb/Sources/UIKitWebCore/App/UIKitScene.swift.bak"
 mkdir -p "$1/app/Sources/Iris" "$2"; site=$(cd "$2" && pwd); cd "$1"
 [ -d oldos/.git ] || git init -q oldos
 git -C oldos fetch -q --depth 1 --filter=blob:none https://github.com/zzanehip/The-OldOS-Project $commit

@@ -28,14 +28,18 @@ jobs:
     # idle for three hours while 14 jobs waited for laptop-ci, and laptop-ci's own heartbeat,
     # waiting in that queue, made it look down. Sweeps, the SDK build, the site deploy and the
     # heartbeats stay pinned to their runner's own label. The heartbeats no longer steer this.
+    # While a full scan has batches waiting for laptop-sweep, these jobs take only laptop-ci
+    # (laptop-sweep-2), so the scan isn't starved: on Dec 31 a scan's batches waited nine hours
+    # while each newer pull request's Mac job took laptop-sweep the moment it came free.
     runs-on: ubuntu-24.04
-    permissions: {}
+    permissions: { actions: read }
     outputs:
       mac: ${{ steps.pick.outputs.mac }}
       native: ${{ steps.pick.outputs.native }}
     steps:
       - id: pick
         env:
+          GH_TOKEN: ${{ github.token }}
           OURS: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'claude/')) }}
         run: |
           mac=hosted; native=hosted
@@ -44,17 +48,29 @@ jobs:
           else
             mac=laptop; native=laptop
             why="the laptop's shared queue: whichever of its two runners is free"
+            # A Coverage run with a batch still queued: that batch can only take laptop-sweep.
+            waiting=0
+            for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/coverage.yml/runs?per_page=10" \
+                --jq '.workflow_runs[] | select(.status == "queued" or .status == "in_progress") | .id' 2>/dev/null); do
+              n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.status == "queued" and (.name | startswith("sweep")))] | length' 2>/dev/null || echo 0)
+              waiting=$((waiting + n))
+            done
+            if [ "$waiting" -gt 0 ]; then
+              mac=laptop-ci; native=laptop-ci
+              why="$waiting scan batches wait for laptop-sweep, so only laptop-ci (laptop-sweep-2)"
+            fi
           fi
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "native=$native" >> "$GITHUB_OUTPUT"
-          name() { case "$1" in laptop) echo "the laptop";; *) echo "GitHub's macos-15";; esac; }
+          name() { case "$1" in laptop) echo "the laptop";; laptop-ci) echo "the laptop's laptop-ci runner";; *) echo "GitHub's macos-15";; esac; }
           echo "::notice::browser runs on $(name $mac), macos on $(name $native) ($why)"
   macos:
     needs: pick
     # Even if the pick failed (then on GitHub's Mac): a skipped required check would pass. A
     # draft pull request skips it (nothing queued on the laptop); marking it ready runs it.
     if: ${{ !cancelled() && github.event.pull_request.draft != true }}
-    runs-on: ${{ needs.pick.outputs.native == 'laptop' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-15' }}
+    runs-on: ${{ needs.pick.outputs.native == 'laptop' && fromJSON('["self-hosted", "macOS", "ARM64"]') || needs.pick.outputs.native == 'laptop-ci' && fromJSON('["self-hosted", "laptop-ci"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -81,6 +97,24 @@ jobs:
         run: cd Harness && /usr/bin/swift build
       - name: Host builds (Apple toolchain, WKWebView)
         run: cd Tools/Host && /usr/bin/swift build
+  sweep-graph:
+    # Whether the coverage sweep's package still loads for every batch of the corpus, when a pull
+    # request changes a manifest, a package or the sweep (scripts/check-sweep-graph.sh). It
+    # resolves the sweep packages and builds nothing; PR 1540 broke a whole scan without it.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: scripts/apt-install.sh python3
+      - name: Every batch's sweep package resolves, with no package or target declared twice
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          scripts/check-sweep-graph.sh "origin/${{ github.base_ref }}"
   linux:
     runs-on: ubuntu-24.04
     container: swift:6.4.4
@@ -106,10 +140,14 @@ jobs:
         run: cd Packages/UIKitWeb && swift test
       - name: WebFoundation and Cairo painter tests
         run: cd Packages/WebGraphics && swift test
+      - name: Metal's shading language to WebGPU's (decision 0032)
+        run: cd Packages/MSLCompiler && swift test
       - name: GTK host builds and tests (no display needed)
         run: cd Packages/LinuxHost && swift build && swift test
       - name: WebKitGTK host builds
         run: cd Packages/WebKitHost && swift build
+      - name: NIOSSL web version tests (its own package, on swift-nio)
+        run: cd Packages/NIOSSLWeb && ../../scripts/swift-retry-crash.sh swift test
       - name: Install wasm SDK
         run: |
           scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
@@ -133,7 +171,7 @@ jobs:
     # Even if the pick failed (then on GitHub's Mac). A draft pull request queues nothing on the
     # laptop: this job and macos skip, browser then fails, and marking it ready runs them.
     if: ${{ !cancelled() && github.event.pull_request.draft != true }}
-    runs-on: ${{ needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-15' }}
+    runs-on: ${{ needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "macOS", "ARM64"]') || needs.pick.outputs.mac == 'laptop-ci' && fromJSON('["self-hosted", "laptop-ci"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with: { submodules: true, persist-credentials: false }   # Apps/upstream: the apps of decision 0021 at their pins
@@ -148,7 +186,7 @@ jobs:
       # Servers outside CI on the runner (a local checkout's own) can hold the usual ports too:
       # each step's server takes its usual port when it is free, else a free one ($PORT_<usual>).
       - name: Pick this job's local ports
-        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787 8788
+        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787 8788 8789
       - name: Install toolchain, wasm SDK and Xcode's macOS SDK
         run: |
           scripts/ci-mac-setup.sh binaryen brotli
@@ -366,7 +404,7 @@ jobs:
       # Servers outside CI on the runner (a local checkout's own) can hold the usual ports too:
       # each step's server takes its usual port when it is free, else a free one ($PORT_<usual>).
       - name: Pick this job's local ports
-        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787 8788
+        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787 8788 8789
       - name: Swift, the wasm SDK, binaryen and brotli (and Inter as the system font for the apps)
         run: |
           scripts/ci-linux-browser-setup.sh ${{ matrix.part == 'apps' && '--inter' || '' }}
@@ -458,6 +496,15 @@ jobs:
           python3 -m http.server ${PORT_8788} --bind 127.0.0.1 --directory Examples/MetalMapDemo >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8788}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node metal-map-probe.mjs http://127.0.0.1:${PORT_8788}/index.html --out ../.build/apps/metal-map-probe)
+      - name: Metal on WebGPU (Examples/MetalDemo) — cubes from a .metal file, particles, a fractal and a glow from compute kernels, and draw calls, each read back from its MTKView on a software GPU (decision 0032)
+        if: matrix.part == 'examples'
+        run: |
+          . ~/.swiftly/env.sh
+          python3 Packages/WebGPUMetal/embed.py --check
+          scripts/build-wasm.sh Examples/MetalDemo
+          python3 -m http.server ${PORT_8789} --bind 127.0.0.1 --directory Examples/MetalDemo >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8789}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node webgpu-metal/probe.mjs http://127.0.0.1:${PORT_8789}/index.html --out ../.build/apps/metal-demo-probe)
       - name: The corpus's Metal render shaders translate, compile and link in WebGL2 (OscarWeather's radar and wind, read at the commit the scan reads; decision 0031)
         if: matrix.part == 'examples'
         run: |

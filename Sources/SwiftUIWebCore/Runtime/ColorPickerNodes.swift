@@ -30,7 +30,14 @@ package final class ColorWellNode: LeafNode<_ColorWellHost>, _Interactive, _Drop
         super.init(context)
     }
 
-    override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize { PlatformMetrics.colorWellSize }
+    /// The well's height at its control size (nil at regular, and on iOS, which has one size).
+    private var sizedHeight: CGFloat? {
+        environment.platformProfile.isIOS ? nil : environment.platformProfile.metrics.colorWellHeights[environment.controlSize]
+    }
+
+    override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
+        sizedHeight.map { CGSize(width: 2 * $0, height: $0) } ?? PlatformMetrics.colorWellSize
+    }
     /// Rows of wells sit 8.15 apart and so does a checkbox row below one (`colorpicker/form` on
     /// macOS 27; 26.2 put the checkbox 6 below): the well asks 8.15 on every side.
     override package var layoutSpacing: ViewSpacing {
@@ -46,8 +53,10 @@ package final class ColorWellNode: LeafNode<_ColorWellHost>, _Interactive, _Drop
     }
 
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {
-        ViewDimensions(size: sizeThatFits(proposal), explicit: [VerticalAlignment.firstTextBaseline.key: PlatformMetrics.colorWellBaseline,
-                                                                VerticalAlignment.lastTextBaseline.key: PlatformMetrics.colorWellBaseline])
+        // Read at the regular size; the others keep its 1.5 above the well's bottom.
+        let baseline = sizedHeight.map { $0 - PlatformMetrics.colorWellSize.height + PlatformMetrics.colorWellBaseline } ?? PlatformMetrics.colorWellBaseline
+        return ViewDimensions(size: sizeThatFits(proposal), explicit: [VerticalAlignment.firstTextBaseline.key: baseline,
+                                                                       VerticalAlignment.lastTextBaseline.key: baseline])
     }
 
     /// iOS's ring at radius 12.5 of the 28 pt well, every 30° counter-clockwise from the
@@ -91,14 +100,15 @@ package final class ColorWellNode: LeafNode<_ColorWellHost>, _Interactive, _Drop
             return
         }
         let opacity = environment.isEnabled ? 1 : PlatformMetrics.colorWellDisabledOpacity
-        let well = Path(roundedRect: bounds, cornerRadius: PlatformMetrics.colorWellCornerRadius, style: .continuous)
+        let radius = sizedHeight.map { $0 / 2 - 1 } ?? PlatformMetrics.colorWellCornerRadius
+        let well = Path(roundedRect: bounds, cornerRadius: radius, style: .continuous)
         if active || targeted {
             list.append(.fillPath(well, PlatformMetrics.colorWellActiveColor.resolve(in: environment).multiplyingAlpha(by: opacity)))
         } else {
             list.append(.fillPath(well, environment._ink(PlatformMetrics.colorWellAlpha * opacity)))   // white at 25/255 in the dark appearance (dark/chrome)
         }
         let inset = PlatformMetrics.colorWellSwatchInset
-        Self.paintSwatch(in: bounds.insetBy(dx: inset, dy: inset), cornerRadius: PlatformMetrics.colorWellCornerRadius - inset,
+        Self.paintSwatch(in: bounds.insetBy(dx: inset, dy: inset), cornerRadius: radius - inset,
                          color: view.color.resolve(in: environment), opacity: opacity, into: &list)
     }
 

@@ -123,7 +123,13 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
     }
 
     private var calendar: Calendar { environment._gregorian }
-    private var font: ResolvedFont { _fontFor(size: PlatformMetrics.buttonLabelSize) }
+    /// The field's measures at its control size.
+    private var geometry: DateFieldGeometry {
+        let geometries = environment.platformProfile.metrics.dateFieldGeometries
+        return geometries[environment.controlSize] ?? geometries[.regular]!
+    }
+    private var widths: DateFieldGeometry.TextWidths { geometry.text }
+    private var font: ResolvedFont { _fontFor(size: widths.fontSize) }
 
     /// How a locale orders and pads the date (datepicker/locales on macOS 26.6: en_GB
     /// "15/03/2025, 15:09", de_DE "15.  3.2025, 15:09", fr_FR "15/03/2025", ja_JP "2025/  3/15 15:09";
@@ -161,7 +167,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
     /// The segments for the shown components.
     package var segments: [Segment] {
         let parts = _DateMath.parts(of: view.date, calendar: calendar)
-        let digit = PlatformMetrics.dateDigitWidth, separator = PlatformMetrics.dateSeparatorWidth
+        let widths = widths, digit = widths.digit, separator = widths.separator
         let format = format
         var result: [Segment] = []
         if view.components.contains(.date) {
@@ -176,7 +182,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
             }
         }
         if view.components.contains(.hourAndMinute) {
-            if !result.isEmpty { result.append(.separator(format.joiner, width: format.joiner == " " ? separator : PlatformMetrics.dateCommaWidth)) }
+            if !result.isEmpty { result.append(.separator(format.joiner, width: format.joiner == " " ? separator : widths.comma)) }
             let minute = parts.minute < 10 ? "0\(parts.minute)" : "\(parts.minute)"
             if format.twentyFourHour {
                 let hour = parts.hour < 10 ? "0\(parts.hour)" : "\(parts.hour)"
@@ -185,7 +191,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
                 let hour12 = parts.hour % 12 == 0 ? 12 : parts.hour % 12
                 result += [.value(.hour, "\(hour12)", width: 2 * digit), .separator(":", width: separator),
                            .value(.minute, minute, width: 2 * digit), .separator(" ", width: separator),
-                           .value(.era, parts.hour < 12 ? "AM" : "PM", width: PlatformMetrics.datePeriodWidth)]
+                           .value(.era, parts.hour < 12 ? "AM" : "PM", width: widths.period)]
             }
         }
         return result
@@ -196,23 +202,24 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
     /// The bezel (its fill; the border is drawn outside) and where the content starts.
     package var bezel: CGRect {
         if view.stepper {
-            // macOS 27 (datepicker/basic): the capsule's edge runs from the frame's leading edge
-            // to 17 before its trailing one, a point above the frame's top to its bottom.
-            let border = PlatformMetrics.textFieldBorderWidth
-            return CGRect(x: border, y: 0, width: frame.width - PlatformMetrics.dateStepperFieldTrailing - 2 * border, height: frame.height - border)
+            // macOS 27 (datepicker/sizes): the box's edge runs from the frame's leading edge to
+            // 11 to 27 before its trailing one; at the large sizes it stands past the top.
+            let border = PlatformMetrics.textFieldBorderWidth, geometry = geometry
+            return CGRect(x: border, y: geometry.capsuleTop, width: frame.width - geometry.capsuleTrailing - 2 * border,
+                          height: geometry.height - geometry.capsuleTop - geometry.capsuleBottom)
         }
-        return CGRect(x: PlatformMetrics.textFieldBorderWidth, y: 0, width: contentWidth + 2 * PlatformMetrics.dateFieldInset - 2 * PlatformMetrics.textFieldBorderWidth,
-                      height: frame.height)
+        // The plain field's border is outside its frame, like a text field's (datepicker/sizes).
+        return CGRect(x: 0, y: 0, width: contentWidth + 2 * PlatformMetrics.dateFieldInset, height: frame.height)
     }
 
     package var contentStart: CGFloat {
-        view.stepper ? PlatformMetrics.dateStepperBezelInset + 2 * PlatformMetrics.textFieldBorderWidth : PlatformMetrics.dateFieldInset
+        PlatformMetrics.dateFieldInset
     }
 
     package var stepperRect: CGRect? {
         guard view.stepper else { return nil }
-        return CGRect(x: frame.width - PlatformMetrics.dateStepperSize.width + PlatformMetrics.dateStepperOverhang, y: (frame.height - PlatformMetrics.dateStepperSize.height) / 2 + PlatformMetrics.dateStepperOffset,
-                      width: PlatformMetrics.dateStepperSize.width, height: PlatformMetrics.dateStepperSize.height)
+        let geometry = geometry
+        return geometry.stepper.offsetBy(dx: frame.width - geometry.trailing, dy: 0)
     }
 
     // MARK: iOS pills (ios/datepicker/compact)
@@ -276,10 +283,9 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
         if pills { return CGSize(width: pillsWidth, height: pillHeight) }
         if view.stepper {
-            let width = PlatformMetrics.dateStepperBezelInset + contentWidth + PlatformMetrics.dateStepperGap + PlatformMetrics.dateStepperSize.width
-            return CGSize(width: width, height: PlatformMetrics.dateCompactHeight)
+            return CGSize(width: contentWidth + geometry.trailing, height: geometry.height)
         }
-        return CGSize(width: contentWidth + 2 * PlatformMetrics.dateFieldInset, height: PlatformMetrics.dateFieldHeight)
+        return CGSize(width: contentWidth + 2 * PlatformMetrics.dateFieldInset, height: geometry.fieldHeight)
     }
 
     override package var layoutSpacing: ViewSpacing { .textLikeControl }
@@ -287,13 +293,13 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
     /// The text line sits 2 pt down in the 20 pt stepper styles (macOS 27; 26.2 centred it in
     /// 22) and a point down in the 21 pt field.
     private func lineTop(_ lineHeight: CGFloat) -> CGFloat {
-        view.stepper ? PlatformMetrics.dateCompactTextTop : PlatformMetrics.dateFieldTextTop
+        view.stepper ? geometry.textTop : PlatformMetrics.dateFieldTextTop
     }
 
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {
         let size = sizeThatFits(proposal)
         let metrics = environment.platformProfile.systemFontMetrics(for: pills ? pillFont : font)
-        let baseline = (pills ? (size.height - metrics.lineHeight) / 2 : view.stepper ? PlatformMetrics.dateCompactTextTop : PlatformMetrics.dateFieldTextTop) + metrics.baseline
+        let baseline = (pills ? (size.height - metrics.lineHeight) / 2 : view.stepper ? geometry.textTop : PlatformMetrics.dateFieldTextTop) + metrics.baseline
         return ViewDimensions(size: size, explicit: [VerticalAlignment.firstTextBaseline.key: baseline, VerticalAlignment.lastTextBaseline.key: baseline])
     }
 
@@ -341,13 +347,14 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
         let outer = bezel.insetBy(dx: -PlatformMetrics.textFieldBorderWidth, dy: -PlatformMetrics.textFieldBorderWidth)
         // The light capsule: a 12/255 edge outside the white bezel; the dark one a (35) edge
         // around a (22) fill at 85 % (dark/chrome, macOS 27).
-        list.append(.fillRRect(outer, cornerRadius: PlatformMetrics.textFieldCornerRadius + PlatformMetrics.textFieldBorderWidth,
+        let cornerRadius = view.stepper ? PlatformMetrics.textFieldCornerRadius : PlatformMetrics.datePlainFieldCornerRadius
+        list.append(.fillRRect(outer, cornerRadius: cornerRadius + PlatformMetrics.textFieldBorderWidth,
                                dark ? PlatformMetrics.dateFieldBorderDark : black(PlatformMetrics.dateFieldBorderAlpha)))
-        list.append(.fillRRect(bezel, cornerRadius: PlatformMetrics.textFieldCornerRadius, dark ? PlatformMetrics.dateFieldFillDark : environment._controlBackground))
+        list.append(.fillRRect(bezel, cornerRadius: cornerRadius, dark ? PlatformMetrics.dateFieldFillDark : environment._controlBackground))
         let focused = runtime.focusedIdentifier == identifier
         if focused {
             let ring = outer.insetBy(dx: -PlatformMetrics.focusRingWidth / 2, dy: -PlatformMetrics.focusRingWidth / 2)
-            list.append(.strokePath(Path(roundedRect: ring, cornerRadius: PlatformMetrics.textFieldCornerRadius + PlatformMetrics.focusRingWidth, style: .circular),
+            list.append(.strokePath(Path(roundedRect: ring, cornerRadius: cornerRadius + PlatformMetrics.focusRingWidth, style: .circular),
                                     style: StrokeStyle(lineWidth: PlatformMetrics.focusRingWidth),
                                     Color.accentColor.opacity(PlatformMetrics.focusRingOpacity).resolve(in: environment)))
         }
@@ -359,28 +366,29 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
         var font = font
         font.tabularDigits = true
         let lineHeight = environment.platformProfile.systemFontMetrics(for: font).lineHeight
-        let digit = PlatformMetrics.dateDigitAdvance
+        let widths = widths, digit = widths.digitAdvance
         var x = bounds.minX + contentStart + PlatformMetrics.dateContentLead
         var slotX = bounds.minX + contentStart   // the laid-out slots (the selection's rectangle)
         let lineTop = bounds.minY + self.lineTop(lineHeight)
         let segments = segments
-        let periodSlot = PlatformMetrics.datePeriodAdvances.values.max() ?? PlatformMetrics.datePeriodWidth
+        let periodSlot = widths.periodAdvances.values.max() ?? widths.period
         for (index, segment) in segments.enumerated() {
             defer { slotX += segment.width }
             switch segment {
             case .separator(let text, let width):
                 // Before the period stands a narrow space, not the space.
                 if index + 1 < segments.count, case .value(.era, _, _) = segments[index + 1] {
-                    x += PlatformMetrics.datePeriodGap
+                    x += widths.periodGap
                     continue
                 }
-                _drawText(text, font: font, lineTop: CGPoint(x: x, y: lineTop), color: color, into: &list)
-                x += PlatformMetrics.dateSeparatorAdvances[text] ?? width
+                // The font raises a colon between digits; drawn on its own it has to be moved.
+                _drawText(text, font: font, lineTop: CGPoint(x: x, y: lineTop - (text == ":" ? widths.colonRaise : 0)), color: color, into: &list)
+                x += widths.separatorAdvances[text] ?? width
             case .value(let component, let text, let width):
                 // The period ends where the wider of AM and PM would.
                 let isPeriod = component == .era
-                let slot = isPeriod ? periodSlot : (width / PlatformMetrics.dateDigitWidth).rounded() * digit
-                let textWidth = isPeriod ? PlatformMetrics.datePeriodAdvances[text] ?? periodSlot : CGFloat(text.count) * digit
+                let slot = isPeriod ? periodSlot : (width / widths.digit).rounded() * digit
+                let textWidth = isPeriod ? widths.periodAdvances[text] ?? periodSlot : CGFloat(text.count) * digit
                 var textColor = color
                 if focused, selectedComponent == component {
                     list.append(.fillRRect(CGRect(x: slotX, y: lineTop, width: width, height: lineHeight), cornerRadius: PlatformMetrics.dateSelectionCornerRadius,
@@ -393,21 +401,20 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
         }
         // The mini stepper: a rounded box with a divider and two chevrons.
         if let stepper = stepperRect.map(context.absoluteRect) {
-            list.append(.fillRRect(stepper, cornerRadius: PlatformMetrics.dateStepperCornerRadius,
+            let geometry = geometry
+            list.append(.fillRRect(stepper, cornerRadius: geometry.stepperCornerRadius,
                                    black(enabled ? PlatformMetrics.stepperFill : PlatformMetrics.stepperDisabledFill)))
-            let divider = CGRect(x: stepper.minX + PlatformMetrics.dateStepperDividerInset, y: stepper.minY + PlatformMetrics.dateStepperDividerTop,
-                                 width: stepper.width - 2 * PlatformMetrics.dateStepperDividerInset, height: 1)
+            let divider = CGRect(x: stepper.minX + geometry.dividerInset, y: stepper.minY + geometry.dividerTop,
+                                 width: stepper.width - 2 * geometry.dividerInset, height: 1)
             list.append(.fillRect(divider, black(PlatformMetrics.dateStepperDividerAlpha)))
-            let shift = PlatformMetrics.dateStepperChevronShift, mid = stepper.midX + shift
-            let x0 = stepper.minX + PlatformMetrics.dateStepperChevronInset + shift, x1 = stepper.maxX - PlatformMetrics.dateStepperChevronInset + shift
+            let mid = stepper.midX + geometry.chevronShift, arm = geometry.chevronWidth
             var chevrons = Path()
-            chevrons.move(to: CGPoint(x: x0, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase))
-            chevrons.addLine(to: CGPoint(x: mid, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase - PlatformMetrics.dateStepperChevronRise))
-            chevrons.addLine(to: CGPoint(x: x1, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase))
-            chevrons.move(to: CGPoint(x: x0, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase))
-            chevrons.addLine(to: CGPoint(x: mid, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase + PlatformMetrics.dateStepperChevronRise))
-            chevrons.addLine(to: CGPoint(x: x1, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase))
-            list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: PlatformMetrics.dateStepperChevronStroke, lineCap: .round, lineJoin: .miter),
+            for (apex, direction) in [(stepper.minY + geometry.upApex, CGFloat(1)), (stepper.minY + geometry.downApex, -1)] {
+                chevrons.move(to: CGPoint(x: mid - arm, y: apex + direction * arm))
+                chevrons.addLine(to: CGPoint(x: mid, y: apex))
+                chevrons.addLine(to: CGPoint(x: mid + arm, y: apex + direction * arm))
+            }
+            list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: geometry.chevronStroke, lineCap: .round, lineJoin: .miter),
                                     black(enabled ? PlatformMetrics.dateStepperChevronAlpha : PlatformMetrics.stepperDisabledChevronAlpha)))
         }
     }

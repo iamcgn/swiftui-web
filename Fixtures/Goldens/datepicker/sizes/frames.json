@@ -1,0 +1,135 @@
+{
+  "fixture" : "datepicker\/sizes",
+  "frames" : {
+    "extraLargeDate" : {
+      "height" : 32,
+      "width" : 105,
+      "x" : 28,
+      "y" : 178
+    },
+    "extraLargeDateTime" : {
+      "height" : 32,
+      "width" : 170,
+      "x" : 145,
+      "y" : 178
+    },
+    "extraLargeField" : {
+      "height" : 21,
+      "width" : 143,
+      "x" : 429,
+      "y" : 183.5
+    },
+    "extraLargeTime" : {
+      "height" : 32,
+      "width" : 90,
+      "x" : 327,
+      "y" : 178
+    },
+    "largeDate" : {
+      "height" : 24,
+      "width" : 98,
+      "x" : 28,
+      "y" : 142
+    },
+    "largeDateTime" : {
+      "height" : 24,
+      "width" : 163,
+      "x" : 138,
+      "y" : 142
+    },
+    "largeField" : {
+      "height" : 21,
+      "width" : 143,
+      "x" : 408,
+      "y" : 143.5
+    },
+    "largeTime" : {
+      "height" : 24,
+      "width" : 83,
+      "x" : 313,
+      "y" : 142
+    },
+    "miniDate" : {
+      "height" : 16,
+      "width" : 69,
+      "x" : 28,
+      "y" : 50
+    },
+    "miniDateTime" : {
+      "height" : 16,
+      "width" : 116,
+      "x" : 109,
+      "y" : 50
+    },
+    "miniField" : {
+      "height" : 16,
+      "width" : 105,
+      "x" : 307,
+      "y" : 50
+    },
+    "miniTime" : {
+      "height" : 16,
+      "width" : 58,
+      "x" : 237,
+      "y" : 50
+    },
+    "regularDate" : {
+      "height" : 20,
+      "width" : 95,
+      "x" : 28,
+      "y" : 109.5
+    },
+    "regularDateTime" : {
+      "height" : 20,
+      "width" : 160,
+      "x" : 135,
+      "y" : 109.5
+    },
+    "regularField" : {
+      "height" : 21,
+      "width" : 143,
+      "x" : 399,
+      "y" : 109
+    },
+    "regularTime" : {
+      "height" : 20,
+      "width" : 80,
+      "x" : 307,
+      "y" : 109.5
+    },
+    "smallDate" : {
+      "height" : 18,
+      "width" : 83,
+      "x" : 28,
+      "y" : 78.5
+    },
+    "smallDateTime" : {
+      "height" : 18,
+      "width" : 139.5,
+      "x" : 123,
+      "y" : 78.5
+    },
+    "smallField" : {
+      "height" : 19,
+      "width" : 124.5,
+      "x" : 357,
+      "y" : 78
+    },
+    "smallTime" : {
+      "height" : 18,
+      "width" : 70.5,
+      "x" : 274.5,
+      "y" : 78.5
+    },
+    "stack" : {
+      "height" : 160,
+      "width" : 544,
+      "x" : 28,
+      "y" : 50
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 600
+  }
+}

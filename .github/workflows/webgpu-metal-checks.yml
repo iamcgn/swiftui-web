@@ -12,13 +12,13 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { part: [native, ember] } }
+    strategy: { fail-fast: false, matrix: { part: [native, uikit, metal, map] } }
     env: { SWIFT_VERSION: "6.4.4" }
     steps:
       - uses: actions/checkout@v4
         with: { submodules: "${{ matrix.part == 'ember' }}", persist-credentials: false }
       - run: scripts/ci-git-auth.sh
-      - if: matrix.part == 'native'
+      - if: matrix.part == 'native' || matrix.part == 'uikit'
         run: sudo scripts/apt-install.sh pkg-config libcairo2-dev
       - name: Swift, the wasm SDK and Chromium
         run: |
@@ -35,7 +35,14 @@ jobs:
           printf '#!/bin/bash\nexec "%s" --import="file://%s/Playwright/ci-local-shim.mjs" --import="file://%s/Playwright/ci-software-gl.mjs" "$@"\n' "$real" "$PWD" "$PWD" > "$RUNNER_TEMP/softgl-bin/node"
           chmod +x "$RUNNER_TEMP/softgl-bin/node"; echo "$RUNNER_TEMP/softgl-bin" >> "$GITHUB_PATH"
       - if: matrix.part == 'native'
-        run: . ~/.swiftly/env.sh; swift test --scratch-path .build/native 2>&1 | tail -60; exit ${PIPESTATUS[0]}
+        run: . ~/.swiftly/env.sh; (cd Packages/MSLCompiler && swift test 2>&1 | tail -5); swift test --scratch-path .build/native 2>&1 | tail -60; exit ${PIPESTATUS[0]}
+      - if: matrix.part == 'uikit'
+        run: . ~/.swiftly/env.sh; cd Packages/UIKitWeb; swift test 2>&1 | tail -60; exit ${PIPESTATUS[0]}
+      - if: matrix.part == 'metal'
+        run: |
+          . ~/.swiftly/env.sh; python3 Packages/WebGPUMetal/embed.py --check; scripts/build-wasm.sh Examples/MetalDemo
+          python3 -m http.server 8789 --bind 127.0.0.1 --directory Examples/MetalDemo >/dev/null 2>&1 & sleep 2
+          cd Playwright && node webgpu-metal/probe.mjs http://127.0.0.1:8789/index.html --out ../.build/apps/metal-demo-probe
       - if: matrix.part == 'map'
         run: |
           . ~/.swiftly/env.sh; scripts/build-wasm.sh Examples/MetalMapDemo

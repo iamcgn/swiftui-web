@@ -54,6 +54,9 @@ public final class Runtime {
     package var rootEnvironment: EnvironmentValues
     /// The last `navigationTitle` applied in the tree, for hosts (window or document title).
     public internal(set) var navigationTitle: String?
+    /// The mounted nodes with a window title, oldest first, and the one that set it last.
+    package var navigationTitleNodes: [WeakNode] = []
+    package weak var navigationTitleOwner: ViewNode?
 
     /// The system appearance, set by hosts; the root environment follows it unless the tree
     /// prefers one (`preferredColorScheme`).

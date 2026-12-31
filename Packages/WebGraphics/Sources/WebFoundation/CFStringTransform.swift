@@ -20,7 +20,7 @@ public let kCFStringTransformFullwidthHalfwidth: CFString = "FullwidthHalfwidth"
 @discardableResult
 public func CFStringTransform(_ string: CFMutableString!, _ range: UnsafeMutablePointer<CFRange>!,
                               _ transform: CFString!, _ reverse: Bool) -> Bool {
-    guard let string, transform == kCFStringTransformFullwidthHalfwidth else { return false }
+    guard let string, let transform, (transform as String) == (kCFStringTransformFullwidthHalfwidth as String) else { return false }
     let units = Array(string.string.utf16)
     let span = range.map { $0.pointee.location..<($0.pointee.location + $0.pointee.length) } ?? 0..<units.count
     guard span.lowerBound >= 0, span.upperBound <= units.count else { return false }

@@ -874,6 +874,33 @@ public enum IOSFixtures {
         .probe("stack")
     }.platform(.iOS)
 
+    /// An open group whose content hangs over its own bounds on every side, by a square on each
+    /// corner, and one whose content is wider than the group.
+    public static let disclosureClip = Fixture("ios/disclosure/clip", size: CGSize(width: 240, height: 260)) {
+        VStack(spacing: 30) {
+            DisclosureGroup(isExpanded: .constant(true)) {
+                Color.green.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { Color.red.frame(width: 20, height: 20).offset(x: -10, y: -10) }
+                    .overlay(alignment: .topTrailing) { Color.blue.frame(width: 20, height: 20).offset(x: 10, y: -10) }
+                    .overlay(alignment: .bottomLeading) { Color.blue.frame(width: 20, height: 20).offset(x: -10, y: 10) }
+                    .overlay(alignment: .bottomTrailing) { Color.red.frame(width: 20, height: 20).offset(x: 10, y: 10) }
+                    .probe("inside")
+            } label: {
+                Color.gray.frame(width: 40, height: 16)
+            }
+            .frame(width: 120)
+            .probe("open")
+            DisclosureGroup(isExpanded: .constant(true)) {
+                Color.orange.frame(width: 160, height: 20).probe("wideInside")
+            } label: {
+                Color.gray.frame(width: 40, height: 16)
+            }
+            .frame(width: 100)
+            .probe("wide")
+        }
+        .probe("stack")
+    }.platform(.iOS)
+
     /// The same groups as rows of a form.
     public static let disclosureForm = Fixture("ios/disclosure/form", size: CGSize(width: 320, height: 480)) {
         Form {
@@ -1313,7 +1340,7 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [stackFlexOrder, gridFlexibleRows, paddingDefault, paddingEdges, paddingForms, containerRelativeFrame, layerForms, layerGuides, pickerPalette, toolbarConfirm, toolbarGroups, toolbarItems, toolbarPrincipal, toolbarLarge, flexFrameUnsized, darkGaugeAccessory, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [stackFlexOrder, gridFlexibleRows, paddingDefault, paddingEdges, paddingForms, containerRelativeFrame, layerForms, layerGuides, pickerPalette, toolbarConfirm, toolbarGroups, toolbarItems, toolbarPrincipal, toolbarLarge, flexFrameUnsized, darkGaugeAccessory, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, disclosureClip, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationStartPath, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

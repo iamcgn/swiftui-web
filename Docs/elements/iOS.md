@@ -114,6 +114,23 @@ faint vertical gradient, (0, 142, 249) at the top to (0, 145, 255) at the bottom
 | `ScrollView` ignoring the top safe area | its probe frame is the safe one (116.5 down, 283.5 tall; 64 and 336 once collapsed) while its content starts at the window's top (row 0 at y 0) and `scrollTo(8, anchor: .top)` lands row 8 at y 0: the collapse grows nothing and shifts no offset | `ios/nav/ignores` |
 | `List` under the large title | rows 56 apart from 132.25 (the list 116.5 down with its 15.75 inset); `scrollTo(1, anchor: .top)` collapses the bar (56 ≥ 53) and UIKit re-anchors the row: row 1 at 73.25, 9.25 under the inline bar; `scrollTo(8)` lands row 8 at 79.75, 15.75 under it (the plain scroll view's row 8 lands 52.5 under it). Measured again on iOS 27.2 for targets 1 to 5, grouped and plain alike (throwaway captures, 2026-12-25): targets 2 to 5 all land at 79.75, which is the row's 56 pt cell with its top under the bar (the text sits 15.75 into its cell), and only target 1 lands 6.5 further (73.25). Since 2026-12-25 an identified view in an iOS list row scrolls as its cell, so `row8` is exact in frames and compared by pixels (Tier C 0.50 %, the resting image 0.59 %). The cell lands under the collapsed bar even when the scroll itself collapses it, where a scroll view's content stays put 52.5 lower (`ios/nav/scroll`): `ios/nav/list-scroll-far` scrolls to row 3 from the expanded title (two identical captures; frames exact, Tier C 0.50 %; we landed it 52.5 low before); target 1's extra 6.5 is not reproduced and `row1` stays frames-only with its rows exempt | `ios/nav/list-scroll`, `ios/nav/list-scroll-far` |
 
+## The navigation bar under a status bar (iOS 27.2, 2026-12-30)
+
+A probe app on a 375 × 667 phone (status bar 20) and an iPhone 17 (62), two agreeing runs each:
+
+| | Status bar 20 | Status bar 62 | No safe area (the goldens' window) |
+|---|---|---|---|
+| inline bar | 20 to 74 | 62 to 116 | 10 to 64 |
+| large title bar | 20 to 126.5 | 62 to 168.67 | 10 to 116.5 |
+| a list's first row, inline / large | 109 / 126.5 | 151 / 168.67 | 99 / 116.5 |
+
+The bar is 54 (106.5) high and starts at the safe area, or 10 below the window's edge when
+there is none. `navigationBarInlineHeight` (64) and `navigationBarLargeHeight` (116.5) hold
+that 10, so a stack whose top edge meets an unsafe region takes it off again
+(`navigationBarWindowGap`, `IOSStatusBarTests`). A stack lower down the page keeps it, which
+is assumed. Not measured: safe areas between 0 and 20, landscape, a stack that ignores the
+safe area, the collapsed bar's material behind the status bar.
+
 ## The navigation bar's glass (iOS 26)
 
 At rest the bar is transparent over the screen's ground (`ios/nav/basic`, `ios/nav/inline`).
@@ -325,6 +342,9 @@ differences. `NativePixelTests` now turns smoothing off for iOS fixtures
 closer, 2 moved away (`ios/picker/basic` 0.97 % → 1.02 %, `ios/sheet/medium/present` 0.48 % →
 0.51 %), the sum of the figures fell by 73 points, and `ios/text/*` read 0.00 %. The UIKit
 package's comparisons have their own painter and likely the same bias; they are not changed.
+
+In the browser, iPhone text still carries about 15 % more ink than Apple's (2026-12-31): see "Control sizes"
+in `Docs/elements/Text.md`.
 
 ## Tab bar glass (iOS 27.2, `ios/tabs/basic`, 2026-12-27)
 

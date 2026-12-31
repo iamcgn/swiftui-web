@@ -1,0 +1,75 @@
+{
+  "fixture" : "splitview\/container-relative",
+  "frames" : {
+    "content" : {
+      "height" : 89,
+      "width" : 90,
+      "x" : 195,
+      "y" : 105.5
+    },
+    "contentHeight" : {
+      "height" : 75,
+      "width" : 10,
+      "x" : 235,
+      "y" : 119.5
+    },
+    "contentWidth" : {
+      "height" : 10,
+      "width" : 90,
+      "x" : 195,
+      "y" : 105.5
+    },
+    "detail" : {
+      "height" : 113,
+      "width" : 154.5,
+      "x" : 408.25,
+      "y" : 93.5
+    },
+    "detailHeight" : {
+      "height" : 75,
+      "width" : 10,
+      "x" : 480.5,
+      "y" : 107.5
+    },
+    "detailWidth" : {
+      "height" : 10,
+      "width" : 154.5,
+      "x" : 408.25,
+      "y" : 93.5
+    },
+    "scrolled" : {
+      "height" : 10,
+      "width" : 55,
+      "x" : 425.5,
+      "y" : 191.5
+    },
+    "sidebar" : {
+      "height" : 89,
+      "width" : 75,
+      "x" : 37.5,
+      "y" : 105.5
+    },
+    "sideHeight" : {
+      "height" : 75,
+      "width" : 10,
+      "x" : 70,
+      "y" : 119.5
+    },
+    "sideWidth" : {
+      "height" : 10,
+      "width" : 75,
+      "x" : 37.5,
+      "y" : 105.5
+    },
+    "split" : {
+      "height" : 300,
+      "width" : 640,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 640
+  }
+}

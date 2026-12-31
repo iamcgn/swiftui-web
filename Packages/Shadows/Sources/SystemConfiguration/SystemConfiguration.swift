@@ -61,7 +61,8 @@ public final class _SCDescription {
 
 extension Unmanaged where Instance == AnyObject {
     /// `Unmanaged.passRetained(description as CFString)`, what a `copyDescription` returns
-    /// (Alamofire's reachability): `CFString` is `String` here, a value, so the string is boxed.
+    /// (Alamofire's reachability): on the stock SDK `CFString` is `String`, a value, so the string
+    /// is boxed; with the runtime the string object goes in as itself.
     public static func passRetained(_ string: String) -> Unmanaged<AnyObject> {
         Unmanaged<AnyObject>.passRetained(_SCDescription(string))
     }

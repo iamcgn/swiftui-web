@@ -317,6 +317,9 @@ public struct BlurReplaceTransition: Sendable {
 public struct AnyTransition: Sendable {
     package indirect enum Kind: Sendable {
         case identity
+        /// An app's own transition or modifier pair, which the runtime does not apply (decision
+        /// 0021): the view stays as it is, and leaves when the animation ends.
+        case custom
         case opacity
         case move(Edge)
         case offset(CGFloat, CGFloat)
@@ -326,6 +329,9 @@ public struct AnyTransition: Sendable {
         /// Symbol images inside the view scale and fade (or draw along their strokes); the other
         /// views are not changed.
         case symbolEffect(_SymbolTransitionStyle)
+        /// Inserted, the view stands still and is uncovered from its top down; removed, it goes at
+        /// once (a disclosure group's content).
+        case reveal
     }
 
     package let kind: Kind
@@ -410,12 +416,14 @@ public struct AnyTransition: Sendable {
     /// Returns a transition defined between an active modifier and an identity modifier
     /// (accepted: transitions paint as fades, moves and scales, decision 0021; the modifiers
     /// are not applied, the view appears and disappears with the identity transition).
-    public static func modifier<E: ViewModifier>(active: E, identity: E) -> AnyTransition { AnyTransition(kind: .identity) }
+    public static func modifier<E: ViewModifier>(active: E, identity: E) -> AnyTransition { AnyTransition(kind: .custom) }
 
     /// What the transition does at its "removed" end: fade, and an offset in units of the
     /// view's size plus points.
     package struct Effects: Sendable {
         package var fades = false
+        /// Whether an app's own transition takes part, whose effect is not known here.
+        package var custom = false
         package var fraction = CGSize.zero
         package var points = CGSize.zero
         /// The scale at the removed end (1 = none), about `scaleAnchor`.
@@ -426,7 +434,9 @@ public struct AnyTransition: Sendable {
         package var symbols = false
         /// How the symbols go: scaling and fading, or drawn along their strokes, and how fast.
         package var symbolStyle = _SymbolTransitionStyle()
-        package var isIdentity: Bool { !fades && fraction == .zero && points == .zero && scale == 1 && !symbols }
+        /// Whether only the part of the view from its top down to the transition's progress shows.
+        package var reveals = false
+        package var isIdentity: Bool { !fades && fraction == .zero && points == .zero && scale == 1 && !symbols && !reveals }
     }
 
     package func effects(insertion: Bool) -> Effects {
@@ -434,6 +444,7 @@ public struct AnyTransition: Sendable {
         func add(_ kind: Kind) {
             switch kind {
             case .identity: break
+            case .custom: effects.custom = true
             case .opacity: effects.fades = true
             case .move(let edge):
                 switch edge {
@@ -455,6 +466,7 @@ public struct AnyTransition: Sendable {
             case .symbolEffect(let style):
                 effects.symbols = true
                 effects.symbolStyle = style
+            case .reveal: effects.reveals = true
             }
         }
         add(kind)

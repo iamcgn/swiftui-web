@@ -27,10 +27,17 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var buttonLabelSize: CGFloat = 13              // label line is 16 pt: point-size metrics, not .body
     package var buttonCornerRadius: CGFloat = 6
     package var buttonFill = Color(storage: .system(.controlInk), opacityMultiplier: 19.0 / 255)
-    package var buttonPressedFill = Color(storage: .system(.controlInk), opacityMultiplier: 50.0 / 255)   // unverified
+    package var buttonPressedFill = Color(storage: .system(.controlInk), opacityMultiplier: 43.0 / 255)   // held (macOS 27.0.1 window, light and dark)
+    package var buttonPressedOverlayAlpha = 0.1                      // held: the ink over a filled bezel (prominent, a toggle that is on, a checked box)
+    package var buttonTintedPressedFillAlpha = 38.0 / 255            // held: the tint's fill, 13/255 at rest
+    package var buttonBorderlessPressedAlpha = 217.0 / 255           // held: the borderless label's ink, half at rest
+    package var buttonBorderlessDisabledAlpha = 64.0 / 255           // a disabled borderless or accessory bar label's ink
+    package var buttonPlainPressedAlpha = 0.75                       // held: a plain label, whatever its colour
+    package var toggleBorderlessOnDisabledAlpha = 102.0 / 255        // a disabled borderless toggle that is on: middle grey at this alpha, in dark too
+    package var toggleButtonOnQuietFill = Color(storage: .system(.controlInk), opacityMultiplier: 32.0 / 255)   // an accessory bar toggle that is on
     /// A borderless button's label: the ink at half strength (button/styles `borderless`,
     /// button/looks `destructiveBorderless`: black at 128 of 255).
-    package var buttonBorderlessLabel = Color(storage: .system(.borderlessLabel))   // the ink at 128 of 255
+    package var buttonBorderlessLabel = Color(storage: .system(.borderlessLabel))   // the ink at 128 of 255, at 140 in dark (the secondary label)
     /// A bordered button is its label plus 4 pt above and below (32 for a 24 pt Label, label/basic).
     package var buttonVerticalPadding: CGFloat = 4
     // Control sizes (button/looks, macOS 27.0.1): 13, 20, 24, 28 and 36 pt bezels for mini to
@@ -78,6 +85,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var checkboxCornerRadius: CGFloat = 5                // from the corner ramp at 2×, approximate
     package var checkboxFillOn = 36.0 / 255
     package var checkboxFillOff = 25.0 / 255
+    package var checkboxPressedFillOff = 48.0 / 255                  // held (macOS 27.0.1 window, light and dark)
     package var checkboxDisabledFillOn = 18.0 / 255              // approximate
     package var checkboxDisabledFillOff = 13.0 / 255
     // Control sizes (toggle/sizes, macOS 27.0.1): 12 / 14 / 16 / 18 / 18 pt boxes for mini to
@@ -134,6 +142,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // TextField (macOS 26.2: fixtures textfield/basic, textfield/styles; pixels sampled, Docs/elements/TextField.md)
     package var textFieldHeight: CGFloat = 24
+    /// A field's text at mini and small, and its border's and fill's corners at every size but
+    /// regular (textfield/sizes, macOS 27.0.1): the height is the line and 8.
+    package var textFieldFontSizes: [ControlSize: CGFloat] = [.mini: 9, .small: 11]
+    /// A small field's line: a point under the 14 a small `Text` takes (textfield/sizes).
+    package var textFieldLineHeights: [ControlSize: CGFloat] = [.small: 13]
+    package var textFieldSizedBorderRadii: [ControlSize: CGFloat] = [.mini: 5, .small: 6, .large: 8, .extraLarge: 10]
     /// A vertical field with several lines: the padding around its lines (textfield/vertical,
     /// ios/textfield/vertical `rounded`).
     package var textFieldMultilinePadding: CGFloat = 8
@@ -274,6 +288,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var segmentPadding: CGFloat = 24                             // segment = widest option + 24 (macOS 26.2: 21)
     package var segmentImagePadding: CGFloat = 10                        // symbol-only options: widest + 10 (picker/palette, macOS 27.0.1: 26.5 pt segments)
     package var segmentedHeight: CGFloat = 24
+    package var segmentedPressedFillAlpha = 43.0 / 255               // a held segment, over the track
     package var segmentedFill = 20.0 / 255
     package var segmentedSelectedFill = 50.0 / 255
     package var segmentedDisabledSelectedFill = 35.0 / 255           // macOS, disabled: the selected segment reads this over the unchanged 20/255 track (button/disabled-more)
@@ -291,6 +306,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabDividerInset: CGFloat = 6
     // Picker: radio group
     package var radioSize: CGFloat = 16
+    /// The control sizes but regular (picker/choice-sizes, macOS 27.0.1, 2026-12-31).
+    package var choiceGeometries: [ControlSize: ChoiceGeometry] = [
+        .mini: ChoiceGeometry(segmentHeight: 16, segmentCornerRadius: 4, segmentBaseline: 11.5, radioSize: 12, radioDotSize: 4, radioLabelSpacing: 1, fontSize: 9, radioRowHeight: 12),
+        .small: ChoiceGeometry(segmentHeight: 20, segmentCornerRadius: 5, segmentBaseline: 14, radioSize: 14, radioDotSize: 5, radioLabelSpacing: 4, fontSize: 11, radioRowHeight: 14.124755859375),
+        .large: ChoiceGeometry(segmentHeight: 28, segmentCornerRadius: 14, segmentBaseline: 19, radioSize: 18, radioDotSize: 5, radioLabelSpacing: 5),
+        .extraLarge: ChoiceGeometry(segmentHeight: 36, segmentCornerRadius: 18, segmentBaseline: 23, radioSize: 18, radioDotSize: 5, radioLabelSpacing: 5),
+    ]
     package var radioLabelSpacing: CGFloat = 5
     package var radioRowSpacing: CGFloat = 6
     package var radioFillOff = 25.0 / 255
@@ -303,6 +325,18 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderTrackHeight: CGFloat = 6                       // macOS 27.0.1 (slider/basic: pixels 65 … 77 of the first row; 26.2 drew 5)
     package var sliderKnobSize = CGSize(width: 20, height: 16)           // slider/basic: 20 wide on 26.2 and 27
     package var sliderKnobInset: CGFloat = 10                            // knob centre travel, each end
+    /// The other control sizes, and a mini or small slider with steps, whose knob is upright
+    /// (slider/sizes, macOS 27.0.1, 2026-12-30). Regular is the metrics around this one.
+    package var sliderGeometries: [ControlSize: SliderGeometry] = [
+        .mini: SliderGeometry(height: 12, trackHeight: 4, knob: CGSize(width: 16, height: 12), tickTop: 12),
+        .small: SliderGeometry(height: 14, trackHeight: 4, knob: CGSize(width: 18, height: 14), tickTop: 14),
+        .large: SliderGeometry(height: 20, trackHeight: 6, knob: CGSize(width: 24, height: 20), tickTop: 16),
+        .extraLarge: SliderGeometry(height: 20, trackHeight: 6, knob: CGSize(width: 24, height: 20), tickTop: 16),
+    ]
+    package var sliderSteppedGeometries: [ControlSize: SliderGeometry] = [
+        .mini: SliderGeometry(height: 16, trackHeight: 4, knob: CGSize(width: 8, height: 16), tickTop: 12),
+        .small: SliderGeometry(height: 18, trackHeight: 4, knob: CGSize(width: 10, height: 18), tickTop: 14),
+    ]
     package var sliderFilledAlpha = 58.0 / 255
     package var sliderTrackAlpha = 25.0 / 255
     package var sliderDisabledFilledAlpha = 37.0 / 255                   // macOS 27 (26.2: 42): what the disabled fill reads, with no track under it
@@ -338,6 +372,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperRepeatDelay: Double = 0.5
     package var stepperRepeatInterval: Double = 0.1
     package var stepperCornerRadius: CGFloat = 5
+    package var stepperPressedFill = 43.0 / 255                      // the held half (macOS)
     package var stepperFill = 20.0 / 255
     package var stepperDisabledFill = 10.0 / 255
     package var stepperChevronAlpha = 127.0 / 255                        // (118) on the (235) bezel (stepper/basic, macOS 27.0.1)
@@ -749,42 +784,26 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var gaugeRowSpacesAsAView = false                        // the bar's row keeps the default distances beside bounds labels
 
     // DatePicker (macOS 26.2: fixtures datepicker/*, Docs/elements/DatePicker.md; the compact height from 27)
-    package var dateFieldHeight: CGFloat = 21                        // the field style
-    package var dateCompactHeight: CGFloat = 20                      // the compact and stepper-field styles (macOS 27, regenerated 2026-10-11; 26.2 drew them 22)
-    package var dateFieldBorderAlpha = 12.0 / 255                    // 243 over white, drawn outside like a text field's
-    package var dateDigitWidth: CGFloat = 8                          // tabular digits at 13 pt
-    package var dateSeparatorWidth: CGFloat = 4                      // "/", ":" and the space
-    package var dateCommaWidth: CGFloat = 8                          // ", " between the date and the time
-    package var datePeriodWidth: CGFloat = 17                        // the AM/PM slot
-    package var datePeriodLead: CGFloat = 1                          // the period's text starts a point before its slot
-    package var dateDigitAdvance: CGFloat = 8.1123                   // drawn: a tabular digit's advance at 13 pt (datepicker/values)
-    package var dateSeparatorAdvances: [String: CGFloat] = ["/": 3.8848, ":": 3.7832, ".": 3.7832, "-": 6.0557, " ": 3.5801, ", ": 7.3633]
-    package var datePeriodGap: CGFloat = 1.752                       // the narrow space before AM/PM (U+202F at 13 pt)
-    package var datePeriodAdvances: [String: CGFloat] = ["AM": 19.9697, "PM": 19.4683]   // drawn right-aligned in the wider one's slot
+    /// The date field at every control size (datepicker/sizes, datepicker/basic, macOS 27.0.1).
+    package var dateFieldGeometries: [ControlSize: DateFieldGeometry] = [
+        .mini: DateFieldGeometry(text: .size9, fieldHeight: 16, height: 16, trailing: 17, capsuleTrailing: 11, capsuleTop: 1, capsuleBottom: 1, textTop: 1,
+                                 stepper: CGRect(x: 12, y: 1.5, width: 9, height: 13), stepperCornerRadius: 0.7, dividerTop: 6, dividerInset: 0, chevronShift: 0.1, chevronWidth: 3, chevronStroke: 1.2, upApex: 1.62, downApex: 11.12),
+        .small: DateFieldGeometry(text: .size11, fieldHeight: 19, height: 18, trailing: 21, capsuleTrailing: 15, capsuleTop: 0, capsuleBottom: 1, textTop: 0,
+                                  stepper: CGRect(x: 13, y: 0.5, width: 11, height: 16), stepperCornerRadius: 2.5, dividerTop: 7.5, dividerInset: 1.1, chevronShift: -0.2, chevronWidth: 3.2, chevronStroke: 1.3, upApex: 2.15, downApex: 13.37),
+        .regular: DateFieldGeometry(text: .size13, fieldHeight: 21, height: 20, trailing: 23, capsuleTrailing: 17, capsuleTop: 0, capsuleBottom: 1, textTop: 0,
+                                    stepper: CGRect(x: 13.5, y: -0.5, width: 13, height: 20), stepperCornerRadius: 5, dividerTop: 9.5, dividerInset: 2.1, chevronShift: -0.2, chevronWidth: 3.2, chevronStroke: 1.3, upApex: 3.15, downApex: 16.37),
+        .large: DateFieldGeometry(text: .size13, fieldHeight: 21, height: 24, trailing: 26, capsuleTrailing: 20, capsuleTop: -4, capsuleBottom: 0, textTop: 5,
+                                  stepper: CGRect(x: 10, y: -4, width: 23, height: 28), stepperCornerRadius: 7, dividerTop: 13.5, dividerInset: 4.1, chevronShift: 0.2, chevronWidth: 4.9, chevronStroke: 1.7, upApex: 4.32, downApex: 23.3),
+        .extraLarge: DateFieldGeometry(text: .size13, fieldHeight: 21, height: 32, trailing: 33, capsuleTrailing: 27, capsuleTop: -4, capsuleBottom: 0, textTop: 13,
+                                       stepper: CGRect(x: 10, y: -4, width: 30, height: 36), stepperCornerRadius: 9, dividerTop: 17.5, dividerInset: 5.1, chevronShift: 0.2, chevronWidth: 4.9, chevronStroke: 1.7, upApex: 6.32, downApex: 29.3),
+    ]
+    package var datePlainFieldCornerRadius: CGFloat = 6              // the plain field's fill (datepicker/sizes); its border's edge is a point out, at 7
+    package var dateFieldBorderAlpha = 20.0 / 255                    // macOS 27.0.1 (datepicker/sizes, datepicker/basic): 235 over white, drawn outside like a text field's
     package var dateContentLead: CGFloat = -0.5                      // where the drawn slots start after the content's start
     package var dateFieldInset: CGFloat = 3                          // the field style's content insets
     package var dateFieldTextTop: CGFloat = 1                        // the field style's text line sits 1 pt down, not centred
-    package var dateCompactTextTop: CGFloat = 0                      // macOS 27.0.1 (datepicker/basic `hidden`): the digits' ink 3.5 ... 15.5 in the 20
-    package var dateStepperBezelInset: CGFloat = 1                   // the stepper styles' bezel starts a point in
-    package var dateStepperGap: CGFloat = 9                          // with the 13 pt stepper, the frame ends 22 after the content
-    package var dateStepperSize = CGSize(width: 13, height: 20)
-    package var dateStepperOverhang: CGFloat = 3.5                   // macOS 27: the stepper ends 3.5 past the frame's trailing edge (datepicker/basic: 85.5 ... 98.5 of 95)
-    package var dateStepperFieldTrailing: CGFloat = 17               // and the capsule's edge 17 before it, 7.5 before the stepper
-    package var dateStepperOffset: CGFloat = -0.5                    // the stepper sits half a point above the 20 pt field's top (macOS 27, datepicker/basic)
-    package var dateStepperDividerTop: CGFloat = 9.5                 // the divider's top below the stepper's (macOS 27)
-    package var dateStepperCornerRadius: CGFloat = 4.5               // approximate
-    // macOS 27.0.1 (datepicker/basic `hidden`, pixel rows of the stepper): a 2 pt divider of black
-    // at 35/255 2.1 in; mitred chevrons at 45°, a 1.05 pt stroke of black at 127/255, the apexes a
-    // quarter point left of centre, feet 6.5 and 13 below the stepper's top.
-    package var dateStepperDividerInset: CGFloat = 2.1
     package var dateStepperDividerAlpha = 35.0 / 255
-    package var dateStepperChevronInset: CGFloat = 3.3
-    package var dateStepperChevronRise: CGFloat = 3.2
-    package var dateStepperChevronShift: CGFloat = -0.25
-    package var dateStepperChevronStroke: CGFloat = 1.05
     package var dateStepperChevronAlpha = 127.0 / 255
-    package var dateStepperUpChevronBase: CGFloat = 6.5              // y of the up chevron's feet
-    package var dateStepperDownChevronBase: CGFloat = 13             // y of the down chevron's feet
     package var dateSelectionCornerRadius: CGFloat = 2               // unverified: the focused component's highlight
     package var calendarSize = CGSize(width: 138.5, height: 148)
     package var calendarBoxInset = CGSize(width: 0.5, height: 0)
@@ -951,6 +970,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // ColorPicker (macOS 26.2: fixtures colorpicker/*, Docs/elements/ColorPicker.md)
     package var colorWellSize = CGSize(width: 48, height: 24)
+    /// The well's height at the other control sizes (colorpicker/sizes, macOS 27.0.1): twice as
+    /// wide, its corners a point under half the height.
+    package var colorWellHeights: [ControlSize: CGFloat] = [.mini: 16, .small: 20, .large: 28, .extraLarge: 36]
     package var colorWellIsRing = false                              // iOS: a disc inside a rainbow ring
     package var colorWellRingWidth: CGFloat = 3                      // ios/colorpicker/basic: radii 14 to 11
     package var colorWellRingGap: CGFloat = 2                        // then the disc, radius 9
@@ -1250,6 +1272,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // than at the window's top (the row under an inline untitled bar at 104.5 from the card's
     // top, under the large title at 122; 99 and 116.5 at the window's top).
     package var sheetNavigationBarTopInset: CGFloat = 0
+    package var navigationBarWindowGap: CGFloat = 10                      // in the bar's heights: the gap over it at a window's edge with no safe area; none under a status bar (iOS 27.2)
     package var navigationBackButtonInset: CGFloat = 10
     package var navigationBackButtonDiameter: CGFloat = 44
     package var navigationBackFill = RGBA(r: 246, g: 246, b: 246, a: 0.66)    // white → 249.5, the grey ground → 243
@@ -1354,6 +1377,92 @@ package enum PlatformMetrics {
 
 extension PlatformMetricsTable {
     package static let macOS = PlatformMetricsTable()
+}
+
+/// macOS's date field at one control size (datepicker/sizes, macOS 27.0.1).
+package struct DateFieldGeometry: Sendable {
+    /// The widths a field's text takes: the whole slots its frame counts, and the advances it is
+    /// drawn with, which are the system font's with tabular digits (CoreText, macOS 27.0.1).
+    package struct TextWidths: Sendable {
+        package var fontSize: CGFloat
+        package var digit: CGFloat
+        /// "/", ":" and the space.
+        package var separator: CGFloat
+        /// ", " between the date and the time.
+        package var comma: CGFloat
+        package var period: CGFloat
+        package var digitAdvance: CGFloat
+        package var separatorAdvances: [String: CGFloat]
+        /// The narrow space before AM or PM (U+202F).
+        package var periodGap: CGFloat
+        /// Drawn right-aligned in the wider one's slot.
+        package var periodAdvances: [String: CGFloat]
+        /// How far the font raises a colon between digits.
+        package var colonRaise: CGFloat
+
+        // The slots are read from the frames of a date, a time and both; at 9 pt the split between
+        // a digit and a separator is not determined, and is the one nearest the drawn advances.
+        package static let size9 = TextWidths(fontSize: 9, digit: 5.75, separator: 3, comma: 6, period: 12, digitAdvance: 5.8359,
+                                              separatorAdvances: ["/": 2.9092, ":": 2.8389, ".": 2.8389, "-": 4.4121, " ": 2.6982, ", ": 5.5371],
+                                              periodGap: 1.4326, periodAdvances: ["AM": 14.2646, "PM": 13.9175], colonRaise: 0.945)
+        package static let size11 = TextWidths(fontSize: 11, digit: 7, separator: 3, comma: 7, period: 15.5, digitAdvance: 6.9932,
+                                               separatorAdvances: ["/": 3.4160, ":": 3.3301, ".": 3.3301, "-": 5.2529, " ": 3.1582, ", ": 6.4883],
+                                               periodGap: 1.6113, periodAdvances: ["AM": 17.1553, "PM": 16.7310], colonRaise: 1.155)
+        package static let size13 = TextWidths(fontSize: 13, digit: 8, separator: 4, comma: 8, period: 17, digitAdvance: 8.1123,
+                                               separatorAdvances: ["/": 3.8848, ":": 3.7832, ".": 3.7832, "-": 6.0557, " ": 3.5801, ", ": 7.3633],
+                                               periodGap: 1.752, periodAdvances: ["AM": 19.9697, "PM": 19.4683], colonRaise: 1.365)
+    }
+    package var text: TextWidths
+    /// The plain field's height.
+    package var fieldHeight: CGFloat
+    /// The stepper field's height, and its width past the text's slots.
+    package var height: CGFloat
+    package var trailing: CGFloat
+    /// The stepper field's white box: how far its border's edge ends before the frame's trailing
+    /// edge, where its top is, and how far its bottom is above the frame's.
+    package var capsuleTrailing: CGFloat
+    package var capsuleTop: CGFloat
+    package var capsuleBottom: CGFloat
+    /// The stepper field's text line below the frame's top.
+    package var textTop: CGFloat
+    /// The stepper's box; x is `trailing` before the frame's trailing edge.
+    package var stepper: CGRect
+    package var stepperCornerRadius: CGFloat
+    package var dividerTop: CGFloat
+    package var dividerInset: CGFloat
+    /// The chevrons: 45° arms `chevronWidth` either side of a centre `chevronShift` off the box's.
+    package var chevronShift: CGFloat
+    package var chevronWidth: CGFloat
+    package var chevronStroke: CGFloat
+    package var upApex: CGFloat
+    package var downApex: CGFloat
+}
+
+/// macOS's segments and radio buttons at one control size (picker/choice-sizes, macOS 27.0.1).
+package struct ChoiceGeometry: Sendable {
+    /// The segmented control's height, which is also a segment's width past its widest title.
+    package var segmentHeight: CGFloat
+    package var segmentCornerRadius: CGFloat
+    package var segmentBaseline: CGFloat
+    package var radioSize: CGFloat
+    package var radioDotSize: CGFloat
+    package var radioLabelSpacing: CGFloat
+    /// The options' font size, and a radio row's height; nil keeps the regular size's body text.
+    package var fontSize: CGFloat?
+    package var radioRowHeight: CGFloat?
+}
+
+/// A macOS slider at one control size: its frame's height, the track, the knob (whose centre
+/// travels half its width in from each end) and the ticks' distance from the frame's top.
+package struct SliderGeometry: Sendable {
+    package var height: CGFloat
+    package var trackHeight: CGFloat
+    package var knob: CGSize
+    package var tickTop: CGFloat
+
+    package init(height: CGFloat, trackHeight: CGFloat, knob: CGSize, tickTop: CGFloat) {
+        self.height = height; self.trackHeight = trackHeight; self.knob = knob; self.tickTop = tickTop
+    }
 }
 
 /// A macOS stepper's geometry at one control size, in points from its frame's origin.

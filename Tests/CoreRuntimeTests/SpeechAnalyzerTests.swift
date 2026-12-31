@@ -93,6 +93,30 @@ extension AVAudioAndSpeechTests {
         _SpeechHost._reset()
     }
 
+    /// An analyzer reads an audio file in buffers and, asked to, finishes after it.
+    @Test func anAnalyzerTranscribesAnAudioFile() async throws {
+        let session = analyzerHost()
+        session.finalText = "from a file"
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("speech-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try AVAudioFile(forWriting: url, settings: [AVSampleRateKey: 16_000.0, AVNumberOfChannelsKey: 1])
+        try writer.write(from: AVAudioPCMBuffer(samples: Array(repeating: 0.1, count: 10_000), sampleRate: 16_000))
+        writer.close()
+        let transcriber = SpeechTranscriber(locale: Locale(identifier: "en_US"), preset: .progressiveTranscription)
+        let collector = Task {
+            var seen: [String] = []
+            for try await result in transcriber.results { seen.append(String(result.text.characters)) }
+            return seen
+        }
+        let analyzer = try await SpeechAnalyzer(inputAudioFile: try AVAudioFile(forReading: url), modules: [transcriber], finishAfterFile: true)
+        let seen = try await collector.value
+        #expect(seen.last == "from a file" && session.audioEnded)
+        // In buffers of 4,096 frames: three for 10,000.
+        #expect(session.appended.map(\.0.count) == [4_096, 4_096, 1_808] && session.appended.allSatisfy { $0.1 == 16_000 })
+        _ = analyzer
+        _SpeechHost._reset()
+    }
+
     @Test func withoutAHostTheAnalyzerCannotStartAndNothingIsSupported() async throws {
         _SpeechHost._reset()
         let transcriber = SpeechTranscriber(locale: Locale(identifier: "en_US"), preset: .transcription)

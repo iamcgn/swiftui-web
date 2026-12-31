@@ -148,6 +148,51 @@ public actor SpeechAnalyzer {
         Task { await self._begin(inputSequence, context: analysisContext, handler: volatileRangeChangedHandler) }
     }
 
+    /// An analyzer that starts analyzing an audio file at once, and finishes after it when
+    /// `finishAfterFile` is true.
+    public init(inputAudioFile: AVAudioFile, modules: [any SpeechModule], options: Options? = nil,
+                analysisContext: AnalysisContext = AnalysisContext(), finishAfterFile: Bool = false,
+                volatileRangeChangedHandler: (@Sendable (_ range: CMTimeRange, _ changedStart: Bool, _ changedEnd: Bool) -> Void)? = nil) async throws {
+        self.init(modules: modules, options: options)
+        try await setContext(analysisContext)
+        setVolatileRangeChangedHandler(volatileRangeChangedHandler)
+        try await _start(Self._inputs(inputAudioFile), finishAfterFile: finishAfterFile)
+    }
+
+    /// Starts analyzing an audio file from its current position and returns; with
+    /// `finishAfterFile`, the analysis finishes once the file's audio is taken.
+    public func start(inputAudioFile audioFile: AVAudioFile, finishAfterFile: Bool = false) async throws {
+        try await _start(Self._inputs(audioFile), finishAfterFile: finishAfterFile)
+    }
+
+    private func _start(_ inputs: AsyncStream<AnalyzerInput>, finishAfterFile: Bool) async throws {
+        try await start(inputSequence: inputs)
+        if finishAfterFile {
+            Task { try? await self.finalizeAndFinishThroughEndOfInput() }
+        }
+    }
+
+    /// Analyzes an audio file from its current position until it ends, and returns the time
+    /// where its audio ends.
+    @discardableResult
+    public nonisolated func analyzeSequence(from audioFile: AVAudioFile) async throws -> CMTime? {
+        try await analyzeSequence(Self._inputs(audioFile))
+    }
+
+    /// An audio file's frames as analyzer input, in buffers of a few thousand frames.
+    private nonisolated static func _inputs(_ audioFile: AVAudioFile) -> AsyncStream<AnalyzerInput> {
+        var inputs: [AnalyzerInput] = []
+        while let buffer = AVAudioPCMBuffer(pcmFormat: audioFile.processingFormat, frameCapacity: 4096),
+              (try? audioFile.read(into: buffer)) != nil, buffer.frameLength > 0 {
+            inputs.append(AnalyzerInput(buffer: buffer))
+        }
+        let read = inputs
+        return AsyncStream { continuation in
+            for input in read { continuation.yield(input) }
+            continuation.finish()
+        }
+    }
+
     private func _begin<InputSequence: AsyncSequence & Sendable>(
         _ inputSequence: InputSequence, context: AnalysisContext,
         handler: (@Sendable (CMTimeRange, Bool, Bool) -> Void)?

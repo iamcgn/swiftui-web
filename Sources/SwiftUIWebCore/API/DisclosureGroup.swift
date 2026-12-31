@@ -162,9 +162,10 @@ extension AutomaticDisclosureGroupStyle: DisclosureGroupStyle {
         VStack(spacing: 0) {
             _DisclosureRow(isExpanded: configuration.$isExpanded, label: AnyView(configuration.label))
             if configuration.isExpanded {
-                // Under the row's animation the content fades in while the group grows (and
-                // fades out as it shrinks); the chevron turns with it.
-                VStack { configuration.content }.transition(.opacity)
+                // macOS 27.0.1 and iOS 27.2 (2026-12-30): the content is cut at its own bounds
+                // (disclosure/clip, ios/disclosure/clip); opening uncovers it from the top as the
+                // group grows, closing takes it away at once and the group shrinks.
+                VStack { configuration.content }.clipped().transition(AnyTransition(kind: .reveal))
             }
         }
     }
@@ -243,15 +244,31 @@ package struct _DisclosureChevron: View {
         // macOS: (191, 191, 191) in light and white in dark (dark/disabled-more; a disabled
         // group's chevron is the enabled one's in light, so the dark one is taken to be too).
         let macOS = colorScheme == .dark ? Color.white : Color.black.opacity(PlatformMetrics.disclosureChevronAlpha)
-        return _DisclosureChevronShape(isExpanded: isExpanded)
-            .stroke(style: StrokeStyle(lineWidth: PlatformMetrics.disclosureChevronStroke, lineCap: .round, lineJoin: .round))
-            .foregroundStyle(PlatformMetrics.disclosureChevronTrailing ? Color.primary : macOS)
-            .frame(width: PlatformMetrics.disclosureChevronWidth, height: PlatformMetrics.disclosureChevronHeight)
+        let stroke = StrokeStyle(lineWidth: PlatformMetrics.disclosureChevronStroke, lineCap: .round, lineJoin: .round)
+        return ZStack {
+            if PlatformMetrics.disclosureChevronTrailing {
+                // One chevron turns a quarter clockwise and back (iOS 27.2).
+                _DisclosureChevronShape(isExpanded: isExpanded).stroke(style: stroke)
+            } else {
+                // The two chevrons change over in a crossfade (macOS 27.0.1).
+                _DisclosureChevronShape(isExpanded: false).stroke(style: stroke).opacity(isExpanded ? 0 : 1)
+                _DisclosureChevronShape(isExpanded: true).stroke(style: stroke).opacity(isExpanded ? 1 : 0)
+            }
+        }
+        .foregroundStyle(PlatformMetrics.disclosureChevronTrailing ? Color.primary : macOS)
+        .frame(width: PlatformMetrics.disclosureChevronWidth, height: PlatformMetrics.disclosureChevronHeight)
     }
 }
 
 package struct _DisclosureChevronShape: Sendable {
     package let isExpanded: Bool
+    /// iOS: how far the chevron has turned from pointing right (0) to down (1).
+    package var turn: Double
+
+    package init(isExpanded: Bool) {
+        self.isExpanded = isExpanded
+        turn = isExpanded ? 1 : 0
+    }
 }
 
 extension _DisclosureChevronShape {
@@ -259,25 +276,50 @@ extension _DisclosureChevronShape {
     /// and /form): pointing right its ink is 7 × 12, 1 in from the edge and 0.25 below the
     /// middle; pointing down 11.5 × 7.5 at the edge, 1 below. Stroked 2 with round ends.
     package static func trailingPath(maxX: CGFloat, midY: CGFloat, isExpanded: Bool) -> Path {
+        trailingPath(maxX: maxX, midY: midY, turn: isExpanded ? 1 : 0)
+    }
+
+    /// The chevron on its way between the two: turning about the point 5.5 in from the edge at
+    /// the row's middle takes the first one's centre to the second's; the half point its arms
+    /// differ by comes in evenly.
+    package static func trailingPath(maxX: CGFloat, midY: CGFloat, turn: Double) -> Path {
+        let pivot = CGPoint(x: maxX - 5.5, y: midY), angle = Angle.degrees(90 * turn).radians
+        let c = CGFloat(_cos(angle)), s = CGFloat(_sin(angle)), t = CGFloat(turn)
+        let right = restingPoints(maxX: maxX, midY: midY, isExpanded: false), down = restingPoints(maxX: maxX, midY: midY, isExpanded: true)
+        // The arm that is on top pointing right is on the right pointing down.
+        let points = zip(right, down.reversed()).map { a, b -> CGPoint in
+            let dx = a.x - pivot.x, dy = a.y - pivot.y
+            let turned = CGPoint(x: pivot.x + dx * c - dy * s, y: pivot.y + dx * s + dy * c)
+            let quarter = CGPoint(x: pivot.x - dy, y: pivot.y + dx)
+            return CGPoint(x: turned.x + (b.x - quarter.x) * t, y: turned.y + (b.y - quarter.y) * t)
+        }
         var path = Path()
+        let ordered = turn < 1 ? points : down
+        path.move(to: ordered[0])
+        path.addLine(to: ordered[1])
+        path.addLine(to: ordered[2])
+        return path
+    }
+
+    private static func restingPoints(maxX: CGFloat, midY: CGFloat, isExpanded: Bool) -> [CGPoint] {
         if isExpanded {
             let centre = CGPoint(x: maxX - 5.75, y: midY + 1)
-            path.move(to: CGPoint(x: centre.x - 4.75, y: centre.y - 2.75))
-            path.addLine(to: CGPoint(x: centre.x, y: centre.y + 2.75))
-            path.addLine(to: CGPoint(x: centre.x + 4.75, y: centre.y - 2.75))
+            return [CGPoint(x: centre.x - 4.75, y: centre.y - 2.75), CGPoint(x: centre.x, y: centre.y + 2.75), CGPoint(x: centre.x + 4.75, y: centre.y - 2.75)]
         } else {
             let centre = CGPoint(x: maxX - 4.5, y: midY + 0.25)
-            path.move(to: CGPoint(x: centre.x - 2.5, y: centre.y - 5))
-            path.addLine(to: CGPoint(x: centre.x + 2.5, y: centre.y))
-            path.addLine(to: CGPoint(x: centre.x - 2.5, y: centre.y + 5))
+            return [CGPoint(x: centre.x - 2.5, y: centre.y - 5), CGPoint(x: centre.x + 2.5, y: centre.y), CGPoint(x: centre.x - 2.5, y: centre.y + 5)]
         }
-        return path
     }
 }
 
 extension _DisclosureChevronShape: Shape {
+    package var animatableData: Double {
+        get { turn }
+        set { turn = newValue }
+    }
+
     package func path(in rect: CGRect) -> Path {
-        if PlatformMetrics.disclosureChevronTrailing { return Self.trailingPath(maxX: rect.maxX, midY: rect.midY, isExpanded: isExpanded) }
+        if PlatformMetrics.disclosureChevronTrailing { return Self.trailingPath(maxX: rect.maxX, midY: rect.midY, turn: turn) }
         var path = Path()
         let w = PlatformMetrics.disclosureChevronSpan, h = PlatformMetrics.disclosureChevronRise
         if isExpanded {

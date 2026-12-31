@@ -227,7 +227,31 @@ public enum PickerFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, forms, steps, sizes, palette]
+    /// Segments and radio buttons at every control size, without their labels.
+    public static let choiceSizes = Fixture("picker/choice-sizes", size: CGSize(width: 320, height: 420)) {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) { ForEach(allSizes, id: \.0) { name, size in choice("\(name)Segments", size).pickerStyle(.segmented) } }
+            #if os(macOS) || canImport(SwiftUIWebCore)
+            VStack(alignment: .leading, spacing: 12) { ForEach(allSizes, id: \.0) { name, size in choice("\(name)Radio", size).pickerStyle(.radioGroup) } }
+            #endif
+        }
+        .probe("stack")
+    }
+
+    private static let allSizes = [("mini", ControlSize.mini), ("small", .small), ("regular", .regular), ("large", .large), ("extraLarge", .extraLarge)]
+
+    @MainActor
+    private static func choice(_ name: String, _ size: ControlSize) -> some View {
+        Picker("Fruit", selection: .constant(1)) {
+            Text("Apple").tag(1); Text("Banana").tag(2)
+        }
+        .labelsHidden()
+        .controlSize(size)
+        .fixedSize()
+        .probe(name)
+    }
+
+    public static let all: [Fixture] = [choiceSizes, basic, forms, steps, sizes, palette]
 }
 
 /// A source of a `Picker(sources:)`: an element holding a binding to its value.

@@ -27,6 +27,14 @@ public final class CIImage: Sendable, CustomStringConvertible {
         case blend(BlendMode, Recipe, Recipe)
         case transform(CGAffineTransform, Recipe)
         case crop(CGRect, Recipe)
+        /// An endless gradient between two points, padded with its end colours past them
+        /// (`smooth`: eased by smoothstep, as CISmoothLinearGradient).
+        case linearGradient(CGPoint, CGPoint, RGBA, RGBA, smooth: Bool)
+        /// An endless gradient between two circles about one centre, padded inside and out.
+        case radialGradient(CGPoint, CGFloat, CGFloat, RGBA, RGBA)
+        /// Endless squares (`stripes` false) or vertical bands of one width, the first colour's
+        /// first square or band starting at the point.
+        case pattern(CGPoint, RGBA, RGBA, CGFloat, stripes: Bool)
     }
 
     let recipe: Recipe
@@ -135,7 +143,7 @@ extension CIImage.Recipe {
         switch self {
         case .empty: return .null
         case .bitmap(let image): return CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        case .color: return .infinite
+        case .color, .linearGradient, .radialGradient, .pattern: return .infinite
         case .matrix(_, let input): return input.extent
         case .blur(let sigma, let input):
             let e = input.extent
@@ -171,7 +179,55 @@ extension CIImage.Recipe {
         case .transform(let t, let input):
             return [.save, .concat(t)] + input.commands(in: area.applying(t.inverted())) + [.restore]
         case .crop(let rect, let input): return [.save, .clipRect(area)] + input.commands(in: area.intersection(rect)) + [.restore]
+        case .linearGradient(let p0, let p1, let c0, let c1, let smooth):
+            // Smoothstep sampled at eleven stops; the painters interpolate linearly between them.
+            let stops: [DisplayGradient.Stop] = smooth
+                ? (0...10).map { i in
+                    let t = Double(i) / 10
+                    return DisplayGradient.Stop(location: t, color: c0.mixed(with: c1, by: t * t * (3 - 2 * t)))
+                }
+                : [DisplayGradient.Stop(location: 0, color: c0), DisplayGradient.Stop(location: 1, color: c1)]
+            guard p0 != p1 else { return [.fillRect(area, c1)] }
+            return [.fillGradient(Path(area), DisplayGradient(kind: .linear(start: p0, end: p1), stops: stops))]
+        case .radialGradient(let center, let r0, let r1, let c0, let c1):
+            let (inner, outer, first, last) = r0 <= r1 ? (r0, r1, c0, c1) : (r1, r0, c1, c0)
+            guard outer > inner else { return [.fillRect(area, c1)] }
+            return [.fillGradient(Path(area), DisplayGradient(kind: .radial(center: center, startRadius: inner, endRadius: outer),
+                                                              stops: [DisplayGradient.Stop(location: 0, color: first), DisplayGradient.Stop(location: 1, color: last)]))]
+        case .pattern(let origin, let c0, let c1, let width, let stripes):
+            guard width > 0 else { return [.fillRect(area, c1)] }
+            let columns = ((area.minX - origin.x) / width).rounded(.down)...((area.maxX - origin.x) / width).rounded(.down)
+            let rows = stripes ? 0...0 : ((area.minY - origin.y) / width).rounded(.down)...((area.maxY - origin.y) / width).rounded(.down)
+            // Too many cells to draw one by one: the two colours' average, as the pattern looks from afar.
+            guard (columns.upperBound - columns.lowerBound + 1) * (rows.upperBound - rows.lowerBound + 1) <= 40_000 else {
+                return [.fillRect(area, c0.mixed(with: c1, by: 0.5))]
+            }
+            var commands: [DisplayCommand] = [.fillRect(area, c1)]
+            var column = columns.lowerBound
+            while column <= columns.upperBound {
+                var row = rows.lowerBound
+                while row <= rows.upperBound {
+                    if Int(column + row).isMultiple(of: 2) {
+                        let cell = stripes
+                            ? CGRect(x: origin.x + column * width, y: area.minY, width: width, height: area.height)
+                            : CGRect(x: origin.x + column * width, y: origin.y + row * width, width: width, height: width)
+                        let visible = cell.intersection(area)
+                        if !visible.isNull, visible.width > 0, visible.height > 0 { commands.append(.fillRect(visible, c0)) }
+                    }
+                    row += 1
+                }
+                column += 1
+            }
+            return commands
         }
+    }
+}
+
+extension RGBA {
+    /// This colour moved `t` of the way to `other`, every component alike.
+    func mixed(with other: RGBA, by t: Double) -> RGBA {
+        RGBA(red: red + (other.red - red) * t, green: green + (other.green - green) * t,
+             blue: blue + (other.blue - blue) * t, alpha: alpha + (other.alpha - alpha) * t)
     }
 }
 

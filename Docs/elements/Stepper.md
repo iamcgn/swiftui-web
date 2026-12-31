@@ -69,7 +69,7 @@ Tier A exact for `stepper/basic`, `stepper/steps` (steps included) and `stepper/
 
 ## Not yet covered
 
-The pressed look of a half, keyboard control.
+Keyboard control. The held half: Button.md "Held".
 
 ## The chevrons at the other control sizes (macOS 27.0.1, `stepper/sizes`, 2026-12-27)
 

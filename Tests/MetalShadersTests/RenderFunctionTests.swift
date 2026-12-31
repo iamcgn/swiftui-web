@@ -145,6 +145,24 @@ import MetalShaderTranslator
         #expect(glsl.contains("_mtl_ld2(_mtl_vb0,points+(min(i+0x1,0x3))*0x2)"), "\(glsl)")
     }
 
+    @Test func anIntegerCastOfAFieldLeavesTheStructAFloat() throws {
+        let source = """
+        struct Tail { float length; float phase; };
+        struct Out { float4 position [[position]]; float age; };
+        vertex Out tail(uint vid [[vertex_id]], constant Tail& t [[buffer(0)]]) {
+            int count = int(t.length) + 1;
+            int i = int(vid / 2);
+            Out out;
+            out.position = float4(0, 0, 0, 1);
+            out.age = i == 0 ? 0.0 : float(i - 1) + t.phase + pow(t.length, float(count));
+            return out;
+        }
+        """
+        let glsl = try #require(MetalShaderTranslator.translateRender(source).functions.first).glsl
+        #expect(glsl.contains("float(i-1)+t.phase"), "\(glsl)")
+        #expect(!glsl.contains("float(t)"), "\(glsl)")
+    }
+
     @Test func aSamplerThatClampsToZeroIsDoneInTheShader() throws {
         let source = """
         struct Out { float4 position [[position]]; float2 uv; };

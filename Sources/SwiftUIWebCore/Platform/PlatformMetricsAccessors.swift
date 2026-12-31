@@ -14,6 +14,13 @@ extension PlatformMetrics {
     package static var buttonCornerRadius: CGFloat { current.buttonCornerRadius }
     package static var buttonFill: Color { current.buttonFill }
     package static var buttonPressedFill: Color { current.buttonPressedFill }
+    package static var buttonPressedOverlayAlpha: Double { current.buttonPressedOverlayAlpha }
+    package static var buttonTintedPressedFillAlpha: Double { current.buttonTintedPressedFillAlpha }
+    package static var buttonBorderlessPressedAlpha: Double { current.buttonBorderlessPressedAlpha }
+    package static var buttonBorderlessDisabledAlpha: Double { current.buttonBorderlessDisabledAlpha }
+    package static var buttonPlainPressedAlpha: Double { current.buttonPlainPressedAlpha }
+    package static var toggleBorderlessOnDisabledAlpha: Double { current.toggleBorderlessOnDisabledAlpha }
+    package static var toggleButtonOnQuietFill: Color { current.toggleButtonOnQuietFill }
     package static var buttonBorderlessLabel: Color { current.buttonBorderlessLabel }
     package static var buttonVerticalPadding: CGFloat { current.buttonVerticalPadding }
     package static var buttonMiniHeight: CGFloat { current.buttonMiniHeight }
@@ -48,6 +55,7 @@ extension PlatformMetrics {
     package static var checkboxCornerRadius: CGFloat { current.checkboxCornerRadius }
     package static var checkboxFillOn: Double { current.checkboxFillOn }
     package static var checkboxFillOff: Double { current.checkboxFillOff }
+    package static var checkboxPressedFillOff: Double { current.checkboxPressedFillOff }
     package static var checkboxDisabledFillOn: Double { current.checkboxDisabledFillOn }
     package static var checkboxDisabledFillOff: Double { current.checkboxDisabledFillOff }
     package static var checkboxMiniSize: CGFloat { current.checkboxMiniSize }
@@ -85,6 +93,9 @@ extension PlatformMetrics {
     package static var disabledInk: Color? { current.disabledInk }
     package static var buttonBorderedDisabledInkScale: Double { current.buttonBorderedDisabledInkScale }
     package static var textFieldHeight: CGFloat { current.textFieldHeight }
+    package static var textFieldFontSizes: [ControlSize: CGFloat] { current.textFieldFontSizes }
+    package static var textFieldLineHeights: [ControlSize: CGFloat] { current.textFieldLineHeights }
+    package static var textFieldSizedBorderRadii: [ControlSize: CGFloat] { current.textFieldSizedBorderRadii }
     package static var textFieldMultilinePadding: CGFloat { current.textFieldMultilinePadding }
     package static var textFieldIdealInset: CGFloat { current.textFieldIdealInset }
     package static var textFieldHorizontalPadding: CGFloat { current.textFieldHorizontalPadding }
@@ -187,6 +198,7 @@ extension PlatformMetrics {
     package static var segmentPadding: CGFloat { current.segmentPadding }
     package static var segmentImagePadding: CGFloat { current.segmentImagePadding }
     package static var segmentedHeight: CGFloat { current.segmentedHeight }
+    package static var segmentedPressedFillAlpha: Double { current.segmentedPressedFillAlpha }
     package static var segmentedFill: Double { current.segmentedFill }
     package static var segmentedSelectedFill: Double { current.segmentedSelectedFill }
     package static var segmentedDisabledSelectedFill: Double { current.segmentedDisabledSelectedFill }
@@ -199,6 +211,7 @@ extension PlatformMetrics {
     package static var tabDividerAlpha: Double { current.tabDividerAlpha }
     package static var tabDividerInset: CGFloat { current.tabDividerInset }
     package static var radioSize: CGFloat { current.radioSize }
+    package static var choiceGeometries: [ControlSize: ChoiceGeometry] { current.choiceGeometries }
     package static var radioLabelSpacing: CGFloat { current.radioLabelSpacing }
     package static var radioRowSpacing: CGFloat { current.radioRowSpacing }
     package static var radioFillOff: Double { current.radioFillOff }
@@ -209,6 +222,8 @@ extension PlatformMetrics {
     package static var sliderTrackHeight: CGFloat { current.sliderTrackHeight }
     package static var sliderKnobSize: CGSize { current.sliderKnobSize }
     package static var sliderKnobInset: CGFloat { current.sliderKnobInset }
+    package static var sliderGeometries: [ControlSize: SliderGeometry] { current.sliderGeometries }
+    package static var sliderSteppedGeometries: [ControlSize: SliderGeometry] { current.sliderSteppedGeometries }
     package static var sliderFilledAlpha: Double { current.sliderFilledAlpha }
     package static var sliderTrackAlpha: Double { current.sliderTrackAlpha }
     package static var sliderDisabledFilledAlpha: Double { current.sliderDisabledFilledAlpha }
@@ -228,6 +243,7 @@ extension PlatformMetrics {
     package static var stepperRepeatDelay: Double { current.stepperRepeatDelay }
     package static var stepperRepeatInterval: Double { current.stepperRepeatInterval }
     package static var stepperCornerRadius: CGFloat { current.stepperCornerRadius }
+    package static var stepperPressedFill: Double { current.stepperPressedFill }
     package static var stepperFill: Double { current.stepperFill }
     package static var stepperDisabledFill: Double { current.stepperDisabledFill }
     package static var stepperChevronAlpha: Double { current.stepperChevronAlpha }
@@ -561,39 +577,14 @@ extension PlatformMetrics {
     package static var pickerLinkValueSpacing: CGFloat { current.pickerLinkValueSpacing }
     package static var pickerInlineCheckmarkInset: CGFloat { current.pickerInlineCheckmarkInset }
     package static var gaugeRowSpacesAsAView: Bool { current.gaugeRowSpacesAsAView }
-    package static var dateFieldHeight: CGFloat { current.dateFieldHeight }
-    package static var dateCompactHeight: CGFloat { current.dateCompactHeight }
+    package static var dateFieldGeometries: [ControlSize: DateFieldGeometry] { current.dateFieldGeometries }
+    package static var datePlainFieldCornerRadius: CGFloat { current.datePlainFieldCornerRadius }
     package static var dateFieldBorderAlpha: Double { current.dateFieldBorderAlpha }
-    package static var dateDigitWidth: CGFloat { current.dateDigitWidth }
-    package static var dateSeparatorWidth: CGFloat { current.dateSeparatorWidth }
-    package static var dateCommaWidth: CGFloat { current.dateCommaWidth }
-    package static var datePeriodWidth: CGFloat { current.datePeriodWidth }
-    package static var datePeriodLead: CGFloat { current.datePeriodLead }
-    package static var dateDigitAdvance: CGFloat { current.dateDigitAdvance }
-    package static var dateSeparatorAdvances: [String: CGFloat] { current.dateSeparatorAdvances }
-    package static var datePeriodGap: CGFloat { current.datePeriodGap }
-    package static var datePeriodAdvances: [String: CGFloat] { current.datePeriodAdvances }
     package static var dateContentLead: CGFloat { current.dateContentLead }
     package static var dateFieldInset: CGFloat { current.dateFieldInset }
     package static var dateFieldTextTop: CGFloat { current.dateFieldTextTop }
-    package static var dateCompactTextTop: CGFloat { current.dateCompactTextTop }
-    package static var dateStepperBezelInset: CGFloat { current.dateStepperBezelInset }
-    package static var dateStepperGap: CGFloat { current.dateStepperGap }
-    package static var dateStepperSize: CGSize { current.dateStepperSize }
-    package static var dateStepperOverhang: CGFloat { current.dateStepperOverhang }
-    package static var dateStepperFieldTrailing: CGFloat { current.dateStepperFieldTrailing }
-    package static var dateStepperOffset: CGFloat { current.dateStepperOffset }
-    package static var dateStepperDividerTop: CGFloat { current.dateStepperDividerTop }
-    package static var dateStepperCornerRadius: CGFloat { current.dateStepperCornerRadius }
-    package static var dateStepperDividerInset: CGFloat { current.dateStepperDividerInset }
     package static var dateStepperDividerAlpha: Double { current.dateStepperDividerAlpha }
-    package static var dateStepperChevronInset: CGFloat { current.dateStepperChevronInset }
-    package static var dateStepperChevronRise: CGFloat { current.dateStepperChevronRise }
-    package static var dateStepperChevronShift: CGFloat { current.dateStepperChevronShift }
-    package static var dateStepperChevronStroke: CGFloat { current.dateStepperChevronStroke }
     package static var dateStepperChevronAlpha: Double { current.dateStepperChevronAlpha }
-    package static var dateStepperUpChevronBase: CGFloat { current.dateStepperUpChevronBase }
-    package static var dateStepperDownChevronBase: CGFloat { current.dateStepperDownChevronBase }
     package static var dateSelectionCornerRadius: CGFloat { current.dateSelectionCornerRadius }
     package static var calendarSize: CGSize { current.calendarSize }
     package static var calendarBoxInset: CGSize { current.calendarBoxInset }
@@ -740,6 +731,7 @@ extension PlatformMetrics {
     package static var tableOutlineChevronAlpha: Double { current.tableOutlineChevronAlpha }
     package static var scrollCullMargin: CGFloat { current.scrollCullMargin }
     package static var colorWellSize: CGSize { current.colorWellSize }
+    package static var colorWellHeights: [ControlSize: CGFloat] { current.colorWellHeights }
     package static var colorWellIsRing: Bool { current.colorWellIsRing }
     package static var colorWellRingWidth: CGFloat { current.colorWellRingWidth }
     package static var colorWellRingGap: CGFloat { current.colorWellRingGap }
@@ -954,6 +946,7 @@ extension PlatformMetrics {
     package static var bottomBarGroupGlassOutset: CGFloat { current.bottomBarGroupGlassOutset }
     package static var bottomBarGlassOutset: CGFloat { current.bottomBarGlassOutset }
     package static var sheetNavigationBarTopInset: CGFloat { current.sheetNavigationBarTopInset }
+    package static var navigationBarWindowGap: CGFloat { current.navigationBarWindowGap }
     package static var navigationBackButtonInset: CGFloat { current.navigationBackButtonInset }
     package static var navigationBackButtonDiameter: CGFloat { current.navigationBackButtonDiameter }
     package static var navigationBackFill: RGBA { current.navigationBackFill }

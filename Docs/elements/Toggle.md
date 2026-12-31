@@ -13,7 +13,7 @@ Apple docs: [Toggle](https://developer.apple.com/documentation/swiftui/toggle),
 | `Toggle(isOn:label:)`, `Toggle(_ titleKey:isOn:)`, `Toggle(_ title: S, isOn:)`, `Toggle(_:image:isOn:)`, `Toggle(_:systemImage:isOn:)`, `Toggle(_ configuration:)` | implemented (`systemImage` draws the stub symbol) |
 | `Toggle(sources:isOn:label:)`, `Toggle(_:sources:isOn:)`, `isMixed` | implemented (2026-10-04): on when every source is on, mixed (a dash in the checkbox) when they disagree; a flip writes to every source, a mixed toggle turning on |
 | `ToggleStyle`, `ToggleStyleConfiguration` (`label`, `isOn`/`$isOn`, `isMixed`), `toggleStyle(_:)` | implemented; custom styles work through `Toggle(configuration)` |
-| `.automatic` / `DefaultToggleStyle` (= checkbox on macOS), `.checkbox`, `.switch`, `.button` | implemented; the on/off look is measured, the pressed look is not |
+| `.automatic` / `DefaultToggleStyle` (= checkbox on macOS), `.checkbox`, `.switch`, `.button` | implemented; the on/off look is measured; held, the checkbox and the button style are too (Button.md "Held"), the switch is not |
 | `labelsHidden()` | implemented (checkbox and switch drop the label and its spacing) |
 | `disabled(_:)`, `EnvironmentValues.isEnabled` | implemented: no activation, dimmed control and label; buttons stop firing too |
 | Space, Return | implemented: the focused toggle flips (the runtime's generic activation) |
@@ -30,7 +30,7 @@ Apple docs: [Toggle](https://developer.apple.com/documentation/swiftui/toggle),
 toggle's frame (label included) flips the binding; the accessibility overlay exposes a
 `checkbox` role with `aria-checked`, and `activate(semanticsIdentifier:)` flips it too.
 `_CheckboxControl` (16 × 16) and `_SwitchControl` (54 × 24) are rigid leaves painted from the
-constants below; the button style is the bordered button's body, prominent when on.
+constants below; the button style is the body of the button style around it (Button.md "Link and accessory bar styles"), bordered by default and prominent when on.
 
 ## Measured (macOS 26.2, `toggle/basic`, `toggle/styles`, `toggle/steps`, 2026-09-02)
 
@@ -112,7 +112,7 @@ on macOS 27 other than the harness's is not measured.
 
 ## Not yet covered
 
-The pressed look, tint and active-window accent against an active window, macOS 27's accent
+The held switch, tint and active-window accent against an active window, macOS 27's accent
 fill on a checked box in an inactive window, a mixed switch (iOS has none), `ToggleStyle` for the mixed state in custom styles.
 
 2026-09-04 (`groupbox/basic` `content`): a checkbox directly under a text sits 6 below it, its own
