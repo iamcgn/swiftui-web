@@ -42,7 +42,7 @@ public final class _WebGPUDevice: MTLDevice, @unchecked Sendable {
         guard let runtime = JSObject.global.__swiftuiwebMetal.object, let limits = gpu.limits.object else { return nil }
         self.runtime = runtime
         name = boot.name.string ?? "WebGPU"
-        func limit(_ name: String, _ usual: Int) -> Int { limits[name].number.map { Int(min($0, 1 << 30)) } ?? usual }   // a page's number can be past a 32-bit Int
+        func limit(_ name: String, _ usual: Int) -> Int { limits[name].number.map { Int(min($0, 1_073_741_824.0)) } ?? usual }   // a page's number can be past a 32-bit Int
         maxThreadsPerThreadgroup = MTLSize(width: limit("maxComputeWorkgroupSizeX", 256), height: limit("maxComputeWorkgroupSizeY", 256), depth: limit("maxComputeWorkgroupSizeZ", 64))
         maxThreadsTotal = limit("maxComputeInvocationsPerWorkgroup", 256)
         maxBufferLength = min(limit("maxBufferSize", 256 << 20), 1 << 30)
