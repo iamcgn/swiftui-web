@@ -531,11 +531,13 @@ struct Rewriter {
         // Integer names: declared with an integer type in this run, plus the parameters.
         var ints = intNames
         for (k, t) in tokens.enumerated() where Self.intTypes.contains(t.text) {
-            if k + 1 < tokens.count, tokens[k + 1].kind == .identifier { ints.insert(tokens[k + 1].text) }
-            // `int a = 0, b = 1;`
+            // A declaration (`int a = 0, b = 1;`), not a cast (`int(p.length)`), whose scan would
+            // start inside the parentheses and run on past the statement.
+            guard k + 1 < tokens.count, tokens[k + 1].kind == .identifier else { continue }
+            ints.insert(tokens[k + 1].text)
             var j = k + 2
             var depth = 0
-            while j < tokens.count, !(tokens[j].text == ";" && depth == 0) {
+            while j < tokens.count, !(tokens[j].text == ";" && depth == 0), depth >= 0 {
                 if tokens[j].text == "(" { depth += 1 } else if tokens[j].text == ")" { depth -= 1 }
                 if tokens[j].text == ",", depth == 0, j + 1 < tokens.count, tokens[j + 1].kind == .identifier { ints.insert(tokens[j + 1].text) }
                 j += 1
