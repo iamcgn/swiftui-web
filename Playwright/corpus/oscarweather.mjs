@@ -192,7 +192,12 @@ if (launched) {
           const hiddenA = await grabOrTimeout(); const hiddenB = await grabOrTimeout();
           el.__metalSkip = null; await still();
           const shown = await grabOrTimeout();
-          done({ changed: count(shown, hiddenB), control: count(hiddenA, hiddenB), of: shown.length / 4 });
+          // How much of the frame isn't the clear colour, and the middle pixel, to tell a frame
+          // read empty from one where the layer drew nothing.
+          let filled = 0; for (let i = 0; i < shown.length; i += 4) if (shown[i] + shown[i + 1] + shown[i + 2] + shown[i + 3] > 0) filled++;
+          const mid = 4 * ((map.getCanvas().height >> 1) * map.getCanvas().width + (map.getCanvas().width >> 1));
+          done({ changed: count(shown, hiddenB), control: count(hiddenA, hiddenB), of: shown.length / 4, filled,
+            middle: [...shown.slice(mid, mid + 4)], middleHidden: [...hiddenB.slice(mid, mid + 4)] });
         })().catch((e) => done({ error: String(e) }));
       }), id).catch(e => ({ error: String(e) })),
         // A page too busy to answer at all fails the check instead of holding the job.

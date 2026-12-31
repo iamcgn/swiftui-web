@@ -260,6 +260,9 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           if (old && old.ebo) gl.deleteBuffer(old.ebo);
           st.buffers[b.id] = { bytes: bytes(b.d) };
         }
+        if (st.query && gl.getQueryParameter(st.query, gl.QUERY_RESULT_AVAILABLE)) {
+          st.passed = gl.getQueryParameter(st.query, gl.QUERY_RESULT); gl.deleteQuery(st.query); st.query = null;
+        }
         const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
         gl.bindVertexArray(st.vao || (st.vao = gl.createVertexArray()));
         gl.disable(gl.STENCIL_TEST);
@@ -299,7 +302,13 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
               else gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e.ebo);
               gl.drawElementsInstanced(d.prim, d.count, d.idx.t, d.idx.o, d.inst);
             }
-          } else gl.drawArraysInstanced(d.prim, d.first, d.count, d.inst);
+          } else {
+            // For a run that asks why a layer shows nothing: whether any of its fragments passed.
+            const ask = st.debug && !st.query;
+            if (ask) { st.query = gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED, st.query); }
+            gl.drawArraysInstanced(d.prim, d.first, d.count, d.inst);
+            if (ask) gl.endQuery(gl.ANY_SAMPLES_PASSED);
+          }
           st.drawn = (st.drawn || 0) + 1; st.units = unit; st.error = gl.getError();
           for (let i = 0; i < unit; i++) gl.bindSampler(i, null);
         }
@@ -336,7 +345,13 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
               // For a run that asks why a layer shows nothing: what its last frame held.
               if (el.__debugCamera && el.__debugCamera.debug) el.__metalSummary = { draws: f.draws.length, programs: f.programs.length,
                 textures: f.textures.map((t) => t.f + ' ' + t.w + 'x' + t.h), buffers: f.buffers.length,
-                prims: f.draws.map((d) => d.prim + ':' + d.count + 'x' + d.inst + (d.blend ? ' blend' : '') + (d.depth ? ' depth ' + d.depth.join('/') : '') + ' tex ' + d.tex.length + ' uni ' + d.uni.length) };
+                prims: f.draws.map((d) => d.prim + ':' + d.count + 'x' + d.inst + (d.blend ? ' blend' : '') + (d.depth ? ' depth ' + d.depth.join('/') : '') + ' tex ' + d.tex.length + ' uni ' + d.uni.length),
+                draw: f.draws.slice(0, 2).map((d) => ({ mask: d.mask, blend: d.blend || null, vp: d.vp || null, sc: d.sc || null, cull: d.cull,
+                  uni: d.uni.map((u) => u.s + ' ' + u.n + ' ' + u.t + ' ' + JSON.stringify(u.v).slice(0, 120)),
+                  data: d.data.map((b) => b.s + ' ' + b.u + (b.b !== undefined ? ' buffer ' + b.b : ' bytes ' + (b.d || '').length) + ' at ' + b.off),
+                  tex: d.tex.map((t) => t.s + ' ' + t.u + ' #' + t.t + ' ' + t.p.join('/')) })),
+                passed: el.__gl && el.__gl.passed };
+              el.__gl.debug = !!(el.__debugCamera && el.__debugCamera.debug);
               replay(gl, el.__gl, f);
             } catch (e) { console.warn('Metal layer:', e); }
           }
