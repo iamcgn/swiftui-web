@@ -19,10 +19,15 @@ struct MetalMapDemoApp: App {
 }
 
 struct MetalMap: UIViewRepresentable {
+    /// A plain blue style with no sources, as a data URL, so the demo needs no tile server.
+    static let styleURL = URL(string: "data:application/json;base64," + Data(#"""
+    {"version": 8, "name": "Plain", "sources": {}, "layers": [{"id": "background", "type": "background", "paint": {"background-color": "#0000ff"}}]}
+    """#.utf8).base64EncodedString())
+
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> MLNMapView {
-        let map = MLNMapView(frame: CGRect(x: 0, y: 0, width: 600, height: 400), styleURL: URL(string: "style.json"))
+        let map = MLNMapView(frame: CGRect(x: 0, y: 0, width: 600, height: 400), styleURL: Self.styleURL)
         map.delegate = context.coordinator
         map.setCenter(CLLocationCoordinate2D(latitude: 0, longitude: 0), zoomLevel: 2, animated: false)
         return map
