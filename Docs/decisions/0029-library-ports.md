@@ -39,6 +39,8 @@ a call needs what a page can't do, the web version follows the SDK's convention 
 or socket opens into the error a device with no network gives) and the support list says so.
 swift-nio-ssl's client handler is one: a page has no TCP socket, so it closes the connection with
 ENETDOWN and passes no write on, and nothing an app meant to encrypt leaves in plain text.
+MailCore2 is another: its messages are built and parsed for real, and each IMAP or SMTP operation
+completes with MailCore's connection error, its underlying error ENETDOWN.
 
 A library an app pins that can no longer be fetched at all gets one the same way. EhPanda pins
 EhPanda-Team's forks of TTProgressHUD, AlertKit (rebeloper's) and its own DeprecatedAPI, and all
