@@ -23,7 +23,7 @@ public enum PHAssetCollectionSubtype: Int, Sendable {
     case smartAlbumSlomoVideos = 208, smartAlbumUserLibrary = 209, smartAlbumSelfPortraits = 210, smartAlbumScreenshots = 211
     case smartAlbumDepthEffect = 212, smartAlbumLivePhotos = 213, smartAlbumAnimated = 214, smartAlbumLongExposures = 215
     case smartAlbumUnableToUpload = 216, smartAlbumRAW = 217, smartAlbumCinematic = 218
-    #if arch(wasm32) || arch(arm) || arch(i386)
+    #if (arch(wasm32) && !hasFeature(WideInt)) || arch(arm) || arch(i386)
     case any = 2_147_483_647
     #else
     case any = 9_223_372_036_854_775_807
@@ -36,7 +36,7 @@ public enum PHCollectionListType: Int, Sendable {
 
 public enum PHCollectionListSubtype: Int, Sendable {
     case momentListCluster = 1, momentListYear = 2, regularFolder = 100, smartFolderEvents = 200, smartFolderFaces = 201
-    #if arch(wasm32) || arch(arm) || arch(i386)
+    #if (arch(wasm32) && !hasFeature(WideInt)) || arch(arm) || arch(i386)
     case any = 2_147_483_647
     #else
     case any = 9_223_372_036_854_775_807
