@@ -1,7 +1,6 @@
 // Scroll target behaviors for charts (`chartScrollTargetBehavior(_:)`): the value-aligned
-// behavior and its options. Charts here do not scroll yet (the scrolling modifiers in Axis.swift
-// are accepted and do nothing), so a behavior is kept as given and a chart's scroll target is
-// left where the gesture put it.
+// behavior and its options. A behavior is kept as given and a chart's scroll stays where the
+// drag left it (the scrolling itself is in Axis.swift and Chart.swift).
 #if os(WASI)
 import WebFoundation
 #else
@@ -197,15 +196,12 @@ extension ChartScrollTargetBehavior where Self == ValueAlignedChartScrollTargetB
 }
 
 extension View {
-    /// Sets how charts in this view settle after a scroll (accepted; charts do not scroll yet).
+    /// Sets how charts in this view settle after a scroll (accepted; a scroll stays where the drag left it).
     public func chartScrollTargetBehavior(_ behavior: some ChartScrollTargetBehavior) -> some View { self }
 
-    /// The length of the visible y domain of scrollable charts (accepted; charts do not scroll yet).
+    /// The length of the visible y domain of scrollable charts.
     public func chartYVisibleDomain(length: some Numeric) -> some View {
         let value = _chartLength(length)
         return _chart { $0.yVisibleLength = value }
     }
-
-    /// Selects a range of y values (accepted; chart selection does nothing yet).
-    public func chartYSelection<V: Plottable>(range: Binding<ClosedRange<V>?>) -> some View { self }
 }
