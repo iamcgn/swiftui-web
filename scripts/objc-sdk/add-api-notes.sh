@@ -16,6 +16,12 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 roots=("$HOME/Library/org.swift.swiftpm/swift-sdks" "$HOME/.swiftpm/swift-sdks" "${XDG_CONFIG_HOME:-$HOME/.config}/swiftpm/swift-sdks")
+# SwiftPM takes the user's home from the password database, which a CI container's $HOME can
+# differ from (GitHub's containers set HOME=/github/home for root, whose home is /root).
+account_home="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6 || true)"
+if [ -n "$account_home" ] && [ "$account_home" != "$HOME" ]; then
+  roots+=("$account_home/.swiftpm/swift-sdks" "$account_home/.config/swiftpm/swift-sdks")
+fi
 found=0
 for root in "${roots[@]}"; do
     [ -d "$root" ] || continue
