@@ -24,7 +24,9 @@ Metal's by other names. It can't draw into MapLibre's WebGL context, so 0031 kee
 - **Command buffers are recorded in Swift** as a list of numbers and one block of bytes, handed
   over once at `commit()` and replayed by `Runtime/metal.js`. A draw costs no call out of wasm.
 - **Buffers are wasm memory.** `contents()` is a real pointer; `commit()` uploads the 4 KB pages
-  that changed. What a kernel wrote is read back before completed handlers run.
+  that changed. A command buffer's status is completed once the GPU is done and what it wrote is
+  read back, for an app that has a completed handler or looks at the status; for one that does
+  neither nothing is copied.
 - **Shaders are compiled, not rewritten as text** (`Packages/MSLCompiler`, Metal's language to
   WGSL). WGSL converts nothing by itself, has no `?:`, no pointers kept in variables and no 8- or
   16-bit values in buffers, so the compiler types every expression, makes a copy of a helper for
