@@ -964,6 +964,15 @@ def within(rel: str, prefixes) -> bool:
     return any(rel == p.rstrip("/") or rel.startswith(p.rstrip("/") + "/") for p in prefixes)
 
 
+def target_base(t, work: Path, root: Path) -> Path:
+    """The folder a target's `files` are relative to: SwiftUIWeb's own checkout for a source port
+    (its files are this repository's), the package's clone for another remote target, the app's
+    folder for its own targets."""
+    if t.get("port"):
+        return REPO_ROOT
+    return work / t["base"] if t.get("base") else root
+
+
 def describe_remote_packages(work: Path, keys, notes):
     """The targets of the cloned packages, in the shape describe_app gives local ones, each with
     `base` (its clone, relative to the work folder) and `remote` (its package key)."""
@@ -1638,7 +1647,7 @@ def describe_app(entry, root: Path, work: Path = None):
     for t in targets:
         if t.get("macro"):
             continue  # built for the host: its imports are swift-syntax's and the host's
-        base = work / t["base"] if t.get("base") else root
+        base = target_base(t, work, root)
         for f in t["files"]:
             for line in (base / f).read_text(errors="replace").splitlines():
                 m = IMPORT.match(line)
@@ -1812,6 +1821,25 @@ def gpu_census(root):
     return "; ".join(parts)
 
 
+def make_batches(apps, size):
+    """Groups the apps and writes each one's `batch`: no module name twice in one sweep package, and
+    an app with a 64-bit Int (`int64` in corpus.json, decision 0033) only with others of its kind,
+    since they build with another SDK."""
+    batches = []
+    for app in apps:
+        if not app.get("sha"):
+            app["batch"] = None
+            continue
+        keys, wide = module_keys(app), bool(app.get("int64"))
+        for i, b in enumerate(batches):
+            if b["int64"] == wide and len(b["apps"]) < size and all(b["modules"].get(m, k) == k for m, k in keys.items()):
+                b["apps"].append(app["name"]); b["modules"].update(keys); app["batch"] = i
+                break
+        else:
+            batches.append({"apps": [app["name"]], "modules": dict(keys), "int64": wide}); app["batch"] = len(batches) - 1
+    return batches
+
+
 def cmd_plan(args):
     corpus = json.loads(Path(args.corpus).read_text())["apps"]
     work = Path(args.work)
@@ -1838,24 +1866,13 @@ def cmd_plan(args):
         for note in info["notes"]:
             if note.startswith("package"):
                 print(f"  {note}")
-    # Batches: no module name twice in one sweep package.
-    batches = []
-    for app in apps:
-        if not app.get("sha"):
-            app["batch"] = None
-            continue
-        keys = module_keys(app)
-        for i, b in enumerate(batches):
-            if len(b["apps"]) < args.batch_size and all(b["modules"].get(m, k) == k for m, k in keys.items()):
-                b["apps"].append(app["name"]); b["modules"].update(keys); app["batch"] = i
-                break
-        else:
-            batches.append({"apps": [app["name"]], "modules": dict(keys)}); app["batch"] = len(batches) - 1
+    batches = make_batches(apps, args.batch_size)
     plan = {"apps": apps, "batches": [b["apps"] for b in batches]}
     Path(args.out).write_text(json.dumps(plan, indent=1))
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-            out.write(f"batches={json.dumps(list(range(len(batches))))}\n")
+            out.write(f"batches={json.dumps([i for i, b in enumerate(batches) if not b['int64']])}\n")
+            out.write(f"int64_batches={json.dumps([i for i, b in enumerate(batches) if b['int64']])}\n")
     print(f"{len(apps)} apps in {len(batches)} batches")
 
 

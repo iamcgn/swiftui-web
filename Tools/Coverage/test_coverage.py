@@ -235,7 +235,29 @@ class ImplicitCLibrary(unittest.TestCase):
         self.assertFalse(sweep.names_foundation_without_importing("import SwiftUI\nlet r = sqrt(2.0)\n"))
 
 
+class Batches(unittest.TestCase):
+    def test_an_app_with_a_64_bit_int_shares_no_batch_with_the_others(self):
+        def app(name, **more):
+            return {"name": name, "sha": "0", "targets": [{"module": name}], **more}
+        apps = [app("A"), app("B", int64=True), app("C"), app("D", int64=True), {"name": "E", "sha": None}]
+        batches = sweep.make_batches(apps, 8)
+        self.assertEqual([(b["apps"], b["int64"]) for b in batches], [(["A", "C"], False), (["B", "D"], True)])
+        self.assertEqual([a["batch"] for a in apps], [0, 1, 0, 1, None])
+
+
 class SourcePorts(unittest.TestCase):
+    def test_a_port_target_reads_its_files_from_this_repository(self):
+        # Scan 52937521249 read NIOSSL's files from swift-nio-ssl's clone, failed, and built
+        # Thunderbird without any of its packages.
+        work, root = Path("/tmp/corpus"), Path("/tmp/corpus/Thunderbird")
+        port = {"module": "NIOSSL", "base": "_packages/swift-nio-ssl@x", "remote": "swift-nio-ssl@x", "port": True,
+                "files": ["Packages/NIOSSLWeb/Sources/NIOSSL/TLSConfiguration.swift"]}
+        self.assertEqual(sweep.target_base(port, work, root), sweep.REPO_ROOT)
+        self.assertTrue((sweep.target_base(port, work, root) / port["files"][0]).is_file())
+        clone = dict(port, port=False)
+        self.assertEqual(sweep.target_base(clone, work, root), work / "_packages/swift-nio-ssl@x")
+        self.assertEqual(sweep.target_base({"module": "IMAP"}, work, root), root)
+
     def test_each_source_port_folder_exists(self):
         for module, folder in sweep.SOURCE_PORTS.items():
             self.assertTrue(any((sweep.REPO_ROOT / folder).glob("*.swift")), module)

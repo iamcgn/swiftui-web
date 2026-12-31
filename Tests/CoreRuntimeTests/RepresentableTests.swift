@@ -627,6 +627,28 @@ import Foundation
         #expect(UIImage(systemName: "star")?.pngData() == nil)
     }
 
+    /// EasyCrypto's coin icons: an image made from downloaded bytes draws them, at their size in
+    /// points and in a resizable image's frame; an empty `UIImage()`, shown until then, nothing.
+    @Test func imagesFromDataDraw() throws {
+        // A 2 × 3 red PNG.
+        let png = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGP4z8AARAwoFABE0AX7pM/egAAAAABJRU5ErkJggg=="))
+        let image = try #require(UIImage(data: png)), half = try #require(UIImage(data: png, scale: 2))
+        let r = iOSRuntime()
+        r.mount(VStack(spacing: 0) {
+            Image(uiImage: UIImage())._probe("empty")
+            Image(uiImage: image)._probe("natural")
+            Image(uiImage: half)._probe("half")
+            Image(uiImage: image).resizable().aspectRatio(contentMode: .fit).frame(width: 30, height: 30)._probe("icon")
+        })
+        r.layout(in: CGSize(width: 320, height: 300))
+        #expect(r.probeFrames["empty"]?.size == .zero)
+        #expect(r.probeFrames["natural"]?.size == CGSize(width: 2, height: 3))
+        #expect(r.probeFrames["half"]?.size == CGSize(width: 1, height: 1.5))
+        #expect(r.probeFrames["icon"]?.size == CGSize(width: 30, height: 30))
+        let images = r.render(scale: 2).commands.map(\.description).filter { $0.contains("data:image/png;base64,") }
+        #expect(images.count == 3, "\(images)")
+    }
+
     #if !canImport(CoreGraphics)
     /// FoodTruck's donut thumbnails: `ImageRenderer.cgImage` at the display scale, shown with
     /// `Image(_:scale:label:)` at the content's size, drawing the content.

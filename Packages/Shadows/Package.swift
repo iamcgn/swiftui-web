@@ -18,7 +18,7 @@
 // where Linux's Foundation keeps them), `FoundationXML` (XMLParser, likewise) and
 // `UniformTypeIdentifiers` (`UTType`), `CommonCrypto` (the C digest and HMAC functions over
 // SwiftUIWeb's CryptoKit), `Compression` and `zlib` (the coders over WebFoundationFormats' formats),
-// `CoreText` (the font manager's registration calls, `CTFont` as UIKitWeb's `UIFont`, and the typesetter, lines and runs over WebGraphics' `TextTypesetter`), `QuartzCore` (UIKitWeb's Core Animation layers, animations, display links and 3D transforms under their module name), `Metal` (no GPU device, so `MTLCreateSystemDefaultDevice()` is nil, with the types and descriptors apps store), `MetalKit` (`MTKView` and its delegate, with no drawable), `Symbols` (the symbol effect types), `Accelerate` (vImage's buffers and box filter), `simd` (the vector names and functions over the standard library's SIMD types),
+// `CoreText` (the font manager's registration calls, `CTFont` as UIKitWeb's `UIFont`, and the typesetter, lines and runs over WebGraphics' `TextTypesetter`), `QuartzCore` (UIKitWeb's Core Animation layers, animations, display links and 3D transforms under their module name), `Metal` (the types and descriptors apps store and, in a browser with WebGPU, a device: decision 0032), `MetalKit` (`MTKView`, its delegate and the texture loader), `Symbols` (the symbol effect types), `Accelerate` (vImage's buffers and box filter), `simd` (the vector names and functions over the standard library's SIMD types),
 // `XCTest` (`XCTFail` and the test observation names that libraries use outside tests)
 // are here for the same reason as the rest, and so is
 // `CoreData` (WebCoreData; the app's models go through SwiftUIWeb's CoreDataModel plugin). With
@@ -86,6 +86,7 @@ let package = Package(
     dependencies: [
         .package(path: "../WebGraphics"),
         .package(path: "../UIKitWeb"),
+        .package(path: "../WebGPUMetal"),
         .package(name: "SwiftUIWeb", path: "../.."),
     ],
     targets: [
@@ -227,12 +228,13 @@ let package = Package(
         ),
         .target(
             name: "Metal",
-            dependencies: ["Foundation", .product(name: "WebMetal", package: "SwiftUIWeb")],
+            dependencies: ["Foundation", .product(name: "WebMetal", package: "SwiftUIWeb"), .product(name: "WebGPUMetal", package: "WebGPUMetal", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
             name: "MetalKit",
             dependencies: ["Metal", "CoreGraphics",
+                           .product(name: "WebGPUMetalKit", package: "WebGPUMetal", condition: .when(platforms: [.wasi])),
                            .product(name: "UIKitWebCore", package: "UIKitWeb", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
