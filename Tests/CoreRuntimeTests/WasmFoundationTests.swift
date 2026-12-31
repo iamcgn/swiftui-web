@@ -326,6 +326,28 @@ import WebCombine
         #expect(relative.locale != nil && relative.calendar != nil)
     }
 
+    // The page's launch arguments are the argument domain: `-key value` answers ahead of what is
+    // stored, every suite sees it, it's never saved, and a write changes only the stored value.
+    @Test func launchArgumentsAnswerAheadOfStoredValues() throws {
+        nonisolated(unsafe) var saved: [String: String] = [:]
+        UserDefaults._hostStore = (load: { saved[$0] }, save: { saved[$0] = $1 })
+        defer { UserDefaults._hostStore = nil; UserDefaults._launchArguments = [] }
+        let suffix = String(Int.random(in: 0..<1_000_000))
+        let suite = try #require(UserDefaults(suiteName: "arguments." + suffix))
+        suite.set("stored", forKey: "scene." + suffix)
+        UserDefaults._launchArguments = ["-scene." + suffix, "mapRadar", "--flag", "-zoom." + suffix, "6.5", "-on." + suffix, "YES", "-dangling"]
+        #expect(suite.string(forKey: "scene." + suffix) == "mapRadar")
+        #expect(UserDefaults.standard.string(forKey: "scene." + suffix) == "mapRadar")
+        #expect(suite.double(forKey: "zoom." + suffix) == 6.5 && suite.bool(forKey: "on." + suffix))
+        #expect(suite.object(forKey: "dangling") == nil && suite.object(forKey: "-flag") == nil)
+        #expect(suite.dictionaryRepresentation()["scene." + suffix] as? String == "mapRadar")
+        suite.set("written", forKey: "scene." + suffix)
+        #expect(suite.string(forKey: "scene." + suffix) == "mapRadar")
+        #expect(!(saved["arguments." + suffix] ?? "").contains("mapRadar"))
+        UserDefaults._launchArguments = []
+        #expect(suite.string(forKey: "scene." + suffix) == "written")
+    }
+
     // Every instance shares the registration domain, as Foundation's do (#1299).
     @Test func userDefaultsShareTheRegistrationDomain() throws {
         let registration = freshRegistrationDomain()
