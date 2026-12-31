@@ -35,7 +35,7 @@ public class DocumentSnapshot: NSObject, @unchecked Sendable {
 
     public func get(_ field: Any, serverTimestampBehavior: ServerTimestampBehavior) -> Any? { get(field) }
 
-    public subscript(key: Any) -> Any? { get(key) }
+    public subscript(key: Any) -> Any? { self.get(key) }
 
     /// The document decoded as `T`.
     public func data<T: Decodable>(as type: T.Type, with serverTimestampBehavior: ServerTimestampBehavior = .none,
