@@ -82,6 +82,8 @@ open class Options: NSObject, @unchecked Sendable {
     open var enableSpotlight = false
     open var spotlightUrl = "http://localhost:8969/stream"
     open var enableLogs = false
+    /// Session Replay's settings. A page records no replays; the settings are kept.
+    open var sessionReplay = SentryReplayOptions()
 
     public override init() {}
 
@@ -91,6 +93,26 @@ open class Options: NSObject, @unchecked Sendable {
 
     /// The DSN read apart, or nil when there is none or it doesn't parse.
     var parsedDsn: SentryDsn? { dsn.flatMap(SentryDsn.init) }
+}
+
+/// Session Replay's settings (sentry-cocoa 8.31 and later). A page records no replays, so nothing
+/// is captured whatever the rates say.
+open class SentryReplayOptions: NSObject, @unchecked Sendable {
+    open var sessionSampleRate: Float = 0
+    open var onErrorSampleRate: Float = 0
+    open var maskAllText = true
+    open var maskAllImages = true
+    open var maskedViewClasses: [AnyClass] = []
+    open var unmaskedViewClasses: [AnyClass] = []
+
+    public override init() {}
+
+    public init(sessionSampleRate: Float = 0, onErrorSampleRate: Float = 0, maskAllText: Bool = true, maskAllImages: Bool = true) {
+        self.sessionSampleRate = sessionSampleRate
+        self.onErrorSampleRate = onErrorSampleRate
+        self.maskAllText = maskAllText
+        self.maskAllImages = maskAllImages
+    }
 }
 
 /// A DSN's parts: `scheme://key@host[:port]/[path/]project`.

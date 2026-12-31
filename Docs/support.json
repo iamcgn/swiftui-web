@@ -1964,6 +1964,12 @@
           "status": "partial",
           "notes": "pf-everyday (2026-12-13): updating(_:body:) returns GestureStateGesture (base, state, body); AsymmetricTransition inserts with one transition and removes with the other; AnyScrollTargetBehavior erases a behavior, and behaviors report properties (paging limits scrolls); ScrollPosition takes an identity type with offsets and reads its x and y; @FocusedObject reads the ObservableObject that focusedObject or focusedSceneObject published and updates with it; SubscriptionView is content with onReceive; DialogSeverity, ButtonSizing, PaletteSelectionEffect and PageIndexViewStyle reach the environment. Open: the page's dialogs, bordered buttons, palettes and page dots draw the same whatever these say, and scroll input kinds (look, hand gesture) never reach a page. GestureState (2026-12-17) also takes resetTransaction: (with wrappedValue:, initialValue:, or alone for an optional starting at nil) and reset: alone; simultaneous gesture values are Equatable and Hashable when both sides are. dialogIcon and dialogSuppressionToggle (2026-12-17) return the view or scene as it is, as on iOS, which draws neither; Transaction.dismissBehavior keeps .interactive or .destructive for the code that reads it. typeSelectEquivalent, invalidatableContent and interactionActivityTrackingTag (2026-12-17) return the view as it is: a page has no type select, no stale widget content and no interaction tracking. A glide to a ScrollPosition the app set leaves it not positioned by the user and keeps its target; only a user scroll writes the positioned view (2026-12-28, #1197).",
           "noFixture": "API shapes and environment values with no drawing of their own; EverydayGapsTests checks each."
+        },
+        {
+          "api": "2019 beta names: BindableObject / State.binding / State.value / TextField(_:placeholder:onEditingChanged:onCommit:) / NavigationButton / border(_:width:cornerRadius:) / tapAction(count:_:)",
+          "status": "full",
+          "notes": "Mlem/OldOS thread (2026-12-31, SwiftUITodo): each maps onto what replaced it, deprecated with that name. A BindableObject's didChange reaches the views watching it as objectWillChange does; the beta's TextField shows its placeholder Text as the prompt; NavigationButton is NavigationLink; the rounded border is a stroked RoundedRectangle overlay; tapAction is onTapGesture. A property wrapper written to the beta's rules (value in place of wrappedValue) is a language change no current compiler accepts, so it isn't here.",
+          "noFixture": "Compile-only names over existing API (NavigationLink, onTapGesture, strokeBorder, TextField's prompt); the coverage sweep's SwiftUITodo build checks them."
         }
       ]
     },
@@ -3925,6 +3931,12 @@
           "status": "partial",
           "notes": "Mlem/OldOS thread (2026-12-31, Thunderbird's IMAP and SMTP clients): the configuration and the context are values as in swift-nio-ssl. A page has no TCP socket, so there is no stream for TLS to protect: the client handler closes an active channel with ENETDOWN, the error a device with no network gives, and fails every write without passing it on, so nothing an app meant to encrypt leaves in plain text. The coverage sweep builds this module from SwiftUIWeb's sources in swift-nio-ssl's place, on the app's own swift-nio. Server handlers, certificates and keys are not there yet.",
           "noFixture": "NIOSSLTests in Packages/NIOSSLWeb (a write never reaches the transport, an active channel is closed with ENETDOWN, a universal bootstrap takes the provider); no page shows TLS."
+        },
+        {
+          "api": "Firebase: FirebaseApp / FirebaseOptions, Auth (anonymous, email and password, provider credentials, ID tokens), Firestore (documents, collections, queries, writes, batches, Codable with @DocumentID and @ServerTimestamp), Analytics (decision 0029)",
+          "status": "partial",
+          "notes": "Mlem/OldOS thread (2026-12-31, CarMaintenance and MakeItSo): the Apple SDK's API over Firebase's REST services with the page's fetch, configured from the app's GoogleService-Info.plist. Auth signs in against the Identity Toolkit, keeps the session in the page's storage and refreshes the ID token near expiry. Firestore reads, queries and commits writes (with server timestamps, increments and array unions) with the signed-in user's ID token. Listeners hear the first snapshot and each change written through the page, not changes other clients make while the page is open (Firestore's live stream is a gRPC channel a page reaches only through Firebase's web SDK). Transactions aren't there yet. Analytics keeps its settings and drops events: an iOS app's plist names no web data stream. Tests answer from a stand-in transport, so nothing reaches a real project.",
+          "noFixture": "FrameworkTests.FirebaseTests (what sign-in, a set with a server timestamp, an update into a map and a query send; documents decoded into models; RFC 3339 timestamps); no page shows Firebase."
         }
       ]
     }

@@ -47,7 +47,8 @@ OURS = {
 # library's module name: the package's own target (a binary framework, or Objective-C) is not
 # built, and what depends on it builds against SwiftUIWeb's.
 PORTS = {"MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "Sentry", "SentrySwiftUI",
-         "TTProgressHUD", "AlertKit", "DeprecatedAPI"}
+         "TTProgressHUD", "AlertKit", "DeprecatedAPI", "Firebase", "FirebaseCore", "FirebaseAuth", "FirebaseFirestore",
+         "FirebaseAnalytics", "FirebaseFirestoreSwift"}
 OURS |= PORTS
 # Web versions built on the pinned package's own dependencies (swift-nio-ssl's NIOSSL needs the
 # app's NIOCore, which the sweep builds from source, so SwiftUIWeb's product would bring a second
@@ -1960,6 +1961,12 @@ WEB_PRODUCTS = [
     ("TTProgressHUD", "SwiftUIWeb"),
     ("AlertKit", "SwiftUIWeb"),
     ("DeprecatedAPI", "SwiftUIWeb"),
+    ("FirebaseCore", "SwiftUIWeb"),
+    ("FirebaseAuth", "SwiftUIWeb"),
+    ("FirebaseFirestore", "SwiftUIWeb"),
+    ("FirebaseAnalytics", "SwiftUIWeb"),
+    ("FirebaseFirestoreSwift", "SwiftUIWeb"),
+    ("Firebase", "SwiftUIWeb"),
     ("MediaPlayer", "SwiftUIWeb"),
     ("CoreTelephony", "SwiftUIWeb"),
     ("WatchConnectivity", "SwiftUIWeb"),

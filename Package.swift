@@ -84,6 +84,12 @@ let package = Package(
         .library(name: "WebMetal", targets: ["WebMetal"]),
         .library(name: "Sentry", targets: ["Sentry"]),
         .library(name: "SentrySwiftUI", targets: ["SentrySwiftUI"]),
+        .library(name: "FirebaseCore", targets: ["FirebaseCore"]),
+        .library(name: "FirebaseAuth", targets: ["FirebaseAuth"]),
+        .library(name: "FirebaseFirestore", targets: ["FirebaseFirestore"]),
+        .library(name: "FirebaseAnalytics", targets: ["FirebaseAnalytics"]),
+        .library(name: "FirebaseFirestoreSwift", targets: ["FirebaseFirestoreSwift"]),
+        .library(name: "Firebase", targets: ["Firebase"]),
         .library(name: "SDWebImage", targets: ["SDWebImage"]),
         .library(name: "SDWebImageWebPCoder", targets: ["SDWebImageWebPCoder"]),
         .library(name: "SDWebImageSwiftUI", targets: ["SDWebImageSwiftUI"]),
@@ -340,6 +346,13 @@ let package = Package(
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // sentry-cocoa 8's SwiftUI module, whose view tracing Sentry 9 moved into Sentry itself.
         .target(name: "SentrySwiftUI", dependencies: ["Sentry"], swiftSettings: [.treatAllWarnings(as: .error)]),
+        // Firebase (decision 0029): Core, Auth, Firestore and Analytics under their module names.
+        .target(name: "FirebaseCore", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "FirebaseAuth", dependencies: ["FirebaseCore"], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "FirebaseFirestore", dependencies: ["FirebaseCore"], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "FirebaseAnalytics", dependencies: ["FirebaseCore", "SwiftUI"], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "FirebaseFirestoreSwift", dependencies: ["FirebaseFirestore"], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "Firebase", dependencies: ["FirebaseCore", "FirebaseAuth", "FirebaseFirestore", "FirebaseAnalytics"], swiftSettings: [.treatAllWarnings(as: .error)]),
         // SDWebImage (decision 0029): its coders, animated images, cache and loader over the
         // browser's image decoders, with its WebP coder and SwiftUI views.
         .target(name: "SDWebImage", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebGraphics", package: "WebGraphics"),
@@ -555,7 +568,7 @@ let package = Package(
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
             name: "FrameworkTests",
-            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", .target(name: "WebMetal", condition: .when(platforms: [.wasi])),  "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
+            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", "FirebaseCore", "FirebaseAuth", "FirebaseFirestore", "FirebaseAnalytics", "Firebase", .target(name: "WebMetal", condition: .when(platforms: [.wasi])),  "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),
