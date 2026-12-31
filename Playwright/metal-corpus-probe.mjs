@@ -33,7 +33,9 @@ for (const library of libraries) {
       compiled[f.name] = { stage: f.stage, shader: sh, ok: gl.getShaderParameter(sh, gl.COMPILE_STATUS), log: gl.getShaderInfoLog(sh) };
     }
     const out = { shaders: {}, links: {} };
-    for (const [name, c] of Object.entries(compiled)) out.shaders[name] = { stage: c.stage, ok: c.ok, log: c.ok ? '' : String(c.log).slice(0, 400) };
+    // A failure names its line: show that line of the GLSL beside the message.
+    const line = (f, log) => { const m = /0:(\d+):/.exec(log || ''); if (!m) return ''; const lines = f.glsl.split('\n'); return ' | line: ' + (lines[Number(m[1]) - 1] || '').trim().slice(0, 300); };
+    for (const [name, c] of Object.entries(compiled)) out.shaders[name] = { stage: c.stage, ok: c.ok, log: c.ok ? '' : String(c.log).slice(0, 400) + line(functions.find(f => f.name === name), c.log) };
     for (const [fname, f] of Object.entries(compiled)) {
       if (f.stage !== 'fragment' || !f.ok) continue;
       let linked = null, log = '';
