@@ -109,14 +109,11 @@ extension Emitter {
         case .matrix where name == "columns": return source
         case .structure(let structure):
             guard let field = file.structs[structure]?.first(where: { $0.name == name }) else { throw MSLError("\(structure) has no \(name)", line: line) }
-            if case .memory(let reference, let form, _, _)? = source.place {
+            if case .memory(let reference, _, _, _)? = source.place {
                 var place = Place.memory(reference.appending(".m_\(name)"), .same, field.type, shift: "0u")
-                let laidOut = source.space.isLaidOut && (try layout(structure, line: line))
-                    .fields[name] != nil
-                if laidOut, let at = try layout(structure, line: line).fields[name] {
+                if source.space.isLaidOut, let at = try layout(structure, line: line).fields[name] {
                     place = .memory(reference.appending(".\(at.member)"), at.form, field.type, shift: "\(at.offset % 4 * 8)u")
                 }
-                _ = form
                 return try value(at: place, root: source.root, space: source.space, line: line)
             }
             return Value("\(source.code).m_\(name)", field.type)
