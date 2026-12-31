@@ -169,7 +169,7 @@ if (launched) {
     // as the control changed.
     for (const id of expected.filter(id => state.present.includes(id))) {
       const diff = await Promise.race([page.evaluate((id) => new Promise((done) => {
-        const map = [...document.querySelectorAll('div')].find(d => d.__map).__map;
+        const el = [...document.querySelectorAll('div')].find(d => d.__map), map = el.__map;
         const grab = () => new Promise((got) => { map.once('render', () => {
           const gl = map.getCanvas().getContext('webgl2');
           const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
@@ -186,9 +186,11 @@ if (launched) {
         const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
         (async () => {
           await still();
-          map.setLayoutProperty(id, 'visibility', 'none'); await still();
+          // The layer's own draws left out, not its visibility: the page re-adds custom layers with
+          // every restyle, which an app that restyles on a timer does several times a second.
+          el.__metalSkip = id; await still();
           const hiddenA = await grabOrTimeout(); const hiddenB = await grabOrTimeout();
-          map.setLayoutProperty(id, 'visibility', 'visible'); await still();
+          el.__metalSkip = null; await still();
           const shown = await grabOrTimeout();
           done({ changed: count(shown, hiddenB), control: count(hiddenA, hiddenB), of: shown.length / 4 });
         })().catch((e) => done({ error: String(e) }));

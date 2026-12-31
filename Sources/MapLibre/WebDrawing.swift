@@ -310,6 +310,9 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
         render(gl, a) {
           const map = el.__map;
           if (!map || !el.__ask) return;
+          // A run's pixel check leaves one layer's draws out to compare (the page re-adds custom
+          // layers with each restyle, so their visibility doesn't stay set).
+          if (el.__metalSkip === id) return;
           const m = (a && (a.modelViewProjectionMatrix || (a.defaultProjectionData && a.defaultProjectionData.mainMatrix))) || a;
           const ws = 512 * Math.pow(2, map.getZoom()), n = Array.from(m);
           // Native's matrix takes world pixels: GL JS's takes Mercator units (0 to 1), which the
@@ -333,7 +336,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
               // For a run that asks why a layer shows nothing: what its last frame held.
               if (el.__debugCamera && el.__debugCamera.debug) el.__metalSummary = { draws: f.draws.length, programs: f.programs.length,
                 textures: f.textures.map((t) => t.f + ' ' + t.w + 'x' + t.h), buffers: f.buffers.length,
-                prims: f.draws.map((d) => d.prim + ':' + d.count + 'x' + d.inst + (d.blend ? ' blend' : '') + ' tex ' + d.tex.length + ' uni ' + d.uni.length) };
+                prims: f.draws.map((d) => d.prim + ':' + d.count + 'x' + d.inst + (d.blend ? ' blend' : '') + (d.depth ? ' depth ' + d.depth.join('/') : '') + ' tex ' + d.tex.length + ' uni ' + d.uni.length) };
               replay(gl, el.__gl, f);
             } catch (e) { console.warn('Metal layer:', e); }
           }
