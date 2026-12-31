@@ -1,8 +1,13 @@
-// The layer an app draws into with Metal, its drawables, and why there may be no device.
+// The page's device, the layer an app draws into with it, and its drawables.
 #if os(WASI)
 import JavaScriptKit
 import UIKitWebCore
 import WebFoundation
+
+/// The page's GPU, or nil in a browser without WebGPU (`_metalUnavailableReason` says why). It
+/// stands before WebMetal's, which is nil.
+public func MTLCreateSystemDefaultDevice() -> (any MTLDevice)? { _WebGPUDevice.shared }
+public func MTLCopyAllDevices() -> [any MTLDevice] { _WebGPUDevice.shared.map { [$0] } ?? [] }
 
 /// Why there's no device: what the page found when it asked.
 public var _metalUnavailableReason: String {
@@ -56,6 +61,6 @@ public final class _WebGPUDrawable: CAMetalDrawable, @unchecked Sendable {
             "id": identifier, "format": Int(pixelFormat.rawValue), "opaque": isOpaque, "readable": !framebufferOnly, "auto": false, "w": size.width, "h": size.height, "view": false, "turn": 0,
         ]))
     }
-    public func _hostElementReceived(_ message: String) { if message == "ready" { isReady = true } }
+    public func _hostElementReceived(_ message: String) { isReady = message.hasPrefix("ready") }
 }
 #endif

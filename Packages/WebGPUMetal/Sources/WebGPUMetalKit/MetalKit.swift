@@ -16,7 +16,7 @@ import WebFoundation
     func draw(in view: MTKView)
 }
 
-@MainActor open class MTKView: UIView, _UIHostElementProviding, _HostElementAnswering {
+@MainActor open class MTKView: UIView, _UIHostElementProviding, _HostElementAnswering, _HostElementReceiving {
     /// The device that draws the view's contents.
     open var device: (any MTLDevice)? { didSet { setNeedsDisplay() } }
     open weak var delegate: (any MTKViewDelegate)? { didSet { hasToldSize = false } }
@@ -50,7 +50,12 @@ import WebFoundation
     /// This frame's drawable; nil without a device, or before the view is on the page.
     open var currentDrawable: (any CAMetalDrawable)? {
         if let drawable { return drawable }
-        guard isOnPage, let device = device as? _WebGPUDevice, drawableSize.width >= 1 else { return nil }
+        guard isOnPage else {
+            // An app that draws by itself can do so before the page has the view's canvas.
+            missedDrawing = isDrawing
+            return nil
+        }
+        guard let device = device as? _WebGPUDevice, drawableSize.width >= 1 else { return nil }
         let made = _WebGPUDrawable(texture: _WebGPUTexture(drawable: device, id: identifier, format: colorPixelFormat, width: Int(drawableSize.width), height: Int(drawableSize.height)), layer: nil)
         drawable = made
         return made
@@ -117,6 +122,9 @@ import WebFoundation
     /// Counts the frames asked for outside the timer.
     private var turn = 0
     private var isOnPage = false
+    /// Whether `draw()` found no canvas yet, and whether it has drawn on this one.
+    private var missedDrawing = false
+    private var hasDrawn = false
     private var hasToldSize = false
 
     /// The page's element takes its new state with the next repaint.
@@ -131,7 +139,7 @@ import WebFoundation
     open func draw() {
         drawable = nil
         isDrawing = true
-        defer { isDrawing = false; drawable = nil }
+        defer { hasDrawn = hasDrawn || drawable != nil; isDrawing = false; drawable = nil }
         if let delegate { delegate.draw(in: self) } else { draw(bounds) }
     }
 
@@ -175,12 +183,30 @@ import WebFoundation
         ]))
     }
 
+    /// `ready <width> <height>` when the page has made the view's canvas, `gone` when it is off it.
+    public func _hostElementReceived(_ message: String) {
+        let parts = message.split(separator: " ")
+        isOnPage = parts.first == "ready"
+        hasDrawn = false
+        guard isOnPage, parts.count == 3, let width = Int(parts[1]), let height = Int(parts[2]) else { return }
+        if autoResizeDrawable { drawableSize = CGSize(width: width, height: height) }
+        if missedDrawing {
+            missedDrawing = false
+            if isPaused { draw() }
+        }
+    }
+
     /// The page asks for a frame (`draw <width> <height> <seconds>`).
     public func _hostElementAsked(_ message: String) -> String {
         let parts = message.split(separator: " ")
-        guard parts.count >= 3, parts[0] == "draw", let width = Int(parts[1]), let height = Int(parts[2]) else { return "" }
+        guard parts.count >= 3, let width = Int(parts[1]), let height = Int(parts[2]) else { return "" }
         isOnPage = true
         if autoResizeDrawable { drawableSize = CGSize(width: width, height: height) }
+        if parts[0] == "size" {
+            // Its canvas is new and clear: what was on it is drawn again.
+            if hasDrawn { draw() }
+            return ""
+        }
         if !hasToldSize { hasToldSize = true; delegate?.mtkView(self, drawableSizeWillChange: drawableSize) }
         guard let gl = device as? _WebGLDevice else {
             draw()

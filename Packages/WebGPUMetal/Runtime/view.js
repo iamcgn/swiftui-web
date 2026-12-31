@@ -19,7 +19,12 @@
       if (!el.isConnected || v.stopped) return;
       v.request = requestAnimationFrame(tick);
       const s = v.state, wanted = v.turn !== s.turn;
-      if (!s.view || (!wanted && (s.paused || s.demand))) return;
+      if (!s.view) return;
+      if (!wanted && (s.paused || s.demand)) {
+        // The app draws when it likes, and has to know the size it draws at.
+        const [w, h] = size(); if (el.clientWidth && s.auto && (w !== v.canvas.width || h !== v.canvas.height)) { v.fit(); v.ask(`size ${w} ${h}`); }
+        return;
+      }
       if (M && M.inflight >= 3) { v.held++; return; }
       if (!wanted && s.fps < 60 && now - last < 1000 / s.fps - 2) return;
       if (!el.clientWidth && s.auto) return;
@@ -42,7 +47,17 @@
       } else {
         v.texture = M.canvas(state.id, canvas, state.format, state.opaque, state.readable); M.views.add(v);
       }
-      start(el); v.fit(); send('ready');
+      // A view that isn't opaque is seen over what's behind it, a camera's picture too, so its
+      // canvas goes above the app's and the page's other elements instead of beneath them.
+      if (state.view && !state.opaque) {
+        const wrapper = el.parentElement, page = wrapper?.parentElement?.parentElement;
+        if (page) {
+          let over = page.querySelector(':scope > [data-metal-over]');
+          if (!over) { over = document.createElement('div'); over.dataset.metalOver = ''; over.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden'; page.append(over); }
+          over.append(wrapper);
+        }
+      }
+      v.send = send; start(el); send(`ready ${v.fit().join(' ')}`);
     },
     update(el, text) {
       const v = el.__metal; if (!v) return;
@@ -50,6 +65,6 @@
       if (M && v.texture && (before.format !== v.state.format || before.opaque !== v.state.opaque || before.readable !== v.state.readable)) v.texture = M.canvas(v.state.id, v.canvas, v.state.format, v.state.opaque, v.state.readable);
       if (!v.state.view) v.fit();
     },
-    unmount(el) { const v = el.__metal; if (!v) return; v.stopped = true; cancelAnimationFrame(v.request); if (M) { M.views.delete(v); if (v.texture) M.release(1, v.state.id); } el.__metal = null; }
+    unmount(el) { const v = el.__metal; if (!v) return; v.stopped = true; cancelAnimationFrame(v.request); if (M) { M.views.delete(v); if (v.texture) M.release(1, v.state.id); } el.__metal = null; v.send('gone'); }
   };
 })();
