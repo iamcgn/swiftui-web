@@ -33,6 +33,8 @@ import WebFoundation
         _UserNotificationsHost.permission = nil
         _UserNotificationsHost.requestPermission = nil
         _UserNotificationsHost.show = nil
+        _UserNotificationsHost.setBadge = nil
+        _UserNotificationsHost.showBadge(0)
         UNUserNotificationCenter._resetWithoutHost()
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
@@ -52,12 +54,50 @@ import WebFoundation
     }
 
     @Test func badgeCountAnswersBothForms() async throws {
+        withoutHost()
         let center = UNUserNotificationCenter.current()
+        // Without the Badging API the count is kept and the setting is not supported.
+        #expect(await center.notificationSettings().badgeSetting == .notSupported)
         nonisolated(unsafe) var told: [Bool] = []
         center.setBadgeCount(3) { error in told.append(error == nil) }
+        #expect(_UserNotificationsHost.badgeCount == 3)
+        // With it, each count reaches the host, 0 clears it, and it never goes below 0.
+        nonisolated(unsafe) var shown: [Int] = []
+        _UserNotificationsHost.setBadge = { shown.append($0) }
         center.setBadgeCount(0, withCompletionHandler: nil)
         try await center.setBadgeCount(1)
-        #expect(told == [true])
+        try await center.setBadgeCount(-4)
+        #expect(told == [true] && shown == [0, 1, 0] && _UserNotificationsHost.badgeCount == 0)
+        #expect(await center.notificationSettings().badgeSetting == .disabled)
+        withoutHost()
+    }
+
+    /// A delivered request with a badge sets the app's badge: always in the background, and in
+    /// the foreground when the delegate presents it with `.badge`, which alone shows no banner.
+    @MainActor
+    @Test func aDeliveredBadgeSetsTheAppsBadge() async throws {
+        withoutHost()
+        nonisolated(unsafe) var shown: [String] = []
+        nonisolated(unsafe) var badges: [Int] = []
+        _UserNotificationsHost.permission = { .authorized }
+        _UserNotificationsHost.show = { _, _, id, _ in shown.append(id) }
+        _UserNotificationsHost.setBadge = { badges.append($0) }
+        let center = UNUserNotificationCenter.current()
+        #expect(await center.notificationSettings().badgeSetting == .enabled)
+        let content = UNMutableNotificationContent()
+        content.title = "Inbox"
+        content.badge = 4
+        try await center.add(UNNotificationRequest(identifier: "mail", content: content, trigger: nil))
+        await settled { shown.count == 1 }
+        #expect(shown == ["mail"] && badges == [4] && _UserNotificationsHost.badgeCount == 4)
+        let handler = Handler()
+        handler.presentWith = [.badge]
+        center.delegate = handler
+        content.badge = 7
+        try await center.add(UNNotificationRequest(identifier: "more", content: content, trigger: nil))
+        await settled { handler.presented.count == 1 }
+        #expect(handler.presented == ["more"] && shown == ["mail"] && badges == [4, 7])
+        withoutHost()
     }
 
     @Test func withoutAHostNothingIsAuthorisedOrShown() async throws {
