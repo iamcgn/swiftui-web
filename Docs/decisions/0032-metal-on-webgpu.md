@@ -89,9 +89,36 @@ block of memory here). A map layer makes a few draws a frame, where that costs l
 hand-over would make 0031's device about as quick if an app needs it. So WebGPU's gain is what it
 can draw.
 
+## Size
+
+A small release app (a UIKit view in SwiftUI), its wasm in brotli bytes
+(`Playwright/webgpu-metal/size.sh`, 2026-12-31):
+
+| The app | Bytes | Over no Metal |
+| --- | --- | --- |
+| No Metal | 4,147,770 | |
+| Asks for a device and gets WebMetal's nil (decision 0031 alone) | 4,221,114 | 73 KB, 1.8% |
+| Imports MetalKit and never asks for a device | 4,288,233 | 140 KB, 3.4% |
+| Asks for this device | 4,408,133 | 260 KB, 6.3% |
+
+An app that imports no Metal pays nothing and its page asks for no GPU. The linker keeps a class for
+its protocol conformances whether or not anything makes one, so the shader compiler sits behind
+closures the device sets (`_ShaderFile`): importing alone cost 231 KB before that. Loading the
+compiler as a wasm of its own would carry Swift's runtime twice, which is more than it saves.
+
+## OldOS's camera
+
+The corpus's one `MTKView`: the iris over the camera, whose shaders are a string in `Camera.swift`.
+Its own classes, cut from the app unchanged but for one `#selector` (the stock wasm SDK has no
+Objective-C), draw the blades opening and closing over a camera's picture
+(`Playwright/webgpu-metal/oldos-iris.sh`, Chromium). It needed one mend in UIKitWeb, made only in
+that check: a display link's `timestamp` counts from the first frame and `CACurrentMediaTime()` from
+1000, where iOS has one clock, so an animation timed by both never moves
+(`UIKitScene.advanceDisplayLinks`).
+
 ## Browsers
 
-- Chrome on Linux (software GPU), GitHub's Mac and Corey's Mac: every scene draws, no errors.
+- Chrome on Linux (software GPU) and on Corey's Mac: every scene draws, no errors.
 - Safari: unproven. GitHub's Macs and the iPhone simulator (Safari 26.5) offer it no GPU; there the
   demo says so on screen instead of staying blank. On the laptop its window had no visible session
   and drew no frame.
@@ -99,6 +126,7 @@ can draw.
 ## Next
 
 1. A real iPhone.
-2. The rest of OldOS's camera screen around its iris. No app of the corpus has a compute kernel.
+2. One clock for display links in UIKitWeb, then the rest of OldOS's camera screen. No app of the
+   corpus has a compute kernel.
 3. Copy the headers beside the `.metal` files, and paint under a clear view.
 4. A step of ci.yml for `Examples/MetalDemo`, in place of this branch's own workflows.

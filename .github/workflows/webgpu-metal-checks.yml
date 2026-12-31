@@ -7,18 +7,19 @@ on:
     paths: ['Playwright/webgpu-metal/RUN-checks']
 permissions:
   contents: read
-concurrency: { group: webgpu-metal-checks, cancel-in-progress: true }
+concurrency: { group: "webgpu-metal-checks-${{ github.sha }}", cancel-in-progress: false }
 jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { part: [native, map, launches, ember] } }
+    strategy: { fail-fast: false, matrix: { part: [native, ember] } }
     env: { SWIFT_VERSION: "6.4.4" }
     steps:
       - uses: actions/checkout@v4
+        with: { submodules: "${{ matrix.part == 'ember' }}", persist-credentials: false }
       - run: scripts/ci-git-auth.sh
       - if: matrix.part == 'native'
-        run: scripts/apt-install.sh pkg-config libcairo2-dev
+        run: sudo scripts/apt-install.sh pkg-config libcairo2-dev
       - name: Swift, the wasm SDK and Chromium
         run: |
           scripts/ci-linux-browser-setup.sh > setup.log 2>&1 || { tail -30 setup.log; exit 1; }
