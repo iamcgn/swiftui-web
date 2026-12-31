@@ -26,7 +26,9 @@ Metal's by other names. It can't draw into MapLibre's WebGL context, so 0031 kee
 - **Buffers are wasm memory.** `contents()` is a real pointer; `commit()` uploads the 4 KB pages
   that changed. A command buffer's status is completed once the GPU is done and what it wrote is
   read back, for an app that has a completed handler or looks at the status; for one that does
-  neither nothing is copied.
+  neither nothing is copied. Shared buffers come back whole, so one that a kernel writes each frame
+  is best private, as on a Mac. A shared texture that frames on screen draw into comes back the
+  first time, and after that with each frame if the app has read it.
 - **Shaders are compiled, not rewritten as text** (`Packages/MSLCompiler`, Metal's language to
   WGSL). WGSL converts nothing by itself, has no `?:`, no pointers kept in variables and no 8- or
   16-bit values in buffers, so the compiler types every expression, makes a copy of a helper for
