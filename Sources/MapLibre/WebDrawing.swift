@@ -251,6 +251,12 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           const fm = F[t.f]; if (!fm) continue;
           const tex = st.textures[t.id] || (st.textures[t.id] = gl.createTexture());
           gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+          if (st.debug) {
+            // For a run that asks why a layer shows nothing: how much of each texture is filled.
+            const b0 = bytes(t.levels[0] || ''); let nz = 0, mx = 0;
+            for (let i = 0; i < b0.length; i++) { if (b0[i]) nz++; if (b0[i] > mx) mx = b0[i]; }
+            (st.texStats || (st.texStats = {}))[t.id] = t.f + ' ' + t.w + 'x' + t.h + ' levels ' + t.levels.length + ' bytes ' + b0.length + ' nonzero ' + nz + ' max ' + mx;
+          }
           t.levels.forEach((d, l) => gl.texImage2D(gl.TEXTURE_2D, l, fm[0], Math.max(1, t.w >> l), Math.max(1, t.h >> l), 0, fm[1], fm[2], typed(gl, bytes(d), fm[2])));
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, t.levels.length - 1);
         }
@@ -353,7 +359,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
                   uni: d.uni.map((u) => u.s + ' ' + u.n + ' ' + u.t + ' ' + JSON.stringify(u.v).slice(0, 120)),
                   data: d.data.map((b) => b.s + ' ' + b.u + (b.b !== undefined ? ' buffer ' + b.b : ' bytes ' + (b.d || '').length) + ' at ' + b.off),
                   tex: d.tex.map((t) => t.s + ' ' + t.u + ' #' + t.t + ' ' + t.p.join('/')) })),
-                passed: el.__gl && el.__gl.passed };
+                passed: el.__gl && el.__gl.passed, textureStats: el.__gl && el.__gl.texStats };
               el.__gl.debug = !!(el.__debugCamera && el.__debugCamera.debug);
               replay(gl, el.__gl, f);
             } catch (e) { console.warn('Metal layer:', e); }
