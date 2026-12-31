@@ -54,6 +54,9 @@ assert anchor in text, "the sweep's manifest has no dependencies list"
 text = text.replace(anchor, anchor + '        .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.49.0"),\n', 1)
 open(path, "w").write(text)
 PY
+# swiftly picks its toolchain from the nearest .swift-version, and the work folder is outside
+# this checkout (a runner's home can hold an older one): this repository's version, here too.
+cp "$ROOT/.swift-version" "$WORK/pkg/.swift-version"
 # The page: the apps' own, which loads the bundle and the asset manifest from .build/wasm.
 cp "$ROOT/Apps/index.html" "$WORK/pkg/index.html"
 SWIFTUIWEB_WASM_SDK="$SDK" "$ROOT/scripts/build-wasm.sh" "$WORK/pkg" --debug --product "$PRODUCT"
