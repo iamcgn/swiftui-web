@@ -130,6 +130,21 @@ import MetalShaderTranslator
         #expect(fragment.glsl.contains("_mtl_color = _mtl_entry(_mtl_in);"), "\(fragment.glsl)")
     }
 
+    @Test func anIndexKeepsItsIntegerLiteralsOutOfItsBrackets() throws {
+        let source = """
+        struct Out { float4 position [[position]]; };
+        vertex Out previous(uint vid [[vertex_id]], const device float2* points [[buffer(0)]]) {
+            int i = int(vid / 2);
+            Out out;
+            out.position = float4(points[max(i - 1, 0)] - points[min(i + 1, 3)], 0, 1);
+            return out;
+        }
+        """
+        let glsl = try #require(MetalShaderTranslator.translateRender(source).functions.first).glsl
+        #expect(glsl.contains("_mtl_ld2(_mtl_vb0,points+(max(i-0x1,0x0))*0x2)"), "\(glsl)")
+        #expect(glsl.contains("_mtl_ld2(_mtl_vb0,points+(min(i+0x1,0x3))*0x2)"), "\(glsl)")
+    }
+
     @Test func aSamplerThatClampsToZeroIsDoneInTheShader() throws {
         let source = """
         struct Out { float4 position [[position]]; float2 uv; };

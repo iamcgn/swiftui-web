@@ -70,7 +70,7 @@ if (mapped) {
     map.triggerRepaint();
   }));
   writeFileSync(`${out}/pixels.json`, JSON.stringify(pixels, null, 2));
-  const asked = await page.evaluate(() => { const el = [...document.querySelectorAll('div')].find(d => d.__map); const st = el.__gl || {}; return { frames: el.__metalFrames || 0, lastAnswer: el.__metalLast || 0, drawn: st.drawn || 0, units: st.units, unbound: st.unbound || null, glError: st.error, programs: Object.values(st.programs || {}).map(p => p.failed ? 'failed' : 'ok') }; });
+  const asked = await page.evaluate(() => { const el = [...document.querySelectorAll('div')].find(d => d.__map); const st = el.__gl || {}; return { frames: el.__metalFrames || 0, lastAnswer: el.__metalLast || 0, centreClipX: el.__metalCentre, matrix: (el.__metalMatrix || []).map(v => +v.toPrecision(4)), drawn: st.drawn || 0, units: st.units, unbound: st.unbound || null, glError: st.error, programs: Object.values(st.programs || {}).map(p => p.failed ? 'failed' : 'ok') }; });
   console.log('INFO layer drawn ' + JSON.stringify(asked) + ' console ' + JSON.stringify(log.filter(l => /Metal/.test(l)).slice(-8)));
   await page.screenshot({ path: `${out}/map.png` });
   const near = (p, rgb) => !!p && rgb.every((v, i) => Math.abs(p[i] - v) <= 24);

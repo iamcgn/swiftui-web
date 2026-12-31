@@ -13,9 +13,18 @@ import MetalShaderTranslator
 public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
     public static let shared = _WebGLDevice()
 
-    /// Metal sources for `makeDefaultLibrary()`: the app's `.metal` files, as the MetalShaders
-    /// plugin registers them.
+    /// Metal sources `makeDefaultLibrary()` adds to the app's own `.metal` files (which the
+    /// build copies beside the assets, under `metal/`).
     public nonisolated(unsafe) static var defaultLibrarySources: [String] = []
+    private var defaultLibrary: _WebGLLibrary??
+
+    /// The app's `.metal` files, read from the bundle (synchronously, as a file read is).
+    private func bundledMetalSources() -> [String] {
+        Bundle.main.paths(forResourcesOfType: "metal", inDirectory: "metal").compactMap { path in
+            guard let url = URL(string: path), let data = try? Data(contentsOf: url) else { return nil }
+            return String(data: data, encoding: .utf8)
+        }
+    }
 
     public let name = "WebGL2"
     public let registryID: UInt64 = 1
@@ -63,8 +72,11 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
         _WebGLDepthStencilState(device: self, descriptor: descriptor)
     }
     public func makeDefaultLibrary() -> (any MTLLibrary)? {
-        guard !Self.defaultLibrarySources.isEmpty else { return nil }
-        return try? makeLibrary(source: Self.defaultLibrarySources.joined(separator: "\n"), options: nil)
+        if let defaultLibrary { return defaultLibrary }
+        let sources = Self.defaultLibrarySources + bundledMetalSources()
+        let library = sources.isEmpty ? nil : (try? makeLibrary(source: sources.joined(separator: "\n"), options: nil)) as? _WebGLLibrary
+        defaultLibrary = .some(library)
+        return library
     }
     public func makeDefaultLibrary(bundle: Bundle) throws -> any MTLLibrary {
         guard let library = makeDefaultLibrary() else { throw MTLLibraryError(.fileNotFound) }
