@@ -429,6 +429,23 @@ Apple docs: [dynamicTypeSize(_:)](https://developer.apple.com/documentation/swif
   `preferredContentSizeCategory` follows too). Browsers without the keyword leave the style
   empty and the size stays large. `displayScale` in the environment is the host's pixel ratio.
 
+## Control sizes (macOS 27.0.1 and iOS 27.2, `toggle/text-sizes`, `ios/toggle/text-sizes`, 2026-12-31)
+
+On macOS the font of text that is given none follows `controlSize`: 9 pt at mini, 11 at small, 13 from
+regular up ("Apple" is 25.5 × 11, 30.5 × 14 and 35 × 16). Symbols, `Label` and a labelled row's value do
+the same. A font that is set, `.body` and `.system(size: 13)` included, does not change, nor do the
+labels beside a stepper or a labelled row, which are the body font. On iOS nothing changes: text, labels
+and symbols keep the 17 pt body at every size. Two agreeing captures each.
+
+`EnvironmentValues._defaultFont` holds the rule; text, symbol images and `Label` read it. The value under a
+progress bar keeps 13 pt at every size (`progress/size-labels`); the value under a ring is assumed to.
+
+Known difference: `SystemSymbolMetricsTable` has no 9 pt column and scales the 10 pt one. Of 15 symbols
+measured at 9 pt, 9 are off by 0.5 to 1 pt in width or height (star, heart, gear, square, folder, bell,
+house, trash, xmark); globe, plus, circle, person, checkmark and magnifyingglass match.
+Not measured: text drawn by a `Canvas` (it stays at 13 pt), `TextEditor` (left as it was), and
+`Font.default`.
+
 ## Open
 
 - Dynamic Type: the navigation bar's titles, list rows and controls at other categories (iOS

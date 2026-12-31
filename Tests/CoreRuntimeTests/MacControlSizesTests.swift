@@ -1,12 +1,15 @@
 // macOS's control sizes for segments, radio buttons, text fields and colour wells (macOS 27.0.1:
 // picker/choice-sizes, textfield/sizes, colorpicker/sizes, datepicker/sizes). Their frames are in GoldenFrameTests;
 // these hold what a picture's limit can't: the shapes painted, and presses on the sized rows.
+import Observation
 import Testing
 import SwiftUI
 import SwiftUIWebCore
 import SwiftUIWebHeadless
 
 #if !os(WASI)
+@Observable private final class SizeModel { var size = ControlSize.regular }
+
 @Suite @MainActor struct MacControlSizesTests {
     private final class Box { var value: Int; init(_ value: Int) { self.value = value } }
 
@@ -85,6 +88,60 @@ import SwiftUIWebHeadless
         let point = CGPoint(x: frame.maxX - 8, y: frame.minY + 5)
         runtime.pointerDown(at: point); runtime.pointerUp(at: point)
         #expect(day.date > start)
+    }
+
+    /// toggle/text-sizes: text without a font follows the size, also when it changes later; a font
+    /// that is set, `.body` included, does not.
+    @Test func textWithoutAFontFollowsTheControlSize() {
+        struct Sized: View {
+            let model: SizeModel
+            var body: some View {
+                VStack { Text("A"); Text("B").font(.body); Text("C").font(.system(size: 13)) }.controlSize(model.size)
+            }
+        }
+        let model = SizeModel()
+        let runtime = mounted(Sized(model: model))
+        func size(_ text: String) -> String? {
+            let line = commands(runtime).first { $0.hasPrefix("drawText(\"\(text)\"") }
+            return line?.split(separator: " ").dropFirst(2).first.map(String.init)
+        }
+        for (control, expected) in [(ControlSize.regular, "13"), (.mini, "9"), (.small, "11"), (.large, "13"), (.extraLarge, "13")] {
+            model.size = control
+            runtime.layout(in: CGSize(width: 200, height: 100))
+            #expect([size("A"), size("B"), size("C")] == [expected, "13", "13"], "\(control)")
+        }
+    }
+
+    /// From the regular size up every label keeps the 13 pt it has without a control size.
+    @Test func labelsFromTheRegularSizeUpKeepTheirText() {
+        func sizes(_ size: ControlSize?) -> [String] {
+            let controls = VStack {
+                Text("A"); Label("B", systemImage: "globe"); Button("C") {}; Toggle("D", isOn: .constant(true))
+                Stepper("E", value: .constant(1)); LabeledContent("F") { Text("G") }; ProgressView("H", value: 0.5)
+            }
+            let runtime = Runtime(environment: EnvironmentValues())
+            runtime.textEngine = MonospaceTextEngine()
+            if let size { runtime.mount(controls.controlSize(size)) } else { runtime.mount(controls) }
+            runtime.layout(in: CGSize(width: 300, height: 400))
+            return commands(runtime).filter { $0.hasPrefix("drawText") }.map { $0.split(separator: " ").dropFirst(2).first.map(String.init) ?? "" }
+        }
+        let plain = sizes(nil)
+        #expect(plain.count == 8 && Set(plain) == ["13"], "\(plain)")
+        for size in [ControlSize.regular, .large, .extraLarge] { #expect(sizes(size) == plain, "\(size)") }
+    }
+
+    /// ios/toggle/text-sizes: an iPhone's text is the body size at every control size.
+    @Test func anIPhonesTextIgnoresTheControlSize() {
+        for size in [ControlSize.mini, .small, .regular, .large, .extraLarge] {
+            var environment = EnvironmentValues()
+            environment.platformProfile = .iOS
+            let runtime = Runtime(environment: environment)
+            runtime.textEngine = MonospaceTextEngine()
+            runtime.mount(VStack { Text("A"); Label("B", systemImage: "globe") }.controlSize(size))
+            runtime.layout(in: CGSize(width: 200, height: 100))
+            let texts = commands(runtime).filter { $0.hasPrefix("drawText") }
+            #expect(texts.count == 2 && texts.allSatisfy { $0.contains(" 17 ") }, "\(size): \(texts)")
+        }
     }
 
     @Test func theSizesAreMacOSOnly() {

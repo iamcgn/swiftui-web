@@ -64,6 +64,47 @@ public enum ToggleFixtures {
         .probe("stack")
     }
 
+    /// What a control size changes outside the controls: plain text, text with a font of its own, a
+    /// label, a bare symbol, a labelled row and a stepper's label.
+    public static let textSizes = Fixture("toggle/text-sizes", size: CGSize(width: 560, height: 260)) {
+        VStack(alignment: .leading, spacing: 12) {
+            textRow("mini", .mini)
+            textRow("small", .small)
+            textRow("regular", .regular)
+            textRow("large", .large)
+            textRow("extraLarge", .extraLarge)
+        }
+        .probe("stack")
+    }
+
+    /// The same on iOS, where a control size leaves text alone.
+    public static let iOSTextSizes = Fixture("ios/toggle/text-sizes", size: CGSize(width: 320, height: 260)) {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach([("mini", ControlSize.mini), ("small", .small), ("regular", .regular), ("large", .large), ("extraLarge", .extraLarge)], id: \.0) { name, size in
+                HStack(spacing: 14) {
+                    Text("Apple").probe("\(name)Text")
+                    Label("Apple", systemImage: "globe").probe("\(name)Label")
+                }
+                .controlSize(size)
+            }
+        }
+        .probe("stack")
+    }.platform(.iOS)
+
+    @MainActor private static func textRow(_ name: String, _ size: ControlSize) -> some View {
+        HStack(spacing: 14) {
+            Text("Apple").probe("\(name)Text")
+            Text("Apple").font(.body).probe("\(name)Body")
+            Text("Apple").font(.system(size: 13)).probe("\(name)Fixed")
+            Label("Apple", systemImage: "globe").probe("\(name)Label")
+            Image(systemName: "globe").probe("\(name)Symbol")
+            LabeledContent("Apple") { Text("Apple").probe("\(name)Value") }.fixedSize().probe("\(name)Content")
+            Stepper("Apple", value: .constant(1)).probe("\(name)Stepper")
+        }
+        .controlSize(size)
+        .probe("\(name)Row")
+    }
+
     @MainActor private static func sizeRow(_ name: String, _ size: ControlSize) -> some View {
         HStack(spacing: 12) {
             Toggle("Enabled", isOn: .constant(true)).probe("\(name)Checkbox")
@@ -116,7 +157,7 @@ public enum ToggleFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, styles, steps, sizes, spacing]
+    public static let all: [Fixture] = [textSizes, iOSTextSizes, basic, styles, steps, sizes, spacing]
 }
 
 /// A source for `Toggle(sources:isOn:)`.
