@@ -53,7 +53,9 @@
       const adapter = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
       if (adapter) {
         const device = await adapter.requestDevice();
-        const errors = [];
+        const errors = [], make = device.createShaderModule.bind(device);
+        device.createShaderModule = d => { const m = make(d); if (m.getCompilationInfo) m.getCompilationInfo().then(i => i.messages.forEach(x => x.type === 'error' && errors.length < 5 && errors.push(`wgsl ${x.lineNum}: ${x.message}`))).catch(() => {}); return m; };
+        device.lost.then(l => errors.push('device lost: ' + l.reason + ' ' + l.message)).catch(() => {});
         device.addEventListener('uncapturederror', e => { if (errors.length < 5) errors.push(String(e.error.message).slice(0, 300)); });
         const c = canvas(host), ctx = c.getContext('webgpu'), format = navigator.gpu.getPreferredCanvasFormat();
         ctx.configure({ device, format, alphaMode: 'premultiplied' });
@@ -108,7 +110,15 @@
     const first = await batch(n); n = Math.max(4, Math.min(200, Math.round((budget || 120) / Math.max(first.total, 0.1))));
     const totals = [], scripts = [];
     for (let b = 0; b < 7; b++) { const r = await batch(n); totals.push(r.total); scripts.push(r.script); await frame(); }
-    return { total: median(totals), script: median(scripts), n: n * 7, stats: p.stats, queueWait };
+    const r = { total: median(totals), script: median(scripts), n: n * 7, stats: p.stats, queueWait };
+    // Frames sent one after another and waited for once: what the painter can sustain, without the
+    // read-back's own cost. Not for Canvas2D, which may drop a frame that the next one covers.
+    if (name !== 'canvas2d') {
+      const k = Math.max(10, Math.min(120, n)), ks = [];
+      for (let b = 0; b < 5; b++) { const t0 = performance.now(); for (let i = 0; i < k; i++) p.paint(f); if (p.finished) await p.finished(); else settle(p.canvas); ks.push((performance.now() - t0) / k); await frame(); }
+      r.sustained = median(ks);
+    }
+    return r;
   }
   // A recorded scroll, a new frame at each display refresh: how long the thread is held, and how
   // often the screen misses a refresh.

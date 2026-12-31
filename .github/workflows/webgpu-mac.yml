@@ -24,9 +24,9 @@ jobs:
           mkdir -p results; sw_vers; system_profiler SPDisplaysDataType | head -20
           cd Playwright/webgpu; node build-page.mjs ../../.data /tmp/page
           sudo safaridriver --enable || true
-          (node check-safari.mjs /tmp/page ../../results/shots-mac || true) 2>&1 | tee ../../results/mac-safari.log &
+
           wait
-          (CHROME_ARGS="--enable-unsafe-webgpu --enable-gpu --use-angle=metal" ONLY=desktop node check-page.mjs /tmp/page ../../results/shots-mac || true) 2>&1 | tee ../../results/mac-chrome.log
+          (CHROME_ARGS="--enable-unsafe-webgpu --enable-gpu --use-angle=metal" node check-page.mjs /tmp/page ../../results/shots-mac || true) 2>&1 | tee ../../results/mac-chrome.log
       - if: always()
         run: |
           url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" b=claude/webgpu-painter-spike-results

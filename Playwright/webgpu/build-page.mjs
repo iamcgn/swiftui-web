@@ -14,18 +14,18 @@ const SCREENS = [   // name, recording, device pixel ratio, frames kept (a scrol
 ];
 mkdirSync(out, { recursive: true });
 const round = v => { const r = Math.round(v * 10000) / 10000; return Number.isFinite(r) ? r : 0; };
-const files = [];
+const files = [], all = [];
 for (const [name, file, dpr, keep] of SCREENS) {
   const path = join(data, file + '.json.gz');
   if (!existsSync(path)) { console.log('missing ' + file); continue; }
   const rec = JSON.parse(gunzipSync(readFileSync(path)));
   let frames = rec.frames.map(f => { const b = Buffer.from(f.buf, 'base64'); return { buf: Array.from(new Float64Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), round), strings: f.strings, dpr, w: f.w, h: f.h, bitmaps: f.bitmaps }; });
-  frames = keep > 1 ? frames.slice(-keep) : frames.slice(-1);
+  frames = keep > 1 ? frames.slice(0, keep) : frames.slice(-1);
   const used = new Set(frames.flatMap(f => f.strings));
   const assets = Object.fromEntries(Object.entries(rec.files).filter(([k]) => used.has(k)));
   const target = `screen-${files.length}.json`;
   writeFileSync(join(out, target), JSON.stringify([{ name, frames, files: assets }]));
-  files.push(target);
+  files.push(target); all.push({ name, frames, files: assets });
   console.log(`${target} ${name}: ${frames.length} frame(s), ${frames[0].w}x${frames[0].h}, ${frames[0].buf.length} values, ${(JSON.stringify(frames).length / 1e6).toFixed(2)} MB, images ${(JSON.stringify(assets).length / 1e6).toFixed(2)} MB`);
 }
 const inline = s => s.replace(/<\/script/gi, '<\\/script');
@@ -33,3 +33,5 @@ const read = f => inline(readFileSync(join(here, f), 'utf8'));
 writeFileSync(join(out, 'index.html'), read('page.html').replace(/<\\\/script/g, '</script')
   .replace('/*SHIPPED*/', () => 'window.__shipped = ' + inline(JSON.stringify({ painter2d, painterGL })) + ';')
   .replace('/*PAINTER*/', () => read('painter-gpu.js')).replace('/*BENCH*/', () => read('bench.js')).replace('/*FILES*/', () => JSON.stringify(files)));
+// The same page as one file, for a window where the hosted one has no WebGPU.
+if (process.argv[4]) writeFileSync(process.argv[4], readFileSync(join(out, 'index.html'), 'utf8').replace(/screens\.push\(\.\.\.await \(await fetch\(name\)\)\.json\(\)\);/, () => 'screens.push(JSON.parse(document.getElementById(name).textContent));').replace('<script>window.__shipped', () => all.map((s, k) => `<script type="application/json" id="${files[k]}">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`).join('\n') + '\n<script>window.__shipped'));

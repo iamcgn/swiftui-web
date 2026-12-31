@@ -18,7 +18,7 @@ p{margin:0;max-width:62ch}
 .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center;max-width:1100px;margin:auto}
 .intro{display:grid;gap:16px;justify-items:start}
 #stage{position:relative;width:100%;height:min(52vh,430px);background:var(--mist);border-radius:14px;overflow:hidden;display:grid;place-items:center}
-#host{position:relative}
+#host{position:relative;align-self:start}
 #idle{color:var(--soft);padding:20px;text-align:center}
 #now{position:absolute;left:0;right:0;bottom:0;padding:8px 14px;background:var(--bg);opacity:.93;font-size:14px;border-top:1px solid var(--rule)}
 button{font:600 16px Inter,system-ui,sans-serif;min-height:46px;padding:0 22px;border-radius:10px;border:0;background:var(--green);color:light-dark(#fff,#04150c);cursor:pointer}
@@ -76,7 +76,7 @@ $('env').textContent = navigator.gpu ? 'WebGPU is available here.' : 'This windo
     $('start').textContent = 'Start the test'; $('start').disabled = false;
   } catch (e) { $('start').textContent = 'The screens did not load'; $('env').textContent = String(e); }
 })();
-function fit(f) { const s = $('stage'), k = Math.min(s.clientWidth / f.w, s.clientHeight / f.h, 1); $('host').style.width = f.w * k + 'px'; $('host').style.height = f.h * k + 'px'; }
+function fit(f) { const s = $('stage'), k = Math.min(s.clientWidth / f.w, (s.clientHeight - 38) / f.h, 1); $('host').style.width = f.w * k + 'px'; $('host').style.height = f.h * k + 'px'; }
 $('start').onclick = async () => {
   $('start').disabled = true; $('start').textContent = 'Testing'; $('bar').hidden = false; $('host').hidden = false; $('now').hidden = false; $('idle').hidden = true; $('result').hidden = true; $('screens').replaceChildren();
   results = { when: new Date().toISOString(), ua: navigator.userAgent, dpr: devicePixelRatio, screen: `${screen.width}x${screen.height}`, still: [], live: [] };
@@ -120,18 +120,18 @@ function draw(row, live) {
     b.append(l, w, v); d.append(b);
   }
   const p = document.createElement('p'); p.className = 'note';
-  p.textContent = live ? 'A real scroll, one new frame per screen refresh. Time the page is busy per frame. Late frames: ' + ok.map(n => `${SHORT[n]} ${row.rows[n].late} of ${row.rows[n].frames}`).join(', ') + '.' : 'Time from the start of a frame to its finished pixels.';
+  p.textContent = live ? 'A real scroll, one new frame per screen refresh. Time the page is busy per frame. Late frames: ' + ok.map(n => `${SHORT[n]} ${row.rows[n].late} of ${row.rows[n].frames}`).join(', ') + '.' : 'Time from the start of a frame to its finished pixels. Many frames in a row: ' + ok.filter(n => row.rows[n].sustained).map(n => `${SHORT[n]} ${f1(row.rows[n].sustained)} ms`).join(', ') + '.';
   d.append(p); $('screens').append(d);
 }
 function finish() {
-  const pairs = (a, b) => results.still.filter(s => s.rows[a] && s.rows[b] && s.rows[a].total && s.rows[b].total).map(s => s.rows[a].total / s.rows[b].total);
+  const pairs = (a, b, by = 'sustained') => results.still.filter(s => s.rows[a] && s.rows[b] && s.rows[a][by] && s.rows[b][by]).map(s => s.rows[a][by] / s.rows[b][by]);
   const geo = xs => xs.length ? Math.exp(xs.reduce((a, x) => a + Math.log(x), 0) / xs.length) : null;
   const say = (r, a, b) => r === null ? '' : r > 1.05 ? `${a} is ${r.toFixed(1)} times as fast as ${b}` : r < 0.95 ? `${a} takes ${(1 / r).toFixed(1)} times as long as ${b}` : `${a} and ${b} take the same time`;
   const g = geo(pairs('webgl', 'webgpu')), h = geo(pairs('webgl2', 'webgpu'));
-  results.summary = { webgpuVsWebglToday: g, webgpuVsNewWebgl: h, newWebglVsToday: geo(pairs('webgl', 'webgl2')), webgpuVsCanvas: geo(pairs('canvas2d', 'webgpu')) };
-  $('verdict').textContent = results.error ? 'The test stopped early.' : g === null ? 'WebGPU did not run in this window.' : say(g, 'WebGPU', "today's WebGL") + ' here.';
+  results.summary = { webgpuVsWebglToday: g, webgpuVsNewWebgl: h, newWebglVsToday: geo(pairs('webgl', 'webgl2')), webgpuVsCanvas: geo(pairs('canvas2d', 'webgpu', 'total')), webgpuVsWebglTodayTotal: geo(pairs('webgl', 'webgpu', 'total')) };
+  $('verdict').textContent = results.error ? 'The test stopped early.' : g === null ? 'WebGPU did not run in this window.' : say(g, 'WebGPU', "today's WebGL") + ' here, frame after frame.';
   $('more').textContent = (results.error ? results.error.slice(0, 300) + ' ' : '') + (h === null ? '' : `Against the same new design on WebGL: ${say(h, 'WebGPU', 'the new WebGL painter')}.`) + (results.hidden ? ' The page went to the background during the test, so run it once more for clean numbers.' : '');
-  const short = r => r.error ? { error: r.error.slice(0, 200) } : Object.fromEntries(['total', 'script', 'late', 'frames', 'refresh', 'gap', 'worst'].filter(k => r[k] !== undefined).map(k => [k, Math.round(r[k] * 1000) / 1000]));
+  const short = r => r.error ? { error: r.error.slice(0, 200) } : Object.fromEntries(['total', 'script', 'sustained', 'late', 'frames', 'refresh', 'gap', 'worst'].filter(k => r[k] !== undefined).map(k => [k, Math.round(r[k] * 1000) / 1000]));
   const slim = list => list.map(s => ({ name: s.name, size: s.size, values: s.values, rows: Object.fromEntries(Object.entries(s.rows).map(([k, r]) => [k, short(r)])) }));
   $('text').value = JSON.stringify({ ...results, still: slim(results.still), live: slim(results.live) });
   window.__results = results;
