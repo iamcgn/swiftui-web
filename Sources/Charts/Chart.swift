@@ -722,6 +722,8 @@ package struct _ChartPainter {
     var labelDrop: CGFloat = 0
     /// The least leading edge of the level texts drawn: labels and titles.
     private var leadingText: CGFloat?
+    /// The top of the topmost y label painted.
+    private var topText: CGFloat?
     var context: GraphicsContext
     let size: CGSize
     /// What `paint()` draws: everything, the axes alone (grid, ticks, labels, titles), the
@@ -852,7 +854,7 @@ package struct _ChartPainter {
         if yHasLabels && !yInside && !model.y.ticks.isEmpty && yOptions.preset != .inset {
             let widest = (model.y.ticks.map(\.label) + model.y.outsideLabels).map { labelWidth($0) }.max() ?? 0
             // A turned label's column is its box; the spacing is the label's own or 4 pt.
-            let whole = (yOptions.turn != 0 && !model.y.isNominal ? _ChartGeometry.labelBox : widest.rounded(.up)) + (model.y.isNominal ? _ChartGeometry.labelGap : yOptions.across ?? _ChartGeometry.labelGap)
+            let whole = (yOptions.turn != 0 && !model.y.isNominal ? labelHeight + 2 : widest.rounded(.up)) + (model.y.isNominal ? _ChartGeometry.labelGap : yOptions.across ?? _ChartGeometry.labelGap)
             if model.y.isNominal { nameColumn = whole }
             let column = max(0, whole - cornerColumn)
             cornerColumn = max(0, cornerColumn - whole)
@@ -879,10 +881,6 @@ package struct _ChartPainter {
         geometry.titles = titles
         geometry.nameColumn = nameColumn
         geometry.xLabelBlock = xBlock
-        // Under extended or inset marks, or turned labels, Swift Charts draws the plot a
-        // quarter point lower in its chart, and the labels below it a quarter more (measured,
-        // `charts/label-options`, on whole and on half points alike; not explained).
-        let lowered = { (options: LabelOptions) in options.preset == .extended || options.preset == .inset || options.turn != 0 }
         // Inset marks on a band x axis keep the labels inside the bands: the widest label and
         // its spacing come off each band's start, and the bar takes its 70 % of the rest, or
         // of what the room overshoots the band by, past the band's end, as a sideways band
@@ -890,11 +888,6 @@ package struct _ChartPainter {
         // under "Gamma", 39.8 pt, draw 3 pt bars at the start of the next band).
         if xHasLabels, model.x.isNominal, xOptions.preset == .inset {
             geometry.xInsideBlock = (model.x.ticks.map { labelWidth($0.label) }.max() ?? 0).rounded(.up) + (xOptions.across ?? _ChartGeometry.labelGap)
-        }
-        // A band axis does not lower the plot (`charts/band-label-options`).
-        if (xVisible && lowered(xOptions) && !model.x.isNominal) || (yVisible && lowered(yOptions) && !model.y.isNominal) {
-            geometry.plot.origin.y += 0.25
-            geometry.lowered = true
         }
         return geometry
     }
@@ -912,12 +905,6 @@ package struct _ChartPainter {
         func measured(_ model: inout _ChartModel) -> _ChartGeometry {
             var found = unblocked(&model)
             if phone { found.insideBlock = 20.5 }
-            // An iPhone does not lower the plot under presets or turned labels
-            // (`ios/charts/label-options`).
-            if phone, found.lowered {
-                found.plot.origin.y -= 0.25
-                found.lowered = false
-            }
             return found
         }
         func unblocked(_ model: inout _ChartModel) -> _ChartGeometry {
@@ -1114,9 +1101,9 @@ package struct _ChartPainter {
             } else {
                 positions = model.y.ticks.enumerated().map { (plot.maxY - $0.element.fraction * plot.height, gridPart(yParts(for: $0.element, index: $0.offset, count: model.y.ticks.count))) }
             }
-            // Extended marks' lines run on under their labels to the chart's edge; on an
-            // iPhone only those of a column of names do (`ios/charts/trailing-names`).
-            let extended = Self.labelOptions(configuration.yAxis).preset == .extended && geometry.yLabelsVisible && (model.y.isNominal ? !geometry.yLabelsInside : !phone)
+            // Extended marks' lines run on under their labels to the chart's edge, on an iPhone
+            // too (`ios/charts/label-edges`).
+            let extended = Self.labelOptions(configuration.yAxis).preset == .extended && geometry.yLabelsVisible && (!model.y.isNominal || !geometry.yLabelsInside)
             for (y, part) in positions {
                 guard let part else { continue }
                 var line = Path()
@@ -1217,17 +1204,19 @@ package struct _ChartPainter {
 
     /// Draws a level label, keeping the least leading edge. One cut short fills `room`, so its
     /// edge is the room's.
-    private mutating func drawLabel(_ text: GraphicsContext.ResolvedText, cut room: CGFloat? = nil, at point: CGPoint, anchor: UnitPoint) {
+    private mutating func drawLabel(_ text: GraphicsContext.ResolvedText, cut room: CGFloat? = nil, at point: CGPoint, anchor: UnitPoint, down: Bool = false) {
         let scale = max(context.environment.displayScale, 1)
         let width = room ?? (text.measure(in: CGSize(width: 1000, height: 1000)).width * scale - 0.01).rounded(.up) / scale
         leadingText = min(leadingText ?? .infinity, point.x - anchor.x * width)
+        if down { topText = min(topText ?? .infinity, point.y - anchor.y * 14) }
         context.draw(text, at: point, anchor: anchor)
     }
 
     /// How far a Mac moves a chart, less than a pixel (an iPhone moves none): the leading edge of
     /// its first text across lands on a whole pixel, axes and marks and all. With no text and no
     /// lines, or for the marks apart from their axes, the corner of the bars' box does. Neither
-    /// counts further in than was measured to: 40 pt for a text, 10 pt for the bars.
+    /// counts further in than was measured to: 40 pt for a text, 10 pt for the bars. Down, the top of
+    /// the topmost y label lands on one.
     private mutating func pixelNudge(_ geometry: _ChartGeometry) -> CGSize {
         guard !phone, !model.isPie, layer != .axes, layer != .none else { return .zero }
         let recorder = context.recorder
@@ -1236,13 +1225,13 @@ package struct _ChartPainter {
         if layer == .all {
             // Painted to find the edge, and thrown away.
             paintLabels(geometry)
-            // Down, the top of the first name in a column of its own does (`charts/trailing-names`
-            // and 20 more charts, each as predicted).
-            var down: CGFloat = 0
-            if geometry.yLabelsVisible, geometry.nameColumn > 0, let first = model.y.ticks.first {
-                down = toPixel(geometry.plot.maxY - first.fraction * geometry.plot.height - 7)
-            }
-            if let edge = leadingText, edge < 40 { return CGSize(width: toPixel(edge), height: down) }
+            // Down, the top of the topmost y label does (`charts/trailing-names`,
+            // `charts/label-options`, and 81 more charts, each as predicted).
+            // On the screen's pixels, so a chart that starts between two counts from there
+            // (`charts/date-forms`, `upY`).
+            let past = context.recorder.pastPixel
+            let down = topText.map { toPixel($0 + past.height) + past.height } ?? 0
+            if let edge = leadingText, edge < 40 { return CGSize(width: toPixel(edge + past.width) + past.width, height: down) }
             if down != 0 { return CGSize(width: 0, height: down) }
             let before = recorder.list.commands.count
             paintGrid(geometry); paintTicks(geometry)
@@ -1256,7 +1245,7 @@ package struct _ChartPainter {
 
     private func toPixel(_ at: CGFloat) -> CGFloat {
         let scale = max(context.environment.displayScale, 1)
-        return ((at * scale).rounded() - at * scale) / scale
+        return ((at * scale + 0.5).rounded(.down) - at * scale) / scale
     }
 
     private mutating func paintLabels(_ geometry: _ChartGeometry) {
@@ -1273,8 +1262,8 @@ package struct _ChartPainter {
                 // marks' labels are inside the plot, their middle 11.5 pt above its bottom edge
                 // (measured, `charts/label-options`).
                 let y = options.preset == .inset && !model.x.isNominal ? plot.maxY - 11.75 - geometry.labelHeight / 2
-                    : labelDrop > 0 ? ((plot.maxY + (options.down ?? _ChartGeometry.labelGap) + _ChartGeometry.labelBelow - _ChartGeometry.labelGap + (geometry.lowered ? 0.25 : 0) + labelDrop) * 2).rounded(.up) / 2
-                    : plot.maxY + (options.down ?? _ChartGeometry.labelGap) + _ChartGeometry.labelBelow - _ChartGeometry.labelGap + (geometry.lowered ? 0.25 : 0)
+                    : labelDrop > 0 ? ((plot.maxY + (options.down ?? _ChartGeometry.labelGap) + _ChartGeometry.labelBelow - _ChartGeometry.labelGap + labelDrop) * 2).rounded(.up) / 2
+                    : plot.maxY + (options.down ?? _ChartGeometry.labelGap) + _ChartGeometry.labelBelow - _ChartGeometry.labelGap
                 if !model.x.isNominal, !model.x.flipped, options.preset == .aligned || options.turn != 0 {
                     let tickX = plot.minX + tick.fraction * plot.width
                     if options.turn != 0 {
@@ -1411,9 +1400,9 @@ package struct _ChartPainter {
                     let top = plot.maxY - tick.bandEnd * plot.height
                     let x = (geometry.yAxisLeading ? plot.minX : plot.maxX) + _ChartGeometry.labelGap
                     if phone {
-                        drawLabel(text, at: CGPoint(x: x, y: top), anchor: .leading)
+                        drawLabel(text, at: CGPoint(x: x, y: top), anchor: .leading, down: true)
                     } else {
-                        drawLabel(text, at: CGPoint(x: x, y: top + _ChartGeometry.labelBelow), anchor: .topLeading)
+                        drawLabel(text, at: CGPoint(x: x, y: top + _ChartGeometry.labelBelow), anchor: .topLeading, down: true)
                     }
                 } else if model.y.isNominal {
                     // In the middle of the band, on an iPhone on its upper edge. Extended marks'
@@ -1422,47 +1411,52 @@ package struct _ChartPainter {
                     // the bars.
                     let y = plot.maxY - (phone ? tick.bandEnd : tick.fraction) * plot.height
                     if Self.labelOptions(configuration.yAxis).preset == .aligned {
-                        drawLabel(text, at: CGPoint(x: (geometry.yAxisLeading ? plot.minX : plot.maxX) - _ChartGeometry.labelGap, y: y), anchor: .trailing)
+                        drawLabel(text, at: CGPoint(x: (geometry.yAxisLeading ? plot.minX : plot.maxX) - _ChartGeometry.labelGap, y: y), anchor: .trailing, down: true)
                     } else if geometry.yAxisLeading {
-                        drawLabel(text, at: CGPoint(x: plot.minX - geometry.nameColumn, y: y), anchor: .leading)
+                        drawLabel(text, at: CGPoint(x: plot.minX - geometry.nameColumn, y: y), anchor: .leading, down: true)
                     } else {
-                        drawLabel(text, at: CGPoint(x: plot.maxX + geometry.nameColumn, y: y), anchor: .trailing)
+                        drawLabel(text, at: CGPoint(x: plot.maxX + geometry.nameColumn, y: y), anchor: .trailing, down: true)
                     }
                 } else {
                     var y = plot.maxY - tick.fraction * plot.height
                     let options = Self.labelOptions(configuration.yAxis)
                     let gap = options.across ?? _ChartGeometry.labelGap
                     // Extended and inset marks' labels sit over their lines, the middle
-                    // 12 pt up, and one that would start above the plot is left out; inset
-                    // ones are inside the plot, ending 4.5 pt from its edge (measured,
+                    // 12 pt up, and one whose middle is off the plot is left out
+                    // (`charts/label-edges`); inset
+                    // ones are inside the plot, ending 4 pt from its edge (measured,
                     // `charts/label-options`).
                     // On an iPhone the presets' labels stay centred on their lines, the top
                     // one too (measured, `ios/charts/label-options`).
                     let lifted = options.inside || (!phone && (options.preset == .extended || options.preset == .inset))
                     if lifted {
                         y -= 12
-                        guard y - _ChartGeometry.labelBox / 2 >= plot.minY - 0.5 else { continue }
+                        guard y >= plot.minY - 0.001 else { continue }
                     } else if options.below {
                         y += 12
-                        guard y + _ChartGeometry.labelBox / 2 <= plot.maxY + 0.5 else { continue }
+                        guard y <= plot.maxY + 0.001 else { continue }
                     }
                     if options.preset == .inset || options.inside {
                         if geometry.yAxisLeading {
-                            drawLabel(text, at: CGPoint(x: plot.minX + 4.5, y: y), anchor: .leading)
+                            drawLabel(text, at: CGPoint(x: plot.minX + _ChartGeometry.labelGap, y: y), anchor: .leading, down: true)
                         } else {
-                            drawLabel(text, at: CGPoint(x: plot.maxX - 4.5, y: y), anchor: .trailing)
+                            drawLabel(text, at: CGPoint(x: plot.maxX - _ChartGeometry.labelGap, y: y), anchor: .trailing, down: true)
                         }
                     } else if options.turn != 0 {
-                        // A turned label is centred on its mark, its box's middle 8 pt and the
-                        // spacing from the plot.
+                        // A turned label is centred on its mark, its box's middle half the box
+                        // (its line's room and 2 pt: 16, on an iPhone 17) and the spacing from
+                        // the plot.
+                        let box = geometry.labelHeight + 2, scale = max(context.environment.displayScale, 1)
+                        let length = (text.measure(in: CGSize(width: 1000, height: 1000)).width * scale - 0.01).rounded(.up) / scale
+                        topText = min(topText ?? .infinity, y - length / 2)
                         var turned = context
-                        turned.translateBy(x: geometry.yAxisLeading ? plot.minX - gap - _ChartGeometry.labelBox / 2 : plot.maxX + gap + _ChartGeometry.labelBox / 2, y: y)
+                        turned.translateBy(x: geometry.yAxisLeading ? plot.minX - gap - box / 2 : plot.maxX + gap + box / 2, y: y)
                         turned.rotate(by: .degrees(options.turn > 0 ? 90 : -90))
                         turned.draw(text, at: .zero, anchor: .center)
                     } else if geometry.yAxisLeading {
-                        drawLabel(text, at: CGPoint(x: plot.minX - gap, y: y), anchor: .trailing)
+                        drawLabel(text, at: CGPoint(x: plot.minX - gap, y: y), anchor: .trailing, down: true)
                     } else {
-                        drawLabel(text, at: CGPoint(x: plot.maxX + gap, y: y), anchor: .leading)
+                        drawLabel(text, at: CGPoint(x: plot.maxX + gap, y: y), anchor: .leading, down: true)
                     }
                 }
             }

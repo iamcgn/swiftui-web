@@ -187,6 +187,18 @@ A Mac moves other charts too, by up to half a pixel (macOS 27.0.1, window captur
 | a level label or title starts less than 40 pt in | the leading edge of the first one across, its width whole pixels; labels, grid and marks all move with it |
 | no such text, but grid lines or ticks | nothing moves |
 | neither, or the marks apart from the axes under a plot style | the corner of the bars' box: its leading edge if less than 10 pt in, its top edge if less than 10 pt down |
+| down, a chart with y labels | the top of the topmost one: its middle less 7 pt, or for a turned label less half its width in whole pixels. A tie goes down the screen |
+
+The last row replaces a quarter point that ours added under extended and inset marks and turned
+labels without knowing why (2026-12-31): at 104 pt high Apple's chart does not move. The rule was
+read from the goldens and the names axis below, and then predicted 61 more charts, all right to
+the 0.08 of a pixel a line's edge can be read to: extended, inset and bottom-trailing labels at
+13 heights (39 charts; presets on the x axis alone move nothing) and turned labels of 11 widths
+both ways; five more heights in a window of fractional size could not be compared. Pixels count
+from the screen, not from the chart: one that starts between two
+(`charts/date-forms`, `upY`, at 846.4 px) lands its label on the screen's. `label-anchors` 0.89 to
+0.00 % (with the 4 pt gap below), `date-forms` 0.30 to 0.02 %, `axis-value-forms` 0.25 to 0.00 %, `small-forms` 0.22 to
+0.16 %, `auto-values` 0.12 to 0.03 % and `scale-types` 0.12 to 0.02 %; no other chart moves.
 
 A label cut short counts from its band's edge and 1 pt, a leading title and the y labels inside a
 category axis from a whole point: those charts stay where they are. The 40 and the 10 are fits: a
@@ -714,25 +726,28 @@ charts of 160 by 105 on numbers 0 to 100, captured twice, identical; 8.46 % of p
 |---|---|---|
 | `AxisMarks(preset: .aligned)` | the x labels centred under their marks, the last one ("100") too; the dashed lines end 4 pt under the plot instead of running through the labels | as automatic |
 | `.extended` | the y labels over their lines (middle 12 pt above the line), the lines running on under them to the chart's edge; the label of the top line is left out; x as aligned's lines | as automatic |
-| `.inset` | the plot is the whole chart; x labels inside it, their middle 11.75 pt above its bottom, the dashed lines ending 17 pt above it; y labels inside, ending 4.5 pt from the edge, over their lines | as automatic |
+| `.inset` | the plot is the whole chart; x labels inside it, their middle 11.75 pt above its bottom, the dashed lines ending 17 pt above it; y labels inside, ending 4 pt from the edge, over their lines | as automatic |
 | `AxisValueLabel(orientation: .vertical)` / `.verticalReversed` | the labels turned to read down / up: an x label starts under the plot, its 16 pt box after the mark's spacing, and the block is the longest label; a y label is centred on its line in a 16 pt column | level |
 | `horizontalSpacing: 12, verticalSpacing: 12` | the x labels start 12 pt after their marks and 12 pt under the plot (the block is 16 pt and the spacing), the y labels 12 pt from the plot | 4 pt |
 | the same with 0 | no room: the block is 16 pt, the labels touch the plot | 4 pt |
 | `.automatic` preset, `orientation: .horizontal` | as the default | the same |
 
-A label's box is its line and 2 pt (16 pt on a Mac); the spacings default to 4 pt. Under
-extended or inset marks and turned labels Swift Charts draws the plot a quarter point lower
-in the chart and the x labels a quarter more; that is reproduced as measured and not
-explained (it is the same on whole and on half points; a band axis does not do it). The
-options are followed on continuous axes with the y axis at either side, and on band axes as
+A y label over or under its line is drawn as long as its middle is on the plot (macOS 27.0.1 and
+iOS 27.2, `charts/label-edges` and `ios/charts/label-edges`, 2026-12-31, fifteen charts of 60 to 97
+pt high, two agreeing captures each, and 45 more on a Mac): with its middle on the edge it is kept,
+a quarter point past it left out, above and below alike. Ours wanted its whole box on the plot and
+left "75" out of charts under 98 pt high. 0.01 % and 0.27 % of pixels.
+
+A label's box is its line and 2 pt (16 pt on a Mac, 17 on an iPhone); the spacings default to
+4 pt. On a Mac these charts stand up to half a pixel up or down, by the topmost y label (the rule
+for a Mac's pixels, above). The options are followed on continuous axes with the y axis at either side, and on band axes as
 below. Not measured: presets and turned labels on date axes, `multiLabelAlignment`.
 
 On an iPhone (iOS 27.2, `ios/charts/label-options`, 2026-12-28, captured twice, identical;
 2.36 % of pixels before, 0.96 % now): under `.extended` and `.inset` the y labels stay centred
-on their lines, the top one is drawn too, and extended marks' lines end at the plot instead of
-running on under the labels; the plot is not lowered by a quarter point under presets or
-turned labels. The rest is as on a Mac. What is left of the 0.96 % is the turned labels'
-glyphs (their boxes are within half a point). Nine more chart fixtures read on an iPhone as
+on their lines and the top one is drawn too. The rest is as on a Mac (until 2026-12-31 ours ended
+extended marks' lines at the plot there, wrongly). Turned y labels' column is a point wider
+than a Mac's, 21 pt with the spacing (0.80 to 0.22 % on 2026-12-31). Nine more chart fixtures read on an iPhone as
 ours drew them, each captured twice: `ios/charts/label-anchors` 0.21 %, `band-label-options`
 0.37 %, `label-collisions` 0.13 %, `dodge-more` 0.33 %, `dodge-spans` 0.15 %,
 `continuous-sizes` 0.07 %, `more-mark-forms` 0.03 %, `date-forms` 0.02 %, `int-axis` 0.06 %.
@@ -756,14 +771,14 @@ charts on continuous axes captured twice, identical; 1.82 % of pixels before, 0.
 
 | `AxisValueLabel(...)` | Measured | Ours before |
 |---|---|---|
-| `anchor: .topLeading` | x labels as without it; a y label hangs below its mark, its middle 12 pt under the line, and one that would end below the plot is left out | the anchor ignored |
+| `anchor: .topLeading` | x labels as without it; a y label hangs below its mark, its middle 12 pt under the line, and one whose middle is below the plot is left out | the anchor ignored |
 | `anchor: .bottomTrailing` | the labels are in the plot: an x label ends 4 pt before its mark, its middle 12 pt above the plot's bottom, none left out; a y label is over its line as an inset mark's is. The room outside the plot stays | ignored |
 | `anchor: .center` | as without it | the same |
 | `centered: true` | an x label is centred in the span to the next mark, the last mark has none; y labels as without it | ignored |
 | `offsetsMarks: true`, `false` | as without it (on these continuous axes) | the same |
 
-What is left of the 0.89 % is in the bottom trailing chart: the line is half a pixel off
-along its length, unexplained. Not measured: the other anchors (ours: nothing),
+The bottom trailing chart was half a pixel off until the rule for a Mac's pixels counted the
+topmost y label (above), and its y labels half a point too far in: 0.00 % since 2026-12-31. Not measured: the other anchors (ours: nothing),
 `centered` and `offsetsMarks` on band and date axes, a leading y axis.
 
 The same on a band axis (macOS 27.0.1, `charts/band-label-options`, 2026-12-27, six charts of
@@ -1185,8 +1200,9 @@ A Mac moves a chart with a column of names down or up to where the first name's 
 a whole pixel. That was read from one height and predicted right for 20 more charts (3 to 7
 names, 95 to 188 pt high, extended and aligned). Open: on an iPhone the names of an automatic axis
 whose marks are given in parts (`AxisGridLine`, `AxisTick`, `AxisValueLabel`) are cut short ("No…"),
-ours are whole; an iPhone's aligned names stand half a pixel higher than ours; bars thicker than
-about 10 pt are 0.2 pt taller than ours, on older charts too (`charts/sideways-bands`). Not measured:
+ours are whole; an iPhone's aligned names stand half a pixel higher than ours. The partly covered
+edges of thick sideways bars are fainter in our Mac picture than in Apple's, though the bars have
+the same size (those of whole pixels agree): that is the Mac renderer's, not a browser's. Not measured:
 such axes together with titles, and ticks beside a column of names.
 
 ## The plot beside its labels and over its bands (macOS 27.0.1, `charts/label-columns`, 2026-12-26)

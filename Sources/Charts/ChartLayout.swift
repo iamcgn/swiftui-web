@@ -1039,8 +1039,6 @@ package struct _ChartGeometry {
     /// The room a band's label takes at the band's start when inset marks draw the labels
     /// inside the plot of a band x axis; the bar sits in what is left.
     package var xInsideBlock: CGFloat = 0
-    /// The plot is drawn a quarter point lower (extended or inset marks, turned labels).
-    package var lowered = false
 
     package static let labelGap: CGFloat = 4
     /// A label's box across its line: the line and 2 pt (measured, `charts/label-options`:

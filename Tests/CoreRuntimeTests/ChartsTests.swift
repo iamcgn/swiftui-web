@@ -440,6 +440,31 @@ import Charts
         #expect(geometry.plot == CGRect(x: 0, y: 0, width: 160, height: 100))
     }
 
+    /// A turned y label's column is its line's room and 2 pt, and the spacing: 20 on a Mac, 21 on
+    /// an iPhone (`charts/label-options`, `ios/charts/label-options`); no preset lowers the plot.
+    @Test(arguments: [(CGFloat(14), CGFloat(20)), (15, 21)]) func turnedLabelsColumn(room: CGFloat, column: CGFloat) {
+        var configuration = _ChartConfiguration()
+        configuration.xAxis.visibility = .hidden
+        configuration.yAxis.marks = [AxisMarks { AxisGridLine(); AxisValueLabel(orientation: .vertical) }]
+        var model = _ChartModel(records: records { LineMark(x: .value("X", 0), y: .value("Y", 0)); LineMark(x: .value("X", 1), y: .value("Y", 100)) }, configuration: configuration)
+        let geometry = _ChartPainter.geometry(finishing: &model, configuration: configuration, size: CGSize(width: 160, height: 100), labelHeight: room, labelWidth: { CGFloat($0.count) * 6 })
+        #expect(geometry.plot == CGRect(x: 0, y: 0, width: 160 - column, height: 100), "\(geometry.plot)")
+    }
+
+    /// A Mac moves a chart until its topmost y label starts on a pixel: extended marks' first
+    /// label is 12 pt over the line for 75, whose plot is the height less 20.
+    @Test(arguments: [(CGFloat(97), CGFloat(0.25)), (104, 0), (97.5, 0.125), (98.3, -0.075)]) func theTopmostLabelStandsOnAPixel(height: CGFloat, down: CGFloat) {
+        let (_, commands) = render(Chart {
+            LineMark(x: .value("X", 0), y: .value("Y", 0))
+            LineMark(x: .value("X", 1), y: .value("Y", 100))
+        }.chartYAxis { AxisMarks(preset: .extended) }, size: CGSize(width: 160, height: height))
+        let tops = commands.compactMap { command -> CGFloat? in
+            if case .strokePath(let path, _, _) = command, path.boundingRect.height == 0 { return path.boundingRect.minY }
+            return nil
+        }
+        #expect(tops.min().map { abs($0 - down) < 0.001 } == true, "\(tops)")
+    }
+
     /// A dodged bar's size within its share of the room (`charts/dodge-forms`).
     @Test func dodgedBarsTakeSizesOfTheirOwn() {
         let share: CGFloat = 56.0 / 3
