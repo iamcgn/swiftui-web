@@ -1,0 +1,27 @@
+# Metal on WebGPU (Docs/decisions/0032-metal-on-webgpu.md), this branch only: the packed demo's
+# speed page on GitHub's own Mac (a virtual GPU: pictures, and a hint of speed).
+name: webgpu-metal-hosted
+on:
+  push:
+    branches: [claude/metal-webgpu]
+    paths: ['Playwright/webgpu-metal/RUN-hosted']
+permissions:
+  contents: write
+concurrency: { group: webgpu-metal-hosted, cancel-in-progress: true }
+jobs:
+  bench:
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      # In folders of its own, so other jobs' work beside them stays as it was.
+      - uses: actions/checkout@v4
+        with: { path: webgpu-lab/code, sparse-checkout: Playwright/webgpu-metal }
+      - uses: actions/checkout@v4
+        with: { ref: claude/metal-webgpu-results, path: webgpu-lab/results-branch, sparse-checkout: demo/site }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - working-directory: webgpu-lab
+        run: bash code/Playwright/webgpu-metal/mac-bench.sh results-branch/demo/site results safari
+      - if: always()
+        env: { URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" }
+        run: (cd webgpu-lab && bash code/Playwright/webgpu-metal/commit-results.sh hosted); rm -rf "$GITHUB_WORKSPACE/webgpu-lab"

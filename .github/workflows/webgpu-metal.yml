@@ -51,20 +51,3 @@ jobs:
         if: always()
         env: { URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" }
         run: bash Playwright/webgpu-metal/commit-results.sh demo
-  mac:
-    # GitHub's own Mac: a virtual Apple GPU, so pictures and a hint of speed, not the answer.
-    needs: demo
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with: { ref: claude/metal-webgpu-results, path: .results }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - name: Chrome
-        run: bash Playwright/webgpu-metal/mac.sh .results/demo/site results no-simulator
-      - name: Commit the results
-        if: always()
-        env: { URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" }
-        run: bash Playwright/webgpu-metal/commit-results.sh mac

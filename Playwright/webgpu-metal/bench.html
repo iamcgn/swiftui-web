@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Metal in the browser: speed test</title>
+<style>
+:root { color-scheme: light dark; font: 16px/1.4 -apple-system, system-ui, sans-serif } body { margin: 0 auto; max-width: 46rem; padding: 1rem }
+h1 { font-size: 1.3rem; margin: .2rem 0 } #say { min-height: 1.4em } #say.bad { color: #c22; font-weight: 600 } iframe { width: 100%; aspect-ratio: 10/7; border: 1px solid #8886; border-radius: 8px; display: block }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; margin-top: 1rem } td, th { padding: .3rem .4rem; border-bottom: 1px solid #8884; text-align: right } td:first-child, th:first-child { text-align: left }
+</style>
+<h1>The same Metal scene, two ways</h1><p id="say">Starting…</p><div id="stage"></div>
+<table hidden><thead><tr><th>Scene<th>WebGPU<th>WebGL<th>Match</thead><tbody></tbody></table>
+<script src="bench-page.js"></script>
