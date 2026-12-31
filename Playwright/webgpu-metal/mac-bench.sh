@@ -16,7 +16,7 @@ if [ "$3" = safari ]; then
   if pgrep -u "$(id -u)" -x Safari > /dev/null; then echo "Safari was open already, so it was left alone" >> "$out/machine.txt"
   else
     defaults read /Applications/Safari.app/Contents/Info.plist CFBundleShortVersionString >> "$out/machine.txt"
-    open -g -a Safari "$url?report=safari"; waitfor safari 80; pkill -u "$(id -u)" -x Safari
+    open -g -a Safari "$url?report=safari"; waitfor safari 100; pkill -u "$(id -u)" -x Safari
   fi
 fi
 kill $server; node "$here/pictures.mjs" "$out"

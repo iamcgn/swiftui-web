@@ -40,6 +40,30 @@
     v.ask = real; const n = (a) => +middle(a).toFixed(2);
     return { total: n(total), script: n(script), app: n(swift), frames: script.length, batch: each, size: [v.canvas.width, v.canvas.height] };
   };
+  // The same scene written straight in WebGL2, with no Metal and no Swift: what that API could do
+  // at best, to tell the API's cost from the cost of decision 0031's device.
+  const byHand = async (kind, count, [w, h]) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.style.width = '100%'; $('#stage').replaceChildren(c);
+    const gl = c.getContext('webgl2', { antialias: false, alpha: false }), program = gl.createProgram(), each = kind === 'draws';
+    const shader = (type, text) => { const o = gl.createShader(type); gl.shaderSource(o, '#version 300 es\nprecision highp float;\n' + text); gl.compileShader(o); gl.attachShader(program, o); };
+    shader(gl.VERTEX_SHADER, (each ? 'uniform vec4 place, color;' : 'layout(location=0) in vec4 one; uniform vec2 size;') + 'out vec2 at; out vec3 tint; void main() { vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; at = k; ' +
+      (each ? 'tint = color.rgb; gl_Position = vec4(place.xy + k * place.zw, 0.0, 1.0); }' : 'tint = vec3(0.5 + 0.5 * cos(one.z), 0.4, 0.5 + 0.5 * sin(one.z)); gl_Position = vec4(one.xy + k * size, 0.0, 1.0); }'));
+    shader(gl.FRAGMENT_SHADER, 'in vec2 at; in vec3 tint; out vec4 c; void main() { float a = 1.0 - smoothstep(0.7, 1.0, dot(at, at)); c = vec4(tint, 1.0) * a; }');
+    gl.linkProgram(program); gl.useProgram(program); gl.viewport(0, 0, w, h); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(1, 1, 1, 1);
+    const at = (n) => gl.getUniformLocation(program, n), place = at('place'), color = at('color'), ratio = w / h, side = 0.6 / Math.sqrt(count), all = new Float32Array(count * 4), one = new Uint8Array(4);
+    if (!each) { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 1); gl.uniform2f(at('size'), side / ratio, side); }
+    let f = 0; const frame = () => {
+      const time = ++f / 60; gl.clear(gl.COLOR_BUFFER_BIT);
+      for (let n = 0; n < count; n++) {
+        const turn = n * 2.39996 + time * 0.3, out = Math.sqrt(n / count) * 0.92, x = Math.cos(turn) * out / ratio, y = Math.sin(turn) * out;
+        if (each) { gl.uniform4f(place, x, y, side / ratio, side); gl.uniform4f(color, 0.5 + 0.5 * Math.cos(n * 0.01), 0.4, 0.5 + 0.5 * Math.sin(n * 0.01), 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } else { all[n * 4] = x; all[n * 4 + 1] = y; all[n * 4 + 2] = n * 0.01; }
+      }
+      if (!each) { gl.bufferData(gl.ARRAY_BUFFER, all, gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count); }
+    };
+    const settle = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one), total = []; frame(); settle(); const start = performance.now();
+    while (total.length < 5 || total.length < 25 && performance.now() - start < 1000) { await wait(4); const a = performance.now(); for (let i = 0; i < 12; i++) frame(); settle(); total.push((performance.now() - a) / 12); }
+    return { total: +middle(total).toFixed(2), gl: gl.getError() };
+  };
   const cases = [['200 draw calls', 'scene=swarm&kind=draws&count=200', 1], ['1,000 draw calls', 'scene=swarm&kind=draws&count=1000', 1], ['4,000 draw calls', 'scene=swarm&kind=draws&count=4000', 1],
     ['1,000 instances, one draw', 'scene=swarm&kind=instances&count=1000', 1], ['10,000 instances, one draw', 'scene=swarm&kind=instances&count=10000', 1], ['50,000 instances, one draw', 'scene=swarm&kind=instances&count=50000', 1],
     ['Lit cubes', 'scene=cubes'], ['100,000 particles (compute)', 'scene=particles'], ['Fractal', 'scene=fractal'], ['Blurred glow (compute)', 'scene=glow']].filter((c, i) => !ask.has('quick') || i % 3 === 1);
@@ -54,6 +78,7 @@
         row.gpu ??= o.w.__swiftuiwebGPU?.name;
       } catch (e) { row[gpu] = { failed: e.message }; if (!rows.length && gpu === 'webgpu') { say('WebGPU didn\u2019t start: ' + e.message, true); } }
       if (seen.webgpu && seen.webgl) { const a = seen.webgpu.data, b = seen.webgl.data; let off = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 48) off++; row.match = +(100 - off * 400 / a.length).toFixed(2); }
+      if (both && row.webgpu.size) row.byHand = await byHand(/kind=(\w+)/.exec(query)[1], +/count=(\d+)/.exec(query)[1], row.webgpu.size).catch(e => ({ failed: e.message }));
       rows.push(row); const cell = (r) => !r ? '' : r.failed ? 'failed' : `${r.total} ms`, tr = document.createElement('tr');
       for (const t of [name, cell(row.webgpu), both ? cell(row.webgl) : 'can\u2019t', row.match ? `${row.match}%` : '']) tr.append(Object.assign(document.createElement('td'), { textContent: t }));
       $('tbody').append(tr); post({ row, pictures: ask.has('pictures') && /^(1,000 draw|10,000|Lit|100,000|Fractal|Blurred)/.test(name) ? { webgpu: seen.webgpu?.url, webgl: seen.webgl?.url } : undefined });
