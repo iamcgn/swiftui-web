@@ -1,7 +1,7 @@
 // swift-tools-version: 6.2
 // Metal on WebGPU for wasm (Docs/decisions/0032-metal-on-webgpu.md): a device behind WebMetal's
 // protocols that draws with the page's GPU, with the layer and the MetalKit view that show it.
-// Modules named `Metal` and `MetalKit` hand these to apps (Examples/MetalDemo has a pair).
+// Shadows' `Metal` and `MetalKit` hand these to apps.
 import PackageDescription
 
 let web: [SwiftSetting] = [.unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi]))]
