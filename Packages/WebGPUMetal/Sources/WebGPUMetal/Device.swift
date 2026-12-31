@@ -9,6 +9,7 @@
 #if os(WASI)
 import JavaScriptKit
 import MSLCompiler
+import WASILibc
 @_exported import WebMetal
 import WebFoundation
 
