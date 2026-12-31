@@ -362,6 +362,64 @@ public protocol MTLLibrary: AnyObject, Sendable {
     var device: any MTLDevice { get }
     var functionNames: [String] { get }
     func makeFunction(name functionName: String) -> (any MTLFunction)?
+    func makeFunction(name: String, constantValues: MTLFunctionConstantValues) throws -> any MTLFunction
+}
+
+/// The types of function constants (`MTLDataType`'s own numbers).
+public enum MTLDataType: UInt, Sendable {
+    case none = 0, float = 3, float2, float3, float4, half = 16, half2, half3, half4, int = 29, int2, int3, int4, uint = 33, uint2, uint3, uint4
+    case short = 37, short2, short3, short4, ushort = 41, ushort2, ushort3, ushort4, bool = 53, bool2, bool3, bool4
+}
+
+/// Values for a function's `[[function_constant(n)]]` constants.
+public final class MTLFunctionConstantValues {
+    /// The values as Metal's language writes them (`true`, `float2(1.0, 2.0)`), by the constant's
+    /// name or its index: what a device compiles them from.
+    public private(set) var _values: [String: String] = [:]
+    public init() {}
+    public func reset() { _values = [:] }
+    public func setConstantValue(_ value: UnsafeRawPointer, type: MTLDataType, index: Int) { _values[String(index)] = Self.text(value, type) }
+    public func setConstantValue(_ value: UnsafeRawPointer, type: MTLDataType, withName name: String) { _values[name] = Self.text(value, type) }
+    public func setConstantValues(_ values: UnsafeRawPointer, type: MTLDataType, range: Range<Int>) {
+        let stride = Self.shape(type).map { $0.bytes * ($0.count == 3 ? 4 : $0.count) } ?? 0
+        for (n, index) in range.enumerated() { _values[String(index)] = Self.text(values + n * stride, type) }
+    }
+
+    private static func shape(_ type: MTLDataType) -> (name: String, bytes: Int, count: Int)? {
+        for (name, bytes, first) in [("float", 4, 3), ("half", 2, 16), ("int", 4, 29), ("uint", 4, 33), ("short", 2, 37), ("ushort", 2, 41), ("bool", 1, 53)] as [(String, Int, UInt)] where (first..<first + 4).contains(type.rawValue) {
+            return (name, bytes, Int(type.rawValue - first) + 1)
+        }
+        return nil
+    }
+
+    private static func text(_ value: UnsafeRawPointer, _ type: MTLDataType) -> String {
+        guard let (name, bytes, count) = shape(type) else { return "0" }
+        let parts = (0..<count).map { n -> String in
+            let at = value + n * bytes
+            switch name {
+            case "float": return "\(at.loadUnaligned(as: Float.self))"
+            case "half":
+                // By hand: a half as a float.
+                let bits = Int(at.loadUnaligned(as: UInt16.self)), power = bits >> 10 & 31, rest = Float(bits & 1023) / 1024
+                var number = power == 0 ? rest / 16384 : 1 + rest
+                if power > 0 { for _ in 0..<abs(power - 15) { number = power > 15 ? number * 2 : number / 2 } }
+                return "\(bits >> 15 == 0 ? number : -number)"
+            case "int": return "\(at.loadUnaligned(as: Int32.self))"
+            case "uint": return "\(at.loadUnaligned(as: UInt32.self))u"
+            case "short": return "\(at.loadUnaligned(as: Int16.self))"
+            case "ushort": return "\(at.loadUnaligned(as: UInt16.self))"
+            default: return at.load(as: UInt8.self) == 0 ? "false" : "true"
+            }
+        }
+        return count == 1 ? parts[0] : "\(name)\(count)(\(parts.joined(separator: ", ")))"
+    }
+}
+
+extension MTLLibrary {
+    /// The function with its constants given; a device that can't compile it so throws.
+    public func makeFunction(name: String, constantValues: MTLFunctionConstantValues) throws -> any MTLFunction {
+        throw MTLLibraryError(.unsupported)
+    }
 }
 
 /// One shader function in a library.
@@ -580,16 +638,59 @@ open class MTLVertexBufferLayoutDescriptorArray {
 /// The types a vertex attribute can have.
 public enum MTLVertexFormat: UInt, Sendable {
     case invalid = 0
+    case uchar2 = 1
+    case uchar3 = 2
+    case uchar4 = 3
+    case char2 = 4
+    case char3 = 5
+    case char4 = 6
+    case uchar2Normalized = 7
+    case uchar3Normalized = 8
     case uchar4Normalized = 9
+    case char2Normalized = 10
+    case char3Normalized = 11
+    case char4Normalized = 12
+    case ushort2 = 13
+    case ushort3 = 14
+    case ushort4 = 15
+    case short2 = 16
+    case short3 = 17
+    case short4 = 18
+    case ushort2Normalized = 19
+    case ushort3Normalized = 20
+    case ushort4Normalized = 21
+    case short2Normalized = 22
+    case short3Normalized = 23
+    case short4Normalized = 24
+    case half2 = 25
+    case half3 = 26
+    case half4 = 27
     case float = 28
     case float2 = 29
     case float3 = 30
     case float4 = 31
     case int = 32
     case int2 = 33
+    case int3 = 34
+    case int4 = 35
     case uint = 36
-    case half2 = 25
-    case half4 = 27
+    case uint2 = 37
+    case uint3 = 38
+    case uint4 = 39
+    case int1010102Normalized = 40
+    case uint1010102Normalized = 41
+    case uchar4Normalized_bgra = 42
+    case uchar = 45
+    case char = 46
+    case ucharNormalized = 47
+    case charNormalized = 48
+    case ushort = 49
+    case short = 50
+    case ushortNormalized = 51
+    case shortNormalized = 52
+    case half = 53
+    case floatRG11B10 = 54
+    case floatRGB9E5 = 55
 }
 
 /// How often a vertex buffer advances.
@@ -604,7 +705,33 @@ open class MTLDepthStencilDescriptor {
     open var label: String?
     open var depthCompareFunction: MTLCompareFunction = .always
     open var isDepthWriteEnabled = false
+    /// The stencil test for triangles that face the camera, and for those that face away.
+    open var frontFaceStencil: MTLStencilDescriptor! = MTLStencilDescriptor()
+    open var backFaceStencil: MTLStencilDescriptor! = MTLStencilDescriptor()
     public init() {}
+}
+
+/// A stencil test, and what it leaves in the stencil texture.
+open class MTLStencilDescriptor {
+    open var stencilCompareFunction: MTLCompareFunction = .always
+    /// When the stencil test fails; when it passes and the depth test fails; when both pass.
+    open var stencilFailureOperation: MTLStencilOperation = .keep
+    open var depthFailureOperation: MTLStencilOperation = .keep
+    open var depthStencilPassOperation: MTLStencilOperation = .keep
+    open var readMask: UInt32 = 0xFFFF_FFFF
+    open var writeMask: UInt32 = 0xFFFF_FFFF
+    public init() {}
+}
+
+public enum MTLStencilOperation: UInt, Sendable {
+    case keep = 0
+    case zero = 1
+    case replace = 2
+    case incrementClamp = 3
+    case decrementClamp = 4
+    case invert = 5
+    case incrementWrap = 6
+    case decrementWrap = 7
 }
 
 /// How a sampler state filters and wraps.
