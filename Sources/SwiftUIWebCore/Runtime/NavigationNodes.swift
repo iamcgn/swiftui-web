@@ -78,7 +78,19 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         }.flatMap(\.items)
     }
 
-    /// Inside a sheet (ios/sheet/nav) the bar sits `sheetNavigationBarTopInset` lower.
+    /// Whether the stack's top edge meets an unsafe region (a status bar), as last placed.
+    private var underSafeArea = false
+
+    /// Reads `underSafeArea` from the placement; the screens' environments carry the bar's height.
+    private func settleSafeArea() {
+        guard environment.platformProfile.isIOS, underSafeArea != (safeAreaExtension.top > 0) else { return }
+        underSafeArea.toggle()
+        root.update(view: view.root, environment: contentEnvironment(large: rootLarge, subtitled: rootSubtitled))
+        for entry in entries { refresh(entry, force: false) }
+    }
+
+    /// Inside a sheet (ios/sheet/nav) the bar sits `sheetNavigationBarTopInset` lower. Under a
+    /// status bar it starts at the safe area, without the gap the bar's heights include.
     private var barTopInset: CGFloat {
         guard environment.platformProfile.isIOS else { return 0 }
         var current = parent
@@ -89,7 +101,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             if node is NavigationStackNode { return 0 }
             current = node.parent
         }
-        return 0
+        return underSafeArea ? -PlatformMetrics.navigationBarWindowGap : 0
     }
 
     package init(_ context: _NodeContext<_NavigationStackHost>) {
@@ -810,6 +822,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     }
 
     override package func layoutContents(proposal: ProposedViewSize) {
+        settleSafeArea()
         // A search presented since the last update hides the bar: the screens read the bar
         // modes again before they are placed (the list under it drops its top inset).
         settleBarModes(force: false)
@@ -1291,8 +1304,36 @@ package final class NavigationTitleDisplayModeNode<Content: View>: UnaryLayoutMo
 /// A title inside a sheet or other presentation is that presentation's, not the window's.
 @MainActor
 package final class NavigationTitleNode<Content: View>: UnaryLayoutModifierNode<Content, _NavigationTitleModifier>, _NavigationTitleProviding {
-    package var _navigationTitle: String { modifier.title }
+    package var _navigationTitle: String {
+        guard let label else { return modifier.title }
+        return (label.descendants(where: { $0 is TextNode }).first as? TextNode)?.view.resolvedString ?? ""
+    }
     package var _navigationTitleBinding: Binding<String>? { modifier.binding }
+
+    /// The nodes of `modifier.label`: never laid out or drawn, only read for the title.
+    private var label: TypedNode<AnyView>?
+
+    private func updateLabel(force: Bool) {
+        guard let view = modifier.label else { label?.unmount(); label = nil; return }
+        if let label { label.update(view: view, environment: environment, force: force) } else {
+            label = AnyView._makeNode(_NodeContext(view: view, parent: self, environment: environment))
+        }
+    }
+
+    override package func unmount() {
+        label?.unmount()
+        super.unmount()
+        runtime.navigationTitleNodes.removeAll { $0.node === self || $0.node == nil }
+        // The title goes back to the latest one left: the screen under a popped one.
+        guard runtime.navigationTitleOwner === self, let last = runtime.navigationTitleNodes.last?.node else { return }
+        runtime.navigationTitleOwner = last
+        runtime.navigationTitle = (last as? any _NavigationTitleProviding)?._navigationTitle
+    }
+
+    private func applyTitle() {
+        runtime.navigationTitle = _navigationTitle
+        runtime.navigationTitleOwner = self
+    }
 
     private var isPresented: Bool {
         var current = parent
@@ -1305,12 +1346,17 @@ package final class NavigationTitleNode<Content: View>: UnaryLayoutModifierNode<
 
     override package init(_ context: _NodeContext<ModifiedContent<Content, _NavigationTitleModifier>>) {
         super.init(context)
-        if !isPresented { runtime.navigationTitle = modifier.title }
+        updateLabel(force: false)
+        if !isPresented {
+            runtime.navigationTitleNodes.append(WeakNode(node: self))
+            applyTitle()
+        }
     }
 
     override package func update(view: ModifiedContent<Content, _NavigationTitleModifier>, environment: EnvironmentValues, force: Bool) {
         super.update(view: view, environment: environment, force: force)
-        if !isPresented { runtime.navigationTitle = modifier.title }
+        updateLabel(force: force)
+        if !isPresented { applyTitle() }
     }
 }
 

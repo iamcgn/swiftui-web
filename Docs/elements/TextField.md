@@ -174,3 +174,17 @@ black at 38/255 (dark: white at 23/255) and a fill of white at 249/255 (dark: (2
 draws, and no named `NSColor` tried has the border's alpha (`separatorColor` is 0.098).
 `ListStripesTests.aDisabledFieldIsDrawnAsAnEnabledOne` holds them: the differences from the macOS 26
 values are under the pixel tier's threshold.
+
+2026-12-31, macOS 27.0.1, control sizes (`textfield/sizes`, two agreeing captures):
+
+| | mini | small | regular | large | extraLarge |
+|---|---|---|---|---|---|
+| Bordered height | 19 | 21 | 24 | 24 | 24 |
+| Plain height | 11 | 13 | 16 | 16 | 16 |
+| Text | 9 pt | 11 pt | 13 pt | 13 pt | 13 pt |
+| Border corners (fitted) | 5 | 6 | 7 | 8 | 10 |
+
+A small field counts its line as 13 where a `Text` at 11 pt takes 14; the plain one draws its text
+from the frame's top. The corners are fitted: each size differs from Apple's picture by no more
+than the regular size does. Tier A exact, Tier C 0.27 %. Not measured: a font set on a sized field
+(it wins over the size's), a vertical field, the square border and secure fields, and focus.

@@ -45,7 +45,7 @@ public let kCTFontManagerErrorDomain: CFString = "com.apple.CoreText.CTFontManag
 nonisolated(unsafe) private var _registeredFontPaths: Set<String> = []
 
 private func _fail(_ code: CTFontManagerError, _ url: URL, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Bool {
-    let failure = NSError(domain: kCTFontManagerErrorDomain, code: code.rawValue,
+    let failure = NSError(domain: kCTFontManagerErrorDomain as String, code: code.rawValue,
                           userInfo: ["CTFontManagerErrorFontURLs": [url.absoluteString]])
     error?.pointee = Unmanaged.passRetained(failure)
     return false

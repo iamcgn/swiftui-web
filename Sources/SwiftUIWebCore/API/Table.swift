@@ -20,6 +20,8 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
     /// The rows a table of declared rows makes (`Table(of:columns:rows:)`): with their nested
     /// rows, expansion bindings and what their modifiers did.
     package var declaredRows: [_DeclaredTableRow<Value>]?
+    /// The headers of the declared sections without rows after the last row.
+    package var trailingHeaders: [AnyView] = []
     /// The outline rows the user expanded.
     @State private var expanded: Set<AnyHashable> = []
     @Environment(\._tableStyle) private var tableStyle
@@ -76,59 +78,60 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
 
     /// Creates a table from rows declared one by one (`TableRow`).
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: nil)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: nil)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Value.ID?>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: nil)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: nil)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Set<Value.ID>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: nil)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: nil)
     }
 
     /// A sortable table of declared rows. As with a collection, the rows show in the order given:
     /// sorting them by the binding's comparators is the caller's.
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, sortOrder: Binding<[KeyPathComparator<Value>]>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: sortOrder)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: sortOrder)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Value.ID?>, sortOrder: Binding<[KeyPathComparator<Value>]>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: sortOrder)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: sortOrder)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[KeyPathComparator<Value>]>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: sortOrder)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: sortOrder)
     }
 
     /// Creates a table from declared rows, the row type taken from the columns and rows.
     public init<Columns: TableColumnContent, Rows: TableRowContent>(@TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: nil)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: nil)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(selection: Binding<Value.ID?>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: nil)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: nil)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(selection: Binding<Set<Value.ID>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: nil)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: nil)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(sortOrder: Binding<[KeyPathComparator<Value>]>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: sortOrder)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: sortOrder)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(selection: Binding<Value.ID?>, sortOrder: Binding<[KeyPathComparator<Value>]>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: sortOrder)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: sortOrder)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(selection: Binding<Set<Value.ID>>, sortOrder: Binding<[KeyPathComparator<Value>]>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
-        self.init(rows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: sortOrder)
+        self.init(rows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: sortOrder)
     }
 
-    private init(rows: [_DeclaredTableRow<Value>], columns: [_AnyTableColumn<Value>], selection: _ListSelection?, sortOrder: Binding<[KeyPathComparator<Value>]>?) where Data == [Value] {
-        data = rows.map(\.value)
-        declaredRows = rows
+    private init(rows: _DeclaredTableRows<Value>, columns: [_AnyTableColumn<Value>], selection: _ListSelection?, sortOrder: Binding<[KeyPathComparator<Value>]>?) where Data == [Value] {
+        data = rows.rows.map(\.value)
+        declaredRows = rows.rows
+        trailingHeaders = rows.trailingHeaders
         self.columns = columns
         self.selection = selection
         self.sortOrder = sortOrder
@@ -136,10 +139,11 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
 
     /// A table of declared rows with every other part: what the column customization
     /// initializers with rows make.
-    package init(_declaredRows rows: [_DeclaredTableRow<Value>], columns: [_AnyTableColumn<Value>], selection: _ListSelection?, sortOrder: Binding<[KeyPathComparator<Value>]>?,
+    package init(_declaredRows rows: _DeclaredTableRows<Value>, columns: [_AnyTableColumn<Value>], selection: _ListSelection?, sortOrder: Binding<[KeyPathComparator<Value>]>?,
                  children: KeyPath<Value, [Value]?>? = nil, columnCustomization: Binding<TableColumnCustomization<Value>>?) where Data == [Value] {
-        self.init(_data: rows.map(\.value), columns: columns, selection: selection, sortOrder: sortOrder, children: children, columnCustomization: columnCustomization)
-        declaredRows = rows
+        self.init(_data: rows.rows.map(\.value), columns: columns, selection: selection, sortOrder: sortOrder, children: children, columnCustomization: columnCustomization)
+        declaredRows = rows.rows
+        trailingHeaders = rows.trailingHeaders
     }
 
     /// A table of every part: what the column customization initializers make.
@@ -185,6 +189,12 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
         if let declaredRows {
             var bindings: [AnyHashable: Binding<Bool>] = [:]
             var headers = 0
+            func addHeader(_ header: AnyView) {
+                // table/sections (macOS 27.0.1): the title is 11 pt semibold in the secondary colour.
+                let styled = AnyView(header.font(.subheadline.weight(.semibold)).foregroundStyle(.secondary))
+                headers += 1
+                result.append(_TableRow(id: AnyHashable(_TableSectionHeaderID(ordinal: headers)), cells: [styled], selectable: false, isHeader: true))
+            }
             func addDeclared(_ row: _DeclaredTableRow<Value>, level: Int) {
                 let id = AnyHashable(row.value.id)
                 var cells: [AnyView] = []
@@ -199,17 +209,13 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
                 } else {
                     isExpanded = expanded.contains(id)
                 }
-                if level == 0, let header = row._decoration.sectionHeader {
-                    // table/sections (macOS 27.0.1): the title is 11 pt semibold in the secondary colour.
-                    let styled = AnyView(header.font(.subheadline.weight(.semibold)).foregroundStyle(.secondary))
-                    headers += 1
-                    result.append(_TableRow(id: AnyHashable(_TableSectionHeaderID(ordinal: headers)), cells: [styled], selectable: false, isHeader: true))
-                }
+                if level == 0 { for header in row._decoration.sectionHeaders { addHeader(header) } }
                 result.append(_TableRow(id: id, cells: cells, level: level, hasChildren: row.children != nil, isExpanded: isExpanded,
                                         selectable: row._decoration.selectable))
                 if let children = row.children, isExpanded { for child in children { addDeclared(child, level: level + 1) } }
             }
             for row in declaredRows { addDeclared(row, level: 0) }
+            for header in trailingHeaders { addHeader(header) }
             expansions = bindings
             return result
         }

@@ -81,6 +81,24 @@ jobs:
         run: cd Harness && /usr/bin/swift build
       - name: Host builds (Apple toolchain, WKWebView)
         run: cd Tools/Host && /usr/bin/swift build
+  sweep-graph:
+    # Whether the coverage sweep's package still loads for every batch of the corpus, when a pull
+    # request changes a manifest, a package or the sweep (scripts/check-sweep-graph.sh). It
+    # resolves the sweep packages and builds nothing; PR 1540 broke a whole scan without it.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: scripts/apt-install.sh python3
+      - name: Every batch's sweep package resolves, with no package or target declared twice
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          scripts/check-sweep-graph.sh "origin/${{ github.base_ref }}"
   linux:
     runs-on: ubuntu-24.04
     container: swift:6.4.4
@@ -110,6 +128,8 @@ jobs:
         run: cd Packages/LinuxHost && swift build && swift test
       - name: WebKitGTK host builds
         run: cd Packages/WebKitHost && swift build
+      - name: NIOSSL web version tests (its own package, on swift-nio)
+        run: cd Packages/NIOSSLWeb && ../../scripts/swift-retry-crash.sh swift test
       - name: Install wasm SDK
         run: |
           scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \

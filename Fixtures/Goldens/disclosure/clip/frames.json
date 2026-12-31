@@ -1,0 +1,39 @@
+{
+  "fixture" : "disclosure\/clip",
+  "frames" : {
+    "inside" : {
+      "height" : 40,
+      "width" : 60,
+      "x" : 90,
+      "y" : 65
+    },
+    "open" : {
+      "height" : 64,
+      "width" : 120,
+      "x" : 60,
+      "y" : 41
+    },
+    "stack" : {
+      "height" : 138,
+      "width" : 120,
+      "x" : 60,
+      "y" : 41
+    },
+    "wide" : {
+      "height" : 44,
+      "width" : 100,
+      "x" : 70,
+      "y" : 135
+    },
+    "wideInside" : {
+      "height" : 20,
+      "width" : 160,
+      "x" : 40,
+      "y" : 159
+    }
+  },
+  "size" : {
+    "height" : 220,
+    "width" : 240
+  }
+}

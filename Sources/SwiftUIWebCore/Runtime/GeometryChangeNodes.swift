@@ -47,8 +47,8 @@ package protocol _RelativeFrameContainer: AnyObject {
 }
 
 /// Node for `containerRelativeFrame`: proposes the child, and takes along the modifier's axes,
-/// the length computed from the nearest container's (a scroll view's visible size, else the
-/// window's safe area), aligning the child within it. As measured on macOS 27
+/// the length computed from the nearest container's (a scroll view's visible size, a split
+/// view's column, else the window's safe area), aligning the child within it. As measured on macOS 27
 /// (`layout/container-relative-frame`): a scroll view is the container only when it scrolls
 /// along one of the modifier's axes (a horizontal length inside a vertical scroll view is the
 /// window's), and its length along an axis it does not scroll is zero.
@@ -59,7 +59,12 @@ package final class ContainerRelativeFrameNode<Content: View>: UnaryLayoutModifi
 
     /// The nearest container's size; the window's safe area below the toolbar when there is none.
     private var containerSize: CGSize {
+        let window = runtime.layoutSize, insets = runtime.safeAreaInsets
+        let top = runtime.toolbar?.frame.height ?? 0
+        let safe = CGSize(width: max(0, window.width - insets.leading - insets.trailing),
+                          height: max(0, window.height - top - insets.top - insets.bottom))
         var node = parent
+        var child: ViewNode = self
         while let current = node {
             if let container = current as? any _RelativeFrameContainer, !container.relativeFrameAxes.intersection(modifier.axes).isEmpty {
                 if registeredContainer !== container {
@@ -71,12 +76,15 @@ package final class ContainerRelativeFrameNode<Content: View>: UnaryLayoutModifi
             }
             // An iOS sheet's content is relative to the sheet (ios/sheet/container-relative).
             if let sheet = current as? PresentationNode, let size = sheet.relativeFrameSize { return size }
+            // A split view's column is the container of what it shows (splitview/container-relative),
+            // no taller than the window's safe area.
+            if let split = current as? NavigationSplitViewNode, let column = split.relativeFrameSize(ofColumn: child, for: self) {
+                return CGSize(width: column.width, height: min(column.height, safe.height))
+            }
+            child = current
             node = current.parent
         }
-        let window = runtime.layoutSize, insets = runtime.safeAreaInsets
-        let top = runtime.toolbar?.frame.height ?? 0
-        return CGSize(width: max(0, window.width - insets.leading - insets.trailing),
-                      height: max(0, window.height - top - insets.top - insets.bottom))
+        return safe
     }
 
     /// The proposal with the modifier's axes fixed at their container-relative lengths.

@@ -27,10 +27,17 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var buttonLabelSize: CGFloat = 13              // label line is 16 pt: point-size metrics, not .body
     package var buttonCornerRadius: CGFloat = 6
     package var buttonFill = Color(storage: .system(.controlInk), opacityMultiplier: 19.0 / 255)
-    package var buttonPressedFill = Color(storage: .system(.controlInk), opacityMultiplier: 50.0 / 255)   // unverified
+    package var buttonPressedFill = Color(storage: .system(.controlInk), opacityMultiplier: 43.0 / 255)   // held (macOS 27.0.1 window, light and dark)
+    package var buttonPressedOverlayAlpha = 0.1                      // held: the ink over a filled bezel (prominent, a toggle that is on, a checked box)
+    package var buttonTintedPressedFillAlpha = 38.0 / 255            // held: the tint's fill, 13/255 at rest
+    package var buttonBorderlessPressedAlpha = 217.0 / 255           // held: the borderless label's ink, half at rest
+    package var buttonBorderlessDisabledAlpha = 64.0 / 255           // a disabled borderless or accessory bar label's ink
+    package var buttonPlainPressedAlpha = 0.75                       // held: a plain label, whatever its colour
+    package var toggleBorderlessOnDisabledAlpha = 102.0 / 255        // a disabled borderless toggle that is on: middle grey at this alpha, in dark too
+    package var toggleButtonOnQuietFill = Color(storage: .system(.controlInk), opacityMultiplier: 32.0 / 255)   // an accessory bar toggle that is on
     /// A borderless button's label: the ink at half strength (button/styles `borderless`,
     /// button/looks `destructiveBorderless`: black at 128 of 255).
-    package var buttonBorderlessLabel = Color(storage: .system(.borderlessLabel))   // the ink at 128 of 255
+    package var buttonBorderlessLabel = Color(storage: .system(.borderlessLabel))   // the ink at 128 of 255, at 140 in dark (the secondary label)
     /// A bordered button is its label plus 4 pt above and below (32 for a 24 pt Label, label/basic).
     package var buttonVerticalPadding: CGFloat = 4
     // Control sizes (button/looks, macOS 27.0.1): 13, 20, 24, 28 and 36 pt bezels for mini to
@@ -78,6 +85,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var checkboxCornerRadius: CGFloat = 5                // from the corner ramp at 2×, approximate
     package var checkboxFillOn = 36.0 / 255
     package var checkboxFillOff = 25.0 / 255
+    package var checkboxPressedFillOff = 48.0 / 255                  // held (macOS 27.0.1 window, light and dark)
     package var checkboxDisabledFillOn = 18.0 / 255              // approximate
     package var checkboxDisabledFillOff = 13.0 / 255
     // Control sizes (toggle/sizes, macOS 27.0.1): 12 / 14 / 16 / 18 / 18 pt boxes for mini to
@@ -134,6 +142,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // TextField (macOS 26.2: fixtures textfield/basic, textfield/styles; pixels sampled, Docs/elements/TextField.md)
     package var textFieldHeight: CGFloat = 24
+    /// A field's text at mini and small, and its border's and fill's corners at every size but
+    /// regular (textfield/sizes, macOS 27.0.1): the height is the line and 8.
+    package var textFieldFontSizes: [ControlSize: CGFloat] = [.mini: 9, .small: 11]
+    /// A small field's line: a point under the 14 a small `Text` takes (textfield/sizes).
+    package var textFieldLineHeights: [ControlSize: CGFloat] = [.small: 13]
+    package var textFieldSizedBorderRadii: [ControlSize: CGFloat] = [.mini: 5, .small: 6, .large: 8, .extraLarge: 10]
     /// A vertical field with several lines: the padding around its lines (textfield/vertical,
     /// ios/textfield/vertical `rounded`).
     package var textFieldMultilinePadding: CGFloat = 8
@@ -274,6 +288,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var segmentPadding: CGFloat = 24                             // segment = widest option + 24 (macOS 26.2: 21)
     package var segmentImagePadding: CGFloat = 10                        // symbol-only options: widest + 10 (picker/palette, macOS 27.0.1: 26.5 pt segments)
     package var segmentedHeight: CGFloat = 24
+    package var segmentedPressedFillAlpha = 43.0 / 255               // a held segment, over the track
     package var segmentedFill = 20.0 / 255
     package var segmentedSelectedFill = 50.0 / 255
     package var segmentedDisabledSelectedFill = 35.0 / 255           // macOS, disabled: the selected segment reads this over the unchanged 20/255 track (button/disabled-more)
@@ -291,6 +306,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabDividerInset: CGFloat = 6
     // Picker: radio group
     package var radioSize: CGFloat = 16
+    /// The control sizes but regular (picker/choice-sizes, macOS 27.0.1, 2026-12-31).
+    package var choiceGeometries: [ControlSize: ChoiceGeometry] = [
+        .mini: ChoiceGeometry(segmentHeight: 16, segmentCornerRadius: 4, segmentBaseline: 11.5, radioSize: 12, radioDotSize: 4, radioLabelSpacing: 1, fontSize: 9, radioRowHeight: 12),
+        .small: ChoiceGeometry(segmentHeight: 20, segmentCornerRadius: 5, segmentBaseline: 14, radioSize: 14, radioDotSize: 5, radioLabelSpacing: 4, fontSize: 11, radioRowHeight: 14.124755859375),
+        .large: ChoiceGeometry(segmentHeight: 28, segmentCornerRadius: 14, segmentBaseline: 19, radioSize: 18, radioDotSize: 5, radioLabelSpacing: 5),
+        .extraLarge: ChoiceGeometry(segmentHeight: 36, segmentCornerRadius: 18, segmentBaseline: 23, radioSize: 18, radioDotSize: 5, radioLabelSpacing: 5),
+    ]
     package var radioLabelSpacing: CGFloat = 5
     package var radioRowSpacing: CGFloat = 6
     package var radioFillOff = 25.0 / 255
@@ -303,6 +325,18 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderTrackHeight: CGFloat = 6                       // macOS 27.0.1 (slider/basic: pixels 65 … 77 of the first row; 26.2 drew 5)
     package var sliderKnobSize = CGSize(width: 20, height: 16)           // slider/basic: 20 wide on 26.2 and 27
     package var sliderKnobInset: CGFloat = 10                            // knob centre travel, each end
+    /// The other control sizes, and a mini or small slider with steps, whose knob is upright
+    /// (slider/sizes, macOS 27.0.1, 2026-12-30). Regular is the metrics around this one.
+    package var sliderGeometries: [ControlSize: SliderGeometry] = [
+        .mini: SliderGeometry(height: 12, trackHeight: 4, knob: CGSize(width: 16, height: 12), tickTop: 12),
+        .small: SliderGeometry(height: 14, trackHeight: 4, knob: CGSize(width: 18, height: 14), tickTop: 14),
+        .large: SliderGeometry(height: 20, trackHeight: 6, knob: CGSize(width: 24, height: 20), tickTop: 16),
+        .extraLarge: SliderGeometry(height: 20, trackHeight: 6, knob: CGSize(width: 24, height: 20), tickTop: 16),
+    ]
+    package var sliderSteppedGeometries: [ControlSize: SliderGeometry] = [
+        .mini: SliderGeometry(height: 16, trackHeight: 4, knob: CGSize(width: 8, height: 16), tickTop: 12),
+        .small: SliderGeometry(height: 18, trackHeight: 4, knob: CGSize(width: 10, height: 18), tickTop: 14),
+    ]
     package var sliderFilledAlpha = 58.0 / 255
     package var sliderTrackAlpha = 25.0 / 255
     package var sliderDisabledFilledAlpha = 37.0 / 255                   // macOS 27 (26.2: 42): what the disabled fill reads, with no track under it
@@ -338,6 +372,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperRepeatDelay: Double = 0.5
     package var stepperRepeatInterval: Double = 0.1
     package var stepperCornerRadius: CGFloat = 5
+    package var stepperPressedFill = 43.0 / 255                      // the held half (macOS)
     package var stepperFill = 20.0 / 255
     package var stepperDisabledFill = 10.0 / 255
     package var stepperChevronAlpha = 127.0 / 255                        // (118) on the (235) bezel (stepper/basic, macOS 27.0.1)
@@ -951,6 +986,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // ColorPicker (macOS 26.2: fixtures colorpicker/*, Docs/elements/ColorPicker.md)
     package var colorWellSize = CGSize(width: 48, height: 24)
+    /// The well's height at the other control sizes (colorpicker/sizes, macOS 27.0.1): twice as
+    /// wide, its corners a point under half the height.
+    package var colorWellHeights: [ControlSize: CGFloat] = [.mini: 16, .small: 20, .large: 28, .extraLarge: 36]
     package var colorWellIsRing = false                              // iOS: a disc inside a rainbow ring
     package var colorWellRingWidth: CGFloat = 3                      // ios/colorpicker/basic: radii 14 to 11
     package var colorWellRingGap: CGFloat = 2                        // then the disc, radius 9
@@ -1250,6 +1288,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // than at the window's top (the row under an inline untitled bar at 104.5 from the card's
     // top, under the large title at 122; 99 and 116.5 at the window's top).
     package var sheetNavigationBarTopInset: CGFloat = 0
+    package var navigationBarWindowGap: CGFloat = 10                      // in the bar's heights: the gap over it at a window's edge with no safe area; none under a status bar (iOS 27.2)
     package var navigationBackButtonInset: CGFloat = 10
     package var navigationBackButtonDiameter: CGFloat = 44
     package var navigationBackFill = RGBA(r: 246, g: 246, b: 246, a: 0.66)    // white → 249.5, the grey ground → 243
@@ -1354,6 +1393,33 @@ package enum PlatformMetrics {
 
 extension PlatformMetricsTable {
     package static let macOS = PlatformMetricsTable()
+}
+
+/// macOS's segments and radio buttons at one control size (picker/choice-sizes, macOS 27.0.1).
+package struct ChoiceGeometry: Sendable {
+    /// The segmented control's height, which is also a segment's width past its widest title.
+    package var segmentHeight: CGFloat
+    package var segmentCornerRadius: CGFloat
+    package var segmentBaseline: CGFloat
+    package var radioSize: CGFloat
+    package var radioDotSize: CGFloat
+    package var radioLabelSpacing: CGFloat
+    /// The options' font size, and a radio row's height; nil keeps the regular size's body text.
+    package var fontSize: CGFloat?
+    package var radioRowHeight: CGFloat?
+}
+
+/// A macOS slider at one control size: its frame's height, the track, the knob (whose centre
+/// travels half its width in from each end) and the ticks' distance from the frame's top.
+package struct SliderGeometry: Sendable {
+    package var height: CGFloat
+    package var trackHeight: CGFloat
+    package var knob: CGSize
+    package var tickTop: CGFloat
+
+    package init(height: CGFloat, trackHeight: CGFloat, knob: CGSize, tickTop: CGFloat) {
+        self.height = height; self.trackHeight = trackHeight; self.knob = knob; self.tickTop = tickTop
+    }
 }
 
 /// A macOS stepper's geometry at one control size, in points from its frame's origin.

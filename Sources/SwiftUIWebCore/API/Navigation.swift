@@ -452,9 +452,12 @@ public struct _NavigationTitleModifier {
     package let title: String
     /// The binding behind `navigationTitle(_: Binding<String>)`: an iOS bar lets the user rename it.
     package let binding: Binding<String>?
-    package init(title: String, binding: Binding<String>? = nil) {
+    /// A view whose first text is the title, in place of `title` (a link picker's page).
+    package let label: AnyView?
+    package init(title: String, binding: Binding<String>? = nil, label: AnyView? = nil) {
         self.title = title
         self.binding = binding
+        self.label = label
     }
 }
 

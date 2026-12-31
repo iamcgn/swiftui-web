@@ -57,8 +57,217 @@ public protocol CIQRCodeGenerator: CIFilterProtocol {
     var correctionLevel: String { get set }
 }
 
+public protocol CILinearGradient: CIFilterProtocol {
+    var point0: CGPoint { get set }
+    var point1: CGPoint { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+}
+public protocol CISmoothLinearGradient: CIFilterProtocol {
+    var point0: CGPoint { get set }
+    var point1: CGPoint { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+}
+public protocol CIRadialGradient: CIFilterProtocol {
+    var center: CGPoint { get set }
+    var radius0: Float { get set }
+    var radius1: Float { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+}
+public protocol CICheckerboardGenerator: CIFilterProtocol {
+    var center: CGPoint { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+    var width: Float { get set }
+    var sharpness: Float { get set }
+}
+public protocol CIStripesGenerator: CIFilterProtocol {
+    var center: CGPoint { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+    var width: Float { get set }
+    var sharpness: Float { get set }
+}
+public protocol CIAffineTransform: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var transform: CGAffineTransform { get set }
+}
+public protocol CILanczosScaleTransform: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var scale: Float { get set }
+    var aspectRatio: Float { get set }
+}
+
+public protocol CIHueAdjust: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var angle: Float { get set }
+}
+public protocol CIColorMonochrome: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var color: CIColor { get set }
+    var intensity: Float { get set }
+}
+public protocol CIFalseColor: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+}
+public protocol CIMaskToAlpha: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+}
+public protocol CIVibrance: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var amount: Float { get set }
+}
+public protocol CITemperatureAndTint: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var neutral: CIVector { get set }
+    var targetNeutral: CIVector { get set }
+}
+public protocol CIBoxBlur: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var radius: Float { get set }
+}
+public protocol CIDiscBlur: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var radius: Float { get set }
+}
+public protocol CIMotionBlur: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var radius: Float { get set }
+    var angle: Float { get set }
+}
+public protocol CIBloom: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var radius: Float { get set }
+    var intensity: Float { get set }
+}
+public protocol CIGloom: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var radius: Float { get set }
+    var intensity: Float { get set }
+}
+public protocol CIVignette: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var intensity: Float { get set }
+    var radius: Float { get set }
+}
+public protocol CIVignetteEffect: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var center: CGPoint { get set }
+    var radius: Float { get set }
+    var intensity: Float { get set }
+    var falloff: Float { get set }
+}
+public protocol CIPixellate: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var center: CGPoint { get set }
+    var scale: Float { get set }
+}
+public protocol CICrystallize: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var radius: Float { get set }
+    var center: CGPoint { get set }
+}
+public protocol CIEdges: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var intensity: Float { get set }
+}
+public protocol CITwirlDistortion: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var center: CGPoint { get set }
+    var radius: Float { get set }
+    var angle: Float { get set }
+}
+public protocol CIUnsharpMask: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var radius: Float { get set }
+    var intensity: Float { get set }
+}
+public protocol CISharpenLuminance: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var sharpness: Float { get set }
+    var radius: Float { get set }
+}
+
 /// The class behind every typed built-in filter.
-final class _CIBuiltinFilter: CIFilter, CIGaussianBlur, CISepiaTone, CIColorControls, CIExposureAdjust, CIColorMatrix, CIColorInvert, CIPhotoEffect, CICompositeOperation, CIConstantColorGenerator, CIQRCodeGenerator {
+final class _CIBuiltinFilter: CIFilter, CIGaussianBlur, CISepiaTone, CIColorControls, CIExposureAdjust, CIColorMatrix, CIColorInvert, CIPhotoEffect, CICompositeOperation, CIConstantColorGenerator, CIQRCodeGenerator,
+                              CILinearGradient, CISmoothLinearGradient, CIRadialGradient, CICheckerboardGenerator, CIStripesGenerator, CIAffineTransform, CILanczosScaleTransform,
+                              CIHueAdjust, CIColorMonochrome, CIFalseColor, CIMaskToAlpha, CIVibrance, CITemperatureAndTint, CIBoxBlur, CIDiscBlur, CIMotionBlur, CIBloom, CIGloom, CIVignette, CIVignetteEffect, CIPixellate, CICrystallize, CIEdges, CITwirlDistortion, CIUnsharpMask, CISharpenLuminance {
+    private func pointValue(_ key: String) -> CGPoint {
+        point(key)
+    }
+    private func setPoint(_ point: CGPoint, _ key: String) { setValue(CIVector(cgPoint: point), forKey: key) }
+    var point0: CGPoint {
+        get { pointValue("inputPoint0") }
+        set { setPoint(newValue, "inputPoint0") }
+    }
+    var point1: CGPoint {
+        get { pointValue("inputPoint1") }
+        set { setPoint(newValue, "inputPoint1") }
+    }
+    var center: CGPoint {
+        get { pointValue(kCIInputCenterKey) }
+        set { setPoint(newValue, kCIInputCenterKey) }
+    }
+    var color0: CIColor {
+        get { color("inputColor0") }
+        set { setValue(newValue, forKey: "inputColor0") }
+    }
+    var color1: CIColor {
+        get { color("inputColor1") }
+        set { setValue(newValue, forKey: "inputColor1") }
+    }
+    var radius0: Float {
+        get { Float(number("inputRadius0")) }
+        set { setValue(Double(newValue), forKey: "inputRadius0") }
+    }
+    var radius1: Float {
+        get { Float(number("inputRadius1")) }
+        set { setValue(Double(newValue), forKey: "inputRadius1") }
+    }
+    var width: Float {
+        get { Float(number(kCIInputWidthKey)) }
+        set { setValue(Double(newValue), forKey: kCIInputWidthKey) }
+    }
+    var sharpness: Float {
+        get { Float(number(kCIInputSharpnessKey)) }
+        set { setValue(Double(newValue), forKey: kCIInputSharpnessKey) }
+    }
+    var scale: Float {
+        get { Float(number(kCIInputScaleKey)) }
+        set { setValue(Double(newValue), forKey: kCIInputScaleKey) }
+    }
+    var aspectRatio: Float {
+        get { Float(number(kCIInputAspectRatioKey)) }
+        set { setValue(Double(newValue), forKey: kCIInputAspectRatioKey) }
+    }
+    var transform: CGAffineTransform {
+        get { value(forKey: kCIInputTransformKey) as? CGAffineTransform ?? (value(forKey: kCIInputTransformKey) as? CIVector)?.cgAffineTransformValue ?? .identity }
+        set { setValue(newValue, forKey: kCIInputTransformKey) }
+    }
+    var angle: Float {
+        get { Float(number(kCIInputAngleKey)) }
+        set { setValue(Double(newValue), forKey: kCIInputAngleKey) }
+    }
+    var amount: Float {
+        get { Float(number(kCIInputAmountKey)) }
+        set { setValue(Double(newValue), forKey: kCIInputAmountKey) }
+    }
+    var falloff: Float {
+        get { Float(number("inputFalloff")) }
+        set { setValue(Double(newValue), forKey: "inputFalloff") }
+    }
+    var neutral: CIVector {
+        get { vector(kCIInputNeutralKey) ?? CIVector(x: 6500, y: 0) }
+        set { setValue(newValue, forKey: kCIInputNeutralKey) }
+    }
+    var targetNeutral: CIVector {
+        get { vector(kCIInputTargetNeutralKey) ?? CIVector(x: 6500, y: 0) }
+        set { setValue(newValue, forKey: kCIInputTargetNeutralKey) }
+    }
     var inputImage: CIImage? {
         get { image(kCIInputImageKey) }
         set { setValue(newValue, forKey: kCIInputImageKey) }
@@ -155,5 +364,36 @@ extension CIFilter {
     public class func luminosityBlendMode() -> CIFilter & CICompositeOperation { _CIBuiltinFilter(name: "CILuminosityBlendMode")! }
     public class func constantColorGenerator() -> CIFilter & CIConstantColorGenerator { _CIBuiltinFilter(name: "CIConstantColorGenerator")! }
     public class func qrCodeGenerator() -> CIFilter & CIQRCodeGenerator { _CIBuiltinFilter(name: "CIQRCodeGenerator")! }
+    public class func linearGradient() -> CIFilter & CILinearGradient { _CIBuiltinFilter(name: "CILinearGradient")! }
+    public class func smoothLinearGradient() -> CIFilter & CISmoothLinearGradient { _CIBuiltinFilter(name: "CISmoothLinearGradient")! }
+    public class func radialGradient() -> CIFilter & CIRadialGradient { _CIBuiltinFilter(name: "CIRadialGradient")! }
+    public class func checkerboardGenerator() -> CIFilter & CICheckerboardGenerator { _CIBuiltinFilter(name: "CICheckerboardGenerator")! }
+    public class func stripesGenerator() -> CIFilter & CIStripesGenerator { _CIBuiltinFilter(name: "CIStripesGenerator")! }
+    public class func affineTransform() -> CIFilter & CIAffineTransform { _CIBuiltinFilter(name: "CIAffineTransform")! }
+    public class func lanczosScaleTransform() -> CIFilter & CILanczosScaleTransform { _CIBuiltinFilter(name: "CILanczosScaleTransform")! }
+    public class func hueAdjust() -> CIFilter & CIHueAdjust { _CIBuiltinFilter(name: "CIHueAdjust")! }
+    public class func colorMonochrome() -> CIFilter & CIColorMonochrome { _CIBuiltinFilter(name: "CIColorMonochrome")! }
+    public class func falseColor() -> CIFilter & CIFalseColor { _CIBuiltinFilter(name: "CIFalseColor")! }
+    public class func maskToAlpha() -> CIFilter & CIMaskToAlpha { _CIBuiltinFilter(name: "CIMaskToAlpha")! }
+    public class func vibrance() -> CIFilter & CIVibrance { _CIBuiltinFilter(name: "CIVibrance")! }
+    public class func temperatureAndTint() -> CIFilter & CITemperatureAndTint { _CIBuiltinFilter(name: "CITemperatureAndTint")! }
+    public class func boxBlur() -> CIFilter & CIBoxBlur { _CIBuiltinFilter(name: "CIBoxBlur")! }
+    public class func discBlur() -> CIFilter & CIDiscBlur { _CIBuiltinFilter(name: "CIDiscBlur")! }
+    public class func motionBlur() -> CIFilter & CIMotionBlur { _CIBuiltinFilter(name: "CIMotionBlur")! }
+    public class func bloom() -> CIFilter & CIBloom { _CIBuiltinFilter(name: "CIBloom")! }
+    public class func gloom() -> CIFilter & CIGloom { _CIBuiltinFilter(name: "CIGloom")! }
+    public class func vignette() -> CIFilter & CIVignette { _CIBuiltinFilter(name: "CIVignette")! }
+    public class func vignetteEffect() -> CIFilter & CIVignetteEffect { _CIBuiltinFilter(name: "CIVignetteEffect")! }
+    public class func pixellate() -> CIFilter & CIPixellate { _CIBuiltinFilter(name: "CIPixellate")! }
+    public class func crystallize() -> CIFilter & CICrystallize { _CIBuiltinFilter(name: "CICrystallize")! }
+    public class func edges() -> CIFilter & CIEdges { _CIBuiltinFilter(name: "CIEdges")! }
+    public class func twirlDistortion() -> CIFilter & CITwirlDistortion { _CIBuiltinFilter(name: "CITwirlDistortion")! }
+    public class func unsharpMask() -> CIFilter & CIUnsharpMask { _CIBuiltinFilter(name: "CIUnsharpMask")! }
+    public class func sharpenLuminance() -> CIFilter & CISharpenLuminance { _CIBuiltinFilter(name: "CISharpenLuminance")! }
+    public class func photoEffectChrome() -> CIFilter & CIPhotoEffect { _CIBuiltinFilter(name: "CIPhotoEffectChrome")! }
+    public class func photoEffectFade() -> CIFilter & CIPhotoEffect { _CIBuiltinFilter(name: "CIPhotoEffectFade")! }
+    public class func photoEffectInstant() -> CIFilter & CIPhotoEffect { _CIBuiltinFilter(name: "CIPhotoEffectInstant")! }
+    public class func photoEffectProcess() -> CIFilter & CIPhotoEffect { _CIBuiltinFilter(name: "CIPhotoEffectProcess")! }
+    public class func photoEffectTransfer() -> CIFilter & CIPhotoEffect { _CIBuiltinFilter(name: "CIPhotoEffectTransfer")! }
 }
 #endif

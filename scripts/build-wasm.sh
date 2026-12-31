@@ -111,7 +111,7 @@ for RES in ${RESOURCE_DIRS[@]+"${RESOURCE_DIRS[@]}"}; do
   # they are copied from there, as `Bundle` finds them beside the assets.
   ROOT_IN="$RES"
   for inner in "$RES/Contents/Resources" "$RES/Resources"; do [[ -d "$inner" ]] && { ROOT_IN="$inner"; break; }; done
-  (cd "$ROOT_IN" && find . -type f ! -path '*.xcassets/*' ! -name '*.xcstrings' ! -name 'Info.plist' | while read -r f; do
+  (cd "$ROOT_IN" && find . -type f ! -path '*.xcassets/*' ! -name 'Info.plist' | while read -r f; do
     mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"; done)
   echo "package resources: ${RES##*/}: $(find "$RES" -type f | sed "s|^$RES/||" | head -20 | tr '\n' ' ')"
 done

@@ -46,8 +46,15 @@ OURS = {
 # Libraries apps pin that SwiftUIWeb has its own web version of (decision 0029), under the
 # library's module name: the package's own target (a binary framework, or Objective-C) is not
 # built, and what depends on it builds against SwiftUIWeb's.
-PORTS = {"MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "Sentry", "SentrySwiftUI"}
+PORTS = {"MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "Sentry", "SentrySwiftUI",
+         "TTProgressHUD", "AlertKit", "DeprecatedAPI"}
 OURS |= PORTS
+# Web versions built on the pinned package's own dependencies (swift-nio-ssl's NIOSSL needs the
+# app's NIOCore, which the sweep builds from source, so SwiftUIWeb's product would bring a second
+# one): the sweep builds SwiftUIWeb's sources, from this repository's folder, in the package
+# target's place, with the dependencies they import.
+SOURCE_PORTS = {"NIOSSL": "Packages/NIOSSLWeb/Sources/NIOSSL"}
+REPO_ROOT = Path(__file__).resolve().parents[2]
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
 # SwiftUIWeb's Foundation, and packages import it on wasm where Apple's platforms look it up at
@@ -556,7 +563,8 @@ def resolved_pins(root: Path, extra):
             if not repo or not revision:
                 continue
             identity = (pin.get("identity") or repo.split("/")[1]).lower()
-            pins.setdefault(identity, {"url": url, "repo": repo, "revision": revision})
+            pins.setdefault(identity, {"url": url, "repo": repo, "revision": revision,
+                                       "version": (pin.get("state") or {}).get("version")})
     return pins
 
 
@@ -825,7 +833,7 @@ def resolve_requirements(repo, reqs, excluded=()):
     return tags[max(allowed)] if allowed else None
 
 
-def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=20, backtracks=8):
+def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=20, backtracks=8, overrides=None):
     """`pins` with every package the app's manifests and projects name but no Package.resolved
     pins, resolved, and the packages those name in turn. Each package takes a commit that all the
     requirements on it allow: a requirement found later (a dependency's exact version under the
@@ -842,6 +850,11 @@ def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=2
             repo = github_repo(url)
             if not repo or repo.lower() in resolved_repos:
                 continue
+            name = identity or repo.split("/")[1].lower().removesuffix(".git")
+            if not source and name in (overrides or {}):
+                override = overrides[name]
+                notes.append(f"package {name}: the app's requirement {req} moved to exact {override['ref']} ({override['why']})")
+                req = ("exact", override["ref"])
             entry = wanted.setdefault(repo.lower(), {"identity": identity or repo.split("/")[1].lower().removesuffix(".git"),
                                                        "url": url, "repo": repo, "by": {}})
             entry["by"].setdefault(source, []).append(req)
@@ -979,6 +992,27 @@ def describe_remote_packages(work: Path, keys, notes):
         traits = default_traits(dump)
         for t in dump["targets"]:
             kind = t["type"]
+            if t["name"] in SOURCE_PORTS and kind == "regular":
+                port = SOURCE_PORTS[t["name"]]
+                files = sorted(str(f.relative_to(REPO_ROOT)) for f in (REPO_ROOT / port).rglob("*.swift"))
+                imported = set()
+                for f in files:
+                    imported |= set(re.findall(r"^\s*import\s+(\w+)", (REPO_ROOT / f).read_text(), re.M))
+                deps = []
+                for d in t.get("dependencies", []):
+                    k, name, _ = dependency_names(d)
+                    if k in ("target", "byName") and name in names:
+                        deps.append(name)
+                    elif name in products and k in ("product", "byName"):
+                        deps.extend(products[name][1])
+                notes.append(f"package {identity}: target {t['name']} built from SwiftUIWeb's web version, {port} (decision 0029)")
+                targets.append({
+                    "module": t["name"], "source_root": port, "files": files, "base": f"{PACKAGES_DIR}/{key}",
+                    "remote": key, "port": True, "deps": sorted((set(deps) & imported) - {t["name"]}), "syntax": [],
+                    "third_party": [], "mode": language_mode_of_package(dump, t), "settings": swift_settings(t, traits),
+                    "resources": [], "models": [], "executable": False, "macro": False,
+                })
+                continue
             if t["name"] in PORTS:
                 notes.append(f"package {identity}: target {t['name']} is SwiftUIWeb's web version (decision 0029)")
                 from_sdk.add(t["name"])
@@ -1254,8 +1288,22 @@ def describe_app(entry, root: Path, work: Path = None):
     remote_notes = []
     if work:
         pins.update(lockfile_pod_pins(root, extra, set(pins), remote_notes))
+    # A pin the corpus moves (corpus.json's `pin_overrides`, {identity: {"ref", "why"}}): only
+    # where the app's own pin or requirement can't build on Xcode either, each with its reason, so
+    # the sweep measures our SDK and not a library the app's lockfile or manifest left broken
+    # (OnlineStoreTCA's exact TCA 1.14.0 against today's issue-reporting). A Package.resolved pin
+    # moves here; a manifest's requirement moves in declared_pins.
+    for identity, override in (entry.get("pin_overrides") or {}).items():
+        old = pins.get(identity)
+        if old:
+            pins[identity] = {**old, "revision": override["ref"], "version": override["ref"]}
+            remote_notes.append(f"package {identity}: pinned at {override['ref']} in place of "
+                                f"{old.get('version') or old['revision'][:10]} ({override['why']})")
     if work:
-        pins = declared_pins(work, root, extra, packages, pins, remote_notes)
+        pins = declared_pins(work, root, extra, packages, pins, remote_notes, overrides=entry.get("pin_overrides"))
+    if work and pins:
+        print(f"  {entry['name']} pins: " + ", ".join(f"{i}@{p.get('version') or p['revision'][:10]}"
+                                                     for i, p in sorted(pins.items())))
     remote, remote_names_by_product = describe_remote_packages(work, fetch_packages(work, pins), remote_notes) if pins else ([], {})
     pkg_dirs = [Path(p["dir"]) for p in packages]
     targets, notes = [], []
@@ -1465,8 +1513,10 @@ def describe_app(entry, root: Path, work: Path = None):
             else:
                 notes.append("app target: its project runs the OpenAPIGenerator plugin, but no pin names swift-openapi-generator")
                 openapi = []
+        main_module = app_module_name(name if app_target else "", {t["module"] for t in targets}) \
+            or "Sweep" + re.sub(r"\W", "", entry["name"])
         targets.append({
-            "module": "Sweep" + re.sub(r"\W", "", entry["name"]), "source_root": ".", "files": app_files,
+            "module": main_module, "source_root": ".", "files": app_files,
             "deps": sorted({t["module"] for t in targets if not t["executable"] and not t.get("macro")}), "third_party": [],
             "mode": xcode_language_mode(root), "settings": xcode_settings(root, conditions, regex, concurrency),
             "resources": [], "models": models, "intents": intents,
@@ -1483,7 +1533,8 @@ def describe_app(entry, root: Path, work: Path = None):
             main["symbol_extensions"] = bool(main["catalogs"]) and main["symbol_extensions"]
         used = {t["module"] for t in targets}
         for sub_name, sub_base, files, sub_conditions, sub_regex, sub_concurrency in sub_apps:
-            module = "Sweep" + re.sub(r"\W", "", entry["name"]) + "_" + (re.sub(r"\W", "", sub_name) or "App")
+            module = app_module_name(sub_name, used) \
+                or "Sweep" + re.sub(r"\W", "", entry["name"]) + "_" + (re.sub(r"\W", "", sub_name) or "App")
             while module in used:
                 module += "_"
             used.add(module)
@@ -1680,6 +1731,19 @@ def xcode_concurrency_settings(root: Path, concurrency=None):
     if approachable and approachable.most_common(1)[0][0] == "YES":
         out += [f'.enableUpcomingFeature("{f}")' for f in APPROACHABLE_CONCURRENCY]
     return out
+
+
+def app_module_name(target_name: str, taken) -> str | None:
+    """The Swift module an Xcode app target builds as, which its own code may name (`Mlem.fullSizeUrl`):
+    the target's name with each character a module name can't hold made `_`, as Xcode's default
+    PRODUCT_MODULE_NAME is. None, so the caller keeps its `Sweep…` name, when there's no target name
+    or the name is another module's (a package's, the SDK's, Apple's), which one module can't share."""
+    module = re.sub(r"\W", "_", target_name)
+    if module and module[0].isdigit():
+        module = "_" + module
+    if not module or module in taken or module in OURS | PORTS | STDLIB | SYNTAX | APPLE | NOT_ON_WASM | SDK_ONLY:
+        return None
+    return module
 
 
 def xcode_language_mode(root: Path):
@@ -1893,6 +1957,9 @@ WEB_PRODUCTS = [
     ("SDWebImage", "SwiftUIWeb"),
     ("SDWebImageWebPCoder", "SwiftUIWeb"),
     ("SDWebImageSwiftUI", "SwiftUIWeb"),
+    ("TTProgressHUD", "SwiftUIWeb"),
+    ("AlertKit", "SwiftUIWeb"),
+    ("DeprecatedAPI", "SwiftUIWeb"),
     ("MediaPlayer", "SwiftUIWeb"),
     ("CoreTelephony", "SwiftUIWeb"),
     ("WatchConnectivity", "SwiftUIWeb"),
@@ -2010,6 +2077,10 @@ MACRO_FOUNDATION = '.unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", 
 # pthread types nor the shadow's single-threaded mutex functions. The implicit Foundation import
 # brings both, as it does for a Foundation-qualified name.
 CALLS_PTHREAD = re.compile(r"(?<![\w.])pthread_[a-z_]+\s*\(")
+# A file that calls the C library's math with an import for Darwin and Glibc only (swift-nio-imap's
+# FramingParser, `floor(log10(...))`): the implicit Foundation import brings WASILibc's, as above.
+C_LIBRARY_ELSEWHERE = re.compile(r"canImport\(\s*(?:Glibc|Musl)\s*\)|^\s*(?:@\w+\s+)*import\s+(?:Glibc|Musl)\b", re.M)
+CALLS_C_MATH = re.compile(r"(?<![\w.])(?:floor|ceil|log10|log2|pow|fmod|sqrt|trunc|fabs|atan2|exp2)\s*\(")
 SEES_WASILIBC = re.compile(r"canImport\(\s*WASILibc\s*\)|^\s*(?:@\w+\s+)*import\s+WASILibc\b", re.M)
 
 
@@ -2160,10 +2231,14 @@ def wasm_active_text(text, ios=False):
 
 
 def names_foundation_without_importing(text, ios=False):
+    # Only math in a file that reaches the C library through a Glibc import: an app file that has
+    # it through `import SwiftUI` keeps what it sees.
+    math_from_glibc = bool(C_LIBRARY_ELSEWHERE.search(text))
     text = wasm_active_text(text, ios)
     if IMPORTS_FOUNDATION.search(text):
         return False
-    return bool(FOUNDATION_QUALIFIED.search(text)) or (bool(CALLS_PTHREAD.search(text)) and not SEES_WASILIBC.search(text))
+    calls_c = CALLS_PTHREAD.search(text) or (math_from_glibc and CALLS_C_MATH.search(text))
+    return bool(FOUNDATION_QUALIFIED.search(text)) or (bool(calls_c) and not SEES_WASILIBC.search(text))
 
 
 def names_core_text_without_importing(text, ios=False):
@@ -2464,7 +2539,7 @@ def cmd_prepare(args):
             if t["module"] in declared:
                 continue  # a package another app of the batch pins at the same revision
             declared.add(t["module"])
-            clone_dir = work / (t.get("base") or app["name"])
+            clone_dir = root if t.get("port") else work / (t.get("base") or app["name"])
             dest_root = pkg / "Sources" / t["module"]
             if t.get("c") == "sqlite":
                 sqlite_stand_in(clone_dir / t["source_root"], dest_root)
@@ -2860,17 +2935,28 @@ def rewrite_sources(mapping, work, app_name, strip, ios=False):
                 Path(dest).write_text(text)
 
 
-def source_line(path, line, width=200):
-    """The text of `line` (1-based) in `path`, stripped and cut to `width`, or "" when unreadable."""
+def source_line(path, line, width=200, max_lines=8):
+    """The text of `line` (1-based) in `path`, stripped, or "" when unreadable. A call or
+    declaration that goes on past the line (an open parenthesis or bracket left unclosed) runs on,
+    up to `max_lines` lines joined with " ⏎ ", so the excerpt shows its arguments
+    (`DeprecatedAPI.getCFReadStream(` alone says nothing of what it takes). Each line is cut to `width`."""
     try:
         with open(path, errors="replace") as f:
-            for n, text in enumerate(f, 1):
-                if n == int(line):
-                    text = text.strip()
-                    return text if len(text) <= width else text[:width] + " …"
+            lines = f.read().split("\n")
+        start = int(line) - 1
     except (OSError, ValueError):
-        pass
-    return ""
+        return ""
+    if not 0 <= start < len(lines):
+        return ""
+    parts, depth = [], 0
+    for text in lines[start:start + max_lines]:
+        text = text.strip()
+        parts.append(text if len(text) <= width else text[:width] + " …")
+        code = re.sub(r'"(?:\\.|[^"\\])*"', '""', text.split("//")[0])
+        depth += code.count("(") + code.count("[") - code.count(")") - code.count("]")
+        if depth <= 0:
+            break
+    return " ⏎ ".join(parts)
 
 
 def cmd_run(args):

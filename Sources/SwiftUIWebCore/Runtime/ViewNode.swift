@@ -333,6 +333,11 @@ open class ViewNode {
         let opacity = presentedTransitionOpacity
         guard opacity > 0 else { return }
         if opacity < 1 { list.append(.beginGroup(opacity: opacity)) }
+        let reveal = presentedReveal
+        if let reveal {
+            list.append(.save)
+            list.append(.clipRect(context.absoluteRect(CGRect(x: 0, y: 0, width: presentedFrame.width, height: presentedFrame.height * reveal))))
+        }
         let scale = presentedTransitionScale
         if scale != 1 {
             let size = presentedFrame.size
@@ -350,12 +355,14 @@ open class ViewNode {
         paintChildren(into: &list, context: context)
         paintExiting(into: &list, context: context)
         if scale != 1 { list.append(.restore) }
+        if reveal != nil { list.append(.restore) }
         if opacity < 1 { list.append(.endGroup) }
     }
 
     /// Ghosts of removed subtrees still animating out, at the frames they last had.
     package func paintExiting(into list: inout DisplayList, context: PaintContext) {
-        for ghost in collectExiting() {
+        // One beside others that leaves at once, or has finished before them, is not drawn.
+        for ghost in collectExiting() where ghost.presentation?.transition != nil {
             ghost.paint(into: &list, context: context.child(at: ghost.presentedFrame))
         }
     }

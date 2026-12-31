@@ -8,7 +8,10 @@
 // instance shows its sublayers' animations `instanceDelay` seconds later than the one before,
 // on the replicator's clock: before an instance's time reaches an animation's start, that
 // instance shows the model (or the first frame, filling backwards). The instances are drawn
-// only: hit testing and the layer tree hold the sublayers once.
+// only: hit testing and the layer tree hold the sublayers once. With `preservesDepth` the
+// copies stay in the replicator's 3D space, as a transform layer's sublayers do: every copy of
+// every sublayer is drawn farthest first by the depth its position lands at, so a ring of
+// copies turned about the y axis passes behind and in front of itself.
 
 /// A layer that draws copies of its sublayers, each transformed, tinted and delayed a step
 /// further than the one before.
@@ -25,8 +28,8 @@ open class CAReplicatorLayer: CALayer {
     open var instanceGreenOffset: Float = 0 { didSet { changed() } }
     open var instanceBlueOffset: Float = 0 { didSet { changed() } }
     open var instanceAlphaOffset: Float = 0 { didSet { changed() } }
-    /// Kept: the instances are drawn flat in order, last on top, as with it off.
-    open var preservesDepth = false
+    /// Whether the copies are drawn by depth (farthest first) rather than in order, last on top.
+    open var preservesDepth = false { didSet { changed() } }
 
     public required init() { super.init() }
 
@@ -67,6 +70,10 @@ open class CAReplicatorLayer: CALayer {
         let speed = effectiveSpeed
         let previousLag = UIViewAnimationGroup.instanceLag
         defer { UIViewAnimationGroup.instanceLag = previousLag }
+        if preservesDepth {
+            paintInstancesInDepth(ordered, into: &list, context: context, step: step, sublayerTransform: sublayerTransform, style: style, lag: previousLag, speed: speed)
+            return
+        }
         var accumulated = CATransform3DIdentity
         for index in 0..<instanceCount {
             defer { accumulated = CATransform3DConcat(accumulated, step) }
@@ -85,6 +92,50 @@ open class CAReplicatorLayer: CALayer {
             }
             if color.alpha < 1 { list.append(.beginGroup(opacity: color.alpha)) }
             list.commands.append(contentsOf: instance.commands)
+            if color.alpha < 1 { list.append(.endGroup) }
+            if tinted { list.append(.endGroup) }
+        }
+    }
+
+    /// Paints every copy of every sublayer farthest first: the depth of the sublayer's position
+    /// through its own transform (and zPosition), the copy's step and the replicator's sublayer
+    /// transform, keeping instance and sublayer order where depths tie. Each copy takes its
+    /// instance's colour and delay on its own.
+    private func paintInstancesInDepth(_ ordered: [CALayer], into list: inout DisplayList, context: PaintContext, step: CATransform3D,
+                                       sublayerTransform: CATransform3D?, style: UIUserInterfaceStyle, lag: Double, speed: Double) {
+        struct Copy { var index: Int; var order: Int; var depth: CGFloat; var layer: CALayer; var transform: CATransform3D? }
+        var copies: [Copy] = []
+        var accumulated = CATransform3DIdentity
+        for index in 0..<instanceCount {
+            defer { accumulated = CATransform3DConcat(accumulated, step) }
+            var transform: CATransform3D? = index == 0 ? nil : accumulated
+            if let sublayerTransform { transform = transform.map { CATransform3DConcat($0, sublayerTransform) } ?? sublayerTransform }
+            for (order, layer) in ordered.enumerated() {
+                let at = CGPoint(x: context.origin.x + layer.position.x, y: context.origin.y + layer.position.y)
+                var own = layer.transform
+                if layer.zPosition != 0 { own = CATransform3DConcat(own, CATransform3DMakeTranslation(0, 0, layer.zPosition)) }
+                let m = transform.map { CATransform3DConcat(own.about(at), $0) } ?? own.about(at)
+                copies.append(Copy(index: index, order: order, depth: at.x * m.m13 + at.y * m.m23 + m.m43, layer: layer, transform: transform))
+            }
+        }
+        copies.sort { a, b in
+            if a.depth != b.depth { return a.depth < b.depth }
+            return a.index != b.index ? a.index < b.index : a.order < b.order
+        }
+        for copy in copies {
+            let color = instanceColor(at: copy.index)
+            guard color.alpha > 0 else { continue }
+            UIViewAnimationGroup.instanceLag = lag + (speed != 0 ? Double(copy.index) * instanceDelay / speed : 0)
+            var drawn = DisplayList()
+            copy.layer.paint(into: &drawn, context: context, style: style, sublayerTransform: copy.transform)
+            guard !drawn.commands.isEmpty else { continue }
+            let tinted = color.red < 1 || color.green < 1 || color.blue < 1
+            if tinted {
+                let bounds = Self.transformedExtent(of: drawn.commands) ?? UIScreen.main.bounds
+                list.append(.beginFilter(.colorMatrix(.multiply(RGBA(red: color.red, green: color.green, blue: color.blue))), bounds: bounds))
+            }
+            if color.alpha < 1 { list.append(.beginGroup(opacity: color.alpha)) }
+            list.commands.append(contentsOf: drawn.commands)
             if color.alpha < 1 { list.append(.endGroup) }
             if tinted { list.append(.endGroup) }
         }
