@@ -306,6 +306,26 @@ import WebCombine
         #expect(app.volatileDomain(forName: "scratch").isEmpty && !app.objectIsForced(forKey: "size"))
     }
 
+    // A formatter's locale, time zone or calendar set to nil goes back to its default, as
+    // Foundation's, and formats on (OscarWeather stopped at a nil one).
+    @Test func formatterPropertiesSetToNilGoBackToTheirDefaults() {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.timeZone = TimeZone(identifier: "No/Such_Zone")
+        formatter.calendar = nil
+        formatter.locale = nil
+        #expect(formatter.timeZone != nil && formatter.calendar != nil && formatter.locale != nil)
+        #expect(formatter.string(from: Date(timeIntervalSince1970: 86_400 * 365)).hasPrefix("197"))
+        let iso = ISO8601DateFormatter()
+        iso.timeZone = nil
+        #expect(iso.timeZone == .gmt)
+        #expect(iso.string(from: Date(timeIntervalSince1970: 0)) == "1970-01-01T00:00:00Z")
+        let relative = RelativeDateTimeFormatter()
+        relative.locale = nil
+        relative.calendar = nil
+        #expect(relative.locale != nil && relative.calendar != nil)
+    }
+
     // The page's launch arguments are the argument domain: `-key value` answers ahead of what is
     // stored, every suite sees it, it's never saved, and a write changes only the stored value.
     @Test func launchArgumentsAnswerAheadOfStoredValues() throws {

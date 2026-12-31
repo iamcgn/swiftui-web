@@ -1821,6 +1821,25 @@ def gpu_census(root):
     return "; ".join(parts)
 
 
+def make_batches(apps, size):
+    """Groups the apps and writes each one's `batch`: no module name twice in one sweep package, and
+    an app with a 64-bit Int (`int64` in corpus.json, decision 0033) only with others of its kind,
+    since they build with another SDK."""
+    batches = []
+    for app in apps:
+        if not app.get("sha"):
+            app["batch"] = None
+            continue
+        keys, wide = module_keys(app), bool(app.get("int64"))
+        for i, b in enumerate(batches):
+            if b["int64"] == wide and len(b["apps"]) < size and all(b["modules"].get(m, k) == k for m, k in keys.items()):
+                b["apps"].append(app["name"]); b["modules"].update(keys); app["batch"] = i
+                break
+        else:
+            batches.append({"apps": [app["name"]], "modules": dict(keys), "int64": wide}); app["batch"] = len(batches) - 1
+    return batches
+
+
 def cmd_plan(args):
     corpus = json.loads(Path(args.corpus).read_text())["apps"]
     work = Path(args.work)
@@ -1847,24 +1866,13 @@ def cmd_plan(args):
         for note in info["notes"]:
             if note.startswith("package"):
                 print(f"  {note}")
-    # Batches: no module name twice in one sweep package.
-    batches = []
-    for app in apps:
-        if not app.get("sha"):
-            app["batch"] = None
-            continue
-        keys = module_keys(app)
-        for i, b in enumerate(batches):
-            if len(b["apps"]) < args.batch_size and all(b["modules"].get(m, k) == k for m, k in keys.items()):
-                b["apps"].append(app["name"]); b["modules"].update(keys); app["batch"] = i
-                break
-        else:
-            batches.append({"apps": [app["name"]], "modules": dict(keys)}); app["batch"] = len(batches) - 1
+    batches = make_batches(apps, args.batch_size)
     plan = {"apps": apps, "batches": [b["apps"] for b in batches]}
     Path(args.out).write_text(json.dumps(plan, indent=1))
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-            out.write(f"batches={json.dumps(list(range(len(batches))))}\n")
+            out.write(f"batches={json.dumps([i for i, b in enumerate(batches) if not b['int64']])}\n")
+            out.write(f"int64_batches={json.dumps([i for i, b in enumerate(batches) if b['int64']])}\n")
     print(f"{len(apps)} apps in {len(batches)} batches")
 
 

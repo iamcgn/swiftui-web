@@ -19,7 +19,8 @@ extension Color {
 }
 
 extension Image {
-    /// Creates a SwiftUI image from a UIKit image: the catalog image or symbol it names, or the
+    /// Creates a SwiftUI image from a UIKit image: the catalog image or symbol it names, the file
+    /// its data holds (`UIImage(data:)`, as EasyCrypto shows its downloaded coin icons), or the
     /// drawing an image context recorded (ios/representable/renderedimage: drawn at its size,
     /// scaled when resizable, its silhouette in the foreground colour as a template; a
     /// `withTintColor` tint applies only when the image is rendered as a template).
@@ -28,6 +29,10 @@ extension Image {
         if let drawing = uiImage._mirroredDrawing ?? uiImage.drawing {
             let tint = uiImage.tint.map { Color(uiColor: $0) }
             image = Image(source: .drawing(_ImageDrawing(commands: drawing.commands, size: drawing.size, scale: drawing.scale, tint: tint)), label: nil)
+        } else if uiImage.data != nil {
+            // Its name is its bytes' data URL, which no asset catalog has.
+            let pixels = CGSize(width: uiImage.size.width * uiImage.scale, height: uiImage.size.height * uiImage.scale)
+            image = Image(source: .url(uiImage.name, pixelSize: pixels, scale: uiImage.scale), label: nil)
         } else {
             image = uiImage.isSystemSymbol ? Image(systemName: uiImage.name) : Image(uiImage.name)
         }
