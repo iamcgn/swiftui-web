@@ -219,10 +219,30 @@ import WebFoundation
         let failing = recognizer.recognitionTask(with: SFSpeechAudioBufferRecognitionRequest()) { _, error in failure = error }
         failed()?("Speech: network")
         #expect(failure?.localizedDescription == "Speech: network" && failing.state == .completed)
-        // A file request: the host recognises buffers only.
+        // A file request for a file that isn't there fails.
         var fileFailure: Error?
         recognizer.recognitionTask(with: SFSpeechURLRecognitionRequest(url: URL(string: "file:///a.wav")!)) { _, error in fileFailure = error }
         #expect(fileFailure != nil)
+        withoutHost()
+    }
+
+    /// A file request hands the recogniser the file's audio, then its end.
+    @Test func aFileRequestReadsTheFileIntoTheSession() throws {
+        withoutHost()
+        let (session, emit, _) = hostedSession()
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("memo-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try AVAudioFile(forWriting: url, settings: [AVSampleRateKey: 8_000.0, AVNumberOfChannelsKey: 1, AVLinearPCMIsFloatKey: true])
+        try writer.write(from: AVAudioPCMBuffer(samples: [0.25, -0.25, 0.5], sampleRate: 8_000))
+        writer.close()
+        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en_US"))!
+        var final: String?
+        recognizer.recognitionTask(with: SFSpeechURLRecognitionRequest(url: url)) { result, _ in
+            if let result, result.isFinal { final = result.bestTranscription.formattedString }
+        }
+        #expect(session.appended.count == 1 && session.appended[0].0 == [0.25, -0.25, 0.5] && session.appended[0].1 == 8_000 && session.audioEnded)
+        emit()?("call me back", true)
+        #expect(final == "call me back")
         withoutHost()
     }
 
