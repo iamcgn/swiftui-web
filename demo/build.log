@@ -1,102 +1,44 @@
 Fetching https://github.com/swiftlang/swift-syntax
-Fetching https://github.com/swiftlang/swift-toolchain-sqlite
 Fetching https://github.com/swiftwasm/JavaScriptKit.git
+Fetching https://github.com/swiftlang/swift-toolchain-sqlite
 [1/427] Fetching swift-toolchain-sqlite
 [428/45656] Fetching swift-toolchain-sqlite, javascriptkit
 [881/128583] Fetching swift-toolchain-sqlite, javascriptkit, swift-syntax
-Fetched https://github.com/swiftlang/swift-toolchain-sqlite (2.26s)
-Fetched https://github.com/swiftwasm/JavaScriptKit.git (2.28s)
-Fetched https://github.com/swiftlang/swift-syntax (3.81s)
+Fetched https://github.com/swiftwasm/JavaScriptKit.git (2.00s)
+Fetched https://github.com/swiftlang/swift-toolchain-sqlite (4.07s)
+Fetched https://github.com/swiftlang/swift-syntax (4.10s)
 Computing version for https://github.com/swiftwasm/JavaScriptKit.git
-Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.58.0 (4.01s)
+Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.58.0 (4.87s)
 Computing version for https://github.com/swiftlang/swift-toolchain-sqlite
-Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (0.50s)
+Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (0.94s)
 Computing version for https://github.com/swiftlang/swift-syntax.git
-Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (1.86s)
+Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (1.37s)
+Creating working copy for https://github.com/swiftlang/swift-syntax
+Working copy of https://github.com/swiftlang/swift-syntax resolved at 601.0.1
 Creating working copy for https://github.com/swiftlang/swift-toolchain-sqlite
 Working copy of https://github.com/swiftlang/swift-toolchain-sqlite resolved at 1.0.13
 Creating working copy for https://github.com/swiftwasm/JavaScriptKit.git
 Working copy of https://github.com/swiftwasm/JavaScriptKit.git resolved at 0.58.0
-Creating working copy for https://github.com/swiftlang/swift-syntax
-Working copy of https://github.com/swiftlang/swift-syntax resolved at 601.0.1
 warning: 'webgraphics': you may be able to install cairo using your system-packager:
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Provisioning 3 / 85]
+[Provisioning 1 / 85]
 [Pre-planning 1 / 1833]
-[Planning 861 / 1833]
-[Planning 1448 / 1833]
+[Planning 1124 / 1833]
 [Planning deferred tasks]
 [Starting]
-[1 / 664]
-[314 / 664]
-[331 / 670] WebCGFloat
-[339 / 674] UserNotificationsHost
-[378 / 684] SwiftFoundation
-[398 / 698] MetalShaderTranslator
-[401 / 698] SwiftFoundation
-[418 / 700] CoreMotionHost
-[421 / 700] WebDecimalDivision
-[427 / 701] CoreMotionHost
-[438 / 702] AuthenticationServicesHost
-[451 / 704] WebDecimalDivision
-[467 / 705] WebFoundation
-[469 / 706]
+[15 / 664] _CJavaScriptKit
+[318 / 664]
+[337 / 672] TranslationHost
+[367 / 679] SwiftSyntax601
+[389 / 686] SwiftSyntax
+[396 / 688] SwiftDataHost
+[412 / 693] MSLCompiler
+[414 / 694] WebDecimalDivision
+[428 / 696] MetalShaderTranslator
+[438 / 701] CoreLocationHost
+[447 / 702] CoreLocationHost
+[466 / 704]
+[468 / 706] AuthenticationServicesHost
 [474 / 706] MSLCompiler
-[479 / 706] WebFoundation
-[492 / 712] UserNotifications
-[501 / 714] AVFAudioHost
-[506 / 714] WebCombine
-[511 / 714] WebGraphics
-[530 / 721] WebGraphics
-[531 / 722] WebGraphics
-[543 / 724] WebGraphicsNative
-[545 / 726] CoreTransferable
-[556 / 728] WebCoreImage
-[564 / 730] WebMetal
-[571 / 731] WebMetal
-[572 / 732] WebMetal
-[578 / 732] UIKitWebCore
-[583 / 732] SwiftSyntax
-[595 / 738] SwiftBasicFormat
-[595 / 738] SwiftSyntax
-[602 / 738] SwiftDiagnostics
-[607 / 738] SwiftUIWebCore
-[615 / 740] SwiftUIWebCore
-[615 / 740] SwiftUIWebUIKit
-[620 / 740] SwiftParser
-[631 / 744] SwiftOperators
-[636 / 744] SwiftParserDiagnostics
-[644 / 746] SwiftSyntaxBuilder
-[652 / 748] SwiftSyntaxMacros
-[660 / 750] SwiftSyntaxMacroExpansion
-[668 / 752] SwiftCompilerPluginMessageHandling
-[676 / 754] SwiftCompilerPlugin
-[695 / 758] SwiftUIWebMacros
-[698 / 758] BridgeJSMacros
-[701 / 758] SwiftUIWebMacros
-[701 / 758] BridgeJSMacros
-[704 / 760] JavaScriptKit
-error: SwiftCompile normal wasm32 failed with a nonzero exit code. Command line:     cd /home/runner/work/swiftui-web/swiftui-web/Examples
-    
-[718 / 766] WebGPUMetal
-/home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Device.swift:18:12: [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
- [0;36m16 |[0;0m     /// The page's device, or nil without WebGPU; the page asked for it before the app started
- [0;36m17 |[0;0m     /// (Runtime/boot.js).
- [0;36m18 |[0;0m     public nonisolated(unsafe) static let shared: _WebGPUDevice? = _WebGPUDevice()
-    [0;36m|[0;0m            `- [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
- [0;36m19 |[0;0m 
- [0;36m20 |[0;0m     /// Metal sources for `makeDefaultLibrary()`, with the headers they include.
-
-/home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Device.swift:221:16: [1;31merror: [1;39mcannot find 'memcmp' in scope[0;0m
-[0;36m219 |[0;0m         while start < capacity {
-[0;36m220 |[0;0m             let end = min(start + Self.page, capacity)
-[0;36m221 |[0;0m             if [4;39mmemcmp[0;0m(storage + start, sent + start, end - start) != 0 {
-    [0;36m|[0;0m                `- [1;31merror: [1;39mcannot find 'memcmp' in scope[0;0m
-[0;36m222 |[0;0m                 changed = (changed?.lowerBound ?? start)..<end
-[0;36m223 |[0;0m             } else if let range = changed, start - range.upperBound >= Self.page * 4 {
-Failed frontend command:
-/home/runner/.local/share/swiftly/toolchains/6.4.4/usr/bin/swift-frontend -frontend -c /home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Commands.swift /home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Device.swift /home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/More.swift /home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Scripts.swift -supplementary-output-file-map /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/Objects-normal/wasm32/supplementaryOutputs-25 -target wasm32-unknown-wasip1 -disable-objc-interop -sdk /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/WASI.sdk -sysroot /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/WASI.sdk -I /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-webassembly-wasm32 -module-cache-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/ModuleCache.noindex -color-diagnostics -Xcc -fcolor-diagnostics -g -debug-info-format\=dwarf -dwarf-version\=4 -swift-version 6 -Osize -D SWIFT_PACKAGE -D SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -D Xcode -disable-incremental-llvm-codegen -internalize-at-link -serialize-debugging-options -load-plugin-executable /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-linux-x86_64/BridgeJSMacros\#BridgeJSMacros -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -external-plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/plugins/testing\#/home/runner/.local/share/swiftly/toolchains/6.4.4/usr/bin/swift-plugin-server -validate-clang-modules-once -clang-build-session-file /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/ModuleCache.noindex/Session.modulevalidation -disable-sandbox -Xcc -working-directory -Xcc /home/runner/work/swiftui-web/swiftui-web/Examples -resource-dir /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/swift.xctoolchain/usr/lib/swift_static -use-static-resource-dir -file-compilation-dir /home/runner/work/swiftui-web/swiftui-web/Examples -Xcc -resource-dir -Xcc /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/swift.xctoolchain/usr/lib/swift_static/clang -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebCGGeometry/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptKit/include/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebNSRange/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/GeneratedModuleMaps-webassembly-wasm32/WebObjCBlocks.modulemap -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptKit/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebObjCBlocks/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-webassembly-wasm32/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/DerivedSources-normal/wasm32 -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/DerivedSources/wasm32 -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -no-auto-bridging-header-chaining -module-name WebGPUMetal -package-name webgpumetal -const-gather-protocols-file /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/Objects-normal/wasm32/WebGPUMetal_const_extract_protocols.json -in-process-plugin-server-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/plugins -plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/local/lib/swift/host/plugins -enable-default-cmo -parse-as-library -num-threads 4 -o /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/Objects-normal/wasm32/Commands.o -o /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/Objects-normal/wasm32/Device.o -o /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/Objects-normal/wasm32/More.o -o /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/Objects-normal/wasm32/Scripts.o -index-unit-output-path /WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/Objects-normal/wasm32/Commands.o -index-unit-output-path /WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/Objects-normal/wasm32/Device.o -index-unit-output-path /WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/Objects-normal/wasm32/More.o -index-unit-output-path /WebGPUMetal.build/Release-webassembly-wasm32/WebGPUMetal-t.build/Objects-normal/wasm32/Scripts.o
-error: Build failed
-error: Plugin ended with exit code 1
