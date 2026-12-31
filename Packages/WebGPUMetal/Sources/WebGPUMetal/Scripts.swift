@@ -162,12 +162,14 @@ p.variants.set(key, made);
 return made;
 };
 const computePipeline = (p, st, group) => {
-const l = layoutOf(p.kernel, st, C), key = `${l.key}|${group}`;
+const l = layoutOf(p.kernel, st, C), memory = {};
+for (const m of p.kernel.threadgroupMemory || []) memory['group_memory_' + m.index] = Math.max(1, Math.ceil((st.memory?.[m.index] || 0) / m.stride));
+const key = `${l.key}|${group}|${Object.values(memory)}`;
 let made = p.variants.get(key);
 if (!made) {
 M.stats.pipelines++;
 p.variants.set(key, made = { l, pipeline: dev.createComputePipeline({ label: p.label || undefined, layout: dev.createPipelineLayout({ bindGroupLayouts: [l.layout] }),
-compute: { module: moduleOf(l.code), entryPoint: p.kernel.entry, constants: { group_x: group[0], group_y: group[1], group_z: group[2] } } }) });
+compute: { module: moduleOf(l.code), entryPoint: p.kernel.entry, constants: { group_x: group[0], group_y: group[1], group_z: group[2], ...memory } } }) });
 }
 return made;
 };
@@ -335,6 +337,7 @@ case 30: { const s = target(c[i]), at = c[i + 1], b = buffers.get(c[i + 2]); s.b
 case 31: { target(c[i]).buffers[c[i + 1]] = { bytes: true, at: c[i + 2], length: c[i + 3] }; i += 4; break; }
 case 32: { target(c[i]).textures[c[i + 1]] = textures.get(c[i + 2]) || null; i += 3; break; }
 case 33: { target(c[i]).samplers[c[i + 1]] = samplers.get(c[i + 2]) || null; i += 3; break; }
+case 34: { (enc.k.memory ??= {})[c[i]] = c[i + 1]; i += 2; break; }
 case 40: {
 const primitive = c[i], first = c[i + 1], count = c[i + 2], instances = c[i + 3], base = c[i + 4]; i += 5;
 const made = prepare(primitive, count, instances, first, base, -1); if (!made) break;

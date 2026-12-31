@@ -42,7 +42,7 @@ public final class _WebGPUDevice: MTLDevice, @unchecked Sendable {
         guard let runtime = JSObject.global.__swiftuiwebMetal.object, let limits = gpu.limits.object else { return nil }
         self.runtime = runtime
         name = boot.name.string ?? "WebGPU"
-        func limit(_ name: String, _ usual: Int) -> Int { limits[name].number.map { Int($0) } ?? usual }
+        func limit(_ name: String, _ usual: Int) -> Int { limits[name].number.map { Int(min($0, 1 << 30)) } ?? usual }   // a page's number can be past a 32-bit Int
         maxThreadsPerThreadgroup = MTLSize(width: limit("maxComputeWorkgroupSizeX", 256), height: limit("maxComputeWorkgroupSizeY", 256), depth: limit("maxComputeWorkgroupSizeZ", 64))
         maxThreadsTotal = limit("maxComputeInvocationsPerWorkgroup", 256)
         maxBufferLength = min(limit("maxBufferSize", 256 << 20), 1 << 30)
@@ -492,6 +492,11 @@ public final class _WebGPULibrary: MTLLibrary, @unchecked Sendable {
         compilers = made
     }
 
+    func makeFunction(name: String, constants: [String: String]) -> (any MTLFunction)? {
+        for compiler in compilers { if let entry = compiler.entries.first(where: { $0.name == name }) { return _WebGPUFunction(device: device, compiler: compiler.specialized(constants), name: name, stage: entry.stage) } }
+        return nil
+    }
+
     public func makeFunction(name functionName: String) -> (any MTLFunction)? {
         for compiler in compilers { if let entry = compiler.entries.first(where: { $0.name == functionName }) { return _WebGPUFunction(device: device, compiler: compiler, name: entry.name, stage: entry.stage) } }
         return nil
@@ -532,6 +537,7 @@ extension MSLStageCode {
             return one
         }]
         if let pointEntry { out["pointEntry"] = pointEntry }
+        if !threadgroupMemory.isEmpty { out["threadgroupMemory"] = threadgroupMemory.map { ["index": $0.index, "stride": $0.stride] } }
         return out
     }
 }

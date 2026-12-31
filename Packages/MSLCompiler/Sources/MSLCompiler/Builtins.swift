@@ -70,6 +70,9 @@ extension Emitter {
         if name == "as_type" { return try reinterpret(try emit(arguments[0]), types[0], line: line) }
         if name.hasPrefix("atomic_") { return try atomic(name, arguments, line: line) }
         switch name {
+        case "is_function_constant_defined":
+            guard case .ident(let constant)? = arguments.first?.kind else { break }
+            return Value(file.unset.contains(constant) ? "false" : "true", .bool)
         case "discard_fragment":
             guard stage == .fragment else { throw MSLError("discard_fragment outside a fragment function", line: line) }
             return Value("discard", .void)

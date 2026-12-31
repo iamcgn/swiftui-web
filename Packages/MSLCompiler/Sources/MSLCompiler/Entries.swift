@@ -39,6 +39,9 @@ public struct MSLStageCode: Sendable {
     public var writesDepth: Bool
     /// Whether threads outside `dispatchThreads`' grid stop at once (a kernel with a barrier can't).
     public var checksGrid: Bool
+    /// A kernel's `[[threadgroup(n)]]` memory: each index with the bytes of one element. The
+    /// pipeline is made with `group_memory_<n>` elements.
+    public var threadgroupMemory: [(index: Int, stride: Int)] = []
 }
 
 /// A shader file, read once; its functions become WGSL when a pipeline asks.
@@ -46,6 +49,8 @@ public final class MSLCompiler: @unchecked Sendable {
     public static let textureBinding = 32, samplerBinding = 160, constantSamplerBinding = 180, systemBinding = 200
 
     let file: Parser
+    /// The file's tokens as read, for reading it again with function constants.
+    private let tokens: [Tok]
     /// The entry functions, in the file's order, with their stages.
     public var entries: [(name: String, stage: MSLStage)] { file.functions.compactMap { f in f.stage.map { (f.name, $0) } } }
     /// What the file has that couldn't be read, and why.
@@ -53,9 +58,21 @@ public final class MSLCompiler: @unchecked Sendable {
 
     public init(source: String, headers: [String: String] = [:], defines: [String: String] = [:]) throws {
         var preprocessor = Preprocessor(headers: headers, defines: defines)
-        file = Parser(tokens: try preprocessor.run(source))
+        tokens = try preprocessor.run(source)
+        file = Parser(tokens: tokens)
         file.parseFile()
     }
+
+    private init(tokens: [Tok], constants: [String: String]) {
+        self.tokens = tokens
+        file = Parser(tokens: tokens)
+        file.specialization = constants
+        file.parseFile()
+    }
+
+    /// The same file with its function constants given: values as Metal writes them (`true`,
+    /// `3`, `float2(1, 2)`), by the constant's name or its index.
+    public func specialized(_ constants: [String: String]) -> MSLCompiler { MSLCompiler(tokens: tokens, constants: constants) }
 
     private func function(_ name: String, _ stage: MSLStage) throws -> Int {
         guard let index = file.functions.firstIndex(where: { $0.name == name && $0.stage == stage }) else { throw MSLError("there's no \(stage.rawValue) function \(name)") }
@@ -142,6 +159,7 @@ extension Emitter {
         /// Statements ahead of the call.
         var before: [String] = []
         var attributes: [Int] = []
+        var threadgroupMemory: [(index: Int, stride: Int)] = []
         var roots: [(index: Int, name: String, type: String, isUniform: Bool, size: Int, space: Space)] = []
         func input(_ builtin: String, _ type: String) -> String {
             let text = "@builtin(\(builtin)) \(builtin): \(type)"
@@ -194,6 +212,23 @@ extension Emitter {
                 value.sampler = SamplerUse(name: "s\(at)", index: at)
                 bound.append(value)
                 bindings.append(MSLBinding(kind: .sampler(isComparison: false), index: at, binding: MSLCompiler.samplerBinding + at))
+                continue
+            }
+            if stage == .kernel, let attribute = parameter.attribute("threadgroup"), let first = attribute.arguments.first {
+                let at = try file.constant(first)
+                guard case .pointer(let element, _, let isReference, _) = parameter.type else { throw MSLError("its threadgroup memory \(parameter.name) isn't a pointer or a reference", line: line) }
+                if case .part = try form(element, line: line) { throw MSLError("its threadgroup memory \(parameter.name) is of \(describe(element)), whose values share words", line: line) }
+                let bytes = try size(element, line: line)
+                let held = try memoryType(element, line: line)
+                if !isReference {
+                    declarations.append("override group_memory_\(at): u32 = 1u;")
+                    threadgroupMemory.append((at, Self.align(bytes.size, bytes.alignment)))
+                }
+                declarations.append("var<workgroup> tg\(at): \(isReference ? held : "array<\(held), group_memory_\(at)>");")
+                var value = Value("", parameter.type)
+                value.pointer = Pointer(base: Reference("tg\(at)", isShared: true), index: isReference ? nil : "0", element: element, space: .threadgroup, root: nil)
+                if !isReference { arguments.append("0") }
+                bound.append(value)
                 continue
             }
             bound.append(nil)
@@ -340,7 +375,7 @@ extension Emitter {
         // Metal samples wherever it likes; WGSL would refuse a sample whose branch depends on a varying.
         let wgsl = (["diagnostic(off, derivative_uniformity);"] + declarations + functionTexts + text).joined(separator: "\n\n") + "\n"
         return MSLStageCode(name: function.name, stage: stage, wgsl: wgsl, entry: "main_\(stage.rawValue)", bindings: bindings.sorted { $0.binding < $1.binding }, attributes: attributes, usesSystem: usesSystem,
-                            pointEntry: pointEntry, colors: colors, writesDepth: writesDepth, checksGrid: checksGrid)
+                            pointEntry: pointEntry, colors: colors, writesDepth: writesDepth, checksGrid: checksGrid, threadgroupMemory: threadgroupMemory)
     }
 
     private var group: Int { stage == .fragment ? 1 : 0 }

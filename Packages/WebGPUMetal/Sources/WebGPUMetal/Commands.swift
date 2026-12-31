@@ -308,6 +308,7 @@ public final class _WebGPUComputeCommandEncoder: MTLComputeCommandEncoder {
         buffer.bind(2, texture, index)
     }
     func setSampler(_ sampler: (any MTLSamplerState)?, _ index: Int) { buffer.bind(2, sampler, index) }
+    func setThreadgroupMemory(_ length: Int, _ index: Int) { buffer.stream.add(34, index, length) }
 
     private func dispatch(_ countsThreads: Bool, _ grid: MTLSize, _ group: MTLSize) {
         guard let state, grid.width > 0, grid.height > 0, grid.depth > 0 else { return }

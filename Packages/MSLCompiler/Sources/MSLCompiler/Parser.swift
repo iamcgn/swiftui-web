@@ -11,6 +11,10 @@ final class Parser {
     var samplers: [String: MSLSampler] = [:]
     var functions: [Function] = []
     var skipped: [(name: String, error: MSLError)] = []
+    /// Function constants' values as Metal would write them, by name or by index as text, and the
+    /// ones the file declares that no value was given for.
+    var specialization: [String: String] = [:]
+    var unset: Set<String> = []
 
     init(tokens: [Tok]) { self.tokens = tokens }
 
@@ -418,7 +422,16 @@ final class Parser {
             var next = name
             while true {
                 attributes += try self.attributes()
-                if attributes.contains(where: { $0.name == "function_constant" }) { throw MSLError("\(next) is a function constant, which isn't supported yet", line: start) }
+                if let attribute = attributes.first(where: { $0.name == "function_constant" }), let index = attribute.arguments.first {
+                    let given = specialization[next] ?? specialization[String(try constant(index))]
+                    if given == nil { unset.insert(next) }
+                    let reader = Parser(tokens: Lexer.tokens(Array((given ?? "0").utf8)[...], number: start))
+                    constants[next] = VariableDecl(name: next, type: type, value: Expr(.construct(type, [try reader.ternary()]), start), isConst: true, space: .constant, line: start)
+                    attributes = []
+                    guard eat(",") else { break }
+                    next = try identifier()
+                    continue
+                }
                 var value: Expr?
                 if eat("=") { value = try initializer() } else if at("{") { value = try initializer() }
                 constants[next] = VariableDecl(name: next, type: Self.counted(type, value), value: value, isConst: true, space: .constant, line: start)

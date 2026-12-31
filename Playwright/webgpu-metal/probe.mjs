@@ -31,7 +31,8 @@ for (const [device, viewport, scale] of [['wide', { width: 900, height: 600 }, 1
   let result;
   try {
     await page.goto(`${url}?scene=${scene}`, { waitUntil: 'commit', timeout: 120000 });
-    await page.waitForFunction(() => { const v = [...(globalThis.__swiftuiwebMetal?.views ?? [])][0]; return v && v.frames >= 40; }, null, { timeout: 120000 });
+    const died = new Promise((_, no) => page.once('pageerror', no)); died.catch(() => {});
+    await Promise.race([died, page.waitForFunction(() => { const v = [...(globalThis.__swiftuiwebMetal?.views ?? [])][0]; return v && v.frames >= 40; }, null, { timeout: real ? 40000 : 120000 })]);
     result = await page.evaluate(async () => {
       const M = globalThis.__swiftuiwebMetal, v = [...M.views][0], c = v.canvas, stand = c.__stand;
       const facts = { frames: v.frames, held: v.held, ms: +(v.spent / v.frames).toFixed(2), stats: M.stats, errors: M.errors, size: [c.width, c.height], gpu: globalThis.__swiftuiwebGPU.name, presents: M.presents };

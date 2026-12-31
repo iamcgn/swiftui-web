@@ -12,14 +12,16 @@ for (const [kind, counts] of [['draws', [200, 1000, 4000]], ['instances', [1000,
   let r;
   try {
     await page.goto(`${args[0]}?scene=swarm&bare&kind=${kind}&count=${count}&gpu=${gpu}`, { waitUntil: 'commit' });
-    await page.waitForFunction(() => globalThis.__swiftuiwebMetalView?.frames >= 5, null, { timeout: 60000 });
+    const died = new Promise((_, no) => page.once('pageerror', no)); died.catch(() => {});
+    await Promise.race([died, page.waitForFunction(() => globalThis.__swiftuiwebMetalView?.frames >= 5, null, { timeout: 30000 })]);
     r = await page.evaluate(async () => {
       const v = globalThis.__swiftuiwebMetalView, one = new Uint8Array(4); v.stopped = true; cancelAnimationFrame(v.request);
       const settle = () => v.gl ? v.gl.readPixels(0, 0, 1, 1, v.gl.RGBA, v.gl.UNSIGNED_BYTE, one) : globalThis.__swiftuiwebGPU.device.queue.onSubmittedWorkDone();
-      const frame = () => new Promise(requestAnimationFrame), middle = a => a.sort((x, y) => x - y)[a.length >> 1], script = [], total = [];
+      const frame = () => new Promise(requestAnimationFrame), middle = a => a.sort((x, y) => x - y)[a.length >> 1], script = [], total = [], swift = [], ask = v.ask, start = performance.now();
+      v.ask = (...a) => { const s = performance.now(), r = ask(...a); swift.push(performance.now() - s); return r; };
       await settle();
-      for (let b = 0; b < 15; b++) { await frame(); const a = performance.now(); for (let i = 0; i < 12; i++) { const s = performance.now(); v.step(s); script.push(performance.now() - s); } await settle(); total.push((performance.now() - a) / 12); }
-      return { script: +middle(script).toFixed(2), total: +middle(total).toFixed(2), frames: v.frames, errors: globalThis.__swiftuiwebMetal?.errors, gl: v.gl?.getError() };
+      for (let b = 0; b < 15 && (b < 3 || performance.now() - start < 6000); b++) { await frame(); const a = performance.now(); for (let i = 0; i < 12; i++) { const s = performance.now(); v.step(s); script.push(performance.now() - s); } await settle(); total.push((performance.now() - a) / 12); }
+      return { script: +middle(script).toFixed(2), ask: +middle(swift).toFixed(2), batches: total.length, total: +middle(total).toFixed(2), frames: v.frames, errors: globalThis.__swiftuiwebMetal?.errors, gl: v.gl?.getError() };
     });
     if (count === counts[1]) await page.screenshot({ path: `${opt('--shots', '.')}/bench-${kind}-${gpu}.png` });
   } catch (e) { r = { failed: String(e).slice(0, 200) }; }

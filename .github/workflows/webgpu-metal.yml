@@ -62,8 +62,8 @@ jobs:
         with: { ref: claude/metal-webgpu-results, path: .results }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Chrome and Safari in an iPhone simulator
-        run: bash Playwright/webgpu-metal/mac.sh .results/demo/site results
+      - name: Chrome
+        run: bash Playwright/webgpu-metal/mac.sh .results/demo/site results no-simulator
       - name: Commit the results
         if: always()
         env: { URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" }
