@@ -423,7 +423,8 @@ final class Parser {
             while true {
                 attributes += try self.attributes()
                 if let attribute = attributes.first(where: { $0.name == "function_constant" }), let index = attribute.arguments.first {
-                    let given = specialization[next] ?? specialization[String(try constant(index))]
+                    let number = String(try constant(index))
+                    let given = specialization[next] ?? specialization[number]
                     if given == nil { unset.insert(next) }
                     let reader = Parser(tokens: Lexer.tokens(Array((given ?? "0").utf8)[...], number: start))
                     constants[next] = VariableDecl(name: next, type: type, value: Expr(.construct(type, [try reader.ternary()]), start), isConst: true, space: .constant, line: start)
