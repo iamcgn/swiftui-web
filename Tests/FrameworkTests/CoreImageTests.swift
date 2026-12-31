@@ -85,7 +85,7 @@ private func filters(_ commands: [DisplayCommand]) -> [DisplayFilter] {
         controls.setValue(2.0, forKey: kCIInputContrastKey)
         controls.setDefaults()
         #expect(controls.value(forKey: kCIInputContrastKey) as? Double == 1)
-        #expect(CIFilter.filterNames(inCategory: kCICategoryBlur) == ["CIGaussianBlur"])
+        #expect(CIFilter.filterNames(inCategory: kCICategoryBlur) == ["CIBoxBlur", "CIDiscBlur", "CIGaussianBlur", "CIMotionBlur"])
         let multiply = try #require(CIFilter(name: "CIMultiplyCompositing", parameters: [
             kCIInputImageKey: CIImage(color: .red), kCIInputBackgroundImageKey: CIImage(cgImage: bitmap(2, 2)),
         ]))
