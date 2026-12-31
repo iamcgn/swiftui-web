@@ -1,49 +1,61 @@
+Updating https://github.com/swiftlang/swift-syntax
+Updating https://github.com/swiftwasm/JavaScriptKit.git
+Updating https://github.com/swiftlang/swift-toolchain-sqlite
+Updated https://github.com/swiftwasm/JavaScriptKit.git (0.45s)
+Updated https://github.com/swiftlang/swift-toolchain-sqlite (0.47s)
+Updated https://github.com/swiftlang/swift-syntax (0.66s)
+Computing version for https://github.com/swiftwasm/JavaScriptKit.git
+Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.58.0 (0.88s)
+Computing version for https://github.com/swiftlang/swift-toolchain-sqlite
+Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (0.19s)
+Computing version for https://github.com/swiftlang/swift-syntax.git
+Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (0.35s)
 warning: 'webgraphics': you may be able to install cairo using your system-packager:
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Pre-planning 1 / 1863]
-[Planning 359 / 1863]
-[Planning 1000 / 1863]
-[Planning 1188 / 1863]
-[Planning 1688 / 1863]
-[Constructing 1 / 4008]
+[Provisioning 34 / 96]
+[Pre-planning 1 / 2040]
+[Planning 541 / 2040]
+[Planning 1350 / 2040]
+[Planning 1538 / 2040]
+[Creating build graph]
 [Starting]
-[12 / 121] TranslationHost
-[18 / 121] UserNotificationsHost
-[24 / 122] SwiftDataHost
-[27 / 124] SpeechRecognitionHost
-[37 / 126] MSLCompiler
-[39 / 127] MSLCompiler
-[39 / 127] WebDecimalDivision
-[42 / 127] WebDecimalDivision
-[49 / 129] CoreLocationHost
-[50 / 129] CoreMotionHost
-[55 / 130] CoreLocationHost
-[60 / 130] AVCaptureHost
-[63 / 131] AuthenticationServicesHost
-[70 / 134] SwiftUIWebMacros
-[71 / 134] SwiftUIWebMacros
-[77 / 136] CoreLocationHost
-[82 / 137] MetalShaderTranslator
-[84 / 136] MSLCompiler
-[86 / 135] WebFoundation
-[96 / 144] WebFoundation
-[101 / 147] UserNotifications
-[103 / 147] WebCombine
-[105 / 146] WebGraphics
-[117 / 162] UIKitWebCore
-[118 / 162] WebGraphicsHeadless
-[122 / 165] WebGraphicsNative
-[125 / 167] WebCoreImage
-[126 / 167] WebGraphicsNative
-[131 / 173] WebSIMD
-[144 / 176]
-[145 / 177] WebSIMD
-[153 / 180] WebCoreImage
-[155 / 179] UIKitWebCore
-[161 / 183] UIKit
-[165 / 184] WebGPUMetal
+[17 / 209] SwiftUIWebMacros
+[31 / 210] SwiftDataHost
+[33 / 211] Security
+[44 / 213] SwiftFoundation
+[49 / 213] MediaPlayerHost
+[52 / 212] WebDecimalDivision
+[62 / 215] CoreLocationHost
+[82 / 216] AuthenticationServicesHost
+[88 / 216] AuthenticationServicesHost
+[89 / 217] AuthenticationServicesHost
+[92 / 217] UIKitSubmodules
+[100 / 217] SwiftUIWebMacros
+[104 / 220] MetalKit
+[118 / 221] JavaScriptEventLoop
+[120 / 222] BackgroundTasksHost
+[123 / 222] MetalShaderTranslator
+[125 / 221] MSLCompiler
+[127 / 220] WebFoundation
+[137 / 229] WebFoundation
+[141 / 231] WebFoundation
+[155 / 236] Security
+[157 / 237] Security
+[162 / 237] WebCombine
+[172 / 238] WebFoundationFormats
+[177 / 238] WebGraphics
+[189 / 254] WebImageIO
+[196 / 259] WebGraphicsNative
+[199 / 257] WebSIMD
+[202 / 259] WebCoreImage
+[206 / 267] WebSIMD
+[226 / 272] CoreGraphics
+[234 / 274] Foundation
+[239 / 274] WebMetal
+[241 / 273] UIKitWebCore
+[247 / 277] UIKit
 /home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Device.swift:19:12: [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m17 |[0;0m     /// The page's device, or nil without WebGPU; the page asked for it before the app started
  [0;36m18 |[0;0m     /// (Runtime/boot.js).
@@ -51,11 +63,14 @@ Building for production...
     [0;36m|[0;0m            `- [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m20 |[0;0m 
  [0;36m21 |[0;0m     private var defaultLibrary: _WebGPULibrary??
-[177 / 193] WebGPUMetalKit
-[189 / 200] SwiftUIWebCore
-[196 / 206] SwiftUIWebCore
-[207 / 217] SwiftUIWebUIKit
-[214 / 219] SwiftUI
+[251 / 278] WebGPUMetal
+[265 / 285] Metal
+[265 / 285] WebGPUMetalKit
+[275 / 286] SwiftUIWebCore
+[282 / 292] SwiftUIWebCore
+[293 / 303] SwiftUIWebUIKit
+[295 / 302] SwiftUIWebCanvas
+[300 / 305] SwiftUI
 /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:83:33: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
  [0;36m81 |[0;0m         do {
  [0;36m82 |[0;0m             switch demo {
@@ -105,9 +120,9 @@ Building for production...
  [0;36m91 |[0;0m             return Renderer(device)
 
 [#UnnecessaryEffectMarker]: <https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker>
-[218 / 220] MetalDemo-product
-[220 / 220] MetalDemo-product
-Build complete! (332.82 secs)
+[304 / 306] MetalDemo-product
+[306 / 306] MetalDemo-product
+Build complete! (268.90 secs)
 Packaging...
 [1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
 [2/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/MetalDemo.wasm.no-dwarf: [32mbuilding[0m
@@ -127,8 +142,4 @@ Optimizing the wasm file...
 [14/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.d.ts: [32mbuilding[0m
 [15/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.js: [32mbuilding[0m
 Packaging finished
-assets: no *.xcassets under /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo
-assets: 0 image set(s), 0 colour set(s), 0 data set(s) from 0 catalog(s), 0 font(s)
-package resources: 0 bundle(s)
-package resources: listed 1 file(s)
-Bundle: Examples/MetalDemo/.build/wasm/plugins/PackageToJS/outputs/Package
+scripts/build-wasm.sh: line 71: BUNDLE: unbound variable
