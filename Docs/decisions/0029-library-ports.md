@@ -28,9 +28,16 @@ SwiftUIWeb carries its own web version of such a library, as it carries Apple's 
 - **Sweep:** the coverage sweep (`PORTS` in `Tools/Coverage/sweep.py`) doesn't build the package's
   own target, and builds what depends on it against SwiftUIWeb's.
 
-Not every pinned library gets a web version. Those that need what a page can't have stay out:
-swift-nio-ssl and MailCore2 (raw TCP sockets for mail) and Firebase (dozens of binary and
-Objective-C targets for 2 errors in the corpus).
+At first not every pinned library got one: swift-nio-ssl and MailCore2 (raw TCP sockets for mail)
+and Firebase (dozens of binary and Objective-C targets for 2 errors) stayed out. Corey's finish
+line of Dec 30 ("parity and all those tests app build with no errors") brings them in too. Where
+a call needs what a page can't do, the web version follows the SDK's convention for it (a stream
+or socket opens into the error a device with no network gives) and the support list says so.
+
+A library an app pins that can no longer be fetched at all gets one the same way. EhPanda pins
+EhPanda-Team's forks of TTProgressHUD, AlertKit (rebeloper's) and its own DeprecatedAPI, and all
+three are gone from GitHub, so the app can't build on Xcode either. Their web versions follow the
+upstream libraries' API as EhPanda calls it.
 
 ## Consequences
 

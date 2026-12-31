@@ -2,13 +2,49 @@
 // the keychain and image APIs through CF types (keychain-swift's `kCFBooleanTrue`, Alamofire's
 // `CFError`, Kingfisher's `CFDictionary`), and Apple's Foundation re-exports Core Foundation, so
 // they are here for `import Foundation` and for the `CoreFoundation` and `Security` shadows
-// (Packages/Shadows). Each CF type is the Swift type it bridges to on Apple platforms: a
-// `CFDictionary` is the dictionary an app writes `as CFDictionary` (an identity coercion here),
-// a `CFString` is `String`, a `CFBoolean` is `Bool`. The clock types are in Threading.swift.
+// (Packages/Shadows). Without the Objective-C runtime each CF type is the Swift type it bridges
+// to on Apple platforms: a `CFDictionary` is the dictionary an app writes `as CFDictionary` (an
+// identity coercion), a `CFString` is `String`, a `CFBoolean` is `Bool`. With the runtime the
+// string, dictionary, boolean and number types are the objects Foundation bridges those values
+// to, classes as on Apple's platforms, where they are toll-free bridged: a `kSecClass…` constant
+// goes where an `AnyObject` is asked for, `[String?: AnyObject]() as CFDictionary` bridges, and
+// `cfString as String` reads the text back (SwiftKeychainWrapper). Code here reads them through
+// `_cfEntries` and `as String`, which compile either way. The clock types are in Threading.swift.
 #if os(WASI)
 public typealias CFTypeRef = AnyObject
+#if canImport(ObjectiveC)
+public typealias CFString = NSString
+public typealias CFDictionary = _WebNSDictionary
+#else
 public typealias CFString = String
 public typealias CFDictionary = [String: Any]
+#endif
+
+/// A CF dictionary's entries by string key: with the runtime, the bridged dictionary's entries
+/// (string objects read as `String`, keys and values alike), else the dictionary itself.
+public func _cfEntries(_ dictionary: CFDictionary?) -> [String: Any] {
+    guard let dictionary else { return [:] }
+    #if canImport(ObjectiveC)
+    var result: [String: Any] = [:]
+    for (key, value) in dictionary.entries {
+        let name: String
+        if let text = key.base as? _WebNSString { name = text.string } else if let text = key.base as? String { name = text } else { name = "\(key.base)" }
+        result[name] = (value as? _WebNSString).map { $0.string as Any } ?? value
+    }
+    return result
+    #else
+    return dictionary
+    #endif
+}
+
+/// Entries by string key as a CF dictionary (the bridged object with the runtime).
+public func _cfDictionary(_ entries: [String: Any]) -> CFDictionary {
+    #if canImport(ObjectiveC)
+    _WebNSDictionary(entries: Dictionary(uniqueKeysWithValues: entries.map { (AnyHashable($0.key), $0.value) }))
+    #else
+    entries
+    #endif
+}
 public typealias CFArray = [Any]
 public typealias CFData = Data
 public typealias CFURL = URL
@@ -62,13 +98,13 @@ private let _ianaAliases: [String: String] = ["utf8": "utf-8", "ascii": "us-asci
 /// The encoding an IANA charset name (`"UTF-8"`, `"iso-8859-1"`) names, ignoring case;
 /// `kCFStringEncodingInvalidId` for a name it does not know.
 public func CFStringConvertIANACharSetNameToEncoding(_ theString: CFString!) -> CFStringEncoding {
-    let name = theString.lowercased()
+    let name = (theString as String).lowercased()
     let canonical = _ianaAliases[name] ?? name
     return _cfEncodings.first { $0.2 == canonical }?.0 ?? kCFStringEncodingInvalidId
 }
 /// The IANA charset name of an encoding, nil for one it does not know.
 public func CFStringConvertEncodingToIANACharSetName(_ encoding: CFStringEncoding) -> CFString! {
-    _cfEncodings.first { $0.0 == encoding }?.2
+    _cfEncodings.first { $0.0 == encoding }.map { $0.2 as CFString }
 }
 /// The `String.Encoding` raw value of a CF encoding (`kCFStringEncodingInvalidId` for one it does not know).
 public func CFStringConvertEncodingToNSStringEncoding(_ encoding: CFStringEncoding) -> UInt {
@@ -81,19 +117,22 @@ public func CFStringConvertNSStringEncodingToEncoding(_ encoding: UInt) -> CFStr
 
 /// A `CFError`'s domain, code and user info (a `CFError` is an `NSError`).
 public typealias CFErrorDomain = CFString
-public func CFErrorGetDomain(_ err: CFError!) -> CFErrorDomain! { err.domain }
+public func CFErrorGetDomain(_ err: CFError!) -> CFErrorDomain! { err.domain as CFString }
 /// An error in `domain` with `code`.
 public func CFErrorCreate(_ allocator: CFAllocator!, _ domain: CFErrorDomain!, _ code: CFIndex, _ userInfo: CFDictionary!) -> CFError! {
-    NSError(domain: domain, code: code, userInfo: userInfo ?? [:])
+    NSError(domain: (domain.map { $0 as String }) ?? "", code: code, userInfo: _cfEntries(userInfo))
 }
-/// The same, for a domain given as an `NSString` (Starscream's `"..." as NSString?`).
+#if !canImport(ObjectiveC)
+/// The same, for a domain given as an `NSString` (Starscream's `"..." as NSString?`); with the
+/// runtime a `CFErrorDomain` is an `NSString`, so the one above takes it.
 @_disfavoredOverload
 public func CFErrorCreate(_ allocator: CFAllocator!, _ domain: NSString?, _ code: CFIndex, _ userInfo: CFDictionary!) -> CFError! {
-    CFErrorCreate(allocator, domain?.string ?? "", code, userInfo)
+    NSError(domain: domain?.string ?? "", code: code, userInfo: _cfEntries(userInfo))
 }
+#endif
 public func CFErrorGetCode(_ err: CFError!) -> CFIndex { err.code }
-public func CFErrorCopyUserInfo(_ err: CFError!) -> CFDictionary! { err.userInfo }
-public func CFErrorCopyDescription(_ err: CFError!) -> CFString! { err.localizedDescription }
+public func CFErrorCopyUserInfo(_ err: CFError!) -> CFDictionary! { _cfDictionary(err.userInfo) }
+public func CFErrorCopyDescription(_ err: CFError!) -> CFString! { err.localizedDescription as CFString }
 
 /// A Core Foundation type's identifier: what `CFGetTypeID` answers for an object, compared with
 /// a type's own (`CFGetTypeID(number) == CFBooleanGetTypeID()` tells a JSON boolean from the
@@ -112,11 +151,11 @@ public func CFURLGetTypeID() -> CFTypeID { 29 }
 /// platforms); nil for a string that isn't a URL, as Core Foundation's is.
 public func CFURLCreateWithString(_ allocator: CFAllocator!, _ URLString: CFString!, _ baseURL: CFURL!) -> CFURL! {
     guard let URLString else { return nil }
-    return URL(string: URLString, relativeTo: baseURL)
+    return URL(string: URLString as String, relativeTo: baseURL)
 }
 
 /// The URL's string, as it was given (relative to its base, if it has one).
-public func CFURLGetString(_ anURL: CFURL!) -> CFString! { anURL?.relativeString }
+public func CFURLGetString(_ anURL: CFURL!) -> CFString! { anURL.map { $0.relativeString as CFString } }
 
 /// The URL resolved against its base.
 public func CFURLCopyAbsoluteURL(_ relativeURL: CFURL!) -> CFURL! { relativeURL?.absoluteURL }
@@ -162,7 +201,7 @@ public typealias CFAttributedString = NSAttributedString
 public typealias CFMutableAttributedString = NSMutableAttributedString
 /// The length in UTF-16 units.
 public func CFAttributedStringGetLength(_ aStr: CFAttributedString!) -> CFIndex { aStr.length }
-public func CFAttributedStringGetString(_ aStr: CFAttributedString!) -> CFString! { aStr.string }
+public func CFAttributedStringGetString(_ aStr: CFAttributedString!) -> CFString! { aStr.string as CFString }
 
 // Implicitly unwrapped, as Apple's Swift overlay declares them. With the Objective-C runtime they
 // are the objects a `Bool` bridges to, so `true as AnyObject === kCFBooleanTrue`, as on Apple's.
