@@ -326,6 +326,8 @@ import WebCombine
         #expect(!(saved["arguments." + suffix] ?? "").contains("mapRadar"))
         UserDefaults._launchArguments = []
         #expect(suite.string(forKey: "scene." + suffix) == "written")
+    }
+
     // A formatter's locale, time zone or calendar set to nil goes back to its default, as
     // Foundation's, and formats on (OscarWeather stopped at a nil one).
     @Test func formatterPropertiesSetToNilGoBackToTheirDefaults() {
