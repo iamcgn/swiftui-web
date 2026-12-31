@@ -93,6 +93,7 @@ struct MetalView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> MTKView {
+        if Options.value("check") == "completion" { CompletionCheck.offer(device) }
         let view = MTKView(frame: .zero, device: device)
         context.coordinator.prepare(view)
         view.delegate = context.coordinator
