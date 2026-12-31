@@ -458,6 +458,18 @@ jobs:
           python3 -m http.server ${PORT_8788} --bind 127.0.0.1 --directory Examples/MetalMapDemo >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8788}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node metal-map-probe.mjs http://127.0.0.1:${PORT_8788}/index.html --out ../.build/apps/metal-map-probe)
+      - name: The corpus's Metal render shaders translate, compile and link in WebGL2 (OscarWeather's radar and wind, read at the commit the scan reads; decision 0031)
+        if: matrix.part == 'examples'
+        run: |
+          . ~/.swiftly/env.sh
+          dir="$RUNNER_TEMP/oscar-weather"; rm -rf "$dir"; mkdir -p "$dir"
+          git -C "$dir" init -q
+          git -C "$dir" fetch -q --depth 1 https://github.com/strumswell/oscar-weather b623929feaac4e9e1db5149793230f965502ebf7
+          git -C "$dir" checkout -q FETCH_HEAD
+          mapfile -t files < <(find "$dir" \( -name 'RadarCustomStyleLayer.swift' -o -name 'WindParticleShaders.metal' \) | sort)
+          printf 'reading %s\n' "${files[@]}"
+          swift run --scratch-path .build/native MetalShadersGen --render "$RUNNER_TEMP/metal-render.json" "${files[@]}"
+          (cd Playwright && node metal-corpus-probe.mjs "$RUNNER_TEMP/metal-render.json" --expect radar_style_vs,radar_style_fs,veil_vs,veil_fs,wind_particle_vs,wind_particle_fs)
       - name: Core Data through SwiftUI's trait (decision 0024) — a view importing only SwiftUI, a predicate importing only Foundation, saves and a reload
         if: matrix.part == 'examples'
         run: |
