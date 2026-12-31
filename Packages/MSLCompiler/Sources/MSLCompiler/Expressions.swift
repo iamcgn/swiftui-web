@@ -86,6 +86,13 @@ extension Emitter {
             out.literal = value
             return out
         }
+        // In a method, a field of its struct.
+        if name != "this", let own = find("this"), case .pointer(.structure(let structure), _, _, _) = own.type, file.structs[structure]?.contains(where: { $0.name == name }) == true {
+            return try member(Expr(.ident("this"), line), name, arrow: false, line: line)
+        }
+        if name != "this", let own = find("this"), case .structure(let structure) = own.type, file.structs[structure]?.contains(where: { $0.name == name }) == true {
+            return try member(Expr(.ident("this"), line), name, arrow: false, line: line)
+        }
         throw MSLError("\(name) isn't defined", line: line)
     }
 
@@ -101,6 +108,8 @@ extension Emitter {
 
     private func member(_ base: Expr, _ name: String, arrow: Bool, line: Int) throws -> Value {
         var source = try emit(base)
+        var arrow = arrow
+        if arrow, case .ident("this") = base.kind { arrow = false }   // kept as a reference
         if arrow {
             guard let pointer = source.pointer ?? decayed(source) else { throw MSLError("-> on something that isn't a pointer", line: line) }
             source = try value(at: try place(pointer, at: "0", line: line), root: pointer.root, space: pointer.space, line: line)
@@ -416,6 +425,15 @@ extension Emitter {
     // MARK: Calls of the file's own functions
 
     func call(_ name: String, _ types: [MType], _ arguments: [Expr], line: Int) throws -> Value {
+        if let templates = file.functionTemplates[name] { try instantiate(name, templates, types, arguments) }
+        // In a method, another of its struct's.
+        if let own = find("this"), !name.contains("::"), file.functions.contains(where: { $0.name.hasSuffix("::" + name) }) {
+            var type = own.type
+            if case .pointer(let to, _, _, _) = type { type = to }
+            if case .structure(let structure) = type, file.functions.contains(where: { $0.name == "\(structure)::\(name)" }) {
+                return try call("\(structure)::\(name)", types, [Expr(.ident("this"), line)] + arguments, line: line)
+            }
+        }
         let candidates = file.functions.indices.filter { file.functions[$0].name == name && file.functions[$0].stage == nil }
         guard !candidates.isEmpty else {
             if let value = try builtin(name, types, arguments, line: line) { return value }
@@ -443,6 +461,43 @@ extension Emitter {
         let ranked = candidates.compactMap { index in distance(file.functions[index]).map { (index, $0) } }.min { $0.1 < $1.1 }
         guard let chosen = ranked?.0 else { throw MSLError("it calls \(name) with arguments none of its forms take", line: line) }
         return try call(chosen, values, arguments, line: line)
+    }
+
+    /// Makes the function a template gives for a call: with the types written, or those among the
+    /// arguments' own that its parameters then match.
+    private func instantiate(_ name: String, _ templates: [(parameters: [String], start: Int)], _ types: [MType], _ arguments: [Expr]) throws {
+        func fits(_ function: Function, _ given: [MType]) -> Bool {
+            guard given.count <= function.parameters.count, function.parameters.dropFirst(given.count).allSatisfy({ $0.value != nil }) else { return false }
+            return zip(given, function.parameters).allSatisfy { type, parameter in
+                var wanted = parameter.type
+                if case .pointer(let to, _, true, _) = wanted { wanted = to }
+                if case .pointer(let to, _, false, _) = wanted, case .pointer(let from, _, _, _) = type { return to == from }
+                return wanted == type
+            }
+        }
+        for template in templates where !types.isEmpty && types.count == template.parameters.count { if file.instantiate(template, types) != nil { return } }
+        // Only to see their types: what emitting them writes is dropped.
+        let saved = (output, temporaries)
+        defer { (output, temporaries) = saved }
+        let given = try arguments.map { try emit($0).type }
+        if file.functions.contains(where: { $0.name == name && $0.stage == nil && fits($0, given) }) { return }
+        var choices: [MType] = []
+        for type in given {
+            var type = type
+            if case .pointer(let to, _, _, _) = type { type = to }
+            if !choices.contains(type) { choices.append(type) }
+            if let (scalar, count) = type.components, count > 1, !choices.contains(.scalar(scalar)) { choices.append(.scalar(scalar)) }
+            if case .texture(let texture) = type, !choices.contains(.scalar(texture.sample)) { choices.append(.scalar(texture.sample)) }
+        }
+        for template in templates {
+            var lists: [[MType]] = [[]]
+            for _ in template.parameters { lists = lists.flatMap { list in choices.map { list + [$0] } }; if lists.count > 256 { return } }
+            for list in lists {
+                guard let made = file.instantiate(template, list) else { continue }
+                if fits(file.functions[made], given) { return }
+                file.functions.removeLast()
+            }
+        }
     }
 
     private func call(_ index: Int, _ given: [Value], _ expressions: [Expr], line: Int) throws -> Value {
@@ -552,7 +607,7 @@ extension Emitter {
     func make(_ index: Int, _ key: String, _ bound: [Value?]) throws -> String {
         if let made = madeFunctions[key] { return made.name }
         let function = file.functions[index]
-        let name = "fn_\(function.name)_\(madeFunctions.count)"
+        let name = "fn_\(function.name.replacing("::", with: "_"))_\(madeFunctions.count)"
         madeFunctions[key] = (name, function.returns)
         let saved = (output, scopes, returns, temporaries)
         defer { (output, scopes, returns, temporaries) = saved }

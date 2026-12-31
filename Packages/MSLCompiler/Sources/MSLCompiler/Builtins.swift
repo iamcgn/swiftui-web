@@ -236,7 +236,12 @@ extension Emitter {
     // MARK: Textures
 
     func method(_ base: Expr, _ name: String, _ arguments: [Expr], line: Int) throws -> Value {
+        let before = output
         let source = try emit(base)
+        if case .structure(let structure) = source.type, file.functions.contains(where: { $0.name == "\(structure)::\(name)" }) {
+            output = before   // the call emits it again
+            return try call("\(structure)::\(name)", [], [base] + arguments, line: line)
+        }
         guard let texture = source.texture else { throw MSLError("\(name)() on a \(describe(source.type))", line: line) }
         let type = texture.type
         let t = texture.name

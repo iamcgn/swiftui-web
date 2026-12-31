@@ -14,6 +14,8 @@ final class Parser {
     /// Function constants' values as Metal would write them, by name or by index as text, and the
     /// ones the file declares that no value was given for.
     var specialization: [String: String] = [:]
+    /// Function templates: their type parameters and where the function after them starts.
+    var functionTemplates: [String: [(parameters: [String], start: Int)]] = [:]
     var unset: Set<String> = []
 
     init(tokens: [Tok]) { self.tokens = tokens }
@@ -184,7 +186,8 @@ final class Parser {
             guard case .scalar(let s) = element, numbers.count == 2 else { throw MSLError("a matrix it can't read", line: line) }
             return .matrix(s, numbers[0], numbers[1])
         case "atomic":
-            guard case .scalar(let s) = element, s == .int || s == .uint else { throw MSLError("atomic<\(element)> has no WebGPU form: only int and uint do", line: line) }
+            guard case .scalar(let s) = element else { throw MSLError("an atomic it can't read", line: line) }
+            guard s == .int || s == .uint else { throw MSLError("atomic<\(s.rawValue)> has no WebGPU form: only int and uint do", line: line) }
             return .atomic(s)
         default:
             guard case .scalar(let s) = element else { throw MSLError("a texture of something other than numbers", line: line) }
@@ -248,6 +251,20 @@ final class Parser {
         }
     }
 
+    /// The function a template makes with these types, added to the file's; nil when it can't be.
+    func instantiate(_ template: (parameters: [String], start: Int), _ types: [MType]) -> Int? {
+        let saved = (tokens, i, aliases, skipped.count)
+        defer {
+            (tokens, i, aliases) = (saved.0, saved.1, saved.2)
+            skipped.removeLast(skipped.count - saved.3)
+        }
+        for (name, type) in zip(template.parameters, types) { aliases[name] = type }
+        i = template.start
+        let count = functions.count
+        guard (try? functionOrGlobal()) != nil, functions.count == count + 1 else { return nil }
+        return count
+    }
+
     private func functionName(from start: Int) -> String? {
         var k = start
         while k < tokens.count, tokens[k].text != "(", tokens[k].text != ";", tokens[k].text != "{" { k += 1 }
@@ -290,7 +307,20 @@ final class Parser {
             try expect("{")
             return
         }
-        if at("template") { throw MSLError("it's a template, which isn't translated yet", line: line) }
+        if at("template") {
+            i += 1
+            try expect("<")
+            var parameters: [String] = []
+            repeat {
+                guard eat("typename") || eat("class") else { throw MSLError("it's a template over something other than types, which isn't translated yet", line: line) }
+                parameters.append(try identifier())
+            } while eat(",")
+            try expect(">")
+            guard !at("struct"), !at("class"), let name = functionName(from: i) else { throw MSLError("it's a struct template, which isn't translated yet", line: line) }
+            functionTemplates[name, default: []].append((parameters, i))
+            skipDeclaration()
+            return
+        }
         if at("typedef") {
             i += 1
             if at("struct") || at("enum") || at("union") {
@@ -355,11 +385,20 @@ final class Parser {
         }
         guard eat("{") else { return .structure(name) }
         var fields: [Field] = []
+        var methods: [Int] = []
         structs[name] = []
         do {
             while !at("}"), i < tokens.count {
                 if eat(";") { continue }
+                let begin = i
                 let base = try type()
+                if tok.kind == .ident, peek().text == "(" {
+                    // A method: a function whose first parameter is the struct.
+                    i = begin
+                    methods.append(begin)
+                    skipDeclaration()
+                    continue
+                }
                 repeat {
                     var type = base.type
                     while at("*") || at("&") { type = .pointer(type, base.space ?? .thread, isReference: at("&"), isConst: base.isConst); i += 1 }
@@ -370,7 +409,6 @@ final class Parser {
                     if eat("=") { throw MSLError("\(name).\(field) has a default value, which isn't read yet", line: line) }
                     fields.append(Field(name: field, type: type, attributes: attributes))
                 } while eat(",")
-                if at("(") { throw MSLError("\(name) has a method, which isn't translated yet", line: line) }
                 try expect(";")
             }
         } catch {
@@ -379,6 +417,19 @@ final class Parser {
         }
         try expect("}")
         structs[name] = fields
+        let end = i
+        for start in methods {
+            i = start
+            let line = self.line, count = functions.count
+            do {
+                try functionOrGlobal()
+                guard functions.count == count + 1 else { continue }
+                let made = functions[count]
+                functions[count].name = "\(name)::\(made.name)"
+                functions[count].parameters.insert(Parameter(name: "this", type: .pointer(.structure(name), .thread, isReference: true, isConst: made.isConst), attributes: [], value: nil), at: 0)
+            } catch { skipped.append((functionName(from: start) ?? name, (error as? MSLError) ?? MSLError("\(error)", line: line))) }
+        }
+        i = end
         return .structure(name)
     }
 
@@ -474,11 +525,12 @@ final class Parser {
         }
         try expect(")")
         attributes += try self.attributes()
+        let isConst = eat("const") || (eat("thread") || eat("constant") || eat("device")) && eat("const")
         if eat(";") { return }   // a declaration ahead of its definition
         if attributes.contains(where: { $0.name == "stitchable" }) { throw MSLError("it's a SwiftUI shader function, which runs in the painter (decision 0030)", line: start) }
         guard at("{") else { throw MSLError("expected its body", line: line) }
         let body = try block()
-        functions.append(Function(name: name, stage: stage, returns: base.type, returnAttributes: attributes, parameters: parameters, body: body, line: start))
+        functions.append(Function(name: name, stage: stage, returns: base.type, returnAttributes: attributes, parameters: parameters, body: body, line: start, isConst: isConst))
     }
 
     /// An array declared `[]` takes its count from its values.

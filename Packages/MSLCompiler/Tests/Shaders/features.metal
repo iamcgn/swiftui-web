@@ -8,11 +8,13 @@ constant bool useFog [[function_constant(0)]];
 struct Light { packed_float3 position; float radius; half4 color; float4x4 view; };
 struct VOut { float4 position [[position]]; float2 uv; float3 normal; uint which [[flat]]; };
 struct VIn { float3 position [[attribute(0)]]; float2 uv [[attribute(1)]]; };
-struct Circle { float2 center; float radius; float area() const { return M_PI_F * radius * radius; } };
+struct Circle { float2 center; float radius; float area() const { return M_PI_F * radius * radius; } void grow(float by) { radius *= by; } bool holds(float2 p) const { return distance(p, center) < radius && area() > 0; } };
 struct Two { float4 a [[color(0)]]; float4 b [[color(1)]]; };
 struct Deep { float4 color [[color(0)]]; float depth [[depth(any)]]; };
 struct Scene { constant Light *lights; texture2d<float> image; };
 template <typename T> T twice(T x) { return x + x; }
+template <typename T, typename U> static T between(vec<T, 2> a, U k) { return mix(a.x, a.y, T(k)); }
+template <typename T> T first_of(device T *p, uint i) { return p[i]; }
 static float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 static void bump(thread float &x, float by) { x += by; }
 static float at(constant Light *l, uint i) { return l[i].radius; }
@@ -23,8 +25,8 @@ vertex void f_vertex_writes(uint v [[vertex_id]], device float *out [[buffer(0)]
 fragment float4 f_packed_struct(VOut in [[stage_in]], constant Light &l [[buffer(0)]]) { float3 d = l.position - in.normal; return float4(l.color) * saturate(1 - length(d) / l.radius); }
 fragment float4 f_constant_array(VOut in [[stage_in]]) { return float4(palette[in.which % 3], 1); }
 fragment float4 f_function_constant(VOut in [[stage_in]]) { if (useFog) { return float4(0.5); } return float4(1); }
-fragment float4 f_template(VOut in [[stage_in]]) { return float4(twice(in.uv), twice(0.25f), 1); }
-fragment float4 f_struct_method(VOut in [[stage_in]]) { Circle c{in.uv, 2.0}; return float4(c.area()); }
+fragment float4 f_template(VOut in [[stage_in]]) { return float4(twice(in.uv), twice(0.25f), between(in.uv, 0.5h) + twice<float>(1)); }
+fragment float4 f_struct_method(VOut in [[stage_in]]) { Circle c{in.uv, 2.0}; c.grow(1.5); return c.holds(in.uv) ? float4(c.area()) : float4(0); }
 fragment Two f_two_targets(VOut in [[stage_in]]) { Two t; t.a = float4(in.uv, 0, 1); t.b = float4(in.normal, 1); return t; }
 fragment Deep f_depth_out(VOut in [[stage_in]]) { return { float4(1), in.uv.x }; }
 fragment float4 f_discard(VOut in [[stage_in]], bool front [[front_facing]]) { if (!front || in.uv.x < 0.5) discard_fragment(); return float4(1); }
@@ -58,3 +60,4 @@ kernel void f_simd_group(uint i [[thread_position_in_grid]], device float *x [[b
 kernel void f_short_index(ushort2 g [[thread_position_in_grid]], constant ushort &w [[buffer(1)]], device uchar4 *p [[buffer(0)]]) { p[g.y * w + g.x] = uchar4(g.x, g.y, 0, 255); }
 kernel void f_matrices(uint i [[thread_position_in_grid]], device float3x3 *m [[buffer(0)]], device packed_float3 *v [[buffer(1)]]) { float3x3 t = transpose(m[i]); t[0] += 1; v[i] = t * float3(v[i]); m[i] = t * 2.0; }
 kernel void f_pointer_walk(uint i [[thread_position_in_grid]], device float *p [[buffer(0)]]) { device float *q = p + i * 4; q[0] = *(q + 1); }
+kernel void f_template_pointer(uint i [[thread_position_in_grid]], device float2 *p [[buffer(0)]], device uint *q [[buffer(1)]]) { p[i] = first_of(p, i + 1) * float(first_of(q, i)); }

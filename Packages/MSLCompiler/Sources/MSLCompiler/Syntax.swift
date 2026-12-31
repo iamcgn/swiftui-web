@@ -154,6 +154,8 @@ struct Function: Sendable {
     var parameters: [Parameter]
     var body: [Stmt]
     var line: Int
+    /// Whether it's a method that leaves its struct as it was.
+    var isConst = false
 }
 
 public enum MSLStage: String, Sendable { case vertex, fragment, kernel }
