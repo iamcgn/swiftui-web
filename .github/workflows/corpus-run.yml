@@ -20,6 +20,9 @@ concurrency:
   cancel-in-progress: true
 env:
   SWIFT_VERSION: "6.4.4"
+defaults:
+  run:
+    shell: bash   # with pipefail, so a build that fails under tee fails its step
 jobs:
   run:
     runs-on: ubuntu-24.04
