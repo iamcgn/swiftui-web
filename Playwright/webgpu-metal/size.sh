@@ -54,7 +54,7 @@ let package = Package(name: "Size", platforms: [.macOS(.v14)], dependencies: [
 P
 } > Package.swift
 : > "$2"
-for p in SizeBase SizeNil SizeImport SizeCheck SizeView; do
+for p in ${SIZE_APPS:-SizeBase SizeNil SizeImport SizeCheck SizeView}; do
   "$root/scripts/build-wasm.sh" "$PWD" --product $p > "$2.$p.log" 2>&1 || { grep "error:" "$2.$p.log" | sort -u | head; continue; }
   node -e 'const z=require("zlib"),f=require("fs"),b=f.readFileSync(process.argv[1]);console.log(process.argv[2],b.length,z.brotliCompressSync(b,{params:{[z.constants.BROTLI_PARAM_QUALITY]:11,[z.constants.BROTLI_PARAM_LGWIN]:24}}).length)' .build/wasm/plugins/PackageToJS/outputs/Package/*.wasm $p | tee -a "$2"
 done

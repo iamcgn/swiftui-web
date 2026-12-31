@@ -42,6 +42,7 @@ public final class _WebGPUDevice: MTLDevice, @unchecked Sendable {
         if JSObject.global.__swiftuiwebMetal.isUndefined { Self.run(_MetalScripts.metal) }
         guard let runtime = JSObject.global.__swiftuiwebMetal.object, let limits = gpu.limits.object else { return nil }
         self.runtime = runtime
+        _ShaderFile.open = { try _ShaderFile(MSLCompiler(source: $0, headers: $1, defines: $2)) }
         name = boot.name.string ?? "WebGPU"
         func limit(_ name: String, _ usual: Int) -> Int { limits[name].number.map { Int(min($0, 1_073_741_824.0)) } ?? usual }   // a page's number can be past a 32-bit Int
         maxThreadsPerThreadgroup = MTLSize(width: limit("maxComputeWorkgroupSizeX", 256), height: limit("maxComputeWorkgroupSizeY", 256), depth: limit("maxComputeWorkgroupSizeZ", 64))
@@ -144,7 +145,7 @@ public final class _WebGPUDevice: MTLDevice, @unchecked Sendable {
         let fragment = descriptor.fragmentFunction as? _WebGPUFunction
         if descriptor.fragmentFunction != nil, fragment?.functionType != .fragment { throw MTLLibraryError(.functionNotFound) }
         do {
-            let (first, second) = try vertex.compiler.pipeline(vertex: vertex.name, fragment: fragment?.name, from: fragment?.compiler)
+            let (first, second) = try vertex.file.pipeline(vertex.name, fragment?.name, fragment?.file)
             return try _WebGPURenderPipelineState(device: self, descriptor: descriptor, vertex: first, fragment: second)
         } catch {
             print("Metal library: \(vertex.name)\(fragment.map { " with " + $0.name } ?? "") can't be drawn with: \(error)")
@@ -155,7 +156,7 @@ public final class _WebGPUDevice: MTLDevice, @unchecked Sendable {
     public func makeComputePipelineState(function computeFunction: any MTLFunction) throws -> any MTLComputePipelineState {
         guard let kernel = computeFunction as? _WebGPUFunction, kernel.functionType == .kernel else { throw MTLLibraryError(.functionNotFound) }
         do {
-            return _WebGPUComputePipelineState(device: self, label: kernel.label, kernel: try kernel.compiler.kernel(kernel.name))
+            return _WebGPUComputePipelineState(device: self, label: kernel.label, kernel: try kernel.file.kernel(kernel.name))
         } catch {
             print("Metal library: \(kernel.name) can't be run: \(error)")
             throw MTLLibraryError(.compileFailure)
@@ -492,35 +493,57 @@ public final class _WebGPUDepthStencilState: MTLDepthStencilState, @unchecked Se
 
 // MARK: - Libraries and pipelines
 
+/// A compiled `.metal` file, with the compiler behind closures that only a device sets. The linker
+/// keeps every class with a protocol's conformance, so a library that named the compiler would
+/// put all of it in an app that imports Metal and never asks for a device.
+struct _ShaderFile {
+    nonisolated(unsafe) static var open: ((_ source: String, _ headers: [String: String], _ defines: [String: String]) throws -> _ShaderFile)?
+    let entries: [(name: String, stage: MSLStage)]
+    let skipped: [(name: String, reason: MSLError)]
+    let specialized: ([String: String]) -> _ShaderFile
+    let kernel: (String) throws -> MSLStageCode
+    let pipeline: (_ vertex: String, _ fragment: String?, _ from: _ShaderFile?) throws -> (MSLStageCode, MSLStageCode?)
+    private let compiler: AnyObject
+
+    init(_ compiler: MSLCompiler) {
+        self.compiler = compiler
+        entries = compiler.entries
+        skipped = compiler.skipped
+        specialized = { _ShaderFile(compiler.specialized($0)) }
+        kernel = { try compiler.kernel($0) }
+        pipeline = { try compiler.pipeline(vertex: $0, fragment: $1, from: $2?.compiler as? MSLCompiler) }
+    }
+}
+
 public final class _WebGPULibrary: MTLLibrary, @unchecked Sendable {
     public var label: String?
     public let device: any MTLDevice
-    let compilers: [MSLCompiler]
-    public var functionNames: [String] { compilers.flatMap { $0.entries.map(\.name) } }
+    let files: [_ShaderFile]
+    public var functionNames: [String] { files.flatMap { $0.entries.map(\.name) } }
 
     /// Each file compiles on its own, as Xcode compiles them, so two may name a helper alike.
     init(device: _WebGPUDevice, sources: [String], headers: [String: String], defines: [String: String]) throws {
         self.device = device
-        var made: [MSLCompiler] = []
+        var made: [_ShaderFile] = []
         for source in sources {
             do {
-                let compiler = try MSLCompiler(source: source, headers: headers, defines: defines)
-                for skipped in compiler.skipped { print("Metal library: \(skipped.name) is left out: \(skipped.reason)") }
-                made.append(compiler)
+                guard let file = try _ShaderFile.open?(source, headers, defines) else { break }
+                for skipped in file.skipped { print("Metal library: \(skipped.name) is left out: \(skipped.reason)") }
+                made.append(file)
             } catch { print("Metal library: \(error)") }
         }
         guard made.contains(where: { !$0.entries.isEmpty }) else { throw MTLLibraryError(.compileFailure) }
-        compilers = made
+        files = made
     }
 
     /// The function with its constants given: the file is read again with them.
     public func makeFunction(name: String, constantValues: MTLFunctionConstantValues) throws -> any MTLFunction {
-        for compiler in compilers { if let entry = compiler.entries.first(where: { $0.name == name }) { return _WebGPUFunction(device: device, compiler: compiler.specialized(constantValues._values), name: name, stage: entry.stage) } }
+        for file in files { if let entry = file.entries.first(where: { $0.name == name }) { return _WebGPUFunction(device: device, file: file.specialized(constantValues._values), name: name, stage: entry.stage) } }
         throw MTLLibraryError(.functionNotFound)
     }
 
     public func makeFunction(name functionName: String) -> (any MTLFunction)? {
-        for compiler in compilers { if let entry = compiler.entries.first(where: { $0.name == functionName }) { return _WebGPUFunction(device: device, compiler: compiler, name: entry.name, stage: entry.stage) } }
+        for file in files { if let entry = file.entries.first(where: { $0.name == functionName }) { return _WebGPUFunction(device: device, file: file, name: entry.name, stage: entry.stage) } }
         return nil
     }
 }
@@ -529,13 +552,13 @@ public final class _WebGPUFunction: MTLFunction, @unchecked Sendable {
     public var label: String?
     public let device: any MTLDevice
     public let name: String
-    let compiler: MSLCompiler
+    let file: _ShaderFile
     let stage: MSLStage
     public var functionType: MTLFunctionType { stage == .vertex ? .vertex : stage == .fragment ? .fragment : .kernel }
 
-    init(device: any MTLDevice, compiler: MSLCompiler, name: String, stage: MSLStage) {
+    init(device: any MTLDevice, file: _ShaderFile, name: String, stage: MSLStage) {
         self.device = device
-        self.compiler = compiler
+        self.file = file
         self.name = name
         self.stage = stage
     }

@@ -12,7 +12,7 @@ jobs:
   size:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
-    env: { SWIFT_VERSION: "6.4.4" }
+    env: { SWIFT_VERSION: "6.4.4", SIZE_APPS: "SizeBase SizeNil SizeImport SizeCheck" }
     steps:
       - uses: actions/checkout@v4
       - name: Swift, the wasm SDK and Chromium
