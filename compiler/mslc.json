@@ -114,16 +114,12 @@
   },
   {
     "errors" : [
-      "struct: line 11: Circle has a method, which isn't translated yet",
-      "twice: line 15: it's a template, which isn't translated yet",
-      "f_struct_method: line 27: expected \";\" before \"c\"",
-      "f_many_textures: line 37: t is an array of textures, which WebGPU has no form of",
-      "f_atomic_float: line 54: atomic<scalar(MSLCompiler.Scalar.float)> has no WebGPU form: only int and uint do",
-      "f_simd_group: line 57: it calls simd_sum, which isn't defined",
-      "f_template: line 26: it calls twice, which is left out: it's a template, which isn't translated yet",
-      "f_argument_buffer: line 38: a buffer holds constant Light*, which WebGPU can't",
-      "f_framebuffer_read: line 39: its input old is [[color]], which WebGPU doesn't supply",
-      "f_vertex_writes: line 22: its vertex function writes to a buffer, which WebGPU doesn't allow"
+      "f_many_textures: line 39: t is an array of textures, which WebGPU has no form of",
+      "f_atomic_float: line 56: atomic<float> has no WebGPU form: only int and uint do",
+      "f_simd_group: line 59: it calls simd_sum, which isn't defined",
+      "f_argument_buffer: line 40: a buffer holds constant Light*, which WebGPU can't",
+      "f_framebuffer_read: line 41: its input old is [[color]], which WebGPU doesn't supply",
+      "f_vertex_writes: line 24: its vertex function writes to a buffer, which WebGPU doesn't allow"
     ],
     "file" : "features.metal",
     "functions" : [
@@ -246,6 +242,23 @@
       {
         "bindings" : [
           {
+            "binding" : 0,
+            "index" : 0,
+            "kind" : "buffer(isUniform: false, isWritten: true, size: 8)"
+          },
+          {
+            "binding" : 1,
+            "index" : 1,
+            "kind" : "buffer(isUniform: false, isWritten: false, size: 4)"
+          }
+        ],
+        "name" : "f_template_pointer",
+        "stage" : "kernel",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }\n@group(0) @binding(200) var<uniform> system: System;\n\n@group(0) @binding(0) var<storage, read_write> b0: array<vec2f>;\n\n@group(0) @binding(1) var<storage, read> b1: array<u32>;\n\nfn fn_first_of_1(p0_i: i32, p1: u32) -> vec2f {\n  var v_p_4 = p0_i;\n  var v_i_5 = p1;\n  return b0[(v_p_4 + i32(v_i_5))];\n}\n\nfn fn_first_of_2(p0_i: i32, p1: u32) -> u32 {\n  var v_p_6 = p0_i;\n  var v_i_7 = p1;\n  return b1[(v_p_6 + i32(v_i_7))];\n}\n\nfn fn_f_template_pointer_0(p0: u32, p1_i: i32, p2_i: i32) {\n  var v_i_1 = p0;\n  var v_p_2 = p1_i;\n  var v_q_3 = p2_i;\n  b0[(v_p_2 + i32(v_i_1))] = (fn_first_of_1(v_p_2, (v_i_1 + 1u)) * f32(fn_first_of_2(v_q_3, v_i_1)));\n}\n\noverride group_x: u32 = 1u;\noverride group_y: u32 = 1u;\noverride group_z: u32 = 1u;\n\n@compute @workgroup_size(group_x, group_y, group_z)\nfn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {\n  if (any(global_invocation_id >= system.grid)) { return; }\n  fn_f_template_pointer_0(global_invocation_id.x, 0, 0);\n}\n"
+      },
+      {
+        "bindings" : [
+          {
             "binding" : 1,
             "index" : 1,
             "kind" : "buffer(isUniform: true, isWritten: false, size: 64)"
@@ -282,6 +295,22 @@
         "name" : "f_function_constant",
         "stage" : "fragment",
         "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nfn fn_f_function_constant_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  if (false) {\n    return vec4f(0.5f);\n  }\n  return vec4f(1.0f);\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_function_constant_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "f_template",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nfn fn_twice_1(p0: vec2f) -> vec2f {\n  var v_x_2 = p0;\n  return (v_x_2 + v_x_2);\n}\n\nfn fn_twice_2(p0: f32) -> f32 {\n  var v_x_3 = p0;\n  return (v_x_3 + v_x_3);\n}\n\nfn fn_between_3(p0: vec2f, p1: f32) -> f32 {\n  var v_a_4 = p0;\n  var v_k_5 = p1;\n  return mix(v_a_4.x, v_a_4.y, v_k_5);\n}\n\nfn fn_f_template_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  return vec4f(fn_twice_1(v_in_1.m_uv), fn_twice_2(0.25f), (fn_between_3(v_in_1.m_uv, 0.5f) + fn_twice_2(1.0f)));\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_template_0(stage_in));\n}\n"
+      },
+      {
+        "bindings" : [
+
+        ],
+        "name" : "f_struct_method",
+        "stage" : "fragment",
+        "wgsl" : "diagnostic(off, derivative_uniformity);\n\nstruct S_VOut {\n  @size(16) m_position: vec4f,\n  @size(16) m_uv: vec2f,\n  @size(16) m_normal: vec3f,\n  @size(16) m_which: u32,\n}\n\nstruct S_Circle {\n  @size(8) m_center: vec2f,\n  @size(8) m_radius: f32,\n}\n\nfn fn_Circle_grow_1(p0: ptr<function, S_Circle>, p1: f32) {\n  var v_by_3 = p1;\n  (*p0).m_radius = ((*p0).m_radius * v_by_3);\n}\n\nfn fn_Circle_area_3(p0: ptr<function, S_Circle>) -> f32 {\n  return ((3.14159274f * (*p0).m_radius) * (*p0).m_radius);\n}\n\nfn fn_Circle_holds_2(p0: ptr<function, S_Circle>, p1: vec2f) -> bool {\n  var v_p_4 = p1;\n  return ((distance(v_p_4, (*p0).m_center) < (*p0).m_radius) && (fn_Circle_area_3(p0) > 0.0f));\n}\n\nfn fn_f_struct_method_0(p0: S_VOut) -> vec4f {\n  var v_in_1 = p0;\n  var v_c_2: S_Circle = S_Circle(v_in_1.m_uv, 2.0f);\n  fn_Circle_grow_1(&v_c_2, 1.5f);\n  var t1: vec4f;\n  if (fn_Circle_holds_2(&v_c_2, v_in_1.m_uv)) {\n    t1 = vec4f(fn_Circle_area_3(&v_c_2));\n  } else {\n    t1 = vec4f(0.0f);\n  }\n  return t1;\n}\n\nstruct Out {\n  @location(0) c0: vec4f,\n}\n\n@fragment\nfn main_fragment(@builtin(position) position: vec4f, @location(0) i_uv: vec2f, @location(1) i_normal: vec3f, @location(2) @interpolate(flat, either) i_which: u32) -> Out {\n  var stage_in: S_VOut;\n  stage_in.m_position = position;\n  stage_in.m_uv = i_uv;\n  stage_in.m_normal = i_normal;\n  stage_in.m_which = i_which;\n  return Out(fn_f_struct_method_0(stage_in));\n}\n"
       },
       {
         "bindings" : [
