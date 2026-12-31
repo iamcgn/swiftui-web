@@ -1,93 +1,79 @@
-Fetching https://github.com/swiftwasm/JavaScriptKit.git
-Fetching https://github.com/swiftlang/swift-syntax.git
 Fetching https://github.com/swiftlang/swift-toolchain-sqlite
+Fetching https://github.com/swiftlang/swift-syntax.git
+Fetching https://github.com/swiftwasm/JavaScriptKit.git
 [1/427] Fetching swift-toolchain-sqlite
-[411/83354] Fetching swift-toolchain-sqlite, swift-syntax
-[16185/128583] Fetching swift-toolchain-sqlite, swift-syntax, javascriptkit
-Fetched https://github.com/swiftlang/swift-toolchain-sqlite (1.42s)
-[24729/128156] Fetching swift-syntax, javascriptkit
-Fetched https://github.com/swiftwasm/JavaScriptKit.git (3.46s)
-Fetched https://github.com/swiftlang/swift-syntax.git (5.69s)
+[428/45665] Fetching swift-toolchain-sqlite, javascriptkit
+[45666/128592] Fetching swift-toolchain-sqlite, javascriptkit, swift-syntax
+Fetched https://github.com/swiftlang/swift-toolchain-sqlite (2.71s)
+Fetched https://github.com/swiftwasm/JavaScriptKit.git (2.71s)
+Fetched https://github.com/swiftlang/swift-syntax.git (4.38s)
 Computing version for https://github.com/swiftlang/swift-toolchain-sqlite
-Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (5.97s)
+Computed https://github.com/swiftlang/swift-toolchain-sqlite at 1.0.13 (4.55s)
 Computing version for https://github.com/swiftlang/swift-syntax.git
-Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (2.26s)
+Computed https://github.com/swiftlang/swift-syntax.git at 601.0.1 (1.32s)
 Computing version for https://github.com/swiftwasm/JavaScriptKit.git
-Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.65.0 (0.35s)
-Creating working copy for https://github.com/swiftwasm/JavaScriptKit.git
-Working copy of https://github.com/swiftwasm/JavaScriptKit.git resolved at 0.65.0
+Computed https://github.com/swiftwasm/JavaScriptKit.git at 0.65.0 (0.17s)
 Creating working copy for https://github.com/swiftlang/swift-toolchain-sqlite
 Working copy of https://github.com/swiftlang/swift-toolchain-sqlite resolved at 1.0.13
+Creating working copy for https://github.com/swiftwasm/JavaScriptKit.git
+Working copy of https://github.com/swiftwasm/JavaScriptKit.git resolved at 0.65.0
 Creating working copy for https://github.com/swiftlang/swift-syntax.git
 Working copy of https://github.com/swiftlang/swift-syntax.git resolved at 601.0.1
 warning: 'webgraphics': you may be able to install cairo using your system-packager:
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Constructing description]
+[Provisioning 1 / 99]
 [Pre-planning 1 / 2099]
-[Planning 382 / 2099]
-[Planning 1049 / 2099]
-[Planning 1277 / 2099]
-[Planning 1720 / 2099]
+[Planning 689 / 2099]
+[Planning 1354 / 2099]
+[Planning 1607 / 2099]
 [Creating build graph]
-[Constructing 3954 / 4528]
-[9 / 763]
-[224 / 763] SwiftDataHost
-[365 / 765]
-[373 / 769]
-[383 / 772] SwiftSyntax601
-[389 / 773] UserNotificationsHost
-[416 / 777] WebObjCBlocks
-[427 / 785] SwiftDataHost
-[447 / 787]
-[450 / 790] MediaPlayerHost
-[453 / 791] SwiftFoundation
-[467 / 795] CoreMotionHost
-[468 / 795] WebDecimalDivision
-[481 / 797] MetalShaderTranslator
-[491 / 801] BackgroundTasksHost
-[492 / 801] CoreLocationHost
-[506 / 803] AuthenticationServicesHost
-[513 / 805] AuthenticationServicesHost
+[Starting]
+[1 / 763]
+[318 / 763] CoreFoundation
+[370 / 769] WebDecimalDivision
+[383 / 777] UserNotificationsHost
+[413 / 782] SwiftSyntax510
+[441 / 787] SwiftDataHost
+[459 / 793] MSLCompiler
+[460 / 793] MediaPlayerHost
+[475 / 800] CoreMotionHost
+[483 / 800] CoreMotionHost
+[488 / 801] BackgroundTasksHost
+[491 / 802] CoreLocationHost
+[514 / 805] AVCaptureHost
 [519 / 805] MSLCompiler
 [524 / 805] WebFoundation
 [538 / 811] WebCombine
-[546 / 815] CoreFoundation
-[555 / 817] CoreFoundation
-[557 / 817] WebCombine-product
-[566 / 819] WebGraphics
-[577 / 821]
-[585 / 823] AVFAudio
+[546 / 814] CoreFoundation
+[563 / 819] AVFAudioHost
+[575 / 820]
+[586 / 823] AVFAudio
 [591 / 823] WebFoundationFormats
 [596 / 823] WebGraphics
-[610 / 829] WebGraphicsHeadless
-[617 / 831]
-[624 / 833] WebGraphicsNative
-[634 / 837] CoreGraphics
-[645 / 837] CoreGraphics
-[650 / 839] WebCoreImage
-[658 / 841] WebMetal
-[664 / 843] SwiftUIWebCore
-[665 / 843] WebMetal
-[674 / 845] Foundation
+[615 / 830]
+[618 / 833] CoreTransferable
+[621 / 834] WebImageIO
+[638 / 837] WebGraphicsNative
+[649 / 839] WebCoreImage
+[658 / 843] Foundation
+[659 / 843] WebCoreImage
+[672 / 845] WebMetal
 [679 / 845] UIKitWebCore
-[687 / 847] AVFoundation
-[692 / 847] SwiftSyntax
-[699 / 849]
-[702 / 851] SwiftSyntax
-[706 / 853] SwiftBasicFormat
-[711 / 853]
-[711 / 853] SwiftDiagnostics
-[716 / 853] SwiftUIWebCore
-[724 / 855] SwiftUIWebCore
-[724 / 855] SwiftUIWebUIKit
-[729 / 855] SwiftParser
-[740 / 859] SwiftOperators
-[745 / 859] SwiftParserDiagnostics
-[753 / 861] SwiftSyntaxBuilder
-[761 / 863] SwiftSyntaxMacros
-[769 / 865] SwiftSyntaxMacroExpansion
+[687 / 847] SwiftSyntax
+[696 / 852] SwiftDiagnostics
+[697 / 852] SwiftBasicFormat
+[701 / 853] AVFoundation
+[711 / 853] SwiftBasicFormat
+[716 / 853] SwiftParser
+[727 / 857] SwiftOperators
+[732 / 857] SwiftParserDiagnostics
+[740 / 859] SwiftSyntaxBuilder
+[748 / 861] SwiftSyntaxMacros
+[756 / 863] SwiftUIWebCore
+[764 / 865] SwiftSyntaxMacroExpansion
+[772 / 867] SwiftUIWebUIKit
 [777 / 867] SwiftCompilerPluginMessageHandling
 [785 / 869] SwiftCompilerPlugin
 [804 / 873] SwiftUIWebMacros
@@ -106,11 +92,10 @@ Building for production...
     [0;36m|[0;0m            `- [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m20 |[0;0m 
  [0;36m21 |[0;0m     private var defaultLibrary: _WebGPULibrary??
-[861 / 887] WebGPUMetal
 [877 / 891] WebGPUMetalKit
 [893 / 895] Iris-product
 [895 / 895] Iris-product
-Build complete! (477.87 secs)
+Build complete! (301.86 secs)
 Build graph changed, cleaning...
 Packaging...
 [1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
