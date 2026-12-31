@@ -139,7 +139,42 @@ extension _ChartBody {
                 .frame(width: size.width, height: size.height)
                 .gesture(DragGesture(minimumDistance: 4)
                     .onChanged { drag in scroll(by: drag.translation, area: area) }
-                    .onEnded { _ in dragOrigin = nil })
+                    .onEnded { drag in settle(drag, proxy: proxy, area: area) })
+        }
+    }
+
+    /// Where a scroll comes to rest when its drag lifts: the chart's scroll target behavior is
+    /// handed the throw's projected rest, as a rect in the whole domain's content coordinates, and
+    /// the windows move to the target it settles on. Without a behavior the chart stays where
+    /// the drag left it.
+    private func settle(_ drag: DragGesture.Value, proxy: ChartProxy, area: CGRect) {
+        defer { dragOrigin = nil }
+        guard let behavior = configuration.scrollTargetBehavior, let origin = dragOrigin else { return }
+        let axes = configuration.scrollableAxes
+        let x = axes.contains(.horizontal) ? _ChartScrollAxis(proxy.model.x, points: area.width, fromEnd: false) : nil
+        let y = axes.contains(.vertical) ? _ChartScrollAxis(proxy.model.y, points: area.height, fromEnd: true) : nil
+        guard x != nil || y != nil else { return }
+        // The content follows the finger, so a throw to the left moves the x window later and a
+        // throw down moves the y window higher (its offset from the top smaller).
+        let restX = x.map { $0.clamped(Double(origin.x) - Double(drag.predictedEndTranslation.width) / $0.pointsPerValue) }
+        let restY = y.map { $0.clamped(Double(origin.y) + Double(drag.predictedEndTranslation.height) / $0.pointsPerValue) }
+        let rest = CGRect(x: x.flatMap { axis in restX.map { axis.offset(ofStart: $0) } } ?? 0,
+                          y: y.flatMap { axis in restY.map { axis.offset(ofStart: $0) } } ?? 0,
+                          width: area.width, height: area.height)
+        let began = CGPoint(x: x?.offset(ofStart: Double(origin.x)) ?? 0, y: y?.offset(ofStart: Double(origin.y)) ?? 0)
+        var target = ScrollTarget(rect: rest)
+        let scrollContext = ScrollTargetBehaviorContext(originalTarget: target, velocity: CGVector(dx: -drag.velocity.width, dy: -drag.velocity.height),
+                                                        contentSize: CGSize(width: x?.contentLength ?? area.width, height: y?.contentLength ?? area.height),
+                                                        containerSize: area.size, axes: axes, environment: environment, targets: [],
+                                                        startOffset: began, contentInsets: EdgeInsets())
+        behavior.updateTarget(&target, context: ChartScrollTargetBehaviorContext(chartProxy: proxy, scrollContext: scrollContext))
+        if let x {
+            let start = x.clamped(x.start(atOffset: target.rect.minX))
+            if let binding = configuration.xScrollBinding { binding.write(start) } else { scrolledX = start }
+        }
+        if let y {
+            let start = y.clamped(y.start(atOffset: target.rect.minY))
+            if let binding = configuration.yScrollBinding { binding.write(start) } else { scrolledY = start }
         }
     }
 
@@ -151,7 +186,7 @@ extension _ChartBody {
         let configuration = self.configuration
         let model = self.model
         func window(_ scale: _Scale, length: Double?, start: Double?, fromEnd: Bool) -> (start: Double, length: Double, low: Double, high: Double)? {
-            guard scale.kind == .quantitative else { return nil }
+            guard scale.kind != .nominal else { return nil }
             let low = scale.domain.lowerBound, high = scale.domain.upperBound
             let shown = min(length.flatMap { $0 > 0 ? $0 : nil } ?? (high - low) / 3, high - low)
             guard shown > 0 else { return nil }

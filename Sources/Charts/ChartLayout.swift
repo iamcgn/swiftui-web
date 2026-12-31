@@ -241,7 +241,7 @@ package struct _ChartModel {
         x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero ?? (_ScaleTransform(configuration.xScaleType) == .log ? false : nil), modify: configuration.xModifyInferred, marks: configuration.xAxis.marks, calendar: calendar)
         y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero ?? (_ScaleTransform(configuration.yScaleType) == .log ? false : nil), modify: configuration.yModifyInferred, marks: configuration.yAxis.marks, calendar: calendar)
         x.calendar = calendar; y.calendar = calendar
-        if configuration.scrollableAxes.contains(.horizontal), x.kind == .quantitative { x.window = (configuration.xVisibleLength, false, configuration.xScrollStart) }
+        if configuration.scrollableAxes.contains(.horizontal), x.kind != .nominal { x.window = (configuration.xVisibleLength, false, configuration.xScrollStart) }
         if configuration.scrollableAxes.contains(.vertical), y.kind == .quantitative { y.window = (configuration.yVisibleLength, true, configuration.yScrollStart) }
         y.reversed = y.isNominal
         x.transform = _ScaleTransform(configuration.xScaleType); y.transform = _ScaleTransform(configuration.yScaleType)
@@ -634,7 +634,7 @@ package struct _ChartModel {
         // it shows a third of its whole domain with the whole domain's marks (0 to 15 by 5
         // shows 0 to 5); with one, that length marked as a domain of its own (4 of 0 to 15
         // shows 0 to 4 by 1). A vertical axis shows its upper end.
-        if let window = scale.window, scale.kind == .quantitative, scale.transform == .linear {
+        if let window = scale.window, scale.kind != .nominal, scale.transform == .linear {
             var whole = scale
             whole.window = nil
             if let kept = scale.wholeDomain { whole.domain = kept }

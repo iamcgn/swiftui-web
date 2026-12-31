@@ -16,6 +16,7 @@ private final class Picked: @unchecked Sendable {
     var y: Double?
     var gestureValue: String?
     var scrolledTo: Double = 0
+    var scrolledDay = Date(timeIntervalSinceReferenceDate: 0)
     var angleValue: Double?
     var halfTurn: Double?
 }
@@ -78,6 +79,48 @@ private struct ScrollingChart: View {
         .chartScrollableAxes(.horizontal)
         .chartXVisibleDomain(length: 10)
         .chartScrollPosition(x: Binding(get: { picked.scrolledTo }, set: { picked.scrolledTo = $0 }))
+        .frame(width: 240, height: 160)
+        ._probe("chart")
+    }
+}
+
+/// A scrolling chart whose scrolls settle on whole fives, or (aligned by pages) a page at a time.
+private struct AligningChart: View {
+    let picked: Picked
+    var paged = false
+    var body: some View {
+        let chart = Chart {
+            ForEach(0...30, id: \.self) { day in
+                LineMark(x: .value("Day", Double(day)), y: .value("Steps", Double(day % 7)))
+            }
+        }
+        .chartScrollableAxes(.horizontal)
+        .chartXVisibleDomain(length: 10)
+        .chartScrollPosition(x: Binding(get: { picked.scrolledTo }, set: { picked.scrolledTo = $0 }))
+        return Group {
+            if paged {
+                chart.chartScrollTargetBehavior(.valueAligned(unit: 1.0, majorAlignment: .page, limitBehavior: .always))
+            } else {
+                chart.chartScrollTargetBehavior(.valueAligned(unit: 5.0))
+            }
+        }
+        .frame(width: 240, height: 160)
+        ._probe("chart")
+    }
+}
+
+/// A chart of days that scrolls a week at a time along its dates.
+private struct DayChart: View {
+    let picked: Picked
+    var body: some View {
+        Chart {
+            ForEach(0..<30, id: \.self) { day in
+                BarMark(x: .value("Day", Date(timeIntervalSinceReferenceDate: Double(day) * 86_400), unit: .day), y: .value("Steps", Double(day % 5 + 1)))
+            }
+        }
+        .chartScrollableAxes(.horizontal)
+        .chartXVisibleDomain(length: 7 * 86_400)
+        .chartScrollPosition(x: Binding(get: { picked.scrolledDay }, set: { picked.scrolledDay = $0 }))
         .frame(width: 240, height: 160)
         ._probe("chart")
     }
@@ -169,6 +212,86 @@ private struct ProxySelectingChart: View {
         runtime.pointerMoved(to: CGPoint(x: chart.minX + 220, y: chart.midY))
         runtime.pointerUp(at: CGPoint(x: chart.minX + 220, y: chart.midY))
         #expect(first > 0 && picked.scrolledTo == 0)
+    }
+
+    /// A chart with a value-aligned scroll target behavior settles each scroll on an aligned
+    /// value when the drag lifts.
+    @Test func aScrollSettlesOnAnAlignedValue() throws {
+        let picked = Picked()
+        let runtime = Runtime()
+        runtime.mount(AligningChart(picked: picked))
+        runtime.layout(in: CGSize(width: 300, height: 200))
+        let chart = try #require(runtime.probeFrames["chart"])
+        let start = CGPoint(x: chart.minX + 180, y: chart.midY)
+        runtime.pointerDown(at: start)
+        runtime.pointerMoved(to: CGPoint(x: start.x - 20, y: start.y))
+        runtime.pointerMoved(to: CGPoint(x: start.x - 110, y: start.y))
+        runtime.pointerUp(at: CGPoint(x: start.x - 110, y: start.y))
+        #expect(picked.scrolledTo > 0 && picked.scrolledTo.truncatingRemainder(dividingBy: 5) == 0, "\(picked.scrolledTo)")
+    }
+
+    /// Aligned by pages with scrolls limited, a fast throw moves the window one page, however
+    /// far it would have gone.
+    @Test func aSwipeMovesOnePageWhenScrollsAreLimited() throws {
+        let picked = Picked()
+        let runtime = Runtime()
+        runtime.mount(AligningChart(picked: picked, paged: true))
+        runtime.layout(in: CGSize(width: 300, height: 200))
+        let chart = try #require(runtime.probeFrames["chart"])
+        let start = CGPoint(x: chart.minX + 180, y: chart.midY)
+        runtime.pointerDown(at: start, time: 1)
+        runtime.pointerMoved(to: CGPoint(x: start.x - 20, y: start.y), time: 1.02)
+        runtime.pointerMoved(to: CGPoint(x: start.x - 60, y: start.y), time: 1.05)
+        runtime.pointerUp(at: CGPoint(x: start.x - 60, y: start.y), time: 1.05)
+        #expect(picked.scrolledTo == 10, "\(picked.scrolledTo)")
+    }
+
+    /// A horizontal axis of dates scrolls like one of numbers, and a date binding follows it.
+    @Test func aDateAxisScrolls() throws {
+        let picked = Picked()
+        let runtime = Runtime()
+        runtime.mount(DayChart(picked: picked))
+        runtime.layout(in: CGSize(width: 300, height: 200))
+        let chart = try #require(runtime.probeFrames["chart"])
+        let start = CGPoint(x: chart.minX + 180, y: chart.midY)
+        runtime.pointerDown(at: start)
+        runtime.pointerMoved(to: CGPoint(x: start.x - 20, y: start.y))
+        runtime.pointerMoved(to: CGPoint(x: start.x - 80, y: start.y))
+        runtime.pointerUp(at: CGPoint(x: start.x - 80, y: start.y))
+        let days = picked.scrolledDay.timeIntervalSinceReferenceDate / 86_400
+        #expect(days > 0.5 && days < 7, "\(days)")
+    }
+
+    /// Value alignment to dates: the nearest midnight, and on a swipe the nearest Monday; a
+    /// limited scroll stops at the major value next to where it began.
+    @Test func alignmentFindsMatchingDates() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        // Monday, March 2, 2026.
+        let monday = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 2))).timeIntervalSinceReferenceDate
+        let day = 86_400.0
+        var scale = _Scale()
+        scale.kind = .temporal
+        scale.calendar = calendar
+        scale.domain = monday...(monday + 7 * day)
+        scale.wholeDomain = monday...(monday + 28 * day)
+        scale.window = (7 * day, false, nil)
+        let axis = try #require(_ChartScrollAxis(scale, points: 210, fromEnd: false))
+        let daily = ValueAlignedChartScrollTargetBehavior(matching: DateComponents(hour: 0), majorAlignment: .matching(DateComponents(weekday: 2)))
+        let settled = ValueAlignedChartScrollTargetBehavior.align(monday + 2.4 * day, from: monday, axis: axis, spacing: daily.x, major: daily.xMajor,
+                                                                  swipe: false, limit: .never, calendar: calendar)
+        #expect(settled == monday + 2 * day)
+        let swiped = ValueAlignedChartScrollTargetBehavior.align(monday + 4.2 * day, from: monday, axis: axis, spacing: daily.x, major: daily.xMajor,
+                                                                 swipe: true, limit: .never, calendar: calendar)
+        #expect(swiped == monday + 7 * day)
+        let limited = ValueAlignedChartScrollTargetBehavior.align(monday + 12 * day, from: monday + 7 * day, axis: axis, spacing: daily.x, major: daily.xMajor,
+                                                                  swipe: false, limit: .always, calendar: calendar)
+        #expect(limited == monday + 12 * day)
+        let held = ValueAlignedChartScrollTargetBehavior.align(monday + 17 * day, from: monday + 7 * day, axis: axis, spacing: daily.x, major: daily.xMajor,
+                                                               swipe: false, limit: .always, calendar: calendar)
+        #expect(held == monday + 14 * day)
+        #expect(_matchingDate(DateComponents(day: 1), from: Date(timeIntervalSinceReferenceDate: monday), forward: true, including: true, calendar: calendar)
+                == calendar.date(from: DateComponents(year: 2026, month: 4, day: 1)))
     }
 
     /// A press on a pie selects the running total at its angle, clockwise from the top; the

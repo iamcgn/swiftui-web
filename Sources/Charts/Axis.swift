@@ -441,6 +441,8 @@ package struct _ChartConfiguration {
     package var yScrollStart: Double?
     package var xScrollBinding: _ChartScrollBinding?
     package var yScrollBinding: _ChartScrollBinding?
+    /// `chartScrollTargetBehavior`: where a scroll comes to rest when the drag lifts.
+    package var scrollTargetBehavior: (any ChartScrollTargetBehavior)?
     package var overlay: ((ChartProxy) -> AnyView)?
     package var background: ((ChartProxy) -> AnyView)?
     /// `chartXSelection` / `chartYSelection` (values and ranges): what a press and drag in the
@@ -472,6 +474,13 @@ package struct _ChartConfiguration {
 package struct _ChartScrollBinding {
     let read: @MainActor () -> Double?
     let write: @MainActor (Double) -> Void
+}
+
+/// A scroll position as the binding's type: the number, the nearest whole number for an
+/// integer binding, or the date that many seconds after the reference date.
+func _scrollValue<V: Plottable>(_ type: V.Type, _ n: Double) -> V? {
+    _plottable(V.self, from: .number(n)) ?? _plottable(V.self, from: .number(n.rounded()))
+        ?? _plottable(V.self, from: .date(Date(timeIntervalSinceReferenceDate: n)))
 }
 
 /// A plottable value as a number along a continuous axis, or nil for a category.
@@ -640,7 +649,8 @@ extension View {
     /// The axes the chart scrolls along. At rest a scrollable axis of numbers shows the start
     /// of its domain (the top of a vertical one): the visible domain's length, or a third of
     /// the domain (measured, `charts/axis-styles`). A drag in the plot area scrolls a numeric
-    /// axis's window along its domain.
+    /// axis's window along its domain, and a horizontal axis of dates the same way (a date
+    /// axis's visible length is in seconds).
     public func chartScrollableAxes(_ axes: Axis.Set) -> some View { _chart { $0.scrollableAxes = axes } }
     public func chartXVisibleDomain(length: some Numeric) -> some View {
         let value = _chartLength(length)
@@ -649,11 +659,11 @@ extension View {
     /// The start of a scrollable x axis's window, which a drag in the plot area moves.
     public func chartScrollPosition<V: Plottable>(x: Binding<V>) -> some View {
         _chart { $0.xScrollBinding = _ChartScrollBinding(read: { _chartNumber(x.wrappedValue) },
-                                                         write: { n in if let v = _plottable(V.self, from: .number(n)) { x.wrappedValue = v } }) }
+                                                         write: { n in if let v = _scrollValue(V.self, n) { x.wrappedValue = v } }) }
     }
     public func chartScrollPosition<V: Plottable>(y: Binding<V>) -> some View {
         _chart { $0.yScrollBinding = _ChartScrollBinding(read: { _chartNumber(y.wrappedValue) },
-                                                         write: { n in if let v = _plottable(V.self, from: .number(n)) { y.wrappedValue = v } }) }
+                                                         write: { n in if let v = _scrollValue(V.self, n) { y.wrappedValue = v } }) }
     }
     public func chartScrollPosition(initialX: some Plottable) -> some View {
         let start = _chartNumber(initialX)
