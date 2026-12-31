@@ -174,6 +174,7 @@ private let collection = Data("""
         #expect(((images["pin"] as? [String: Any])?["url"] as? String)?.hasPrefix("data:image/png;base64,iVBOR") == true)
     }
 
+    #if os(WASI)  // NSExpression: Linux's Foundation leaves it unimplemented.
     /// A value JSON has no form for (NaN, a Float) doesn't keep the whole style from the page:
     /// OscarWeather's style reached the page as the camera alone, so its radar layer never joined.
     @Test @MainActor func aStyleWithValuesJSONCantHoldStillGoesToThePage() throws {
@@ -195,6 +196,7 @@ private let collection = Data("""
         let opacity = (dimPaint?["background-opacity"] as? Double) ?? (dimPaint?["background-opacity"] as? Int).map(Double.init)
         #expect(opacity == 0.25, "\(String(describing: dimPaint))")
     }
+    #endif
 
     @Test @MainActor func thePageReportsDrawingAndFailures() throws {
         let map = try mapOnFileStyle()

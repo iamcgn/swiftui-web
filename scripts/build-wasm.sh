@@ -150,6 +150,14 @@ done
 while IFS= read -r f; do
   mkdir -p "$BUNDLE/assets/metal" && cp "$f" "$BUNDLE/assets/metal/${f##*/}" && echo "metal/${f##*/}" >> "$RESOURCE_LIST"
 done < <(find . -name '*.metal' -not -path './.build/*' -not -path '*/.build/*' -not -path '*/checkouts/*' 2>/dev/null | sort)
+# The headers beside them go too (a shader's shared structs), so `#include "Shared.h"` finds
+# them: the WebGL2 translator inlines them (Includes.swift), as Metal's compiler would.
+while IFS= read -r dir; do
+  while IFS= read -r h; do
+    [ -f "$BUNDLE/assets/metal/${h##*/}" ] && continue
+    cp "$h" "$BUNDLE/assets/metal/${h##*/}" && echo "metal/${h##*/}" >> "$RESOURCE_LIST"
+  done < <(find "$dir" -maxdepth 1 \( -name '*.h' -o -name '*.hpp' \) 2>/dev/null | sort)
+done < <(find . -name '*.metal' -not -path './.build/*' -not -path '*/.build/*' -not -path '*/checkouts/*' -exec dirname {} \; 2>/dev/null | sort -u)
 echo "package resources: listed $(grep -c . "$RESOURCE_LIST" || true) file(s)"
 python3 -I - "$RESOURCE_LIST" "$BUNDLE/assets/manifest.js" <<'PY'
 import json, sys
