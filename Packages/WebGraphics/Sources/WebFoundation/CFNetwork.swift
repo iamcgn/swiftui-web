@@ -66,7 +66,7 @@ public final class CFHTTPMessage: @unchecked Sendable {
 
     init(empty isRequest: Bool) {
         self.isRequest = isRequest
-        version = kCFHTTPVersion1_1
+        version = kCFHTTPVersion1_1 as String
         statusCode = 0
         headerComplete = false
     }
@@ -134,7 +134,7 @@ public final class CFHTTPMessage: @unchecked Sendable {
         guard start.count >= 2 else { return false }
         if isRequest {
             method = start[0]
-            version = start.count > 2 ? start[2] : kCFHTTPVersion1_0
+            version = start.count > 2 ? start[2] : kCFHTTPVersion1_0 as String
             url = URL(string: start[1])
         } else {
             guard start[0].hasPrefix("HTTP/"), let code = Int(start[1]) else { return false }
@@ -228,13 +228,13 @@ public final class CFHTTPMessage: @unchecked Sendable {
 /// A request for `url`, with no headers or body yet.
 public func CFHTTPMessageCreateRequest(_ alloc: CFAllocator?, _ requestMethod: CFString, _ url: CFURL,
                                        _ httpVersion: CFString) -> Unmanaged<CFHTTPMessage> {
-    .passRetained(CFHTTPMessage(request: requestMethod, url: url, version: httpVersion))
+    .passRetained(CFHTTPMessage(request: requestMethod as String, url: url, version: httpVersion as String))
 }
 
 /// A response with `statusCode`, and its standard reason phrase when `statusDescription` is nil.
 public func CFHTTPMessageCreateResponse(_ alloc: CFAllocator?, _ statusCode: CFIndex, _ statusDescription: CFString?,
                                         _ httpVersion: CFString) -> Unmanaged<CFHTTPMessage> {
-    .passRetained(CFHTTPMessage(response: statusCode, description: statusDescription, version: httpVersion))
+    .passRetained(CFHTTPMessage(response: statusCode, description: statusDescription.map { $0 as String }, version: httpVersion as String))
 }
 
 /// A message to fill from bytes with `CFHTTPMessageAppendBytes`.
@@ -254,20 +254,20 @@ public func CFHTTPMessageIsRequest(_ message: CFHTTPMessage) -> Bool { message.i
 
 /// Sets a header, replacing one of the same name in any case; nil removes it.
 public func CFHTTPMessageSetHeaderFieldValue(_ message: CFHTTPMessage, _ headerField: CFString, _ value: CFString?) {
-    message.set(headerField, value)
+    message.set(headerField as String, value.map { $0 as String })
 }
 
 /// A header's value, looked up in any case.
 public func CFHTTPMessageCopyHeaderFieldValue(_ message: CFHTTPMessage, _ headerField: CFString) -> _CFReturn<CFString>? {
-    message.index(of: headerField).map { _CFReturn(value: message.headers[$0].value) }
+    message.index(of: headerField as String).map { _CFReturn(value: message.headers[$0].value as CFString) }
 }
 
 /// Every header, by name.
 public func CFHTTPMessageCopyAllHeaderFields(_ message: CFHTTPMessage) -> _CFReturn<CFDictionary>? {
     guard message.headerComplete else { return nil }
-    var fields: CFDictionary = [:]
+    var fields: [String: Any] = [:]
     for header in message.headers { fields[header.name] = header.value }
-    return _CFReturn(value: fields)
+    return _CFReturn(value: _cfDictionary(fields))
 }
 
 public func CFHTTPMessageSetBody(_ message: CFHTTPMessage, _ bodyData: CFData) { message.body = bodyData }
@@ -281,11 +281,11 @@ public func CFHTTPMessageCopySerializedMessage(_ message: CFHTTPMessage) -> _CFR
     message.headerComplete ? _CFReturn(value: message.serialized()) : nil
 }
 
-public func CFHTTPMessageCopyVersion(_ message: CFHTTPMessage) -> _CFReturn<CFString> { _CFReturn(value: message.version) }
+public func CFHTTPMessageCopyVersion(_ message: CFHTTPMessage) -> _CFReturn<CFString> { _CFReturn(value: message.version as CFString) }
 
 /// A request's method; nil for a response.
 public func CFHTTPMessageCopyRequestMethod(_ message: CFHTTPMessage) -> _CFReturn<CFString>? {
-    message.isRequest ? message.method.map { _CFReturn(value: $0) } : nil
+    message.isRequest ? message.method.map { _CFReturn(value: $0 as CFString) } : nil
 }
 
 /// A request's URL; nil for a response.
@@ -300,7 +300,7 @@ public func CFHTTPMessageGetResponseStatusCode(_ response: CFHTTPMessage) -> CFI
 public func CFHTTPMessageCopyResponseStatusLine(_ response: CFHTTPMessage) -> _CFReturn<CFString>? {
     guard !response.isRequest else { return nil }
     let reason = response.statusDescription ?? CFHTTPMessage.reason(for: response.statusCode)
-    return _CFReturn(value: response.version + " " + String(response.statusCode) + " " + reason)
+    return _CFReturn(value: (response.version + " " + String(response.statusCode) + " " + reason) as CFString)
 }
 
 // MARK: - Socket streams
@@ -315,9 +315,9 @@ public struct CFStreamPropertyKey: Hashable, RawRepresentable, Sendable {
     public init(rawValue: CFString) { self.rawValue = rawValue }
     public init(_ rawValue: CFString) { self.rawValue = rawValue }
     /// From a `kCFStream...` name, which is a `Stream.PropertyKey` here.
-    public init(rawValue key: Stream.PropertyKey) { rawValue = key.rawValue }
-    public init(_ key: Stream.PropertyKey) { rawValue = key.rawValue }
-    var key: Stream.PropertyKey { Stream.PropertyKey(rawValue: rawValue) }
+    public init(rawValue key: Stream.PropertyKey) { rawValue = key.rawValue as CFString }
+    public init(_ key: Stream.PropertyKey) { rawValue = key.rawValue as CFString }
+    var key: Stream.PropertyKey { Stream.PropertyKey(rawValue: rawValue as String) }
 }
 
 // The property names. On Apple platforms each is a CFString that bridges to a
@@ -350,21 +350,37 @@ public func CFStreamCreatePairWithSocketToHost(_ alloc: CFAllocator?, _ host: CF
     let failure = NSError(domain: NSPOSIXErrorDomain, code: 50, userInfo: [NSLocalizedDescriptionKey: "Network is down"])
     let input = InputStream(data: Data())
     input._openFailure = failure
-    input.properties[kCFStreamPropertySocketRemoteHostName] = host
+    input.properties[kCFStreamPropertySocketRemoteHostName] = host as String
     let output = OutputStream(toMemory: ())
     output._openFailure = failure
-    output.properties[kCFStreamPropertySocketRemoteHostName] = host
+    output.properties[kCFStreamPropertySocketRemoteHostName] = host as String
     readStream?.pointee = .passRetained(input)
     writeStream?.pointee = .passRetained(output)
 }
 
-/// The same, for a host given as an `NSString` (Starscream's `host as NSString`).
+#if !canImport(ObjectiveC)
+/// The same, for a host given as an `NSString` (Starscream's `host as NSString`); with the
+/// runtime a `CFString` is an `NSString`, so the one above takes it.
 @_disfavoredOverload
 public func CFStreamCreatePairWithSocketToHost(_ alloc: CFAllocator?, _ host: NSString, _ port: UInt32,
                                                _ readStream: UnsafeMutablePointer<Unmanaged<CFReadStream>?>?,
                                                _ writeStream: UnsafeMutablePointer<Unmanaged<CFWriteStream>?>?) {
     CFStreamCreatePairWithSocketToHost(alloc, host.string, port, readStream, writeStream)
 }
+#else
+/// A stream property's name bridges to the string object, as Foundation's does on Apple's
+/// platforms, so a CF string constant converts with `as Stream.PropertyKey` (EhPanda).
+extension Stream.PropertyKey: _ObjectiveCBridgeable {
+    public typealias _ObjectiveCType = NSString
+    public func _bridgeToObjectiveC() -> NSString { NSString(string: rawValue) }
+    public static func _forceBridgeFromObjectiveC(_ source: NSString, result: inout Stream.PropertyKey?) { result = Stream.PropertyKey(rawValue: source.string) }
+    public static func _conditionallyBridgeFromObjectiveC(_ source: NSString, result: inout Stream.PropertyKey?) -> Bool {
+        result = Stream.PropertyKey(rawValue: source.string)
+        return true
+    }
+    public static func _unconditionallyBridgeFromObjectiveC(_ source: NSString?) -> Stream.PropertyKey { Stream.PropertyKey(rawValue: source?.string ?? "") }
+}
+#endif
 
 @discardableResult
 public func CFReadStreamSetProperty(_ stream: CFReadStream, _ propertyName: CFStreamPropertyKey, _ propertyValue: Any?) -> Bool {

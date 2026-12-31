@@ -46,17 +46,18 @@ public func CGImageDestinationCopyTypeIdentifiers() -> CFArray {
 }
 
 private func destinationType(_ type: CFString) -> Bool {
-    [_ImageFileInfo.Kind.png, .jpeg, .gif, .webp].contains { $0.typeIdentifier == type } || type == "public.heic" || type == "public.tiff"
+    let type = type as String
+    return [_ImageFileInfo.Kind.png, .jpeg, .gif, .webp].contains { $0.typeIdentifier == type } || type == "public.heic" || type == "public.tiff"
 }
 
 /// A destination that writes into `data`; nil for a type it cannot name.
 public func CGImageDestinationCreateWithData(_ data: CFMutableData, _ type: CFString, _ count: Int, _ options: CFDictionary?) -> CGImageDestination? {
-    destinationType(type) ? CGImageDestination(data: data, url: nil, type: type, capacity: count) : nil
+    destinationType(type) ? CGImageDestination(data: data, url: nil, type: type as String, capacity: count) : nil
 }
 
 /// A destination that writes the file at `url`; nil for a type it cannot name.
 public func CGImageDestinationCreateWithURL(_ url: CFURL, _ type: CFString, _ count: Int, _ options: CFDictionary?) -> CGImageDestination? {
-    destinationType(type) ? CGImageDestination(data: nil, url: url, type: type, capacity: count) : nil
+    destinationType(type) ? CGImageDestination(data: nil, url: url, type: type as String, capacity: count) : nil
 }
 
 /// Adds an image (its properties, such as the lossy compression quality, are not used here).

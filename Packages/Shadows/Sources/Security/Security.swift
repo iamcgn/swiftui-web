@@ -9,8 +9,10 @@
 // Core Foundation is not in the wasm SDK either: its names are WebFoundation's
 // (CoreFoundation.swift), re-exported here as Apple's Security re-exports Core Foundation.
 // `CFDictionary` is the Swift dictionary an app writes `as CFDictionary` (an identity coercion
-// here, a bridge on Darwin), `CFString` is `String`, `CFTypeRef` is `AnyObject` (the copied
-// value comes back boxed, so the app's `result as? Data` succeeds as it does with an `NSData`).
+// on the stock SDK; with the Objective-C runtime the bridged dictionary object, and `CFString`
+// the string object, as on Darwin), read here by string key through `_cfEntries`; `CFTypeRef` is
+// `AnyObject` (the copied value comes back boxed, so the app's `result as? Data` succeeds as it
+// does with an `NSData`).
 #if os(WASI)
 @_exported import CoreFoundation
 
@@ -199,7 +201,9 @@ public func SecCopyErrorMessageString(_ status: OSStatus, _ reserved: UnsafeMuta
     case errSecItemNotFound: return "The specified item could not be found in the keychain."
     case errSecNotAvailable: return "No keychain is available. You may need to restart your computer."
     case errSecUnimplemented: return "Function or operation not implemented."
-    default: return "OSStatus \(status)"
+    default:
+        let message = "OSStatus \(status)"
+        return message as CFString
     }
 }
 
@@ -245,7 +249,7 @@ public func SecCreateSharedWebCredentialPassword() -> CFString? {
             if index > 0, index % 3 == 0 { password.append("-") }
             password.append(character)
         }
-        return password
+        return password as CFString
     }
 }
 
@@ -255,12 +259,12 @@ public func SecCreateSharedWebCredentialPassword() -> CFString? {
 /// with its data. Persisted through the host as one JSON document per item.
 enum _Keychain {
     /// The attributes that identify an item of each class, as the keychain's primary keys.
-    static func identity(of attributes: CFDictionary) -> String {
-        let itemClass = attributes[kSecClass] as? String ?? kSecClassGenericPassword
-        let keys: [String] = itemClass == kSecClassInternetPassword
-            ? [kSecAttrAccount, kSecAttrServer, kSecAttrAccessGroup, kSecAttrProtocol, kSecAttrPort, kSecAttrPath,
-               kSecAttrSecurityDomain, kSecAttrAuthenticationType]
-            : [kSecAttrAccount, kSecAttrService, kSecAttrAccessGroup]
+    static func identity(of attributes: [String: Any]) -> String {
+        let itemClass = attributes[(kSecClass as String)] as? String ?? (kSecClassGenericPassword as String)
+        let keys: [String] = itemClass == (kSecClassInternetPassword as String)
+            ? [(kSecAttrAccount as String), (kSecAttrServer as String), (kSecAttrAccessGroup as String), (kSecAttrProtocol as String), (kSecAttrPort as String), (kSecAttrPath as String),
+               (kSecAttrSecurityDomain as String), (kSecAttrAuthenticationType as String)]
+            : [(kSecAttrAccount as String), (kSecAttrService as String), (kSecAttrAccessGroup as String)]
         return ([itemClass] + keys.map { attributes[$0].map { "\($0)" } ?? "" }).joined(separator: "\u{1F}")
     }
 
@@ -294,7 +298,7 @@ enum _Keychain {
             guard let split = line.firstIndex(of: "=") else { continue }
             let key = String(line[line.startIndex..<split])
             let value = String(line[line.index(after: split)...])
-            if key == kSecValueData {
+            if key == (kSecValueData as String) {
                 item[key] = Data(base64Encoded: value) ?? Data()
             } else if value == "\u{1D}true" || value == "\u{1D}false" {
                 item[key] = value == "\u{1D}true"
@@ -329,11 +333,11 @@ enum _Keychain {
     }
 
     /// The stored items a query's class and attributes match (every attribute given must equal).
-    static func matches(_ query: CFDictionary) -> [(id: String, item: [String: Any])] {
-        let itemClass = query[kSecClass] as? String ?? kSecClassGenericPassword
-        let attributeKeys: Set<String> = [kSecAttrAccount, kSecAttrService, kSecAttrServer, kSecAttrLabel, kSecAttrAccessGroup, kSecAttrGeneric,
-                                          kSecAttrDescription, kSecAttrComment, kSecAttrProtocol, kSecAttrPort, kSecAttrPath,
-                                          kSecAttrSecurityDomain, kSecAttrAuthenticationType, kSecAttrType, kSecAttrCreator]
+    static func matches(_ query: [String: Any]) -> [(id: String, item: [String: Any])] {
+        let itemClass = query[(kSecClass as String)] as? String ?? (kSecClassGenericPassword as String)
+        let attributeKeys: Set<String> = [(kSecAttrAccount as String), (kSecAttrService as String), (kSecAttrServer as String), (kSecAttrLabel as String), (kSecAttrAccessGroup as String), (kSecAttrGeneric as String),
+                                          (kSecAttrDescription as String), (kSecAttrComment as String), (kSecAttrProtocol as String), (kSecAttrPort as String), (kSecAttrPath as String),
+                                          (kSecAttrSecurityDomain as String), (kSecAttrAuthenticationType as String), (kSecAttrType as String), (kSecAttrCreator as String)]
         return identities().compactMap { id in
             guard id.hasPrefix(itemClass + "\u{1F}"), let item = read(id) else { return nil }
             for key in attributeKeys {
@@ -348,15 +352,15 @@ enum _Keychain {
     }
 
     /// What `SecItemCopyMatching` returns for an item: its data, its attributes, or both.
-    static func result(for item: [String: Any], query: CFDictionary) -> AnyObject? {
-        let wantsData = query[kSecReturnData] as? Bool ?? false
-        let wantsAttributes = query[kSecReturnAttributes] as? Bool ?? false
+    static func result(for item: [String: Any], query: [String: Any]) -> AnyObject? {
+        let wantsData = query[(kSecReturnData as String)] as? Bool ?? false
+        let wantsAttributes = query[(kSecReturnAttributes as String)] as? Bool ?? false
         if wantsAttributes {
             var attributes = item
-            if !wantsData { attributes[kSecValueData] = nil }
+            if !wantsData { attributes[(kSecValueData as String)] = nil }
             return attributes as AnyObject
         }
-        if wantsData { return (item[kSecValueData] as? Data ?? Data()) as AnyObject }
+        if wantsData { return (item[(kSecValueData as String)] as? Data ?? Data()) as AnyObject }
         // Neither asked: a reference, which this keychain has no object for — the attributes.
         return item as AnyObject
     }
@@ -367,14 +371,15 @@ enum _Keychain {
 /// Adds one or more items to a keychain.
 @discardableResult
 public func SecItemAdd(_ attributes: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus {
-    guard attributes[kSecClass] is String else { return errSecParam }
+    let attributes = _cfEntries(attributes)
+    guard attributes[(kSecClass as String)] is String else { return errSecParam }
     let id = _Keychain.identity(of: attributes)
     if _Keychain.read(id) != nil { return errSecDuplicateItem }
     var item: [String: Any] = [:]
-    for (key, value) in attributes where !key.hasPrefix("r_") && key != kSecMatchLimit {
+    for (key, value) in attributes where !key.hasPrefix("r_") && key != (kSecMatchLimit as String) {
         item[key] = value
     }
-    if item[kSecValueData] == nil { item[kSecValueData] = Data() }
+    if item[(kSecValueData as String)] == nil { item[(kSecValueData as String)] = Data() }
     _Keychain.write(id, item)
     if let result { result.pointee = _Keychain.result(for: item, query: attributes) }
     return errSecSuccess
@@ -383,11 +388,12 @@ public func SecItemAdd(_ attributes: CFDictionary, _ result: UnsafeMutablePointe
 /// Returns one or more keychain items that match a search query.
 @discardableResult
 public func SecItemCopyMatching(_ query: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus {
-    guard query[kSecClass] is String else { return errSecParam }
+    let query = _cfEntries(query)
+    guard query[(kSecClass as String)] is String else { return errSecParam }
     let matches = _Keychain.matches(query)
     guard let first = matches.first else { return errSecItemNotFound }
     if let result {
-        if query[kSecMatchLimit] as? String == kSecMatchLimitAll {
+        if query[(kSecMatchLimit as String)] as? String == (kSecMatchLimitAll as String) {
             result.pointee = matches.map { _Keychain.result(for: $0.item, query: query) as Any } as AnyObject
         } else {
             result.pointee = _Keychain.result(for: first.item, query: query)
@@ -399,6 +405,7 @@ public func SecItemCopyMatching(_ query: CFDictionary, _ result: UnsafeMutablePo
 /// Modifies items that match a search query.
 @discardableResult
 public func SecItemUpdate(_ query: CFDictionary, _ attributesToUpdate: CFDictionary) -> OSStatus {
+    let query = _cfEntries(query), attributesToUpdate = _cfEntries(attributesToUpdate)
     let matches = _Keychain.matches(query)
     guard !matches.isEmpty else { return errSecItemNotFound }
     for (id, item) in matches {
@@ -414,6 +421,7 @@ public func SecItemUpdate(_ query: CFDictionary, _ attributesToUpdate: CFDiction
 /// Deletes items that match a search query.
 @discardableResult
 public func SecItemDelete(_ query: CFDictionary) -> OSStatus {
+    let query = _cfEntries(query)
     let matches = _Keychain.matches(query)
     guard !matches.isEmpty else { return errSecItemNotFound }
     for (id, _) in matches { _Keychain.remove(id) }
