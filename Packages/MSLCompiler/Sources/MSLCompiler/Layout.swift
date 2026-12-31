@@ -295,7 +295,12 @@ extension Emitter {
                 case (.short, _), (.char, _): word = "bitcast<u32>(\(value))"
                 default: break
                 }
-                if reference.hasAtomicWords { return "atomicAnd(&\(code), ~(\(mask) << \(shift))); atomicOr(&\(code), (\(word) & \(mask)) << \(shift));" }
+                if reference.hasAtomicWords {
+                    // The value first: it may read what's about to be cleared.
+                    let bits = temporary()
+                    output.append("let \(bits) = (\(word) & \(mask)) << \(shift);")
+                    return "atomicAnd(&\(code), ~(\(mask) << \(shift))); atomicOr(&\(code), \(bits));"
+                }
                 return "\(code) = (\(code) & ~(\(mask) << \(shift))) | ((\(word) & \(mask)) << \(shift));"
             case .structure(let name): return "\(code) = \(try structStore(name, line: line))(\(value));"
             case .elements:

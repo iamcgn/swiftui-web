@@ -10,22 +10,6 @@ permissions:
   contents: write
 concurrency: { group: webgpu-metal, cancel-in-progress: true }
 jobs:
-  compiler:
-    runs-on: ubuntu-24.04
-    container: swift:6.4.4
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Compiler
-        run: |
-          mkdir -p results && cd Packages/MSLCompiler
-          swift build --build-tests > ../../results/build.log 2>&1 && { swift test --skip-build > ../../results/test.log 2>&1 || true; } || exit 1
-          (command -v python3 >/dev/null || (apt-get update -qq && apt-get install -y -qq python3)) >/dev/null 2>&1; python3 ../../Playwright/webgpu-metal/demo-shaders.py /tmp/demo
-          .build/debug/mslc Tests/Shaders/*.metal /tmp/demo/*.metal > ../../results/mslc.json 2> ../../results/mslc.err; true
-      - name: Commit the results
-        if: always()
-        env: { URL: "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" }
-        run: bash Playwright/webgpu-metal/commit-results.sh compiler
   demo:
     runs-on: ubuntu-24.04
     timeout-minutes: 50

@@ -58,7 +58,7 @@ private func text(_ source: String) throws -> String {
     @Test func smallValuesInBuffers() throws {
         let kernel = try MSLCompiler(source: "struct S { ushort a; uchar b; bool c; };\nkernel void k(device ushort *p [[buffer(0)]], device S *s [[buffer(1)]], device uchar4 *q [[buffer(2)]], uint i [[thread_position_in_grid]]) { p[i] = p[i + 1]; s[i].b = 3; s[i].c = s[i].a > 2; q[i] = uchar4(i); }").kernel("k")
         #expect(kernel.wgsl.contains("array<atomic<u32>>"))
-        #expect(kernel.wgsl.contains("b1[v_i_"))
+        #expect(kernel.wgsl.contains("].w_0 & ~(0xffu << 16u))"))
     }
 
     @Test func whatWebGPUCannotDoIsSaid() throws {
