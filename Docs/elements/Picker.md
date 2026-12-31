@@ -82,8 +82,8 @@ is 18.5 tall, the label's line). The chevrons are a smaller pair at mini and sma
 and 13.5 from the edge); `PlatformMetrics.popUpGeometries` holds them, read from the ink at 2×
 and within half a point of Apple's. The regular control measures on macOS 27 as it does in the
 26.2 goldens. A plain `Text` under `controlSize(.mini)` or `.small` is itself drawn at 9 or
-11 pt on macOS 27 (20.5 × 11 and 24 × 14 for "Fruit"); the runtime does not do that, so the
-fixture sets the control size on each picker.
+11 pt on macOS 27 (20.5 × 11 and 24 × 14 for "Fruit"); the runtime does that since 2026-12-31
+(`toggle/text-sizes`, Docs/elements/Text.md), and the fixture sets the size on each picker.
 
 Tier A exact (21 probes); Tier C 0.20 %.
 

@@ -30,8 +30,9 @@ digits for the month, day, hour and minute, four for the year, 17 pt for AM/PM, 
 period starts a point before its slot. The stepper styles put a 72 pt bezel (for a date) a
 point in, then a 9.5 pt gap and a 12.5 × 20 mini stepper with the standalone stepper's fill,
 divider and chevron colours; the field style has no stepper and a 3 pt inset each side, and is
-21 tall instead of 22. The bezel is the text field's: white with a 1 pt border of black 12/255
-drawn outside. A press on a component selects it (highlighted in the accent colour while the
+21 tall instead of 20. Those are the regular size's; the others are in "Control sizes" below.
+The bezel is the text field's: white with a 1 pt border of black at 20/255 drawn outside (12/255 on
+macOS 26.2). A press on a component selects it (highlighted in the accent colour while the
 field is focused), a press on the stepper's halves and the Up/Down keys step the selected
 component (the first when none is selected), Left/Right move the selection; `_Adjustable`
 for assistive technology. The calendar (`CalendarNode`) is 138.5 × 148: the month and year in
@@ -168,6 +169,36 @@ spans the offered width, the label leading and the value trailing (288 × 38.5 i
 
 Tier C after the change: `datepicker/basic` 0.91 % (2.46), `datepicker/styles` 0.96 % (1.74),
 `datepicker/steps` 0.61 % (1.51), `dark/chrome` 0.28 % (0.63). The frame (W) is unchanged.
+
+### Control sizes (macOS 27.0.1, `datepicker/sizes`, 2026-12-31)
+
+A date, a time, both, and both in the plain field style, at every `controlSize` without the label;
+two agreeing captures.
+
+| | mini | small | regular | large | extraLarge |
+|---|---|---|---|---|---|
+| Date with its stepper | 69 × 16 | 83 × 18 | 95 × 20 | 98 × 24 | 105 × 32 |
+| Date and time | 116 | 139.5 | 160 | 163 | 170 |
+| Time | 58 | 70.5 | 80 | 83 | 90 |
+| Plain field, date and time | 105 × 16 | 124.5 × 19 | 143 × 21 | 143 × 21 | 143 × 21 |
+| Text | 9 pt | 11 pt | 13 pt | 13 pt | 13 pt |
+| Box's edge, top to bottom | 0 ... 16 | −1 ... 18 | −1 ... 20 | −5 ... 25 | −5 ... 33 |
+| Text line below the frame's top | 1 | 0 | 0 | 5 | 13 |
+| Stepper | 9 × 13 | 11 × 16 | 13 × 20 | 23 × 28 | 30 × 36 |
+| Stepper's top | 1.5 | 0.5 | −0.5 | −4 | −4 |
+
+At the large sizes only the stepper and the box grow, and the text stays at the box's bottom.
+`PlatformMetrics.dateFieldGeometries` holds a row per size. Derived from the system font (CoreText):
+the advances the text is drawn with, and a colon between digits standing 0.945, 1.155 and 1.365
+higher at 9, 11 and 13 pt than one on its own, which is how ours draws it. Fitted to the pixels: the
+steppers' corners (0.7, 2.5, 5, 7, 9) and chevrons (45° arms 3, 3.2 or 4.9 wide; strokes of 1.2, 1.3 or
+1.7). The border is black at 20/255 at every size, and the plain field's is outside its frame with 7 pt
+corners. At 9 pt the frames do not tell a digit's slot from a separator's (5.75 and 3 are assumed;
+only the selected component's highlight and presses use them).
+
+Tier A exact; Tier C 0.04 %, and `datepicker/basic` 0.07 % to 0.01 %, `styles` 0.05 % to 0.01 %,
+`steps` 0.04 % to 0.01 %, `values` 0.10 % to 0.03 %. Not measured: the graphical style's sizes,
+the sizes in dark, disabled or focused, in another locale's order, and in a form.
 
 2026-12-26, macOS 27.0.1 (`datepicker/looks`, `datepicker/graphical`, `datepicker/clock`): the
 graphical style in the light appearance.

@@ -343,6 +343,9 @@ closer, 2 moved away (`ios/picker/basic` 0.97 % → 1.02 %, `ios/sheet/medium/pr
 0.51 %), the sum of the figures fell by 73 points, and `ios/text/*` read 0.00 %. The UIKit
 package's comparisons have their own painter and likely the same bias; they are not changed.
 
+In the browser, iPhone text still carries about 15 % more ink than Apple's (2026-12-31): see "Control sizes"
+in `Docs/elements/Text.md`.
+
 ## Tab bar glass (iOS 27.2, `ios/tabs/basic`, 2026-12-27)
 
 Read from the golden at 2x. The glass is larger than the capsule the pills are laid out in by

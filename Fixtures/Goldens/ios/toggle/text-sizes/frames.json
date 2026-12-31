@@ -1,0 +1,75 @@
+{
+  "fixture" : "ios\/toggle\/text-sizes",
+  "frames" : {
+    "extraLargeLabel" : {
+      "height" : 24.5,
+      "width" : 72.5,
+      "x" : 153,
+      "y" : 190.75
+    },
+    "extraLargeText" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 94.5,
+      "y" : 190.75
+    },
+    "largeLabel" : {
+      "height" : 24.5,
+      "width" : 72.5,
+      "x" : 153,
+      "y" : 154.25
+    },
+    "largeText" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 94.5,
+      "y" : 154.25
+    },
+    "miniLabel" : {
+      "height" : 24.5,
+      "width" : 72.5,
+      "x" : 153,
+      "y" : 44.75
+    },
+    "miniText" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 94.5,
+      "y" : 44.75
+    },
+    "regularLabel" : {
+      "height" : 24.5,
+      "width" : 72.5,
+      "x" : 153,
+      "y" : 117.75
+    },
+    "regularText" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 94.5,
+      "y" : 117.75
+    },
+    "smallLabel" : {
+      "height" : 24.5,
+      "width" : 72.5,
+      "x" : 153,
+      "y" : 81.25
+    },
+    "smallText" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 94.5,
+      "y" : 81.25
+    },
+    "stack" : {
+      "height" : 170.5,
+      "width" : 131,
+      "x" : 94.5,
+      "y" : 44.75
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 320
+  }
+}

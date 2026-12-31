@@ -60,6 +60,7 @@ public enum ButtonFixtures {
     /// style and the borderless one by control size, disabled and tinted, and button toggles in
     /// every style (Docs/elements/Button.md "Link and accessory bar styles").
     @MainActor private static func kindSamples() -> some View {
+        #if !os(iOS)   // macOS-only API (true on macOS, wasm and Linux); the iOS builds render only ios/ fixtures
         @ViewBuilder func row(_ name: String) -> some View {
             HStack(spacing: 8) {
                 Button("Mini") {}.controlSize(.mini).probe("\(name)Mini")
@@ -107,6 +108,9 @@ public enum ButtonFixtures {
         }
         .toggleStyle(.button)
         .probe("stack")
+        #else
+        return EmptyView()
+        #endif
     }
 
     public static let kinds = Fixture("button/kinds", size: CGSize(width: 460, height: 300)) { kindSamples() }

@@ -1123,7 +1123,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     }
 
     package func resolveFont(_ modifiers: Text.Modifiers) -> ResolvedFont {
-        let font = modifiers.font ?? environment.font ?? environment.platformProfile.defaultFont
+        let font = modifiers.font ?? environment.font ?? environment._defaultFont
         var resolved = font.resolve(in: environment)
         if let weight = modifiers.weight {
             resolved.weight = weight; resolved.weightOverridden = true
@@ -1826,9 +1826,21 @@ extension EnvironmentValues {
         set { self[BoldTraitKey.self] = newValue }
     }
 
+    /// The font of text and symbols that are given none. macOS follows the control size: 9 pt at
+    /// mini and 11 at small, 13 from regular up (toggle/text-sizes, macOS 27.0.1); a font that is
+    /// set, `.body` included, is not changed.
+    package var _defaultFont: Font {
+        guard !platformProfile.isIOS else { return platformProfile.defaultFont }
+        switch controlSize {
+        case .mini: return .system(size: platformProfile.metrics.controlMiniFontSize)
+        case .small: return .system(size: platformProfile.metrics.controlSmallFontSize)
+        default: return platformProfile.defaultFont
+        }
+    }
+
     /// The environment's font with its weight overrides applied (text and symbol images).
     package var _resolvedFont: ResolvedFont {
-        var resolved = (font ?? platformProfile.defaultFont).resolve(profile: platformProfile, dynamicTypeSize: dynamicTypeSize)
+        var resolved = (font ?? _defaultFont).resolve(profile: platformProfile, dynamicTypeSize: dynamicTypeSize)
         if let weight = _fontWeight {
             resolved.weight = weight; resolved.weightOverridden = true
         } else if _boldTrait {
