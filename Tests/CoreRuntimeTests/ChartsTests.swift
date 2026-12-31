@@ -525,16 +525,28 @@ import Charts
 
     /// A band's label keeps to its band, cut short with an ellipsis (`charts/band-labels`).
     @Test func aBandsLabelKeepsToItsBand() {
+        // The other tests' engine does not cut text short.
+        final class SixPointTextEngine: TextEngine {
+            let layouter = TextLayouter(measure: { text, _ in CGFloat(text.count) * 6 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
+            func layout(_ runs: [StyledRun], options: TextLayoutOptions, width: CGFloat?) -> TextLayout { layouter.layout(runs, options: options, width: width) }
+            func metrics(for font: ResolvedFont) -> FontMetrics { MetricsTextEngine().metrics(for: font) }
+        }
         func labels(width: CGFloat) -> [String] {
-            let (_, commands) = render(Chart {
+            let runtime = Runtime()
+            runtime.textEngine = SixPointTextEngine()
+            runtime.mount(Chart {
                 ForEach(["Wednesday", "Thursday", "Saturday"], id: \.self) { name in BarMark(x: .value("X", name), y: .value("Y", 1)) }
-            }.chartYAxis(.hidden), size: CGSize(width: width, height: 100))
+            }.chartYAxis(.hidden))
+            runtime.layout(in: CGSize(width: width, height: 100))
+            let commands = runtime.render(scale: 2).commands
             return drawn(commands).filter { !$0.isEmpty && !$0.allSatisfy(\.isNumber) }
         }
         #expect(labels(width: 400) == ["Wednesday", "Thursday", "Saturday"])
-        let narrow = labels(width: 90)
-        #expect(narrow.count == 3 && narrow.allSatisfy { $0.hasSuffix("…") && $0.count >= 2 && $0.count < 8 }, "\(narrow)")
-        #expect(narrow.first?.hasPrefix("W") == true && narrow.last?.hasPrefix("S") == true, "\(narrow)")
+        // Bands of 30 pt less 2 have room for four characters: three and the ellipsis, which is
+        // drawn by itself.
+        #expect(labels(width: 90) == ["Wed", "…", "Thu", "…", "Sat", "…"], "\(labels(width: 90))")
+        // Where the ellipsis has no room (5 pt) the name is drawn whole, clipped to the band.
+        #expect(labels(width: 21) == ["Wednesday", "Thursday", "Saturday"], "\(labels(width: 21))")
     }
 
     /// A span given with `position(by:)` is the room the dodged bars share in their band

@@ -1202,11 +1202,10 @@ package struct _ChartPainter {
         part.format?(tick.value) ?? tick.label
     }
 
-    /// Draws a level label, keeping the least leading edge. One cut short fills `room`, so its
-    /// edge is the room's.
-    private mutating func drawLabel(_ text: GraphicsContext.ResolvedText, cut room: CGFloat? = nil, at point: CGPoint, anchor: UnitPoint, down: Bool = false) {
+    /// Draws a level label, keeping the least leading edge.
+    private mutating func drawLabel(_ text: GraphicsContext.ResolvedText, at point: CGPoint, anchor: UnitPoint, down: Bool = false) {
         let scale = max(context.environment.displayScale, 1)
-        let width = room ?? (text.measure(in: CGSize(width: 1000, height: 1000)).width * scale - 0.01).rounded(.up) / scale
+        let width = (text.measure(in: CGSize(width: 1000, height: 1000)).width * scale - 0.01).rounded(.up) / scale
         leadingText = min(leadingText ?? .infinity, point.x - anchor.x * width)
         if down { topText = min(topText ?? .infinity, point.y - anchor.y * 14) }
         context.draw(text, at: point, anchor: anchor)
@@ -1303,11 +1302,11 @@ package struct _ChartPainter {
                     // (measured, `charts/band-labels`: in 15 pt bands "K1", 12.4 pt, is whole
                     // and "K0", 14.1 pt, is "…"; in 22.5 pt bands "Friday" is "Fr…", 18.8 pt,
                     // "Fri…" being 22.3; in 10 pt bands, where the ellipsis has no room
-                    // either, "K" alone. The 2 pt are between 1.1 and 2.6).
+                    // either, "K" and what shows of the next character in 8 pt).
                     let band = count > 1 ? abs(model.x.ticks[i == 0 ? 1 : i].fraction - model.x.ticks[i == 0 ? 0 : i - 1].fraction) * plot.width : plot.width
                     let room = band - 2
                     if room > 0, width > room {
-                        if let short = shortened(labelText(for: tick, part: part), room: room) { drawLabel(short, cut: room, at: CGPoint(x: center, y: y), anchor: .top) }
+                        drawShortened(labelText(for: tick, part: part), room: room, at: CGPoint(x: center - room / 2, y: y), centered: true)
                         continue
                     }
                     drawLabel(text, at: CGPoint(x: center, y: y), anchor: .top)
@@ -1362,7 +1361,7 @@ package struct _ChartPainter {
                         let room = plot.minX + model.x.ticks[i + 1].fraction * plot.width - x - 1
                         if room > 0, width > room {
                             guard x <= plot.maxX + 0.5 else { continue }
-                            if let short = shortened(labelText(for: tick, part: part), room: room) { drawLabel(short, cut: room, at: CGPoint(x: x, y: y), anchor: .topLeading) }
+                            drawShortened(labelText(for: tick, part: part), room: room, at: CGPoint(x: x, y: y), centered: false)
                             continue
                         }
                     }
@@ -1680,29 +1679,30 @@ package struct _ChartPainter {
         return rect
     }
 
-    /// The room dodged marks share within their band when `position(by:span:)` gives one: the
-    /// span centred in the whole band. Nil for an automatic span or an axis without bands.
-    /// A label cut to `room`: the longest start that fits with an ellipsis after it, the
-    /// ellipsis alone, or, where that has no room either, the longest start that fits
-    /// without one (`charts/small-forms`, `charts/band-labels`). Nil when nothing fits.
-    private func shortened(_ string: String, room: CGFloat) -> GraphicsContext.ResolvedText? {
-        func fitting(_ candidate: String) -> GraphicsContext.ResolvedText? {
-            let text = context.resolve(label(candidate))
-            return text.measure(in: CGSize(width: 1000, height: 1000)).width <= room ? text : nil
+    /// Draws a label cut to `room`, whose top leading corner is `point`: the longest start that
+    /// fits with an ellipsis after it, or the ellipsis alone, as a line of text is cut (with no
+    /// kerning before the ellipsis). In the middle of the room it starts a whole number of
+    /// pixels in. Where the ellipsis has no room either, the text starts at the room's leading
+    /// edge and is clipped at its end (measured on macOS 27.0.1 and iOS 27.2,
+    /// `charts/band-labels`; `charts/small-forms`).
+    private mutating func drawShortened(_ string: String, room: CGFloat, at point: CGPoint, centered: Bool) {
+        // It fills the room, so its edge is the room's.
+        leadingText = min(leadingText ?? .infinity, point.x)
+        // The glyphs' own width: a text's size is rounded up to a whole pixel.
+        func width(_ layout: TextLayout) -> CGFloat { layout.lines.first?.fragments.last.map { $0.x + $0.width } ?? 0 }
+        let whole = context.resolve(label(string))
+        guard width(context.resolve(label("…")).layout(width: nil)) <= room else {
+            var clipped = context
+            clipped.clip(to: Path(CGRect(x: point.x, y: point.y - 100, width: room, height: 200)))
+            clipped.draw(whole, at: point, anchor: .topLeading)
+            return
         }
-        var cut = Array(string)
-        while !cut.isEmpty {
-            cut.removeLast()
-            while cut.last == " " { cut.removeLast() }
-            if let text = fitting(String(cut) + "…") { return text }
-        }
-        cut = Array(string)
-        while !cut.isEmpty {
-            cut.removeLast()
-            while cut.last == " " { cut.removeLast() }
-            if !cut.isEmpty, let text = fitting(String(cut)) { return text }
-        }
-        return nil
+        var options = whole.options
+        options.lineLimit = 1
+        let line = GraphicsContext.ResolvedText(runs: whole.runs, colors: whole.colors, engine: whole.engine, options: options)
+        let scale = max(context.environment.displayScale, 1)
+        let inset = centered ? ((room - width(line.layout(width: room))) / 2 * scale).rounded() / scale : 0
+        context.draw(line, in: CGRect(x: point.x + inset, y: point.y, width: room, height: 100))
     }
 
     /// A dodged bar's extent within its share of the room: 70 % of it by default; on a band

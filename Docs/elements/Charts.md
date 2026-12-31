@@ -645,7 +645,7 @@ Not reproduced: a chart in a frame of nothing draws its labels over each other o
 tiny bars in ours. Not measured: iOS.
 
 Band labels without room (macOS 27.0.1, `charts/band-labels`, 2026-12-27, eight charts,
-captured twice, identical; 1.53 % of pixels before, 0.48 % now): a label under a band keeps
+captured twice, identical; 1.53 % of pixels before, 0.01 % since 2026-12-31): a label under a band keeps
 to the band's width less 2 pt and is cut short with an ellipsis, on one line (words do not
 wrap).
 
@@ -658,9 +658,13 @@ wrap).
 | 50 pt | One long name, Another long one, Short | "One lo…", "Anothe…", "Short" | whole |
 | rows (sideways bars), 90 and 200 pt charts | the same names | whole, running out of a narrow chart | the same |
 
-The 2 pt are inferred: the measurements put them between 1.1 and 2.6. Not measured: labels
-given with `AxisValueLabel` options, a rotated label, iOS.
+The widths put the 2 pt between 1.1 and 2.6; the clipped names below confirm them. Not measured: labels
+given with `AxisValueLabel` options, a rotated label.
 
+How a cut label is drawn (macOS 27.0.1 and iOS 27.2, read off the same goldens on 2026-12-31): as
+a line of text is, with no kerning before the ellipsis ("Fr…" is 19.5 pt, not 18.8), starting a whole
+number of pixels into the band's room (all nine names agree). In 10 pt bands the name starts at the room's edge
+and is clipped 8 pt on, so a sliver of the "0" of "K0" shows.
 The plot area's style (macOS 27.0.1, `charts/plot-styles`, 2026-12-27, nine charts, captured
 twice, identical; 25.92 % of pixels before with four probe frames off, 0.79 % now, frames
 exact):
@@ -1200,9 +1204,7 @@ A Mac moves a chart with a column of names down or up to where the first name's 
 a whole pixel. That was read from one height and predicted right for 20 more charts (3 to 7
 names, 95 to 188 pt high, extended and aligned). Open: on an iPhone the names of an automatic axis
 whose marks are given in parts (`AxisGridLine`, `AxisTick`, `AxisValueLabel`) are cut short ("No…"),
-ours are whole; an iPhone's aligned names stand half a pixel higher than ours. The partly covered
-edges of thick sideways bars are fainter in our Mac picture than in Apple's, though the bars have
-the same size (those of whole pixels agree): that is the Mac renderer's, not a browser's. Not measured:
+ours are whole; an iPhone's aligned names stand half a pixel higher than ours. Not measured:
 such axes together with titles, and ticks beside a column of names.
 
 ## The plot beside its labels and over its bands (macOS 27.0.1, `charts/label-columns`, 2026-12-26)
@@ -1430,8 +1432,10 @@ pixels, `band-labels` 0.69 %, `bar-corners` 0.20 %, `continuous-bars` 0.06 %, `d
 0.01 %, `interpolation` 0.04 %, `plot-axes` 0.19 %, `plots` 0.15 %, `sector-corners` 0.24 %,
 `stack-corners` 0.24 %, `stacking-signs` 0.35 %, `tick-forms` 0.02 %.
 
-Not measured on an iPhone: annotations, a larger Dynamic Type size; where
-`band-labels` differs.
+Since 2026-12-31 `band-labels` is 0.24 %, `bar-corners` 0.08 % and `stack-corners` 0.18 % (cut names
+and thin bars' edges, above).
+
+Not measured on an iPhone: annotations, a larger Dynamic Type size.
 
 ## Shadows, sector tips and repeated modifiers (macOS 27.0.1 and iOS 27.2, 2026-12-29)
 
