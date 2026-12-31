@@ -47,7 +47,8 @@ OURS = {
 # library's module name: the package's own target (a binary framework, or Objective-C) is not
 # built, and what depends on it builds against SwiftUIWeb's.
 PORTS = {"MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "Sentry", "SentrySwiftUI",
-         "TTProgressHUD", "AlertKit", "DeprecatedAPI"}
+         "TTProgressHUD", "AlertKit", "DeprecatedAPI", "Firebase", "FirebaseCore", "FirebaseAuth", "FirebaseFirestore",
+         "FirebaseAnalytics", "FirebaseFirestoreSwift"}
 OURS |= PORTS
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
@@ -1913,6 +1914,12 @@ WEB_PRODUCTS = [
     ("TTProgressHUD", "SwiftUIWeb"),
     ("AlertKit", "SwiftUIWeb"),
     ("DeprecatedAPI", "SwiftUIWeb"),
+    ("FirebaseCore", "SwiftUIWeb"),
+    ("FirebaseAuth", "SwiftUIWeb"),
+    ("FirebaseFirestore", "SwiftUIWeb"),
+    ("FirebaseAnalytics", "SwiftUIWeb"),
+    ("FirebaseFirestoreSwift", "SwiftUIWeb"),
+    ("Firebase", "SwiftUIWeb"),
     ("MediaPlayer", "SwiftUIWeb"),
     ("CoreTelephony", "SwiftUIWeb"),
     ("WatchConnectivity", "SwiftUIWeb"),

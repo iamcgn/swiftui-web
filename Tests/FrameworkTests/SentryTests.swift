@@ -164,6 +164,14 @@ private func lines(_ request: URLRequest) -> [[String: Any]] {
         #expect(crumbs.compactMap { $0["category"] as? String } == ["b", "c"])
     }
 
+    @Test func sessionReplaySettingsAreKept() {
+        let options = Options()
+        options.sessionReplay.sessionSampleRate = 0
+        options.sessionReplay.onErrorSampleRate = 0.5
+        #expect(options.sessionReplay.onErrorSampleRate == 0.5)
+        #expect(options.sessionReplay.maskAllText)
+    }
+
     @Test func withoutADsnNothingIsSent() {
         let transport = KeptRequests()
         SentrySDK._transport = transport
