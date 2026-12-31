@@ -14,6 +14,13 @@ extension PlatformMetrics {
     package static var buttonCornerRadius: CGFloat { current.buttonCornerRadius }
     package static var buttonFill: Color { current.buttonFill }
     package static var buttonPressedFill: Color { current.buttonPressedFill }
+    package static var buttonPressedOverlayAlpha: Double { current.buttonPressedOverlayAlpha }
+    package static var buttonTintedPressedFillAlpha: Double { current.buttonTintedPressedFillAlpha }
+    package static var buttonBorderlessPressedAlpha: Double { current.buttonBorderlessPressedAlpha }
+    package static var buttonBorderlessDisabledAlpha: Double { current.buttonBorderlessDisabledAlpha }
+    package static var buttonPlainPressedAlpha: Double { current.buttonPlainPressedAlpha }
+    package static var toggleBorderlessOnDisabledAlpha: Double { current.toggleBorderlessOnDisabledAlpha }
+    package static var toggleButtonOnQuietFill: Color { current.toggleButtonOnQuietFill }
     package static var buttonBorderlessLabel: Color { current.buttonBorderlessLabel }
     package static var buttonVerticalPadding: CGFloat { current.buttonVerticalPadding }
     package static var buttonMiniHeight: CGFloat { current.buttonMiniHeight }
@@ -48,6 +55,7 @@ extension PlatformMetrics {
     package static var checkboxCornerRadius: CGFloat { current.checkboxCornerRadius }
     package static var checkboxFillOn: Double { current.checkboxFillOn }
     package static var checkboxFillOff: Double { current.checkboxFillOff }
+    package static var checkboxPressedFillOff: Double { current.checkboxPressedFillOff }
     package static var checkboxDisabledFillOn: Double { current.checkboxDisabledFillOn }
     package static var checkboxDisabledFillOff: Double { current.checkboxDisabledFillOff }
     package static var checkboxMiniSize: CGFloat { current.checkboxMiniSize }
@@ -187,6 +195,7 @@ extension PlatformMetrics {
     package static var segmentPadding: CGFloat { current.segmentPadding }
     package static var segmentImagePadding: CGFloat { current.segmentImagePadding }
     package static var segmentedHeight: CGFloat { current.segmentedHeight }
+    package static var segmentedPressedFillAlpha: Double { current.segmentedPressedFillAlpha }
     package static var segmentedFill: Double { current.segmentedFill }
     package static var segmentedSelectedFill: Double { current.segmentedSelectedFill }
     package static var segmentedDisabledSelectedFill: Double { current.segmentedDisabledSelectedFill }
@@ -228,6 +237,7 @@ extension PlatformMetrics {
     package static var stepperRepeatDelay: Double { current.stepperRepeatDelay }
     package static var stepperRepeatInterval: Double { current.stepperRepeatInterval }
     package static var stepperCornerRadius: CGFloat { current.stepperCornerRadius }
+    package static var stepperPressedFill: Double { current.stepperPressedFill }
     package static var stepperFill: Double { current.stepperFill }
     package static var stepperDisabledFill: Double { current.stepperDisabledFill }
     package static var stepperChevronAlpha: Double { current.stepperChevronAlpha }

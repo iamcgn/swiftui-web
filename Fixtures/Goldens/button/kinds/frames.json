@@ -1,0 +1,321 @@
+{
+  "fixture" : "button\/kinds",
+  "frames" : {
+    "actionDisabled" : {
+      "height" : 24,
+      "width" : 53.5,
+      "x" : 256.5,
+      "y" : 87
+    },
+    "actionLarge" : {
+      "height" : 28,
+      "width" : 62.5,
+      "x" : 186,
+      "y" : 85
+    },
+    "actionMini" : {
+      "height" : 13,
+      "width" : 34.5,
+      "x" : 8,
+      "y" : 92.5
+    },
+    "actionOff" : {
+      "height" : 24,
+      "width" : 43.5,
+      "x" : 57.5,
+      "y" : 221
+    },
+    "actionOn" : {
+      "height" : 24,
+      "width" : 41.5,
+      "x" : 8,
+      "y" : 221
+    },
+    "actionRegular" : {
+      "height" : 24,
+      "width" : 70.5,
+      "x" : 107.5,
+      "y" : 87
+    },
+    "actionSmall" : {
+      "height" : 20,
+      "width" : 49,
+      "x" : 50.5,
+      "y" : 89
+    },
+    "actionTinted" : {
+      "height" : 24,
+      "width" : 62.5,
+      "x" : 318,
+      "y" : 87
+    },
+    "actionTintedDisabled" : {
+      "height" : 24,
+      "width" : 63.5,
+      "x" : 388.5,
+      "y" : 87
+    },
+    "barDisabled" : {
+      "height" : 24,
+      "width" : 53.5,
+      "x" : 256.5,
+      "y" : 49
+    },
+    "barLarge" : {
+      "height" : 28,
+      "width" : 62.5,
+      "x" : 186,
+      "y" : 47
+    },
+    "barMini" : {
+      "height" : 13,
+      "width" : 34.5,
+      "x" : 8,
+      "y" : 54.5
+    },
+    "barOff" : {
+      "height" : 24,
+      "width" : 43.5,
+      "x" : 57.5,
+      "y" : 187
+    },
+    "barOn" : {
+      "height" : 24,
+      "width" : 41.5,
+      "x" : 8,
+      "y" : 187
+    },
+    "barOnDisabled" : {
+      "height" : 24,
+      "width" : 41.5,
+      "x" : 78,
+      "y" : 255
+    },
+    "barRegular" : {
+      "height" : 24,
+      "width" : 70.5,
+      "x" : 107.5,
+      "y" : 49
+    },
+    "barSmall" : {
+      "height" : 20,
+      "width" : 49,
+      "x" : 50.5,
+      "y" : 51
+    },
+    "barTinted" : {
+      "height" : 24,
+      "width" : 62.5,
+      "x" : 318,
+      "y" : 49
+    },
+    "barTintedDisabled" : {
+      "height" : 24,
+      "width" : 63.5,
+      "x" : 388.5,
+      "y" : 49
+    },
+    "borderedOff" : {
+      "height" : 24,
+      "width" : 43.5,
+      "x" : 158.5,
+      "y" : 221
+    },
+    "borderedOn" : {
+      "height" : 24,
+      "width" : 41.5,
+      "x" : 109,
+      "y" : 221
+    },
+    "borderlessDisabled" : {
+      "height" : 16,
+      "width" : 29.5,
+      "x" : 168.5,
+      "y" : 123
+    },
+    "borderlessLarge" : {
+      "height" : 16,
+      "width" : 34.5,
+      "x" : 126,
+      "y" : 123
+    },
+    "borderlessMini" : {
+      "height" : 11,
+      "width" : 18.5,
+      "x" : 8,
+      "y" : 125.5
+    },
+    "borderlessOff" : {
+      "height" : 16,
+      "width" : 19.5,
+      "x" : 134.5,
+      "y" : 191
+    },
+    "borderlessOn" : {
+      "height" : 16,
+      "width" : 17.5,
+      "x" : 109,
+      "y" : 191
+    },
+    "borderlessOnDisabled" : {
+      "height" : 16,
+      "width" : 17.5,
+      "x" : 127.5,
+      "y" : 259
+    },
+    "borderlessRegular" : {
+      "height" : 16,
+      "width" : 46.5,
+      "x" : 71.5,
+      "y" : 123
+    },
+    "borderlessSmall" : {
+      "height" : 14,
+      "width" : 29,
+      "x" : 34.5,
+      "y" : 124
+    },
+    "borderlessTinted" : {
+      "height" : 16,
+      "width" : 38.5,
+      "x" : 206,
+      "y" : 123
+    },
+    "borderlessTintedDisabled" : {
+      "height" : 16,
+      "width" : 39.5,
+      "x" : 252.5,
+      "y" : 123
+    },
+    "linkDisabled" : {
+      "height" : 16,
+      "width" : 29.5,
+      "x" : 168.5,
+      "y" : 21
+    },
+    "linkLarge" : {
+      "height" : 16,
+      "width" : 34.5,
+      "x" : 126,
+      "y" : 21
+    },
+    "linkMini" : {
+      "height" : 11,
+      "width" : 18.5,
+      "x" : 8,
+      "y" : 23.5
+    },
+    "linkOff" : {
+      "height" : 16,
+      "width" : 19.5,
+      "x" : 187.5,
+      "y" : 191
+    },
+    "linkOn" : {
+      "height" : 16,
+      "width" : 17.5,
+      "x" : 162,
+      "y" : 191
+    },
+    "linkRegular" : {
+      "height" : 16,
+      "width" : 46.5,
+      "x" : 71.5,
+      "y" : 21
+    },
+    "linkSmall" : {
+      "height" : 14,
+      "width" : 29,
+      "x" : 34.5,
+      "y" : 22
+    },
+    "linkTinted" : {
+      "height" : 16,
+      "width" : 38.5,
+      "x" : 206,
+      "y" : 21
+    },
+    "linkTintedDisabled" : {
+      "height" : 16,
+      "width" : 39.5,
+      "x" : 252.5,
+      "y" : 21
+    },
+    "linkView" : {
+      "height" : 16,
+      "width" : 25,
+      "x" : 45,
+      "y" : 259
+    },
+    "linkViewSmall" : {
+      "height" : 14,
+      "width" : 29,
+      "x" : 8,
+      "y" : 260
+    },
+    "plainOff" : {
+      "height" : 16,
+      "width" : 19.5,
+      "x" : 240.5,
+      "y" : 191
+    },
+    "plainOn" : {
+      "height" : 16,
+      "width" : 17.5,
+      "x" : 215,
+      "y" : 191
+    },
+    "prominentOff" : {
+      "height" : 24,
+      "width" : 43.5,
+      "x" : 259.5,
+      "y" : 221
+    },
+    "prominentOn" : {
+      "height" : 24,
+      "width" : 41.5,
+      "x" : 210,
+      "y" : 221
+    },
+    "stack" : {
+      "height" : 258,
+      "width" : 444,
+      "x" : 8,
+      "y" : 21
+    },
+    "toggleLarge" : {
+      "height" : 28,
+      "width" : 62.5,
+      "x" : 107.5,
+      "y" : 149
+    },
+    "toggleMini" : {
+      "height" : 13,
+      "width" : 34.5,
+      "x" : 8,
+      "y" : 156.5
+    },
+    "toggleSmall" : {
+      "height" : 20,
+      "width" : 49,
+      "x" : 50.5,
+      "y" : 153
+    },
+    "toggleTintedOff" : {
+      "height" : 24,
+      "width" : 63.5,
+      "x" : 248.5,
+      "y" : 151
+    },
+    "toggleTintedOn" : {
+      "height" : 24,
+      "width" : 62.5,
+      "x" : 178,
+      "y" : 151
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 460
+  }
+}

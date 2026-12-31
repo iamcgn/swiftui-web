@@ -124,7 +124,7 @@ extension Color {
         case .system(.listIconTint):
             base = Color.accentColor.resolve(in: environment)
         case .system(.borderlessLabel):
-            base = environment._ink(128.0 / 255)
+            base = environment._ink((environment._isDark ? 140.0 : 128.0) / 255)   // button/kinds, dark/button-kinds
         case .rgba(let r, let g, let b, let a):
             base = RGBA(red: r, green: g, blue: b, alpha: a)
         case .extended(let r, let g, let b, let a):
