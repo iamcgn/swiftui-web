@@ -1,24 +1,78 @@
-Test Suite 'All tests' started at 2026-12-31 04:49:20.017
-Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-31 04:49:20.018
-Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-31 04:49:20.018
+Test Suite 'All tests' started at 2026-12-31 04:50:59.795
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-31 04:50:59.796
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-31 04:50:59.796
 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
-Test Suite 'All tests' passed at 2026-12-31 04:49:20.018
+Test Suite 'All tests' passed at 2026-12-31 04:50:59.796
 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
 ◇ Test run started.
 ↳ Testing Library Version: 6.4.4 (e8fb4ac7ece3c3e)
 ↳ Target Platform: x86_64-unknown-linux-gnu
 ◇ Suite CompilerTests started.
-◇ Test particlesAndPoints() started.
-◇ Test aSceneWithVertexAttributes() started.
 ◇ Test kernelsWithTexturesAndThreadgroups() started.
+◇ Test smallValuesInBuffers() started.
+◇ Test whatWebGPUCannotDoIsSaid() started.
 ◇ Test conversionsAreWrittenOut() started.
 ◇ Test aHeaderOfTheAppsOwn() started.
-◇ Test whatWebGPUCannotDoIsSaid() started.
-✔ Test conversionsAreWrittenOut() passed after 0.002 seconds.
-✔ Test aHeaderOfTheAppsOwn() passed after 0.002 seconds.
-✔ Test whatWebGPUCannotDoIsSaid() passed after 0.002 seconds.
-✔ Test aSceneWithVertexAttributes() passed after 0.003 seconds.
-✔ Test particlesAndPoints() passed after 0.004 seconds.
-✔ Test kernelsWithTexturesAndThreadgroups() passed after 0.004 seconds.
-✔ Suite CompilerTests passed after 0.004 seconds.
-✔ Test run with 6 tests in 1 suite passed after 0.004 seconds.
+◇ Test aSceneWithVertexAttributes() started.
+◇ Test particlesAndPoints() started.
+✘ Test smallValuesInBuffers() recorded an issue at CompilerTests.swift:61:9: Expectation failed: kernel.wgsl.contains("b1[v_i_")
+↳ kernel.wgsl.contains("b1[v_i_") → false
+↳   kernel.wgsl → "diagnostic(off, derivative_uniformity);
+    
+    struct System { viewport: vec2f, count: u32, first: u32, grid: vec3u }
+    @group(0) @binding(200) var<uniform> system: System;
+    
+    struct M_S {
+      @size(4) w_0: u32,
+    }
+    
+    struct S_S {
+      m_a: u32,
+      m_b: u32,
+      m_c: bool,
+    }
+    
+    @group(0) @binding(0) var<storage, read_write> b0: array<atomic<u32>>;
+    
+    @group(0) @binding(1) var<storage, read_write> b1: array<M_S>;
+    
+    @group(0) @binding(2) var<storage, read_write> b2: array<u32>;
+    
+    fn ldm_S(m: M_S) -> S_S { return S_S(((m.w_0 >> 0u) & 0xffffu), ((m.w_0 >> 16u) & 0xffu), (((m.w_0 >> 24u) & 0xffu) != 0u)); }
+    
+    fn ld_uchar4(x: u32) -> vec4u { return vec4u(x & 0xffu, (x >> 8u) & 0xffu, (x >> 16u) & 0xffu, x >> 24u); }
+    
+    fn st_uchar4(v: vec4u) -> u32 { return (v.x & 0xffu) | ((v.y & 0xffu) << 8u) | ((v.z & 0xffu) << 16u) | (v.w << 24u); }
+    
+    fn fn_k_0(p0_i: i32, p1_i: i32, p2_i: i32, p3: u32) {
+      var v_p_1 = p0_i;
+      var v_s_2 = p1_i;
+      var v_q_3 = p2_i;
+      var v_i_4 = p3;
+      atomicAnd(&b0[((v_p_1 + i32(v_i_4))) / 2], ~(0xffffu << (u32((v_p_1 + i32(v_i_4))) % 2u * 16u))); atomicOr(&b0[((v_p_1 + i32(v_i_4))) / 2], (((atomicLoad(&b0[((v_p_1 + i32((v_i_4 + 1u)))) / 2]) >> (u32((v_p_1 + i32((v_i_4 + 1u)))) % 2u * 16u)) & 0xffffu) & 0xffffu) << (u32((v_p_1 + i32(v_i_4))) % 2u * 16u));
+      b1[(v_s_2 + i32(v_i_4))].w_0 = (b1[(v_s_2 + i32(v_i_4))].w_0 & ~(0xffu << 16u)) | ((3u & 0xffu) << 16u);
+      b1[(v_s_2 + i32(v_i_4))].w_0 = (b1[(v_s_2 + i32(v_i_4))].w_0 & ~(0xffu << 24u)) | ((select(0u, 1u, (i32(((b1[(v_s_2 + i32(v_i_4))].w_0 >> 0u) & 0xffffu)) > 2i)) & 0xffu) << 24u);
+      b2[(v_q_3 + i32(v_i_4))] = st_uchar4(vec4u(v_i_4));
+    }
+    
+    override group_x: u32 = 1u;
+    override group_y: u32 = 1u;
+    override group_z: u32 = 1u;
+    
+    @compute @workgroup_size(group_x, group_y, group_z)
+    fn main_kernel(@builtin(global_invocation_id) global_invocation_id: vec3u) {
+      if (any(global_invocation_id >= system.grid)) { return; }
+      fn_k_0(0, 0, 0, global_invocation_id.x);
+    }
+    "
+✔ Test whatWebGPUCannotDoIsSaid() passed after 0.004 seconds.
+✔ Test conversionsAreWrittenOut() passed after 0.004 seconds.
+✔ Test aHeaderOfTheAppsOwn() passed after 0.004 seconds.
+✘ Test smallValuesInBuffers() failed after 0.004 seconds with 1 issue.
+✔ Test aSceneWithVertexAttributes() passed after 0.004 seconds.
+✔ Test kernelsWithTexturesAndThreadgroups() passed after 0.006 seconds.
+✔ Test particlesAndPoints() passed after 0.006 seconds.
+✘ Suite CompilerTests failed after 0.007 seconds with 1 issue.
+✘ Test run with 7 tests in 1 suite failed after 0.007 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - MSLCompilerTests (Swift Testing)
