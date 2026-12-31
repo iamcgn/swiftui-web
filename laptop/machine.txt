@@ -2,7 +2,7 @@ ProductName:		macOS
 ProductVersion:		27.0.1
 BuildVersion:		26A434
 Apple M1 Pro
- 1:01  up 10 days, 14:47, 8 users, load averages: 143.95 160.10 132.98
+ 2:14  up 10 days, 16 hrs, 8 users, load averages: 17.33 53.73 85.36
 Google Chrome 159.0.8154.58 
 27.0.1
 safari: no answer in 100 s
