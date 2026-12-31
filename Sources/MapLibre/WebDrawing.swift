@@ -229,7 +229,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           }
           for (const t of d.tex) bind(t.u, st.textures[t.t], t.p);
           for (const z of d.size) { const l = at(gl, p, z.u); if (l !== null) gl.uniform2i(l, z.v[0], z.v[1]); }
-          for (const u of d.uni) uniform(gl, at(gl, p, u.n), u.t, u.v);
+          for (const u of d.uni) { const l = at(gl, p, u.n); if (l === null) st.unbound = u.n; uniform(gl, l, u.t, u.v); }
           const vl = at(gl, p, '_mtl_viewport'); if (vl !== null) gl.uniform2f(vl, W, H);
           if (d.vp) gl.viewport(d.vp[0], H - d.vp[1] - d.vp[3], d.vp[2], d.vp[3]); else gl.viewport(0, 0, W, H);
           if (d.sc) { gl.enable(gl.SCISSOR_TEST); gl.scissor(d.sc[0], H - d.sc[1] - d.sc[3], d.sc[2], d.sc[3]); } else gl.disable(gl.SCISSOR_TEST);
@@ -246,6 +246,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
               gl.drawElementsInstanced(d.prim, d.count, d.idx.t, d.idx.o, d.inst);
             }
           } else gl.drawArraysInstanced(d.prim, d.first, d.count, d.inst);
+          st.drawn = (st.drawn || 0) + 1; st.units = unit; st.error = gl.getError();
           for (let i = 0; i < unit; i++) gl.bindSampler(i, null);
         }
         gl.bindVertexArray(null); gl.useProgram(null); gl.activeTexture(gl.TEXTURE0); gl.disable(gl.SCISSOR_TEST);
@@ -258,6 +259,8 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           const m = (a && (a.modelViewProjectionMatrix || (a.defaultProjectionData && a.defaultProjectionData.mainMatrix))) || a;
           const ws = 512 * Math.pow(2, map.getZoom()), n = Array.from(m);
           for (let i = 0; i < 4; i++) { n[i] /= ws; n[4 + i] /= ws; }
+          // GL's clip depth (-w to w) as Metal's (0 to w), as Native's Metal projection gives it.
+          for (let c = 0; c < 4; c++) n[c * 4 + 2] = 0.5 * n[c * 4 + 2] + 0.5 * n[c * 4 + 3];
           const fresh = el.__context !== gl;
           if (fresh) { el.__context = gl; el.__gl = { programs: {}, textures: {}, buffers: {}, samplers: {}, scratch: [] }; }
           const c = map.getCenter(), cv = map.getCanvas();

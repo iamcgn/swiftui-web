@@ -71,7 +71,7 @@ final class SquareLayer: MLNCustomStyleLayer, @unchecked Sendable {
                           const device float2* centres [[buffer(0)]], constant Dots& dots [[buffer(1)]]) {
         float2 corner = float2(vid & 1, vid >> 1) * 2.0 - 1.0;
         Dot out;
-        out.position = float4(centres[iid] + corner * dots.halfSize, 0, 1);
+        out.position = float4(centres[iid] + corner * dots.halfSize, 0.5, 1);
         out.colour = half4(dots.colour);
         return out;
     }
