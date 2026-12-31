@@ -21,8 +21,8 @@ open class XBCurlView: UIView {
     /// The view the page was drawn from, while it is curled.
     open private(set) weak var curledView: UIView?
 
-    private let front = UIImageView()
-    private let next = UIImageView()
+    private let frontPage = UIImageView()
+    private let nextPage = UIImageView()
     private var animating = false
 
     public override init(frame: CGRect) {
@@ -40,30 +40,30 @@ open class XBCurlView: UIView {
 
     private func setUp() {
         backgroundColor = .clear
-        for view in [next, front] {
+        for view in [nextPage, frontPage] {
             view.frame = bounds
             view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             view.contentMode = .scaleToFill
             addSubview(view)
         }
-        front.layer.anchorPoint = CGPoint(x: 0.5, y: 0)
-        front.frame = bounds
-        next.isHidden = true
+        frontPage.layer.anchorPoint = CGPoint(x: 0.5, y: 0)
+        frontPage.frame = bounds
+        nextPage.isHidden = true
     }
 
     // MARK: Pages
 
     /// Draws `view` as it looks now on the page that curls.
-    open func drawView(onFrontOfPage view: UIView) { front.image = Self.snapshot(of: view) }
-    open func drawImage(onFrontOfPage image: UIImage) { front.image = image }
+    open func drawView(onFrontOfPage view: UIView) { frontPage.image = Self.snapshot(of: view) }
+    open func drawImage(onFrontOfPage image: UIImage) { frontPage.image = image }
     /// Draws `view` on the page beneath, which shows as the page curls.
     open func drawView(onNextPage view: UIView) {
-        next.image = Self.snapshot(of: view)
-        next.isHidden = false
+        nextPage.image = Self.snapshot(of: view)
+        nextPage.isHidden = false
     }
     open func drawImage(onNextPage image: UIImage) {
-        next.image = image
-        next.isHidden = false
+        nextPage.image = image
+        nextPage.isHidden = false
     }
 
     // MARK: Curling
@@ -77,7 +77,7 @@ open class XBCurlView: UIView {
     }
     open func curlView(_ view: UIView, cylinderPosition: CGPoint, cylinderAngle: CGFloat, cylinderRadius: CGFloat,
                        animatedWithDuration duration: TimeInterval, completion: (() -> Void)?) {
-        if front.image == nil { drawView(onFrontOfPage: view) }
+        if frontPage.image == nil { drawView(onFrontOfPage: view) }
         frame = view.frame
         if superview == nil, let parent = view.superview { parent.insertSubview(self, aboveSubview: view) }
         curledView = view
@@ -131,12 +131,12 @@ open class XBCurlView: UIView {
 
     private func apply(_ transform: CATransform3D, duration: TimeInterval, completion: (() -> Void)?) {
         guard duration > 0 else {
-            front.layer.transform = transform
+            frontPage.layer.transform = transform
             completion?()
             return
         }
-        UIView.animate(withDuration: duration, animations: { [front] in
-            front.layer.transform = transform
+        UIView.animate(withDuration: duration, animations: { [frontPage] in
+            frontPage.layer.transform = transform
         }, completion: { _ in completion?() })
     }
 

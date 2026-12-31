@@ -203,7 +203,7 @@ open class iCarousel: UIView {
     private var reusable: [UIView] = []
     private var lastIndex = 0
     private var velocity: CGFloat = 0
-    private var target: CGFloat?
+    private var goal: CGFloat?
     private var link: CADisplayLink?
     private var dragStart: CGFloat = 0
 
@@ -277,7 +277,7 @@ open class iCarousel: UIView {
         guard duration > 0 else { scrollOffset = newOffset; return }
         delegate?._willBeginScrolling(self)
         isScrolling = true
-        target = newOffset
+        goal = newOffset
         velocity = 0
         updateTicking()
     }
@@ -310,7 +310,7 @@ open class iCarousel: UIView {
             isDecelerating = true
             if !decelerate || isPagingEnabled {
                 let next = isPagingEnabled ? (offset + (velocity > 0.5 ? 0.5 : velocity < -0.5 ? -0.5 : 0)).rounded() : offset.rounded()
-                target = next
+                goal = next
             }
             updateTicking()
         default:
@@ -327,7 +327,7 @@ open class iCarousel: UIView {
     }
 
     private func stopMotion() {
-        target = nil
+        goal = nil
         velocity = 0
         isDecelerating = false
         isScrolling = false
@@ -335,7 +335,7 @@ open class iCarousel: UIView {
     }
 
     private func updateTicking() {
-        let moving = target != nil || abs(velocity) > 0.01 || (autoscroll != 0 && !isDragging)
+        let moving = goal != nil || abs(velocity) > 0.01 || (autoscroll != 0 && !isDragging)
         if moving, link == nil {
             let link = CADisplayLink { [weak self] link in self?.step(link.duration) }
             link.add(to: .main, forMode: .common)
@@ -348,11 +348,11 @@ open class iCarousel: UIView {
 
     private func step(_ dt: Double) {
         let dt = CGFloat(max(1.0 / 120, min(dt, 0.1)))
-        if let goal = target {
-            let next = offset + (goal - offset) * min(1, dt * 12)
-            if abs(goal - next) < 0.001 {
-                setOffset(goal)
-                target = nil
+        if let aim = goal {
+            let next = offset + (aim - offset) * min(1, dt * 12)
+            if abs(aim - next) < 0.001 {
+                setOffset(aim)
+                goal = nil
                 if isScrolling { isScrolling = false; delegate?._didEndScrolling(self) }
                 if isDecelerating { isDecelerating = false; delegate?._didEndDecelerating(self) }
             } else {
@@ -363,8 +363,8 @@ open class iCarousel: UIView {
             velocity *= pow(decelerationRate, dt * 60)
             if abs(velocity) < 0.5 {
                 velocity = 0
-                target = stopAtItemBoundary || scrollToItemBoundary ? offset.rounded() : nil
-                if target == nil, isDecelerating { isDecelerating = false; delegate?._didEndDecelerating(self) }
+                goal = stopAtItemBoundary || scrollToItemBoundary ? offset.rounded() : nil
+                if goal == nil, isDecelerating { isDecelerating = false; delegate?._didEndDecelerating(self) }
             }
         } else if autoscroll != 0, !isDragging {
             setOffset(offset - autoscroll * dt)
@@ -378,7 +378,7 @@ open class iCarousel: UIView {
             let top = CGFloat(numberOfItems - 1)
             let reach = bounces ? bounceDistance : 0
             value = min(max(value, -reach), top + reach)
-            if !isDragging && target == nil && abs(velocity) < 0.01 { value = min(max(value, 0), top) }
+            if !isDragging && goal == nil && abs(velocity) < 0.01 { value = min(max(value, 0), top) }
         }
         offset = value
         setNeedsLayout()
