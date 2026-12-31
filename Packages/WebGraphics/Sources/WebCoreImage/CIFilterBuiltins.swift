@@ -57,8 +57,104 @@ public protocol CIQRCodeGenerator: CIFilterProtocol {
     var correctionLevel: String { get set }
 }
 
+public protocol CILinearGradient: CIFilterProtocol {
+    var point0: CGPoint { get set }
+    var point1: CGPoint { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+}
+public protocol CISmoothLinearGradient: CIFilterProtocol {
+    var point0: CGPoint { get set }
+    var point1: CGPoint { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+}
+public protocol CIRadialGradient: CIFilterProtocol {
+    var center: CGPoint { get set }
+    var radius0: Float { get set }
+    var radius1: Float { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+}
+public protocol CICheckerboardGenerator: CIFilterProtocol {
+    var center: CGPoint { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+    var width: Float { get set }
+    var sharpness: Float { get set }
+}
+public protocol CIStripesGenerator: CIFilterProtocol {
+    var center: CGPoint { get set }
+    var color0: CIColor { get set }
+    var color1: CIColor { get set }
+    var width: Float { get set }
+    var sharpness: Float { get set }
+}
+public protocol CIAffineTransform: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var transform: CGAffineTransform { get set }
+}
+public protocol CILanczosScaleTransform: CIFilterProtocol {
+    var inputImage: CIImage? { get set }
+    var scale: Float { get set }
+    var aspectRatio: Float { get set }
+}
+
 /// The class behind every typed built-in filter.
-final class _CIBuiltinFilter: CIFilter, CIGaussianBlur, CISepiaTone, CIColorControls, CIExposureAdjust, CIColorMatrix, CIColorInvert, CIPhotoEffect, CICompositeOperation, CIConstantColorGenerator, CIQRCodeGenerator {
+final class _CIBuiltinFilter: CIFilter, CIGaussianBlur, CISepiaTone, CIColorControls, CIExposureAdjust, CIColorMatrix, CIColorInvert, CIPhotoEffect, CICompositeOperation, CIConstantColorGenerator, CIQRCodeGenerator,
+                              CILinearGradient, CISmoothLinearGradient, CIRadialGradient, CICheckerboardGenerator, CIStripesGenerator, CIAffineTransform, CILanczosScaleTransform {
+    private func pointValue(_ key: String) -> CGPoint {
+        point(key)
+    }
+    private func setPoint(_ point: CGPoint, _ key: String) { setValue(CIVector(cgPoint: point), forKey: key) }
+    var point0: CGPoint {
+        get { pointValue("inputPoint0") }
+        set { setPoint(newValue, "inputPoint0") }
+    }
+    var point1: CGPoint {
+        get { pointValue("inputPoint1") }
+        set { setPoint(newValue, "inputPoint1") }
+    }
+    var center: CGPoint {
+        get { pointValue(kCIInputCenterKey) }
+        set { setPoint(newValue, kCIInputCenterKey) }
+    }
+    var color0: CIColor {
+        get { color("inputColor0") }
+        set { setValue(newValue, forKey: "inputColor0") }
+    }
+    var color1: CIColor {
+        get { color("inputColor1") }
+        set { setValue(newValue, forKey: "inputColor1") }
+    }
+    var radius0: Float {
+        get { Float(number("inputRadius0")) }
+        set { setValue(Double(newValue), forKey: "inputRadius0") }
+    }
+    var radius1: Float {
+        get { Float(number("inputRadius1")) }
+        set { setValue(Double(newValue), forKey: "inputRadius1") }
+    }
+    var width: Float {
+        get { Float(number(kCIInputWidthKey)) }
+        set { setValue(Double(newValue), forKey: kCIInputWidthKey) }
+    }
+    var sharpness: Float {
+        get { Float(number(kCIInputSharpnessKey)) }
+        set { setValue(Double(newValue), forKey: kCIInputSharpnessKey) }
+    }
+    var scale: Float {
+        get { Float(number(kCIInputScaleKey)) }
+        set { setValue(Double(newValue), forKey: kCIInputScaleKey) }
+    }
+    var aspectRatio: Float {
+        get { Float(number(kCIInputAspectRatioKey)) }
+        set { setValue(Double(newValue), forKey: kCIInputAspectRatioKey) }
+    }
+    var transform: CGAffineTransform {
+        get { value(forKey: kCIInputTransformKey) as? CGAffineTransform ?? (value(forKey: kCIInputTransformKey) as? CIVector)?.cgAffineTransformValue ?? .identity }
+        set { setValue(newValue, forKey: kCIInputTransformKey) }
+    }
     var inputImage: CIImage? {
         get { image(kCIInputImageKey) }
         set { setValue(newValue, forKey: kCIInputImageKey) }
@@ -155,5 +251,12 @@ extension CIFilter {
     public class func luminosityBlendMode() -> CIFilter & CICompositeOperation { _CIBuiltinFilter(name: "CILuminosityBlendMode")! }
     public class func constantColorGenerator() -> CIFilter & CIConstantColorGenerator { _CIBuiltinFilter(name: "CIConstantColorGenerator")! }
     public class func qrCodeGenerator() -> CIFilter & CIQRCodeGenerator { _CIBuiltinFilter(name: "CIQRCodeGenerator")! }
+    public class func linearGradient() -> CIFilter & CILinearGradient { _CIBuiltinFilter(name: "CILinearGradient")! }
+    public class func smoothLinearGradient() -> CIFilter & CISmoothLinearGradient { _CIBuiltinFilter(name: "CISmoothLinearGradient")! }
+    public class func radialGradient() -> CIFilter & CIRadialGradient { _CIBuiltinFilter(name: "CIRadialGradient")! }
+    public class func checkerboardGenerator() -> CIFilter & CICheckerboardGenerator { _CIBuiltinFilter(name: "CICheckerboardGenerator")! }
+    public class func stripesGenerator() -> CIFilter & CIStripesGenerator { _CIBuiltinFilter(name: "CIStripesGenerator")! }
+    public class func affineTransform() -> CIFilter & CIAffineTransform { _CIBuiltinFilter(name: "CIAffineTransform")! }
+    public class func lanczosScaleTransform() -> CIFilter & CILanczosScaleTransform { _CIBuiltinFilter(name: "CILanczosScaleTransform")! }
 }
 #endif

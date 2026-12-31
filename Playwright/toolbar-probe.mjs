@@ -27,7 +27,8 @@ check('content sits below the bar', taps.y > canvas.y + 52);
 await page.mouse.click(action.x + action.width / 2, action.y + action.height / 2);
 check('toolbar button action runs', await hasLabel('Taps: 1'));
 await page.mouse.click(two.x + two.width / 2, two.y + two.height / 2);
-check('group button action runs', await hasLabel('Taps: 1001'));
+// SwiftUI writes an Int interpolated into a Text key in the locale's format: 1,001.
+check('group button action runs', await hasLabel('Taps: 1,001'));
 
 // searchable: the field in the bar filters the list through its binding.
 await page.goto(`${url}?fixture=${encodeURIComponent('toolbar/searchable')}&chrome=1`, { timeout: 120000 });
