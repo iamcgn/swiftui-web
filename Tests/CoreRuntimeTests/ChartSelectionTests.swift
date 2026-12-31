@@ -136,7 +136,7 @@ private struct PieChart: View {
         }
         .chartAngleSelection(value: Binding(get: { picked.angleValue }, set: { picked.angleValue = $0 }))
         .chartOverlay { proxy in
-            Color.clear.onAppear { picked.halfTurn = proxy.angle(forValue: 2.0)?.degrees }
+            _ProxyCapture(proxy: proxy) { picked.halfTurn = $0.angle(forValue: 2.0)?.degrees }
         }
         .frame(width: 200, height: 200)
         ._probe("chart")
@@ -320,8 +320,8 @@ private struct ProxySelectingChart: View {
         runtime.mount(ProxySelectingChart(picked: picked))
         runtime.layout(in: CGSize(width: 300, height: 200))
         let chart = try #require(runtime.probeFrames["chart"])
-        runtime.pointerDown(at: CGPoint(x: chart.minX + 4, y: chart.midY))
-        runtime.pointerUp(at: CGPoint(x: chart.minX + 4, y: chart.midY))
+        runtime.pointerDown(at: CGPoint(x: chart.minX + 4, y: chart.midY), time: 0)
+        runtime.pointerUp(at: CGPoint(x: chart.minX + 4, y: chart.midY), time: 0.05)
         #expect(picked.x == "A")
     }
 
@@ -331,8 +331,8 @@ private struct ProxySelectingChart: View {
         runtime.mount(GestureChart(picked: picked))
         runtime.layout(in: CGSize(width: 300, height: 200))
         let chart = try #require(runtime.probeFrames["chart"])
-        runtime.pointerDown(at: CGPoint(x: chart.minX + 4, y: chart.midY))
-        runtime.pointerUp(at: CGPoint(x: chart.minX + 4, y: chart.midY))
+        runtime.pointerDown(at: CGPoint(x: chart.minX + 4, y: chart.midY), time: 0)
+        runtime.pointerUp(at: CGPoint(x: chart.minX + 4, y: chart.midY), time: 0.05)
         #expect(picked.gestureValue == "A")
     }
 }

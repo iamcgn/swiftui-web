@@ -116,10 +116,14 @@ extension _ChartBody {
         let area = proxy.geometry.plot
         let selections = configuration.selections
         if let gesture = configuration.gesture {
+            // Placed by layout (padding to the plot's corner), so the press lands where it is
+            // drawn and the gesture's locations are in the plot's coordinates.
             Color.clear.contentShape(Rectangle())
                 .frame(width: max(area.width, 0), height: max(area.height, 0))
-                .offset(x: area.minX - (size.width - area.width) / 2, y: area.minY - (size.height - area.height) / 2)
                 .gesture(gesture(proxy))
+                .padding(.leading, max(area.minX, 0))
+                .padding(.top, max(area.minY, 0))
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
         } else if !selections.isEmpty {
             Color.clear.contentShape(Rectangle())
                 .frame(width: size.width, height: size.height)
