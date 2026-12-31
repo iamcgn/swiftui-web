@@ -47,8 +47,17 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         if environment.platformProfile.isIOS, view.style is DefaultTextFieldStyle { return .plain }
         return view.style._bezel
     }
+    /// The text's font at the mini and small control sizes (macOS).
+    private var sizedFont: Font? {
+        environment.platformProfile.isIOS ? nil : environment.platformProfile.metrics.textFieldFontSizes[environment.controlSize].map { .system(size: $0) }
+    }
     private var resolvedFont: ResolvedFont {
-        (environment.font ?? environment.platformProfile.defaultFont).resolve(in: environment)
+        (environment.font ?? sizedFont ?? environment.platformProfile.defaultFont).resolve(in: environment)
+    }
+    /// The line a single-line field takes its height from.
+    private var fieldLineHeight: CGFloat {
+        guard !isVertical, environment.font == nil, sizedFont != nil else { return metrics.lineHeight }
+        return environment.platformProfile.metrics.textFieldLineHeights[environment.controlSize] ?? metrics.lineHeight
     }
     private var metrics: SystemFontMetrics { environment.platformProfile.systemFontMetrics(for: resolvedFont) }
     private var isVertical: Bool { view.axis == .vertical }
@@ -112,7 +121,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             // Several lines: the lines at their pitch inside `textFieldMultilinePadding`
             // (ios/textfield/vertical `rounded`: 60 for two 26 pt lines).
             if lines > 1 { return textHeight + PlatformMetrics.textFieldMultilinePadding }
-            return max(lineHeight + insets.top + insets.bottom, PlatformMetrics.textFieldHeight)
+            return max(lineHeight + insets.top + insets.bottom, sizedFont == nil ? PlatformMetrics.textFieldHeight : 0)
         }
         return lines > 1 ? textHeight : lineHeight + extra
     }
@@ -123,7 +132,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
         let insets = insets
-        let lineHeight = metrics.lineHeight
+        let lineHeight = fieldLineHeight
         // Flexible across the proposal; the ideal width fits the shown text (the placeholder
         // when empty) plus `textFieldIdealInset` each side (textfield/formatted: "Hello" at
         // 34.95, the unrounded width plus 4; our widths are rounded to the half point).
@@ -141,7 +150,8 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
     /// Where the text line sits below the centred position (iOS: 0.75 down in a bezel, at the
     /// top of the plain style's frame).
     private var textOffset: CGFloat {
-        if bezel == .plain { return PlatformMetrics.textFieldPlainTextOffset }
+        // A small plain field's 14 pt text line starts at the top of its 13 pt frame (textfield/sizes).
+        if bezel == .plain { return PlatformMetrics.textFieldPlainTextOffset + (metrics.lineHeight - fieldLineHeight) / 2 }
         return isVertical ? PlatformMetrics.textFieldVerticalTextOffset ?? PlatformMetrics.textFieldTextOffset : PlatformMetrics.textFieldTextOffset
     }
 
@@ -205,9 +215,11 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             let outer = bounds.insetBy(dx: -PlatformMetrics.textFieldBorderWidth, dy: -PlatformMetrics.textFieldBorderWidth)
             // macOS 27.0.1: a disabled field is drawn as an enabled one (textfield/basic, dark/disabled-inputs).
             let dark = environment._isDark
-            list.append(.fillPath(Path(roundedRect: outer, cornerRadius: PlatformMetrics.textFieldBezelBorderRadius, style: .continuous),
+            let borderRadius = environment.platformProfile.metrics.textFieldSizedBorderRadii[environment.controlSize] ?? PlatformMetrics.textFieldBezelBorderRadius
+            let bezelRadius = borderRadius - PlatformMetrics.textFieldBezelBorderRadius + PlatformMetrics.textFieldBezelRadius
+            list.append(.fillPath(Path(roundedRect: outer, cornerRadius: borderRadius, style: .continuous),
                                   environment._ink(dark ? PlatformMetrics.textFieldBorderAlphaDark : PlatformMetrics.textFieldBorderAlpha)))
-            list.append(.fillPath(Path(roundedRect: bounds, cornerRadius: PlatformMetrics.textFieldBezelRadius, style: .continuous),
+            list.append(.fillPath(Path(roundedRect: bounds, cornerRadius: bezelRadius, style: .continuous),
                                   dark ? PlatformMetrics.textFieldFillDark : PlatformMetrics.textFieldFill))
             if runtime.focusedTextFieldIdentifier == identifier {
                 let ring = bounds.insetBy(dx: -PlatformMetrics.focusRingWidth / 2, dy: -PlatformMetrics.focusRingWidth / 2)
