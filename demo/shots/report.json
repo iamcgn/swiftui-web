@@ -1,8 +1,8 @@
 {
  "wide-cubes": {
   "frames": 40,
-  "held": 34,
-  "ms": 0.79,
+  "held": 45,
+  "ms": 0.9,
   "stats": {
    "draws": 42,
    "passes": 42,
@@ -22,11 +22,11 @@
  },
  "wide-particles": {
   "frames": 40,
-  "held": 2634,
-  "ms": 1.09,
+  "held": 1405,
+  "ms": 0.98,
   "stats": {
-   "draws": 86,
-   "passes": 86,
+   "draws": 84,
+   "passes": 84,
    "pipelines": 2,
    "bindGroups": 3,
    "uploaded": 3200032,
@@ -46,12 +46,12 @@
  "wide-fractal": {
   "frames": 41,
   "held": 0,
-  "ms": 0.41,
+  "ms": 0.44,
   "stats": {
-   "draws": 41,
-   "passes": 41,
+   "draws": 42,
+   "passes": 42,
    "pipelines": 1,
-   "bindGroups": 41,
+   "bindGroups": 42,
    "uploaded": 0,
    "scratch": 0
   },
@@ -66,8 +66,8 @@
  },
  "wide-glow": {
   "frames": 40,
-  "held": 88,
-  "ms": 0.99,
+  "held": 106,
+  "ms": 0.84,
   "stats": {
    "draws": 168,
    "passes": 126,
@@ -86,12 +86,12 @@
   "log": []
  },
  "wide-swarm": {
-  "frames": 40,
-  "held": 21,
-  "ms": 5.23,
+  "frames": 41,
+  "held": 3,
+  "ms": 4.04,
   "stats": {
-   "draws": 84000,
-   "passes": 42,
+   "draws": 86000,
+   "passes": 43,
    "pipelines": 1,
    "bindGroups": 2001,
    "uploaded": 0,
@@ -103,13 +103,13 @@
    600
   ],
   "gpu": "google swiftshader",
-  "presents": 37,
+  "presents": 39,
   "log": []
  },
  "wide-swarm-kind-instances-count-20000": {
   "frames": 40,
-  "held": 500,
-  "ms": 1.92,
+  "held": 231,
+  "ms": 2.01,
   "stats": {
    "draws": 42,
    "passes": 42,
@@ -129,8 +129,8 @@
  },
  "phone-cubes": {
   "frames": 40,
-  "held": 38,
-  "ms": 0.59,
+  "held": 37,
+  "ms": 0.68,
   "stats": {
    "draws": 43,
    "passes": 43,
@@ -150,11 +150,11 @@
  },
  "phone-glow": {
   "frames": 40,
-  "held": 268,
-  "ms": 0.93,
+  "held": 287,
+  "ms": 0.84,
   "stats": {
-   "draws": 172,
-   "passes": 129,
+   "draws": 168,
+   "passes": 126,
    "pipelines": 4,
    "bindGroups": 6,
    "uploaded": 0,
