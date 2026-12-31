@@ -103,3 +103,23 @@ the 5 pt track of a 16 pt row); ours stays 5.
 
 The focused (accent) fill, keyboard control and `onEditingChanged` for keyboard changes, ideal
 width without a proposal (100, unverified).
+
+## Control sizes (macOS 27.0.1, `slider/sizes`, 2026-12-30)
+
+Two agreeing captures. Read from the frames and the pixels; nothing is fitted.
+
+| Size | Height | Track | Knob | Ticks from the top |
+|---|---|---|---|---|
+| mini | 12 | 4 | 16 × 12 | – |
+| small | 14 | 4 | 18 × 14 | – |
+| regular | 16 | 6 | 20 × 16 | 14 |
+| large, extra large | 20 | 6 | 24 × 20 | 16 |
+| mini with steps | 16 | 4 | 8 × 16 | 12 |
+| small with steps | 18 | 4 | 10 × 18 | 14 |
+
+The knob's centre travels half its width in from each end, and the ticks run between the same
+points. Ours drew every size as the regular one.
+
+Assumed: a slider with `SliderTick` marks has the stepped knob; extra large with steps is
+large with steps. Not measured: value labels beside the other sizes, the sizes in a grouped
+form's row, and iOS, which keeps one size here.

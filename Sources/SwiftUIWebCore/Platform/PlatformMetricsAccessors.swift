@@ -218,6 +218,8 @@ extension PlatformMetrics {
     package static var sliderTrackHeight: CGFloat { current.sliderTrackHeight }
     package static var sliderKnobSize: CGSize { current.sliderKnobSize }
     package static var sliderKnobInset: CGFloat { current.sliderKnobInset }
+    package static var sliderGeometries: [ControlSize: SliderGeometry] { current.sliderGeometries }
+    package static var sliderSteppedGeometries: [ControlSize: SliderGeometry] { current.sliderSteppedGeometries }
     package static var sliderFilledAlpha: Double { current.sliderFilledAlpha }
     package static var sliderTrackAlpha: Double { current.sliderTrackAlpha }
     package static var sliderDisabledFilledAlpha: Double { current.sliderDisabledFilledAlpha }

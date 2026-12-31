@@ -30,6 +30,23 @@ public enum SliderFixtures {
         .probe("stack")
     }
 
+    /// The control sizes, plain and stepped (macOS 27.0.1).
+    public static let sizes = Fixture("slider/sizes", size: CGSize(width: 320, height: 330)) {
+        VStack(spacing: 12) {
+            Slider(value: .constant(0.5)).probe("mini").controlSize(.mini)
+            Slider(value: .constant(0.5)).probe("small").controlSize(.small)
+            Slider(value: .constant(0.5)).probe("regular").controlSize(.regular)
+            Slider(value: .constant(0.5)).probe("large").controlSize(.large)
+            Slider(value: .constant(0.5)).probe("extraLarge").controlSize(.extraLarge)
+            Slider(value: .constant(0)).probe("miniZero").controlSize(.mini)
+            Slider(value: .constant(1)).probe("smallFull").controlSize(.small)
+            Slider(value: .constant(25), in: 0...100, step: 5).probe("miniStepped").controlSize(.mini)
+            Slider(value: .constant(25), in: 0...100, step: 5).probe("smallStepped").controlSize(.small)
+            Slider(value: .constant(25), in: 0...100, step: 5).probe("largeStepped").controlSize(.large)
+        }
+        .probe("stack")
+    }
+
     public static let steps = Fixture(
         "slider/steps", size: CGSize(width: 320, height: 100),
         model: { SliderModel() },
@@ -46,5 +63,5 @@ public enum SliderFixtures {
         .probe("row")
     }
 
-    public static let all: [Fixture] = [basic, steps]
+    public static let all: [Fixture] = [basic, steps, sizes]
 }
