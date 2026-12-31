@@ -1,0 +1,172 @@
+{
+ "wide-cubes": {
+  "frames": 40,
+  "held": 34,
+  "ms": 0.79,
+  "stats": {
+   "draws": 42,
+   "passes": 42,
+   "pipelines": 1,
+   "bindGroups": 2,
+   "uploaded": 29904,
+   "scratch": 0
+  },
+  "errors": [],
+  "size": [
+   900,
+   600
+  ],
+  "gpu": "google swiftshader",
+  "presents": 37,
+  "log": []
+ },
+ "wide-particles": {
+  "frames": 40,
+  "held": 2634,
+  "ms": 1.09,
+  "stats": {
+   "draws": 86,
+   "passes": 86,
+   "pipelines": 2,
+   "bindGroups": 3,
+   "uploaded": 3200032,
+   "scratch": 0
+  },
+  "errors": [],
+  "size": [
+   900,
+   600
+  ],
+  "gpu": "google swiftshader",
+  "presents": 37,
+  "log": [
+   "log: Metal demo: the kernel made 100000 particles"
+  ]
+ },
+ "wide-fractal": {
+  "frames": 41,
+  "held": 0,
+  "ms": 0.41,
+  "stats": {
+   "draws": 41,
+   "passes": 41,
+   "pipelines": 1,
+   "bindGroups": 41,
+   "uploaded": 0,
+   "scratch": 0
+  },
+  "errors": [],
+  "size": [
+   900,
+   600
+  ],
+  "gpu": "google swiftshader",
+  "presents": 40,
+  "log": []
+ },
+ "wide-glow": {
+  "frames": 40,
+  "held": 88,
+  "ms": 0.99,
+  "stats": {
+   "draws": 168,
+   "passes": 126,
+   "pipelines": 4,
+   "bindGroups": 6,
+   "uploaded": 0,
+   "scratch": 0
+  },
+  "errors": [],
+  "size": [
+   900,
+   600
+  ],
+  "gpu": "google swiftshader",
+  "presents": 37,
+  "log": []
+ },
+ "wide-swarm": {
+  "frames": 40,
+  "held": 21,
+  "ms": 5.23,
+  "stats": {
+   "draws": 84000,
+   "passes": 42,
+   "pipelines": 1,
+   "bindGroups": 2001,
+   "uploaded": 0,
+   "scratch": 0
+  },
+  "errors": [],
+  "size": [
+   900,
+   600
+  ],
+  "gpu": "google swiftshader",
+  "presents": 37,
+  "log": []
+ },
+ "wide-swarm-kind-instances-count-20000": {
+  "frames": 40,
+  "held": 500,
+  "ms": 1.92,
+  "stats": {
+   "draws": 42,
+   "passes": 42,
+   "pipelines": 1,
+   "bindGroups": 2,
+   "uploaded": 13440000,
+   "scratch": 0
+  },
+  "errors": [],
+  "size": [
+   900,
+   600
+  ],
+  "gpu": "google swiftshader",
+  "presents": 37,
+  "log": []
+ },
+ "phone-cubes": {
+  "frames": 40,
+  "held": 38,
+  "ms": 0.59,
+  "stats": {
+   "draws": 43,
+   "passes": 43,
+   "pipelines": 1,
+   "bindGroups": 2,
+   "uploaded": 29904,
+   "scratch": 0
+  },
+  "errors": [],
+  "size": [
+   780,
+   1688
+  ],
+  "gpu": "google swiftshader",
+  "presents": 37,
+  "log": []
+ },
+ "phone-glow": {
+  "frames": 40,
+  "held": 268,
+  "ms": 0.93,
+  "stats": {
+   "draws": 172,
+   "passes": 129,
+   "pipelines": 4,
+   "bindGroups": 6,
+   "uploaded": 0,
+   "scratch": 0
+  },
+  "errors": [],
+  "size": [
+   780,
+   1688
+  ],
+  "gpu": "google swiftshader",
+  "presents": 37,
+  "log": []
+ }
+}
