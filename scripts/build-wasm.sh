@@ -65,18 +65,18 @@ else
   swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --swift-sdk "$SDK" --scratch-path "$SCRATCH" -c release -Xswiftc -Osize "${NO_MODHASH[@]}" \
     -Xswiftc -Xfrontend -Xswiftc -internalize-at-link js $PRODUCT_FLAG --use-cdn
 fi
+# Asset catalogs (decision 0011): every *.xcassets of the package becomes assets/manifest.js plus
+# the image files in the bundle; index.html includes the script before the module.
+BUNDLE=".build/wasm/plugins/PackageToJS/outputs/Package"
+if [[ "$SCRATCH" != .build/wasm ]]; then
+  rm -rf "$BUNDLE" && mkdir -p "$(dirname "$BUNDLE")" && cp -R "$SCRATCH/plugins/PackageToJS/outputs/Package" "$BUNDLE"
+fi
 # Metal on WebGPU (decision 0032): `MTLCreateSystemDefaultDevice()` answers at once and a page's
 # GPU doesn't, so an app that asks for a device (its wasm names the page's) starts once the page
 # has asked for one, or found it has none.
 if grep -qa __swiftuiwebGPU "$BUNDLE"/*.wasm && ! grep -q __swiftuiwebGPUReady "$BUNDLE/index.js"; then
   { cat "$ROOT/Packages/WebGPUMetal/Runtime/boot.js"; echo "await globalThis.__swiftuiwebGPUReady;"; cat "$BUNDLE/index.js"; } > "$BUNDLE/index.js.new" && mv "$BUNDLE/index.js.new" "$BUNDLE/index.js"
   echo "Metal: the page asks for its GPU before the app starts"
-fi
-# Asset catalogs (decision 0011): every *.xcassets of the package becomes assets/manifest.js plus
-# the image files in the bundle; index.html includes the script before the module.
-BUNDLE=".build/wasm/plugins/PackageToJS/outputs/Package"
-if [[ "$SCRATCH" != .build/wasm ]]; then
-  rm -rf "$BUNDLE" && mkdir -p "$(dirname "$BUNDLE")" && cp -R "$SCRATCH/plugins/PackageToJS/outputs/Package" "$BUNDLE"
 fi
 # An app of decision 0021 takes the catalogs of its own upstream tree (Apps/README.md), not
 # every app's (three AccentColors).
