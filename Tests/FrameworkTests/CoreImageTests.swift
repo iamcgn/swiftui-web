@@ -158,6 +158,24 @@ private func symbolImage(_ rows: [String], scale: Int = 6) throws -> CIImage {
     return CIImage(cgImage: image)
 }
 
+@Suite struct Code128BarcodeTests {
+    @Test func generatorDrawsOnePixelAModuleInsideTheQuietSpace() throws {
+        let filter = CIFilter.code128BarcodeGenerator()
+        filter.message = Data("AB12".utf8)
+        // Six symbols (start, four characters, check) and the stop, with 7 white pixels all round.
+        let image = try #require(filter.outputImage)
+        #expect(image.extent == CGRect(x: 0, y: 0, width: 6 * 11 + 13 + 14, height: 32 + 14))
+        #expect(filter.quietSpace == 7 && filter.barcodeHeight == 32)
+        filter.quietSpace = 0
+        filter.barcodeHeight = 10
+        #expect(filter.outputImage?.extent == CGRect(x: 0, y: 0, width: 79, height: 10))
+        #expect(CIFilter(name: "CICode128BarcodeGenerator")?.outputImage == nil)
+        filter.message = Data([200])
+        #expect(filter.outputImage == nil)
+        #expect(CIFilter.filterNames(inCategory: kCICategoryGenerator).contains("CICode128BarcodeGenerator"))
+    }
+}
+
 @Suite struct QRCodeTests {
     @Test func generatorDrawsOnePixelAModuleWithAMargin() throws {
         let image = try qrCode("01234567")

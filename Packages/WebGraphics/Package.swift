@@ -118,7 +118,7 @@ let package = Package(
         // UIKit's side). Here, below UIKit, so UIKit can bring it.
         .target(
             name: "WebCoreImage",
-            dependencies: ["WebFoundation", "WebGraphics", .target(name: "WebImageIO", condition: .when(platforms: [.wasi]))],
+            dependencies: ["WebFoundation", "WebFoundationFormats", "WebGraphics", .target(name: "WebImageIO", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
