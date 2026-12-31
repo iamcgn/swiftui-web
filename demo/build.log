@@ -2,44 +2,48 @@ warning: 'webgraphics': you may be able to install cairo using your system-packa
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Provisioning 1 / 87]
 [Pre-planning 1 / 1863]
-[Planning 637 / 1863]
-[Planning 960 / 1863]
-[Planning 1602 / 1863]
+[Planning 359 / 1863]
+[Planning 1000 / 1863]
+[Planning 1188 / 1863]
+[Planning 1688 / 1863]
 [Constructing 1 / 4008]
 [Starting]
-[6 / 152] WebCGFloat
-[17 / 159] SwiftUIWebMacros
-[26 / 158] SpeechRecognitionHost
-[33 / 159] MetalShaderTranslator
-[38 / 161] MSLCompiler
-[41 / 162] MediaPlayerHost
-[47 / 163] CoreMotionHost
-[52 / 165] CoreMotionHost
-[57 / 166] AuthenticationServicesHost
-[64 / 167] AuthenticationServicesHost
-[65 / 167] WebObjCBlocks
-[76 / 164] SwiftFoundation
-[82 / 167] MetalKit
-[96 / 170] SwiftFoundation
-[99 / 170] MetalShaderTranslator
-[102 / 170] MSLCompiler
-[105 / 170] WebFoundation
-[115 / 179] WebFoundation
-[120 / 182] UserNotifications
-[122 / 182] WebCombine
-[124 / 181] WebGraphics
-[138 / 198] WebGraphicsHeadless
-[140 / 197] WebImageIO
-[148 / 210] WebCoreImage
-[149 / 210] WebGraphicsNative
-[151 / 209] WebSIMD
-[161 / 210] WebGraphicsCanvas
-[170 / 213] WebMetal
-[174 / 214] UIKitWebCore
-[180 / 218] UIKit
-[185 / 219] WebGPUMetal
+[12 / 121] TranslationHost
+[18 / 121] UserNotificationsHost
+[24 / 122] SwiftDataHost
+[27 / 124] SpeechRecognitionHost
+[37 / 126] MSLCompiler
+[39 / 127] MSLCompiler
+[39 / 127] WebDecimalDivision
+[42 / 127] WebDecimalDivision
+[49 / 129] CoreLocationHost
+[50 / 129] CoreMotionHost
+[55 / 130] CoreLocationHost
+[60 / 130] AVCaptureHost
+[63 / 131] AuthenticationServicesHost
+[70 / 134] SwiftUIWebMacros
+[71 / 134] SwiftUIWebMacros
+[77 / 136] CoreLocationHost
+[82 / 137] MetalShaderTranslator
+[84 / 136] MSLCompiler
+[86 / 135] WebFoundation
+[96 / 144] WebFoundation
+[101 / 147] UserNotifications
+[103 / 147] WebCombine
+[105 / 146] WebGraphics
+[117 / 162] UIKitWebCore
+[118 / 162] WebGraphicsHeadless
+[122 / 165] WebGraphicsNative
+[125 / 167] WebCoreImage
+[126 / 167] WebGraphicsNative
+[131 / 173] WebSIMD
+[144 / 176]
+[145 / 177] WebSIMD
+[153 / 180] WebCoreImage
+[155 / 179] UIKitWebCore
+[161 / 183] UIKit
+[165 / 184] WebGPUMetal
 /home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Device.swift:19:12: [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m17 |[0;0m     /// The page's device, or nil without WebGPU; the page asked for it before the app started
  [0;36m18 |[0;0m     /// (Runtime/boot.js).
@@ -47,30 +51,11 @@ Building for production...
     [0;36m|[0;0m            `- [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m20 |[0;0m 
  [0;36m21 |[0;0m     private var defaultLibrary: _WebGPULibrary??
-[195 / 222] Metal
-[200 / 222] WebGPUMetalKit
-[213 / 224] SwiftUIWebCore
-[231 / 241] SwiftUIWebUIKit
-[233 / 240] SwiftUIWebCanvas
-[238 / 243] SwiftUI
-error: SwiftCompile normal wasm32 failed with a nonzero exit code. Command line:     cd /home/runner/work/swiftui-web/swiftui-web/Examples
-    
-/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:73:85: [1;31merror: [1;39mambiguous use of 'MTLCreateSystemDefaultDevice()'[0;0m
- [0;36m71 |[0;0m     }
- [0;36m72 |[0;0m 
- [0;36m73 |[0;0m     static let device: (any MTLDevice)? = Options.usesWebGL ? _WebGLDevice.shared : MTLCreateSystemDefaultDevice()
-    [0;36m|[0;0m                                                                                     `- [1;31merror: [1;39mambiguous use of 'MTLCreateSystemDefaultDevice()'[0;0m
- [0;36m74 |[0;0m }
- [0;36m75 |[0;0m 
-
-WebMetal.MTLCreateSystemDefaultDevice:1:13: [1;39mnote: [1;39mfound this candidate in module 'WebMetal'[0;0m
-[0;36m1 |[0;0m public func MTLCreateSystemDefaultDevice() -> (any WebMetal.MTLDevice)?
-  [0;36m|[0;0m             `- [1;39mnote: [1;39mfound this candidate in module 'WebMetal'[0;0m
-
-Metal.MTLCreateSystemDefaultDevice:1:13: [1;39mnote: [1;39mfound this candidate in module 'Metal'[0;0m
-[0;36m1 |[0;0m public func MTLCreateSystemDefaultDevice() -> (any WebMetal.MTLDevice)?
-  [0;36m|[0;0m             `- [1;39mnote: [1;39mfound this candidate in module 'Metal'[0;0m
-
+[177 / 193] WebGPUMetalKit
+[189 / 200] SwiftUIWebCore
+[196 / 206] SwiftUIWebCore
+[207 / 217] SwiftUIWebUIKit
+[214 / 219] SwiftUI
 /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift:83:33: [1;33mwarning: [1;39mno calls to throwing functions occur within 'try' expression[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker\UnnecessaryEffectMarker]8;;\]
  [0;36m81 |[0;0m         do {
  [0;36m82 |[0;0m             switch demo {
@@ -120,7 +105,30 @@ Metal.MTLCreateSystemDefaultDevice:1:13: [1;39mnote: [1;39mfound this candidat
  [0;36m91 |[0;0m             return Renderer(device)
 
 [#UnnecessaryEffectMarker]: <https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker>
-Failed frontend command:
-/home/runner/.local/share/swiftly/toolchains/6.4.4/usr/bin/swift-frontend -frontend -c /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/MetalDemoApp.swift /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/Sources/MetalDemo/Renderers.swift -emit-module-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/Modules/MetalDemo.swiftmodule -emit-module-doc-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/Modules/MetalDemo.swiftdoc -emit-module-source-info-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/Modules/MetalDemo.swiftsourceinfo -emit-dependencies-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemo-primary.d -emit-const-values-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemo-primary.swiftconstvalues -serialize-diagnostics-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemo-primary.dia -target wasm32-unknown-wasip1 -disable-objc-interop -sdk /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/WASI.sdk -sysroot /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/WASI.sdk -I /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-webassembly-wasm32 -module-cache-path /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/ModuleCache.noindex -color-diagnostics -Xcc -fcolor-diagnostics -g -debug-info-format\=dwarf -dwarf-version\=4 -swift-version 6 -Osize -D SWIFT_PACKAGE -D Xcode -disable-incremental-llvm-codegen -internalize-at-link -serialize-debugging-options -load-plugin-executable /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-linux-x86_64/BridgeJSMacros\#BridgeJSMacros -load-plugin-executable /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-linux-x86_64/SwiftUIWebMacros\#SwiftUIWebMacros -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -external-plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/plugins/testing\#/home/runner/.local/share/swiftly/toolchains/6.4.4/usr/bin/swift-plugin-server -validate-clang-modules-once -clang-build-session-file /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/ModuleCache.noindex/Session.modulevalidation -disable-sandbox -Xcc -working-directory -Xcc /home/runner/work/swiftui-web/swiftui-web/Examples -resource-dir /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/swift.xctoolchain/usr/lib/swift_static -use-static-resource-dir -file-compilation-dir /home/runner/work/swiftui-web/swiftui-web/Examples -Xcc -resource-dir -Xcc /home/runner/.config/swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1/swift.xctoolchain/usr/lib/swift_static/clang -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/UIKitWeb/Sources/UIKitSubmodules/include/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/UIKitWeb/Sources/UIKitWebCTypes/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebCGGeometry/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebNSRange/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/GeneratedModuleMaps-webassembly-wasm32/WebObjCBlocks.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptEventLoop/include/module.modulemap -Xcc -fmodule-map-file\=/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptKit/include/module.modulemap -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Packages/UIKitWeb/Sources/UIKitSubmodules/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Packages/WebGraphics/Sources/WebObjCBlocks/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptEventLoop/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/checkouts/JavaScriptKit/Sources/_CJavaScriptKit/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Products/Release-webassembly-wasm32/include -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/DerivedSources-normal/wasm32 -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/DerivedSources/wasm32 -Xcc -I/home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -no-auto-bridging-header-chaining -module-name MetalDemo -package-name metaldemo -const-gather-protocols-file /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemo_const_extract_protocols.json -in-process-plugin-server-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/lib/swift/host/plugins -plugin-path /home/runner/.local/share/swiftly/toolchains/6.4.4/usr/local/lib/swift/host/plugins -enable-default-cmo -parse-as-library -num-threads 4 -o /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemoApp.o -o /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo/.build/wasm/out/Intermediates.noindex/MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/Renderers.o -index-unit-output-path /MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/MetalDemoApp.o -index-unit-output-path /MetalDemo.build/Release-webassembly-wasm32/MetalDemo-p.build/Objects-normal/wasm32/Renderers.o
-error: Build failed
-error: Plugin ended with exit code 1
+[218 / 220] MetalDemo-product
+[220 / 220] MetalDemo-product
+Build complete! (332.82 secs)
+Packaging...
+[1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
+[2/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/MetalDemo.wasm.no-dwarf: [32mbuilding[0m
+Stripping DWARF debug info...
+[3/15] .build/wasm/plugins/PackageToJS/outputs/Package/MetalDemo.wasm: [32mbuilding[0m
+Optimizing the wasm file...
+[4/15] .build/wasm/plugins/PackageToJS/outputs/Package/index.d.ts: [32mbuilding[0m
+[5/15] .build/wasm/plugins/PackageToJS/outputs/Package/index.js: [32mbuilding[0m
+[6/15] .build/wasm/plugins/PackageToJS/outputs/Package/instantiate.d.ts: [32mbuilding[0m
+[7/15] .build/wasm/plugins/PackageToJS/outputs/Package/instantiate.js: [32mbuilding[0m
+[8/15] .build/wasm/plugins/PackageToJS/outputs/Package/package.json: [32mbuilding[0m
+[9/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.d.ts: [32mbuilding[0m
+[10/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.js: [32mbuilding[0m
+[11/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/browser.worker.js: [32mbuilding[0m
+[12/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/node.d.ts: [32mbuilding[0m
+[13/15] .build/wasm/plugins/PackageToJS/outputs/Package/platforms/node.js: [32mbuilding[0m
+[14/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.d.ts: [32mbuilding[0m
+[15/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.js: [32mbuilding[0m
+Packaging finished
+assets: no *.xcassets under /home/runner/work/swiftui-web/swiftui-web/Examples/MetalDemo
+assets: 0 image set(s), 0 colour set(s), 0 data set(s) from 0 catalog(s), 0 font(s)
+package resources: 0 bundle(s)
+package resources: listed 1 file(s)
+Bundle: Examples/MetalDemo/.build/wasm/plugins/PackageToJS/outputs/Package
