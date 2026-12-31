@@ -27,12 +27,15 @@ const refused = [];
 page.on('pageerror', e => problems.push('pageerror: ' + String(e.message).slice(0, 300)));
 // The app's own map log lines (its Logger's, through print): why a layer isn't added yet.
 const mapLog = [];
-// The first 15 lines, then the last 45, so the end of a long run (what the page took) shows too.
+// The lines that say something once (up to 60), and the last 45 of those that repeat with each
+// restyle (what the page took), so neither crowds out the other.
 const mapLogTail = [];
+const repeats = /style revision|the page took|page: update|custom layers join/;
 page.on('console', m => {
-  if (!/sync blocked|style loaded|map view created|radar|custom layer|MapLibre|Metal/i.test(m.text())) return;
-  const line = m.text().slice(0, 200);
-  if (mapLog.length < 15) mapLog.push(line); else { mapLogTail.push(line); if (mapLogTail.length > 45) mapLogTail.shift(); }
+  if (!/sync blocked|style loaded|map view created|radar|custom layer|draw blocked|first draw|MapLibre|Metal/i.test(m.text())) return;
+  const line = m.text().slice(0, 240);
+  if (!repeats.test(line) && mapLog.length < 60) mapLog.push(line);
+  else { mapLogTail.push(line); if (mapLogTail.length > 45) mapLogTail.shift(); }
 });
 page.on('console', m => { if (m.type() === 'error' || /^Metal /.test(m.text())) problems.push(`console ${m.type()}: ${m.text().slice(0, 300)}`); });
 page.on('request', r => {
@@ -148,7 +151,12 @@ if (launched) {
     info('map element', await page.evaluate(() => {
       const el = [...document.querySelectorAll('div')].find(d => d.__map);
       const lines = String(el.__state || '').split('\n');
-      return { stateLines: lines.length, camera: lines[0].slice(0, 160), customHave: el.__customHave || [], styleLayers: (el.__map.getStyle()?.layers || []).length };
+      const g = el.__gl || {};
+      return { stateLines: lines.length, camera: lines[0].slice(0, 160), customHave: el.__customHave || [], styleLayers: (el.__map.getStyle()?.layers || []).length,
+        // What the app's Metal frames held and what the page drew of them.
+        lastFrame: el.__metalSummary || null, drawn: g.drawn || 0, glError: g.error || 0, unbound: g.unbound || null,
+        programs: Object.values(g.programs || {}).map(p => p.failed ? 'failed' : 'ok'), textures: Object.keys(g.textures || {}).length,
+        centre: el.__metalCentre, matrix: (el.__metalMatrix || []).map(v => +v.toPrecision(4)) };
     }));
     // The layers the scene must add (#1556): each one is checked on its own, so a layer that is
     // missing or draws nothing fails even when the others draw.

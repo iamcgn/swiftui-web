@@ -327,7 +327,16 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
             bearing: map.getBearing(), pitch: map.getPitch(), lat: c.lat, lng: c.lng, fov: (a && a.fov) || 0.6435011087932844,
             w: cv.clientWidth, h: cv.clientHeight, pw: gl.drawingBufferWidth, ph: gl.drawingBufferHeight }));
           el.__metalFrames = (el.__metalFrames || 0) + 1; el.__metalLast = text ? text.length : 0; el.__metalMatrix = n;
-          if (text) { try { replay(gl, el.__gl, JSON.parse(text)); } catch (e) { console.warn('Metal layer:', e); } }
+          if (text) {
+            try {
+              const f = JSON.parse(text);
+              // For a run that asks why a layer shows nothing: what its last frame held.
+              if (el.__debugCamera && el.__debugCamera.debug) el.__metalSummary = { draws: f.draws.length, programs: f.programs.length,
+                textures: f.textures.map((t) => t.f + ' ' + t.w + 'x' + t.h), buffers: f.buffers.length,
+                prims: f.draws.map((d) => d.prim + ':' + d.count + 'x' + d.inst + (d.blend ? ' blend' : '') + ' tex ' + d.tex.length + ' uni ' + d.uni.length) };
+              replay(gl, el.__gl, f);
+            } catch (e) { console.warn('Metal layer:', e); }
+          }
         } });
       // Custom layers join once the style has loaded, beneath the style layer each goes under.
       // The style's own layers are in once its JSON is applied: `isStyleLoaded()` also waits for
