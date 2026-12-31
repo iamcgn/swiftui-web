@@ -235,6 +235,16 @@ class ImplicitCLibrary(unittest.TestCase):
         self.assertFalse(sweep.names_foundation_without_importing("import SwiftUI\nlet r = sqrt(2.0)\n"))
 
 
+class Batches(unittest.TestCase):
+    def test_an_app_with_a_64_bit_int_shares_no_batch_with_the_others(self):
+        def app(name, **more):
+            return {"name": name, "sha": "0", "targets": [{"module": name}], **more}
+        apps = [app("A"), app("B", int64=True), app("C"), app("D", int64=True), {"name": "E", "sha": None}]
+        batches = sweep.make_batches(apps, 8)
+        self.assertEqual([(b["apps"], b["int64"]) for b in batches], [(["A", "C"], False), (["B", "D"], True)])
+        self.assertEqual([a["batch"] for a in apps], [0, 1, 0, 1, None])
+
+
 class SourcePorts(unittest.TestCase):
     def test_each_source_port_folder_exists(self):
         for module, folder in sweep.SOURCE_PORTS.items():
