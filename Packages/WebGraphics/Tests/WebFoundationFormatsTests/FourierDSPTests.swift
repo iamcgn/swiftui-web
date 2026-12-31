@@ -10,15 +10,20 @@ import Accelerate
 
 @Suite struct FourierDSPTests {
     /// Eight samples: a constant, a cosine at bin 1 and a sine at bin 3.
-    static let signal: [Double] = (0..<8).map { n in
-        1 + cos(2 * .pi * Double(n) / 8) + 0.5 * sin(2 * .pi * 3 * Double(n) / 8)
+    static let signal: [Double] = (0..<8).map { (n: Int) -> Double in
+        let turn: Double = Double(n) / 8
+        let cosine: Double = cos(2 * Double.pi * turn)
+        let sine: Double = sin(6 * Double.pi * turn)
+        return 1 + cosine + 0.5 * sine
     }
 
     @Test func sineAndCosineAreLibms() {
         for i in -40...40 {
             let turns = Double(i) * 0.0731
             let (c, s) = _FourierDSP.cosSin(turns: turns)
-            #expect(abs(c - cos(2 * .pi * turns)) < 1e-14 && abs(s - sin(2 * .pi * turns)) < 1e-14, "\(turns)")
+            let angle: Double = 2 * Double.pi * turns
+            let cosError: Double = abs(c - cos(angle)), sinError: Double = abs(s - sin(angle))
+            #expect(cosError < 1e-14 && sinError < 1e-14, "\(turns)")
         }
         #expect(_FourierDSP.cosSin(turns: 0.25).cos.magnitude < 1e-15 && _FourierDSP.cosSin(turns: 0.5).cos == -1)
     }
@@ -67,7 +72,10 @@ import Accelerate
         #expect(squared == [25, 4, 1] && plain == [5, 2, 1])
         var hann = [Double](repeating: -1, count: 8)
         hann.withUnsafeMutableBufferPointer { _FourierDSP.window(.hann(normalized: false), $0.baseAddress!, 8, half: false) }
-        let expected = (0..<8).map { 0.5 * (1 - cos(2 * .pi * Double($0) / 8)) }
+        let expected: [Double] = (0..<8).map { (i: Int) -> Double in
+            let c: Double = cos(2 * Double.pi * Double(i) / 8)
+            return 0.5 * (1 - c)
+        }
         #expect(zip(hann, expected).allSatisfy { abs($0 - $1) < 1e-14 })
         // Half a window fills the first (8 + 1) / 2 values and leaves the rest.
         var half = [Double](repeating: -1, count: 8)
@@ -78,7 +86,11 @@ import Accelerate
     #if canImport(Accelerate)
     @Test func theAnswersAreVDSPs() throws {
         let n = 64, log2n = vDSP_Length(6)
-        let samples: [Float] = (0..<n).map { Float(sin(Double($0) * 0.7) + 0.25 * cos(Double($0) * 2.1)) }
+        let samples: [Float] = (0..<n).map { (i: Int) -> Float in
+            let x = Double(i)
+            let wave: Double = sin(x * 0.7) + 0.25 * cos(x * 2.1)
+            return Float(wave)
+        }
         // Ours.
         var ourReal = (0..<n / 2).map { samples[2 * $0] }, ourImag = (0..<n / 2).map { samples[2 * $0 + 1] }
         ourReal.withUnsafeMutableBufferPointer { r in
