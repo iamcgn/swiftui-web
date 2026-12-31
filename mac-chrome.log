@@ -1,0 +1,1 @@
+desktop WebGPU and today's WebGL take the same time here. | Against the same new design on WebGL: WebGPU is 1.1 times as fast as the new WebGL painter. | overflow 0
