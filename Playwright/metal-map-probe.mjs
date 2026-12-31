@@ -70,6 +70,8 @@ if (mapped) {
     map.triggerRepaint();
   }));
   writeFileSync(`${out}/pixels.json`, JSON.stringify(pixels, null, 2));
+  const asked = await page.evaluate(() => { const el = [...document.querySelectorAll('div')].find(d => d.__map); return { frames: el.__metalFrames || 0, lastAnswer: el.__metalLast || 0 }; });
+  console.log('INFO layer drawn ' + JSON.stringify(asked) + ' console ' + JSON.stringify(log.filter(l => /Metal/.test(l)).slice(-8)));
   await page.screenshot({ path: `${out}/map.png` });
   const near = (p, rgb) => !!p && rgb.every((v, i) => Math.abs(p[i] - v) <= 24);
   const show = (p) => p ? `rgba(${p.join(',')})` : 'none';

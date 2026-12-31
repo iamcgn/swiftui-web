@@ -72,6 +72,8 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
     }
     public func makeLibrary(source: String, options: MTLCompileOptions?) throws -> any MTLLibrary {
         let translated = MetalShaderTranslator.translateRender(source)
+        // What's left out goes to the console, as Metal's compiler reports to Xcode's.
+        for skipped in translated.skipped { print("Metal library: \(skipped.name) is left out, as \(skipped.reason)") }
         guard !translated.functions.isEmpty else { throw MTLLibraryError(.compileFailure) }
         return _WebGLLibrary(device: self, functions: translated.functions)
     }

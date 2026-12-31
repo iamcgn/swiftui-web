@@ -264,6 +264,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           const text = el.__ask(JSON.stringify({ event: 'draw', layer: id, ctx: el.__ctx, fresh, matrix: n, zoom: map.getZoom(),
             bearing: map.getBearing(), pitch: map.getPitch(), lat: c.lat, lng: c.lng, fov: (a && a.fov) || 0.6435011087932844,
             w: cv.clientWidth, h: cv.clientHeight, pw: gl.drawingBufferWidth, ph: gl.drawingBufferHeight }));
+          el.__metalFrames = (el.__metalFrames || 0) + 1; el.__metalLast = text ? text.length : 0;
           if (text) { try { replay(gl, el.__gl, JSON.parse(text)); } catch (e) { console.warn('Metal layer:', e); } }
         } });
       // Custom layers join once the style has loaded, beneath the style layer each goes under.

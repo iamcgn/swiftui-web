@@ -108,6 +108,7 @@ final class SquareLayer: MLNCustomStyleLayer, @unchecked Sendable {
         let pixels: [UInt8] = [255, 0, 0, 255]
         pixels.withUnsafeBytes { mask?.replace(region: MTLRegionMake2D(0, 0, 2, 2), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: 2) }
         centres = device.makeBuffer(length: MemoryLayout<SIMD2<Float>>.stride * 3, options: .storageModeShared)
+        if square == nil || dots == nil { print("Metal demo: a pipeline didn't build") }
     }
 
     override func draw(in mapView: MLNMapView, with context: MLNStyleLayerDrawingContext) {
