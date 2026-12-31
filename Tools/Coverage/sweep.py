@@ -556,7 +556,8 @@ def resolved_pins(root: Path, extra):
             if not repo or not revision:
                 continue
             identity = (pin.get("identity") or repo.split("/")[1]).lower()
-            pins.setdefault(identity, {"url": url, "repo": repo, "revision": revision})
+            pins.setdefault(identity, {"url": url, "repo": repo, "revision": revision,
+                                       "version": (pin.get("state") or {}).get("version")})
     return pins
 
 
@@ -1254,6 +1255,18 @@ def describe_app(entry, root: Path, work: Path = None):
     remote_notes = []
     if work:
         pins.update(lockfile_pod_pins(root, extra, set(pins), remote_notes))
+    # A pin the corpus moves (corpus.json's `pin_overrides`): only where the app's own pin can't
+    # build on Xcode either, each with its reason, so the sweep measures our SDK and not a
+    # library the app's lockfile left broken (OnlineStoreTCA's TCA against its issue-reporting).
+    for identity, override in (entry.get("pin_overrides") or {}).items():
+        old = pins.get(identity)
+        if old:
+            pins[identity] = {**old, "revision": override["ref"], "version": override["ref"]}
+            remote_notes.append(f"package {identity}: pinned at {override['ref']} in place of "
+                                f"{old.get('version') or old['revision'][:10]} ({override['why']})")
+    if work and pins:
+        print(f"  {entry['name']} pins: " + ", ".join(f"{i}@{p.get('version') or p['revision'][:10]}"
+                                                     for i, p in sorted(pins.items())))
     if work:
         pins = declared_pins(work, root, extra, packages, pins, remote_notes)
     remote, remote_names_by_product = describe_remote_packages(work, fetch_packages(work, pins), remote_notes) if pins else ([], {})
