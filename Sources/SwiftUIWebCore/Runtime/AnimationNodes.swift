@@ -311,6 +311,8 @@ extension ViewNode {
         guard let animation = runtime.effectiveUpdateAnimation(for: self) else { child.unmount(); return }
         let layoutNodes = child.layoutChildren
         guard !layoutNodes.isEmpty else { child.unmount(); return }
+        // A revealed view goes at once (a disclosure group's content).
+        if layoutNodes.allSatisfy({ $0.declaredTransition().effects(insertion: false).reveals }) { child.unmount(); return }
         exitingChildren.append(child)
         var pending = layoutNodes.count
         for node in layoutNodes {
@@ -402,6 +404,12 @@ extension ViewNode {
             current = node.parent
         }
         return (opacity, scale, drawn)
+    }
+
+    /// The part of its height, from the top, a revealing transition shows of this node (nil when none).
+    package var presentedReveal: CGFloat? {
+        guard let transition = presentation?.transition, transition.effects.reveals else { return nil }
+        return 1 - CGFloat(transition.factor(at: runtime.animationClock))
     }
 
     /// The scale a transition applies while painting this node (1 when none).

@@ -290,32 +290,32 @@ extension Table {
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
-        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: nil,
+        self.init(_declaredRows: _tableContent(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: nil,
                   children: nil, columnCustomization: columnCustomization)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Value.ID?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
-        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: nil,
+        self.init(_declaredRows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: nil,
                   children: nil, columnCustomization: columnCustomization)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Set<Value.ID>>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
-        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: nil,
+        self.init(_declaredRows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: nil,
                   children: nil, columnCustomization: columnCustomization)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
-        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: sortOrder,
+        self.init(_declaredRows: _tableContent(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: sortOrder,
                   children: nil, columnCustomization: columnCustomization)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Value.ID?>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
-        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: sortOrder,
+        self.init(_declaredRows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: sortOrder,
                   children: nil, columnCustomization: columnCustomization)
     }
 
     public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
-        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: sortOrder,
+        self.init(_declaredRows: _tableContent(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: sortOrder,
                   children: nil, columnCustomization: columnCustomization)
     }
 }

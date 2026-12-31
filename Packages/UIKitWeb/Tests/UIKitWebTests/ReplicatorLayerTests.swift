@@ -154,3 +154,39 @@ private func near(_ a: [CGPoint], _ b: [CGPoint]) -> Bool {
         #expect(abs(dot.presented(.position, model: .point(dot.position)).point.x - 80) < 0.01)
     }
 }
+
+@Suite @MainActor struct ReplicatorLayerDepthTests {
+    /// The opacities of the instance groups, in drawing order (instance 0 draws without one).
+    private func groupOpacities(preservingDepth: Bool) -> [Double] {
+        let (_, host) = hostWindow()
+        let replicator = replicator(holding: redDot(CGRect(x: 40, y: 40, width: 20, height: 20)))
+        replicator.instanceCount = 4
+        replicator.instanceAlphaOffset = -0.1
+        // Each copy a step further from the eye.
+        replicator.instanceTransform = CATransform3DMakeTranslation(0, 0, -10)
+        replicator.preservesDepth = preservingDepth
+        host.layer.addSublayer(replicator)
+        return render().compactMap { command -> Double? in
+            if case .beginGroup(let opacity) = command { return (opacity * 10).rounded() / 10 }
+            return nil
+        }
+    }
+
+    /// Flat, the copies draw in order, the last on top; preserving depth, farthest first, so the
+    /// first copy, nearest the eye, ends on top.
+    @Test func depthDecidesTheOrder() {
+        #expect(groupOpacities(preservingDepth: false) == [0.9, 0.8, 0.7])
+        #expect(groupOpacities(preservingDepth: true) == [0.7, 0.8, 0.9])
+    }
+
+    /// Copies at the same depth keep their order.
+    @Test func tiesKeepTheirOrder() {
+        let (_, host) = hostWindow()
+        let replicator = replicator(holding: redDot(CGRect(x: 0, y: 0, width: 20, height: 20)))
+        replicator.instanceCount = 3
+        replicator.instanceTransform = CATransform3DMakeTranslation(20, 0, 0)
+        replicator.preservesDepth = true
+        host.layer.addSublayer(replicator)
+        #expect(near(redCentres(render()), [CGPoint(x: 60, y: 60), CGPoint(x: 80, y: 60), CGPoint(x: 100, y: 60)]))
+    }
+}

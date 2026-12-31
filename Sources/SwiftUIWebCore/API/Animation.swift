@@ -326,6 +326,9 @@ public struct AnyTransition: Sendable {
         /// Symbol images inside the view scale and fade (or draw along their strokes); the other
         /// views are not changed.
         case symbolEffect(_SymbolTransitionStyle)
+        /// Inserted, the view stands still and is uncovered from its top down; removed, it goes at
+        /// once (a disclosure group's content).
+        case reveal
     }
 
     package let kind: Kind
@@ -426,7 +429,9 @@ public struct AnyTransition: Sendable {
         package var symbols = false
         /// How the symbols go: scaling and fading, or drawn along their strokes, and how fast.
         package var symbolStyle = _SymbolTransitionStyle()
-        package var isIdentity: Bool { !fades && fraction == .zero && points == .zero && scale == 1 && !symbols }
+        /// Whether only the part of the view from its top down to the transition's progress shows.
+        package var reveals = false
+        package var isIdentity: Bool { !fades && fraction == .zero && points == .zero && scale == 1 && !symbols && !reveals }
     }
 
     package func effects(insertion: Bool) -> Effects {
@@ -455,6 +460,7 @@ public struct AnyTransition: Sendable {
             case .symbolEffect(let style):
                 effects.symbols = true
                 effects.symbolStyle = style
+            case .reveal: effects.reveals = true
             }
         }
         add(kind)

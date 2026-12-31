@@ -188,5 +188,20 @@ class QualifiedCLibraryCalls(unittest.TestCase):
         self.assertEqual(sweep.strip_imports(only, set()), only)
 
 
+class AppModuleNameTests(unittest.TestCase):
+    """The app target builds as the module its project names, so `Mlem.fullSizeUrl` resolves."""
+
+    def test_the_target_name_is_the_module_xcode_would_build(self):
+        self.assertEqual(sweep.app_module_name("Mlem", set()), "Mlem")
+        self.assertEqual(sweep.app_module_name("Oscar°", set()), "Oscar_")
+        self.assertEqual(sweep.app_module_name("My App", set()), "My_App")
+        self.assertEqual(sweep.app_module_name("2048", set()), "_2048")
+
+    def test_a_name_another_module_has_keeps_the_sweep_name(self):
+        self.assertIsNone(sweep.app_module_name("", set()))
+        self.assertIsNone(sweep.app_module_name("Charts", set()))
+        self.assertIsNone(sweep.app_module_name("SwiftUI", set()))
+        self.assertIsNone(sweep.app_module_name("Kingfisher", {"Kingfisher"}))
+
 if __name__ == "__main__":
     unittest.main()

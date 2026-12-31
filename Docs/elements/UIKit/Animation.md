@@ -295,7 +295,7 @@ whose alpha reaches 0 isn't drawn. Each instance shows its sublayers' animations
 `instanceDelay` seconds later than the one before, on the replicator's clock, so before an
 instance's time reaches an animation's start that instance shows the model (or the first frame,
 filling backwards). The copies are drawn only: hit testing and the layer tree hold the sublayers
-once, and `preservesDepth` is kept but the instances are drawn flat in order, last on top.
+once, and with `preservesDepth` off the instances are drawn flat in order, last on top. With it on, every copy of every sublayer is drawn farthest first by the depth its position lands at (its own transform and zPosition, the copy's steps and the replicator's sublayer transform), as a transform layer's sublayers are, ties keeping instance and sublayer order.
 Instance properties change at once rather than animating.
 
 ## CADisplayLink (2026-10-09)

@@ -412,6 +412,29 @@ import SwiftUIWebHeadless
         _ = list
     }
 
+    /// A section without rows keeps its header, wherever it stands and when no section has rows
+    /// (table/section-empty, macOS 27.0.1).
+    @Test func sectionsWithoutRowsShowTheirHeaders() {
+        func table(_ first: [Fruit], _ second: [Fruit], _ third: [Fruit]) -> (Runtime, TableNode)? {
+            let r = runtime(Table(of: Fruit.self) {
+                TableColumn("Name", value: \.name)
+            } rows: {
+                Section("Fruit") { ForEach(first) { TableRow($0) } }
+                Section("More") { ForEach(second) { TableRow($0) } }
+                Section("Fruit") { ForEach(third) { TableRow($0) } }
+            }, size: CGSize(width: 360, height: 300))
+            return (r.root.descendants(where: { $0 is TableNode }).first as? TableNode).map { (r, $0) }
+        }
+        guard let (r, mixed) = table([], [Self.fruits[0]], []), let (_, empty) = table([], [], []) else { Issue.record("no table"); return }
+        #expect(mixed.view.rows.map(\.isHeader) == [true, true, false, true])
+        #expect(mixed.rowFrame(0).minY == 33 && mixed.rowFrame(1).minY == 81 && mixed.rowFrame(2).minY == 109 && mixed.rowFrame(3).minY == 153)
+        // The row under the second header is banded, and so is the first empty slot under the last.
+        #expect(_bands(r).contains { $0.rect == CGRect(x: 10, y: 109, width: 340, height: 24) } && _bands(r).contains { $0.rect == CGRect(x: 10, y: 181, width: 340, height: 24) })
+        #expect(empty.view.rows.map(\.isHeader) == [true, true, true])
+        #expect(empty.rowFrame(0).minY == 33 && empty.rowFrame(1).minY == 81 && empty.rowFrame(2).minY == 129)
+        #expect(Set(empty.view.rows.map(\.id)).count == 3)
+    }
+
     /// Columns are typed by their row value, sort comparator, content and label, as SwiftUI's
     /// are, so an app can name a column's type (Hipstapaper's `TableColumn<Row, Never, V, Text>`).
     @Test func columnsAreTypedBySortContentAndLabel() {

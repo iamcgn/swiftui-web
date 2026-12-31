@@ -80,6 +80,8 @@ let package = Package(
         .library(name: "WeatherKit", targets: ["WeatherKit"]),
         // Web versions of libraries apps pin (decision 0029), under the libraries' own module names.
         .library(name: "MapLibre", targets: ["MapLibre"]),
+        // Metal's types and descriptors on wasm, with no device (Shadows' `Metal` re-exports it).
+        .library(name: "WebMetal", targets: ["WebMetal"]),
         .library(name: "Sentry", targets: ["Sentry"]),
         .library(name: "SentrySwiftUI", targets: ["SentrySwiftUI"]),
         .library(name: "SDWebImage", targets: ["SDWebImage"]),
@@ -327,7 +329,10 @@ let package = Package(
         .target(name: "WeatherKit", dependencies: ["CoreLocation", .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // MapLibre (decision 0029): its map view, style, sources, layers, shapes and expressions.
+        .target(name: "WebMetal", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebSIMD", package: "WebGraphics")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "MapLibre", dependencies: ["CoreLocation", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics"),
+                                                 .target(name: "WebMetal", condition: .when(platforms: [.wasi])),
                                                  .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Sentry (decision 0029): sentry-cocoa's API, sending events to the DSN with fetch.
@@ -550,7 +555,7 @@ let package = Package(
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
             name: "FrameworkTests",
-            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
+            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", .target(name: "WebMetal", condition: .when(platforms: [.wasi])), "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),
