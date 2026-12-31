@@ -129,17 +129,20 @@ open class MLNMapSnapshotter: NSObject, @unchecked Sendable {
                        completionHandler: @escaping MLNMapSnapshotCompletionHandler) {
         generation += 1
         isLoading = true
+        // The snapshotter and its handler travel separately: Swift 6.4.4's ownership verifier
+        // crashed on a tuple of the two taken apart inside the closure.
         let token = generation
-        let carried = _MLNCarried((self, completionHandler))
-        queue.async {
-            let (snapshotter, completion) = carried.value
-            guard snapshotter.generation == token, snapshotter.isLoading else { return }
-            snapshotter.isLoading = false
-            let error = NSError(domain: "MLNErrorDomain", code: 6,
-                                userInfo: [NSLocalizedDescriptionKey: "Map snapshots aren't drawn in the browser yet."])
-            snapshotter.delegate?.mapSnapshotterDidFail(snapshotter, withError: error)
-            completion(nil, error)
-        }
+        let snapshotter = _MLNCarried(self), completion = _MLNCarried(completionHandler)
+        queue.async { snapshotter.value.finish(token, completion.value) }
+    }
+
+    private func finish(_ token: Int, _ completion: MLNMapSnapshotCompletionHandler) {
+        guard generation == token, isLoading else { return }
+        isLoading = false
+        let error = NSError(domain: "MLNErrorDomain", code: 6,
+                            userInfo: [NSLocalizedDescriptionKey: "Map snapshots aren't drawn in the browser yet."])
+        delegate?.mapSnapshotterDidFail(self, withError: error)
+        completion(nil, error)
     }
 
     /// Stops a snapshot; its handler isn't called.
