@@ -216,8 +216,7 @@ enum _Values {
         case let v as UInt16: return ["integerValue": String(v)]
         case let v as UInt8: return ["integerValue": String(v)]
         case let v as Double: return ["doubleValue": v]
-        case let v as Float: return ["doubleValue": Double(v)]
-        case let v as CGFloat: return ["doubleValue": Double(v)]
+        case let v as any BinaryFloatingPoint: return ["doubleValue": Double(v)]  // Float, CGFloat
         case let v as String: return ["stringValue": v]
         case let v as Substring: return ["stringValue": String(v)]
         case let v as Date: return ["timestampValue": Timestamp(date: v).rfc3339]
