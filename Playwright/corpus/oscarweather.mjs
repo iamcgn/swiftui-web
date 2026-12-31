@@ -134,6 +134,11 @@ if (launched) {
     await page.waitForTimeout(3000);
     state = await mapState();
     info('map', state);
+    info('map element', await page.evaluate(() => {
+      const el = [...document.querySelectorAll('div')].find(d => d.__map);
+      const lines = String(el.__state || '').split('\n');
+      return { stateLines: lines.length, camera: lines[0].slice(0, 160), customHave: el.__customHave || [], styleLayers: (el.__map.getStyle()?.layers || []).length };
+    }));
     // The layers the scene must add (#1556): each one is checked on its own, so a layer that is
     // missing or draws nothing fails even when the others draw.
     check('the run names the layers it must find', expected.length > 0, 'pass --layers');

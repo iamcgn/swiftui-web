@@ -48,6 +48,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
                 return entry
             }
             if let json = Self.jsonText(["style": style.styleJSON(), "images": images, "custom": custom]) { text += "\n" + json }
+            _MLNDebug.log("style revision \(styleRevision) goes to the page with \(style.layers.count) layers, custom \(custom.map { $0["id"] as? String ?? "" })")
         }
         hostStateCache = text
         return text
@@ -61,6 +62,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
               let event = object["event"] as? String else { return }
         switch event {
         case "styled":
+            _MLNDebug.log("the page took style revision \(object["revision"] as? Int ?? -1) (now \(styleRevision))")
             if let revision = object["revision"] as? Int, revision == styleRevision {
                 drawnStyleRevision = revision
                 hostStateCache = nil
