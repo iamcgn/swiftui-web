@@ -62,6 +62,16 @@ check(SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrAccount: "lite
 // A CF string converts to a stream property key, as EhPanda's stream settings do.
 let level = kCFStreamSocketSecurityLevelNegotiatedSSL as Stream.PropertyKey
 check(level.rawValue == "kCFStreamSocketSecurityLevelNegotiatedSSL", "a CF string bridges to a stream property key")
+// The stream property names are CF strings too, read as strings and as keys (EhPanda's
+// DFExtensions: `Stream.PropertyKey(kCFStreamPropertySSLPeerTrust as String)`,
+// `let key = kCFStreamPropertySSLSettings as String`, `key as Stream.PropertyKey` on a CF string).
+let trustKey = Stream.PropertyKey(kCFStreamPropertySSLPeerTrust as String)
+check(trustKey.rawValue == "kCFStreamPropertySSLPeerTrust", "a stream property name reads as a string")
+let settingsName: CFString = kCFStreamPropertySSLSettings
+check((settingsName as Stream.PropertyKey).rawValue == kCFStreamPropertySSLSettings as String,
+      "a stream property name converts to a key")
+let pairHost = CFStreamPropertyKey(kCFStreamPropertySocketRemoteHostName)
+check(pairHost.rawValue as String == "kCFStreamPropertySocketRemoteHostName", "a CF stream key takes a property name")
 
 // Tags and errors read CF strings.
 let png = UTTypeCreatePreferredIdentifierForTag(kUTTagClassFilenameExtension, "PNG" as CFString, nil)?.takeRetainedValue()
