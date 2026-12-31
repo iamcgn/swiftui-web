@@ -26,9 +26,13 @@ for (const text of opt('--tap').split(',').filter(Boolean)) for (let k = 0; k < 
 }
 await page.waitForTimeout(3000);
 console.log('on screen: ' + (await drawn()).slice(0, 12).map(d => d.text).join(' | '));
+// Where a scrolled frame's time goes: the host's own split (layout, display list, encode, paint).
+await page.evaluate(() => { const d = window.__swiftuiwebDebug, out = window.__phases = []; let last = d.frameCount(); const tick = () => { const n = d.frameCount(); if (n !== last) { last = n; const p = d.framePhases(); out.push({ layout: p.layout, render: p.render, encode: p.encode, paint: p.paint, total: d.frameMillis() }); } requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
 await page.evaluate(() => window.__displayRecorder.limit(60));
 if (mobile) { await page.evaluate(() => window.__swiftuiwebDebug.drag(195, 700, 0, -500, 1.2)); await page.waitForTimeout(4000); }
 else { await page.mouse.move(640, 500); for (let i = 0; i < 40; i++) { await page.mouse.wheel(0, 37); await page.waitForTimeout(30); } await page.waitForTimeout(500); }
+const phases = await page.evaluate(() => window.__phases);
+for (const k of ['layout', 'render', 'encode', 'paint', 'total']) { const v = phases.map(p => p[k]).sort((a, b) => a - b); if (v.length) console.log(`${k.padEnd(7)} median ${v[v.length >> 1].toFixed(2)} ms, p90 ${v[Math.floor(v.length * 0.9)].toFixed(2)} (${v.length} frames)`); }
 const rec = await page.evaluate(() => window.__displayRecorder.take());
 writeFileSync(out, gzipSync(JSON.stringify(rec)));
 console.log(`${out}: ${rec.frames.length} frames, ${rec.frames.map(f => Math.round(f.buf.length * 3 / 32)).join(' ')} values`);

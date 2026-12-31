@@ -1,0 +1,37 @@
+# The WebGPU painter experiment's speed-test page in real Safari and Chrome on ONE GitHub-hosted
+# Mac (not the laptop): does it run on Apple's Metal at all, before a person is asked to open it.
+# That Mac's GPU is virtual, so its times are a hint, not the answer.
+name: webgpu-mac
+on:
+  push:
+    branches: [claude/webgpu-painter-spike]
+    paths: ['Playwright/webgpu/MAC']
+permissions:
+  contents: write
+concurrency: { group: webgpu-mac, cancel-in-progress: true }
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: claude/webgpu-painter-spike-data, path: .data }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd Playwright && npm install && npm install --no-save playwright@latest && npx playwright install chromium
+      - run: |
+          mkdir -p results; sw_vers; system_profiler SPDisplaysDataType | head -20
+          cd Playwright/webgpu; node build-page.mjs ../../.data /tmp/page
+          sudo safaridriver --enable || true
+          (node check-safari.mjs /tmp/page ../../results/shots-mac || true) 2>&1 | tee ../../results/mac-safari.log &
+          wait
+          (CHROME_ARGS="--enable-unsafe-webgpu --enable-gpu --use-angle=metal" ONLY=desktop node check-page.mjs /tmp/page ../../results/shots-mac || true) 2>&1 | tee ../../results/mac-chrome.log
+      - if: always()
+        run: |
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" b=claude/webgpu-painter-spike-results
+          for try in 1 2 3 4 5 6; do
+            rm -rf out; git clone -q --depth 1 -b $b "$url" out; rm -rf out/shots-mac; cp -R results/. out/; git -C out add -A
+            git -C out -c user.name=webgpu-spike -c user.email=actions@users.noreply.github.com commit -q -m "Mac check of ${GITHUB_SHA::8}" || exit 0
+            git -C out push -q origin HEAD:$b && exit 0; sleep 4
+          done; exit 1

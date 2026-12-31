@@ -1017,7 +1017,7 @@ struct Pass { origin: vec2f, size: vec2f };
 @group(1) @binding(2) var u_ramp: texture_2d<f32>;
 @group(1) @binding(3) var u_atlas: texture_2d<f32>;
 @group(1) @binding(4) var u_linear: sampler;
-struct V { @builtin(position) at: vec4f, @location(0) pos: vec2f, @location(1) tex: vec2f, @location(2) local: vec2f, @location(3) color: vec4f, @location(4) p0: vec4f, @location(5) p1: vec4f, @location(6) @interpolate(flat, either) kind: i32 };
+struct V { @builtin(position) at: vec4f, @location(0) pos: vec2f, @location(1) tex: vec2f, @location(2) local: vec2f, @location(3) color: vec4f, @location(4) p0: vec4f, @location(5) p1: vec4f, @location(6) @interpolate(flat) kind: i32 };
 @vertex fn vs(@location(0) pos: vec2f, @location(1) tex: vec2f, @location(2) local: vec2f, @location(3) color: vec4f, @location(4) p0: vec4f, @location(5) p1: vec4f, @location(6) kind: f32) -> V {
   var o: V;
   o.pos = pos; o.tex = tex; o.local = local; o.color = color; o.p0 = p0; o.p1 = p1; o.kind = i32(kind + 0.5);
@@ -1276,8 +1276,8 @@ struct C { srcView: vec4f, srcSize: vec4f, clampTo: vec4f, dstView: vec4f };
       if (groups.size > 2000) groups.clear();
     }
     function upload(texture, canvas, x, y, w, h) {
-      if (o.external) queue.copyExternalImageToTexture({ source: canvas, origin: [x, y] }, { texture, origin: [x, y], premultipliedAlpha: true }, [w, h]);
-      else queue.writeTexture({ texture, origin: [x, y] }, premultiplied(canvas.getContext('2d').getImageData(x, y, w, h).data), { bytesPerRow: w * 4 }, [w, h]);
+      if (o.external) try { queue.copyExternalImageToTexture({ source: canvas, origin: [x, y] }, { texture, origin: [x, y], premultipliedAlpha: true }, [w, h]); return; } catch (e) { o.external = false; }
+      queue.writeTexture({ texture, origin: [x, y] }, premultiplied(canvas.getContext('2d').getImageData(x, y, w, h).data), { bytesPerRow: w * 4 }, [w, h]);
     }
     const uploadUsage = T.TEXTURE_BINDING | T.COPY_DST | T.RENDER_ATTACHMENT;
     function resident(v) {   // atlas and ramp pages, images: real on first use

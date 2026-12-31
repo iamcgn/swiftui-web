@@ -12,11 +12,11 @@ concurrency: { group: webgpu-spike, cancel-in-progress: true }
 jobs:
   record:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        part: [ember, buttoncraft, charts, scrumdinger, simplescores, simpletodo, pompaddo, '2048', scroll, gallery-0, gallery-1, gallery-2, gallery-3]
+        part: [scroll]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -34,13 +34,13 @@ jobs:
         env: { PART: "${{ matrix.part }}" }
         run: |
           mkdir -p data && export RECORD_DIR="$PWD/data"
-          python3 -m http.server 8700 --bind 127.0.0.1 --directory .site >/dev/null 2>&1 &
+          python3 -m http.server 8700 --bind 127.0.0.1 --directory .site >/dev/null 2>&1 & disown
           sleep 1; cd Playwright; S=http://127.0.0.1:8700/swiftui-web
           export NODE_OPTIONS="--import=file://$PWD/ci-local-shim.mjs"
           case "$PART" in
             gallery-*) timeout 1200 node webgpu/record-gallery.mjs "$S/gallery/index.html" "$RECORD_DIR/$PART.jsonl.gz" ${PART#gallery-} 4 ;;
             scroll)
-              scroll() { timeout 300 node webgpu/record-scroll.mjs "$S/$1" "$RECORD_DIR/scroll-$2.json.gz" "${@:3}" || true; }
+              scroll() { timeout 300 node webgpu/record-scroll.mjs "$S/$1" "$RECORD_DIR/scroll-$2.json.gz" "${@:3}" > "$RECORD_DIR/scroll-$2.log" 2>&1 || true; }
               scroll "index.html?webgl=2d" landing & scroll "index.html?webgl=2d" landing-phone --mobile &
               scroll "apps/ember/index.html?platform=ios&webgl=2d" ember --mobile --fake-feed --tap "Continue,Continue,Continue,Continue,Continue,Continue,Start Reading" &
               wait
@@ -49,7 +49,7 @@ jobs:
             *) x=; [ "$PART" = ember ] && x=--fake-feed
               timeout 420 node "--import=file://$PWD/webgpu/record-preload.mjs" $PART-probe.mjs "$S/apps/$PART/index.html?platform=ios&webgl=2d" --out /tmp/out $x 2>&1 | tail -20 || true ;;
           esac
-          cd ..; find data -type f | xargs -r ls -la
+          cd ..; find data -type f | xargs -r ls -la; cat data/*.log || true
       - name: Commit the recordings to the data branch
         run: |
           url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" b=claude/webgpu-painter-spike-data

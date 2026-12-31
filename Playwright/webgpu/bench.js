@@ -86,7 +86,7 @@
   }
   function show(set, name) { for (const [k, p] of Object.entries(set.painters)) (p.shown || p.canvas).style.visibility = k === name ? 'visible' : 'hidden'; }
   const decode64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
-  const decode = f => ({ buf: typeof f.buf === 'string' ? new Float64Array(decode64(f.buf).buffer) : Float64Array.from(f.buf), strings: f.strings, dpr: f.dpr, w: f.w, h: f.h, bitmaps: (f.bitmaps || []).map(b => b && { width: b.width, height: b.height, pixels: decode64(b.pixels) }) });
+  const decode = f => ({ buf: typeof f.buf === 'string' ? new Float64Array(decode64(f.buf).buffer) : Float64Array.from(f.buf), strings: f.strings, dpr: f.dpr, w: f.w, h: f.h, bitmaps: (f.bitmaps || []).map(b => b && { width: b.width, height: b.height, pixels: new Uint8ClampedArray(decode64(b.pixels).buffer) }) });
   const frame = () => new Promise(r => requestAnimationFrame(r));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   // Draws until the images a frame needs have loaded.
