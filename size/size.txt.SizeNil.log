@@ -2,19 +2,16 @@ warning: 'webgraphics': you may be able to install cairo using your system-packa
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Constructing description]
 [Pre-planning 1 / 1715]
-[Planning 520 / 1715]
-[Planning 1112 / 1715]
-[Planning 1302 / 1715]
-[Constructing 1 / 3678]
-[Starting]
+[Planning 785 / 1715]
+[Planning deferred tasks]
+[Writing build description]
 [25 / 44] WebSIMD
 [30 / 44] MetalShaderTranslator
 [38 / 46] WebMetal
 [46 / 48] SizeNil-product
 [48 / 48] SizeNil-product
-Build complete! (21.49 secs)
+Build complete! (16.44 secs)
 Build graph changed, cleaning...
 Packaging...
 [1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m

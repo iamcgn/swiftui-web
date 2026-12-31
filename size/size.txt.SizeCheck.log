@@ -2,16 +2,15 @@ warning: 'webgraphics': you may be able to install cairo using your system-packa
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Provisioning 3 / 83]
+[Provisioning 51 / 83]
 [Pre-planning 1 / 1775]
-[Planning 497 / 1775]
-[Planning 950 / 1775]
-[Planning 1272 / 1775]
+[Planning 855 / 1775]
+[Planning 1399 / 1775]
 [Creating build graph]
 [Starting]
 [7 / 9] SizeCheck-product
 [9 / 9] SizeCheck-product
-Build complete! (6.75 secs)
+Build complete! (5.04 secs)
 Build graph changed, cleaning...
 Packaging...
 [1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
@@ -32,6 +31,7 @@ Optimizing the wasm file...
 [14/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.d.ts: [32mbuilding[0m
 [15/15] .build/wasm/plugins/PackageToJS/outputs/Package/runtime.js: [32mbuilding[0m
 Packaging finished
+Metal: the page asks for its GPU before the app starts
 assets: no *.xcassets under /home/runner/work/_temp/size
 assets: 0 image set(s), 0 colour set(s), 0 data set(s) from 0 catalog(s), 0 font(s)
 package resources: 0 bundle(s)

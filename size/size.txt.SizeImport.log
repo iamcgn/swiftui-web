@@ -2,13 +2,13 @@ warning: 'webgraphics': you may be able to install cairo using your system-packa
     apt-get install libcairo2-dev
 Building for production...
 [Computing dependencies]
-[Constructing description]
+[Provisioning 34 / 84]
 [Pre-planning 1 / 1804]
-[Planning 452 / 1804]
-[Planning 1124 / 1804]
-[Planning 1551 / 1804]
-[Constructing 1 / 3878]
+[Planning 919 / 1804]
+[Planning 1645 / 1804]
+[Creating build graph]
 [Starting]
+[4 / 40] MSLCompiler
 [22 / 42] MSLCompiler
 /home/runner/work/swiftui-web/swiftui-web/Packages/WebGPUMetal/Sources/WebGPUMetal/Device.swift:19:12: [1;33mwarning: [1;39m'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '_WebGPUDevice?', consider removing it[0;0m
  [0;36m17 |[0;0m     /// The page's device, or nil without WebGPU; the page asked for it before the app started
@@ -21,7 +21,7 @@ Building for production...
 [38 / 46] WebGPUMetalKit
 [46 / 48] SizeImport-product
 [48 / 48] SizeImport-product
-Build complete! (30.44 secs)
+Build complete! (20.37 secs)
 Build graph changed, cleaning...
 Packaging...
 [1/15] .build/wasm/plugins/PackageToJS/outputs/Package.tmp/wasm-imports.json: [32mbuilding[0m
