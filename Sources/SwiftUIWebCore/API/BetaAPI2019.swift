@@ -22,7 +22,7 @@ private struct BindableLink {
 @MainActor private var bindablePublishers: [ObjectIdentifier: BindableLink] = [:]
 
 @available(*, deprecated)
-extension BindableObject where ObjectWillChangePublisher == WebCombine.ObservableObjectPublisher {
+extension BindableObject {
     /// Each `didChange` reaches the views watching the object, as `objectWillChange` does.
     public var objectWillChange: WebCombine.ObservableObjectPublisher {
         nonisolated(unsafe) let object = self

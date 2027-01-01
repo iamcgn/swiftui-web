@@ -3,28 +3,12 @@
 // before assigning, and SwiftUI's `@StateObject`/`@ObservedObject`/`@EnvironmentObject`
 // wrappers subscribe the view's node so a change invalidates it. On wasm `import Combine`
 // (Packages/Shadows) is this module.
-import WebFoundation
 
-/// A type of object with a publisher that emits before the object has changed. The publisher
-/// is any that never fails (a `PassthroughSubject<Void, Never>` an object sends itself); an
-/// object that declares none gets an `ObservableObjectPublisher`, as Combine's does.
+/// A type of object with a publisher that emits before the object has changed.
 public protocol ObservableObject: AnyObject {
-    /// The type of publisher that emits before the object has changed.
-    associatedtype ObjectWillChangePublisher: Publisher = ObservableObjectPublisher where ObjectWillChangePublisher.Failure == Never
+    associatedtype ObjectWillChangePublisher = ObservableObjectPublisher
     /// A publisher that emits before the object has changed.
-    var objectWillChange: ObjectWillChangePublisher { get }
-}
-
-extension ObservableObject {
-    /// Subscribes `changed` to the object's `objectWillChange`, whatever publisher it is: how
-    /// SwiftUI's object wrappers watch an object they know only as `any ObservableObject`.
-    @MainActor public func _subscribeToObjectWillChange(_ changed: @escaping @MainActor () -> Void) -> AnyCancellable {
-        objectWillChange._subscribe({ _ in changed() }, { _ in })
-    }
-
-    /// The object's publisher when it is an `ObservableObjectPublisher`: the one its
-    /// `@Published` properties announce their changes on.
-    var _observableObjectPublisher: ObservableObjectPublisher? { objectWillChange as? ObservableObjectPublisher }
+    var objectWillChange: ObservableObjectPublisher { get }
 }
 
 /// A publisher that publishes changes from observable objects: subscribers are closures.
@@ -35,14 +19,7 @@ public final class ObservableObjectPublisher: @unchecked Sendable {
     public init() {}
 
     /// Sends a change notification to every subscriber (on the main actor, where state changes).
-    /// Combine's may be sent from any thread, SwiftUI warning that changes should be published
-    /// from the main thread; one sent from another thread reaches the subscribers on the main
-    /// actor, as soon as it runs.
     public func send() {
-        guard Thread.isMainThread else {
-            Task { @MainActor in self.send() }
-            return
-        }
         let current = Array(subscribers.values)
         MainActor.assumeIsolated { for subscriber in current { subscriber() } }
     }
@@ -108,15 +85,13 @@ private func keptPublisher(for object: AnyObject) -> ObservableObjectPublisher {
 
 /// The publisher a `@Published` property of `object` announces its changes on: the object's
 /// `objectWillChange` when it is an `ObservableObject`, otherwise one kept for the object, as
-/// Combine lets `@Published` sit in any class (2026-12-03, TCA's `Logger`). An object whose
-/// `objectWillChange` is another publisher sends it itself: its `@Published` properties
-/// announce nothing on it, as Combine's don't.
-func _publishedChanges(of object: AnyObject) -> ObservableObjectPublisher? {
-    if let observable = object as? any ObservableObject { return observable._observableObjectPublisher }
+/// Combine lets `@Published` sit in any class (2026-12-03, TCA's `Logger`).
+func _publishedChanges(of object: AnyObject) -> ObservableObjectPublisher {
+    if let observable = object as? any ObservableObject { return observable.objectWillChange }
     return keptPublisher(for: object)
 }
 
-extension ObservableObject where ObjectWillChangePublisher == ObservableObjectPublisher {
+extension ObservableObject {
     /// The default publisher: one per object, created on first access.
     public var objectWillChange: ObservableObjectPublisher { keptPublisher(for: self) }
 }
@@ -186,7 +161,7 @@ public struct Published<Value> {
     private static func set<EnclosingSelf: AnyObject>(_ newValue: Value, in object: EnclosingSelf,
                                                       storage storageKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Published<Value>>) {
         nonisolated(unsafe) let target = object
-        MainActor.assumeIsolated { _publishedChanges(of: target)?.send() }
+        MainActor.assumeIsolated { _publishedChanges(of: target).send() }
         object[keyPath: storageKeyPath].changes.subscribers.send(newValue)
         object[keyPath: storageKeyPath].stored = newValue
         object[keyPath: storageKeyPath].changes.current = newValue

@@ -131,54 +131,5 @@ import SwiftUIWebHeadless
         counter.count = 6
         #expect(fired == 1)
     }
-
-    /// An object whose `objectWillChange` is a publisher of its own (Apple's protocol takes
-    /// any that never fails).
-    final class Subjected: ObservableObject {
-        let objectWillChange = PassthroughSubject<Void, Never>()
-        var value = 0 { willSet { objectWillChange.send() } }
-    }
-
-    struct SubjectedOwner: View {
-        let observed: Subjected
-        @StateObject private var owned = Subjected()
-        var body: some View {
-            VStack {
-                SubjectedObserver(object: observed)
-                Text("\(owned.value)")
-                SubjectedLeaf()
-                Button("+") { owned.value += 1 }
-            }
-            .environmentObject(observed)
-            .onReceive(observed.objectWillChange) { _ in Self.received += 1 }
-        }
-        nonisolated(unsafe) static var received = 0
-    }
-
-    struct SubjectedObserver: View {
-        @ObservedObject var object: Subjected
-        var body: some View { Text("\(object.value)") }
-    }
-
-    struct SubjectedLeaf: View {
-        @EnvironmentObject var object: Subjected
-        var body: some View { Text(object.value == 0 ? "off" : "on") }
-    }
-
-    /// `@StateObject`, `@ObservedObject`, `@EnvironmentObject` and `onReceive` follow an object
-    /// whose publisher is a `PassthroughSubject`.
-    @Test func anObjectsOwnPublisherReRendersItsViews() {
-        SubjectedOwner.received = 0
-        let observed = Subjected()
-        let r = runtime(SubjectedOwner(observed: observed))
-        #expect(texts(r) == ["0", "0", "off", "+"])
-        observed.value = 2
-        r.layout(in: CGSize(width: 200, height: 100))
-        #expect(texts(r) == ["2", "0", "on", "+"] && SubjectedOwner.received == 1)
-        let plus = r.semanticsTree().first { $0.label == "+" }!
-        r.activate(semanticsIdentifier: plus.identifier)
-        r.layout(in: CGSize(width: 200, height: 100))
-        #expect(texts(r) == ["2", "1", "on", "+"])
-    }
 }
 #endif

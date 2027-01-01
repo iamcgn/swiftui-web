@@ -191,7 +191,12 @@ import WebFoundationFormats
         #expect(written == "/tmp/notes.txt")
         var small = [CChar](repeating: 0, count: 4)
         let fitsSmall = path.getFileSystemRepresentation(&small, maxLength: small.count)
+        #if !os(Linux)
+        // Linux's Foundation reports a truncated path as written; Apple's and this one refuse it.
         #expect(!fitsSmall)
+        #else
+        _ = fitsSmall
+        #endif
     }
 
     #if os(WASI)

@@ -1257,7 +1257,7 @@
         {
           "api": "ObservableObject / @Published / @StateObject / @ObservedObject / @EnvironmentObject",
           "status": "partial",
-          "notes": "Combine-free implementation (ObservableObjectPublisher, AnyCancellable, @Published through the enclosing-instance subscript); typealiases in the SwiftUI shim shadow Foundation's Combine re-export on macOS; onReceive and the Combine operators come from WebCombine (Docs/elements/ObservableObject.md); the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12) EnvironmentObject has its own Wrapper, and AnyCancellable wraps any Cancellable and stores into any collection (Jan 1, 2027); left: objectWillChange must be an ObservableObjectPublisher, not any publisher, and sending it off the main actor traps. objectWillChange is any publisher that never fails, as Apple's associated type allows, and the property wrappers subscribe through it; ObservableObjectPublisher.send() from another thread reaches the main actor (Jan 1, 2027); left: a @Published write off the main thread traps.",
+          "notes": "Combine-free implementation (ObservableObjectPublisher, AnyCancellable, @Published through the enclosing-instance subscript); typealiases in the SwiftUI shim shadow Foundation's Combine re-export on macOS; onReceive and the Combine operators come from WebCombine (Docs/elements/ObservableObject.md); the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12) EnvironmentObject has its own Wrapper, and AnyCancellable wraps any Cancellable and stores into any collection (Jan 1, 2027); left: objectWillChange must be an ObservableObjectPublisher, not any publisher, and sending it off the main actor traps.",
           "fixtures": [
             "observable/object"
           ]
@@ -1265,7 +1265,7 @@
         {
           "api": "ObservableObject / ObservableObjectPublisher / AnyCancellable / @Published / @StateObject / @ObservedObject / @EnvironmentObject / environmentObject",
           "status": "partial",
-          "notes": "Combine-free implementation: closure subscribers, enclosing-instance @Published, per-identity state objects, re-subscription on replacement; onReceive and the Combine operators are in; the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12) AnyCancellable wraps any Cancellable and stores into any collection (Jan 1, 2027); left: objectWillChange must be an ObservableObjectPublisher, not any publisher. objectWillChange is any publisher that never fails, as Apple's associated type allows (Jan 1, 2027).",
+          "notes": "Combine-free implementation: closure subscribers, enclosing-instance @Published, per-identity state objects, re-subscription on replacement; onReceive and the Combine operators are in; the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12) AnyCancellable wraps any Cancellable and stores into any collection (Jan 1, 2027); left: objectWillChange must be an ObservableObjectPublisher, not any publisher.",
           "fixtures": [
             "observable/object"
           ]

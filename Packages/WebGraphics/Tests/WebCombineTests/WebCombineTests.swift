@@ -14,9 +14,6 @@ import WebFoundation
 #if canImport(FoundationNetworking) && !os(WASI)
 import FoundationNetworking
 #endif
-#if !os(WASI)
-import Dispatch
-#endif
 @testable import WebCombine
 
 /// TCA's `ViewStore` passes `removeDuplicates(by:)` a plain, non-Sendable closure from
@@ -135,50 +132,6 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         model.count = 4
         #expect(changes == 3)
     }
-
-    /// `objectWillChange` may be any publisher that never fails, as Apple's protocol allows; the
-    /// framework's wrappers subscribe through it, and `@Published` announces nothing on it (the
-    /// object sends it itself), as Combine's doesn't.
-    @Test func anObjectsOwnPublisherIsItsObjectWillChange() {
-        final class Manual: ObservableObject {
-            let objectWillChange = PassthroughSubject<Void, Never>()
-            var value = 0 { willSet { objectWillChange.send() } }
-            @Published var published = 0
-        }
-        let model = Manual()
-        var changes = 0
-        let subscription = model._subscribeToObjectWillChange { changes += 1 }
-        model.value = 1
-        #expect(changes == 1)
-        model.published = 1
-        #expect(changes == 1 && model.published == 1)
-        subscription.cancel()
-        model.value = 2
-        #expect(changes == 1)
-        // An object that declares none has an `ObservableObjectPublisher`, which its
-        // `@Published` properties send.
-        final class Plain: ObservableObject { @Published var count = 0 }
-        let plain = Plain()
-        let kept = plain._subscribeToObjectWillChange { changes += 1 }
-        plain.count = 1
-        #expect(changes == 2)
-        kept.cancel()
-    }
-
-    #if !os(WASI)
-    /// A send from another thread reaches the subscribers on the main actor rather than
-    /// trapping, as Combine's may be sent from any thread.
-    @Test func aSendFromAnotherThreadReachesTheSubscribersOnTheMainActor() async {
-        let publisher = ObservableObjectPublisher()
-        var subscription: AnyCancellable?
-        let heard: Bool = await withCheckedContinuation { continuation in
-            subscription = publisher.sink { continuation.resume(returning: true) }
-            DispatchQueue.global().async { publisher.send() }
-        }
-        subscription?.cancel()
-        #expect(heard)
-    }
-    #endif
 
     /// Combine lets `@Published` sit in a class that is not an `ObservableObject`, as TCA's
     /// `Logger` does: the property stores and reads, and `$property` still publishes its values.
