@@ -67,7 +67,7 @@ public final class CanvasSceneHost {
         }
         IntlBridge.install()
         // A stub's one warning goes to the browser's console as a warning.
-        _WebStub.log = { line in _ = JSObject.global.console.warn?(line) }
+        _WebStub.log = { line in _ = JSObject.global.console.object?.warn?(line) }
         // The launch arguments the page's URL gives (`?arg=-key&arg=value`), as a scheme's
         // `-key value`: UserDefaults' argument domain.
         if let search = window.location.object?.search.string {
