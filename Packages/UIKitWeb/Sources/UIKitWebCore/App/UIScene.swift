@@ -278,13 +278,37 @@ extension UIKitScene {
         }
         let contexts: Set<UIOpenURLContext> = lastOpenedURL.flatMap { URL(string: $0) }.map { [UIOpenURLContext(url: $0)] } ?? []
         let configuration = delegate.application(application, configurationForConnecting: windowScene.session, options: UIScene.ConnectionOptions(urlContexts: contexts))
-        if let named = configuration.delegateClass as? any UISceneDelegate.Type { sceneDelegateType = named }
+        if let named = configuration.delegateClass as? any UISceneDelegate.Type {
+            sceneDelegateType = named
+        } else if sceneDelegateType == nil, let named = Self.manifestSceneDelegate(configuration: configuration.name, appDelegate: delegate) {
+            sceneDelegateType = named
+        }
         if sceneDelegateType != nil {
             connectWindowScene()
         } else {
             delegate.applicationDidBecomeActive(application)
             NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: application)
         }
+    }
+
+    /// The scene delegate class the app's Info.plist names for its window scenes
+    /// (`UIApplicationSceneManifest`'s configuration called `name`, else its first), as UIKit
+    /// finds it when `configurationForConnecting` gives no class: SwiftUITodo's
+    /// `$(PRODUCT_MODULE_NAME).SceneDelegate`. A class the name doesn't find in its module is
+    /// looked for in the app delegate's, since a web build can name the app's module otherwise.
+    static func manifestSceneDelegate(configuration name: String?, appDelegate: AnyObject) -> (any UISceneDelegate.Type)? {
+        guard let manifest = Bundle.main.object(forInfoDictionaryKey: "UIApplicationSceneManifest") as? [String: Any],
+              let roles = manifest["UISceneConfigurations"] as? [String: Any],
+              let entries = roles[UISceneSession.Role.windowApplication.rawValue] as? [[String: Any]] else { return nil }
+        let entry = entries.first { $0["UISceneConfigurationName"] as? String == name } ?? entries.first
+        guard let className = entry?["UISceneDelegateClassName"] as? String, !className.isEmpty else { return nil }
+        let module = String(reflecting: type(of: appDelegate)).split(separator: ".").first.map(String.init)
+        let local = className.split(separator: ".").last.map(String.init) ?? className
+        // Swift's own type metadata knows "Module.Class" with or without the Objective-C runtime.
+        for candidate in [className, module.map { "\($0).\(local)" }].compactMap({ $0 }) {
+            if let type = _typeByName(candidate) as? any UISceneDelegate.Type { return type }
+        }
+        return nil
     }
 
     /// A new instance of the scene delegate class: through `NSObject`'s initializer with the
