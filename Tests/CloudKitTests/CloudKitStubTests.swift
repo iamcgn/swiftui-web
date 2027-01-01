@@ -57,7 +57,8 @@ private func checkThrows(_ api: String, _ call: () async throws -> Void) async {
 
 /// Checks that an operation ends signed out when it runs and that its kind warned.
 private func checkOperation(in container: CKContainer, _ api: String, _ make: (Outcome) -> CKOperation) {
-    #expect(endsSignedOut(container, make), "\(api)")
+    let ended = endsSignedOut(container, make)
+    #expect(ended, "\(api)")
     #expect(_WebStub.hasWarned(api), "\(api)")
 }
 
