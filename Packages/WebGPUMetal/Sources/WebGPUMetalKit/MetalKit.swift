@@ -175,6 +175,10 @@ import WebFoundation
 
     // MARK: The page
 
+    /// The page's replay of the WebGL2 device's frames. It runs on its own, not ahead of the
+    /// view's script: the page runs that once, and a view on the other device may come first.
+    private static let replay: Void = _WebGPUDevice.run(_WebGLDevice._pageReplayScript)
+
     private var isSeenThrough: Bool { !(layer.isOpaque || clearColor.alpha >= 1) }
     /// The page shows a see-through view's canvas above the app's (Runtime/view.js), so the app's
     /// own keeps what is painted behind the view.
@@ -183,6 +187,7 @@ import WebFoundation
     public var _hostElementKind: HostElement.Kind? {
         let usesGL = device is _WebGLDevice
         guard usesGL || device is _WebGPUDevice else { return nil }
+        if usesGL { _ = Self.replay }
         if identifier == 0 { identifier = (device as? _WebGPUDevice)?.identifier() ?? 1 }
         return .script(name: "metal", code: _metalViewScript, state: _metalViewState([
             "id": identifier, "format": Int(colorPixelFormat.rawValue), "opaque": !isSeenThrough, "readable": !framebufferOnly, "auto": autoResizeDrawable, "w": Int(drawableSize.width), "h": Int(drawableSize.height),

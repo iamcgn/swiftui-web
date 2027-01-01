@@ -421,7 +421,7 @@ globalThis.__swiftuiwebMetal = M;
 """#
     static let view = #"""
 (() => {
-const M = globalThis.__swiftuiwebMetal;
+let M = globalThis.__swiftuiwebMetal;
 const start = (el) => {
 const v = el.__metal; let last = -1e9;
 const size = () => {
@@ -462,6 +462,7 @@ over.append(wrapper);
 };
 globalThis.__swiftuiwebElements.modules.metal = {
 mount(el, text, send, ask) {
+M ??= globalThis.__swiftuiwebMetal;
 const state = JSON.parse(text), canvas = document.createElement('canvas');
 canvas.style.cssText = 'display:block;width:100%;height:100%';
 const v = el.__metal = { state, canvas, ask, turn: 0, frames: 0, held: 0, spent: 0, failed: (why) => M.message(el, 'The GPU stopped: ' + why) };
