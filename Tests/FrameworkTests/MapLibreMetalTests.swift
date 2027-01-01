@@ -91,6 +91,8 @@ private func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as?
         let draws = try #require(first["draws"] as? [[String: Any]])
         let draw = try #require(draws.first)
         #expect(number(draw["prim"]) == 5 && number(draw["count"]) == 4 && number(draw["inst"]) == 1)
+        #expect((draw["mask"] as? [Any])?.count == 4, "\(String(describing: draw["mask"]))")
+        #expect(number(draw["cull"]) == 0 && number(draw["front"]) == 0x0900, "\(String(describing: draw["cull"])) \(String(describing: draw["front"]))")
         // One-minus-source-alpha (0x0303) as the colour's destination factor.
         #expect((draw["blend"] as? [Any])?.compactMap(number) == [1, 0x0303, 1, 0, 0x8006, 0x8006])
         let uniforms = try #require(draw["uni"] as? [[String: Any]])
@@ -161,6 +163,45 @@ private func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as?
         #expect((back["doubles"] as? [Any])?.compactMap(number) == [0.5, -1.0])
         let nested = try #require(back["nested"] as? [[String: Any]])
         #expect(nested.first?["k"] as? String == "v" && (nested.last?["k"] as? [Any])?.first is NSNull)
+    }
+
+    // A busy map's frame: a thousand draws, each with its own bytes and uniforms, read back whole
+    // and in order. Each draw is written as JSON text as it's encoded, with no dictionaries.
+    @Test func aThousandDrawsMakeOneFrame() throws {
+        let device = _WebGLDevice()
+        let library = try device.makeLibrary(source: source, options: nil)
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = library.makeFunction(name: "spot_vertex")
+        descriptor.fragmentFunction = library.makeFunction(name: "spot_fragment")
+        let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        let mask = try #require(device.makeTexture(descriptor: .texture2DDescriptor(pixelFormat: .r8Unorm, width: 1, height: 1, mipmapped: false)))
+        let started = ContinuousClock.now
+        device._beginFrame(context: "busy", width: 600, height: 400)
+        let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+        let encoder = try #require(buffer.makeRenderCommandEncoder(descriptor: MTLRenderPassDescriptor()))
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setFragmentTexture(mask, index: 0)
+        for i in 0..<1000 {
+            var corners: [SIMD4<Float>] = [SIMD4(-1, 1, 0, 1), SIMD4(1, 1, 0, 1), SIMD4(-1, -1, 0, 1), SIMD4(1, -1, 0, 1)]
+            var paint: (SIMD4<Float>, SIMD2<Float>, Float, Float) = (SIMD4(1, 0.5, 0, 1), SIMD2(0.5, 0.5), Float(i) / 1000, 0)
+            encoder.setVertexBytes(&corners, length: 64, index: 0)
+            encoder.setFragmentBytes(&paint, length: 32, index: 0)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
+        encoder.endEncoding()
+        buffer.commit()
+        let text = device._endFrame()
+        let elapsed = ContinuousClock.now - started
+        print("a thousand draws: \(elapsed), \(text.utf8.count) bytes")
+        let draws = try #require(json(text)["draws"] as? [[String: Any]])
+        #expect(draws.count == 1000)
+        let radii: [Double] = draws.compactMap { draw in
+            let uniforms = draw["uni"] as? [[String: Any]] ?? []
+            guard let radius = uniforms.first(where: { $0["n"] as? String == "_mtl_fu0.radius" }), let values = radius["v"] as? [Any] else { return nil }
+            return values.first.flatMap(number)
+        }
+        #expect(radii.count == 1000, "\(String(describing: draws.first?["uni"]))")
+        #expect(radii.first == 0 && abs((radii.last ?? 0) - 0.999) < 1e-6, "\(radii.prefix(3)) \(radii.suffix(3))")
     }
 
     @Test func drawsOutsideAFrameAreDropped() throws {

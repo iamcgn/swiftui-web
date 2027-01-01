@@ -71,9 +71,9 @@ let package = Package(
         .target(
             name: "UIKitWebCore",
             dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebGraphics", package: "WebGraphics"),
-                           // PNG pixels for a context over caller memory (CGImageDrawing.swift); only
-                           // what that reaches (the inflater) links, and it isn't re-exported.
-                           .product(name: "WebFoundationFormats", package: "WebGraphics"),
+                           // PNG pixels for a context over caller memory (CGImageDrawing.swift), from
+                           // WebPNG alone: WebFoundationFormats would link the whole of itself.
+                           .product(name: "WebPNG", package: "WebGraphics"),
                            "UIKitWebCTypes", "UserNotificationsHost"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
