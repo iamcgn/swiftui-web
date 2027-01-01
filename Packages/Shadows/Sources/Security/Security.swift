@@ -169,6 +169,16 @@ public func SecAccessControlCreateWithFlags(_ allocator: CFAllocator?, _ protect
     SecAccessControl(protection: protection, flags: flags)
 }
 
+#if !canImport(ObjectiveC)
+/// Creates an access control object from an accessibility constant, as apps pass it: without the
+/// Objective-C runtime a `CFString` is a Swift `String`, which isn't a `CFTypeRef`.
+public func SecAccessControlCreateWithFlags(_ allocator: CFAllocator?, _ protection: CFString,
+                                            _ flags: SecAccessControlCreateFlags,
+                                            _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> SecAccessControl? {
+    SecAccessControlCreateWithFlags(allocator, protection as AnyObject, flags, error)
+}
+#endif
+
 /// The flags that ask the user for something before an item is used.
 private let _userGatingFlags: SecAccessControlCreateFlags = [.userPresence, .biometryAny, .biometryCurrentSet, .devicePasscode, .watch]
 
