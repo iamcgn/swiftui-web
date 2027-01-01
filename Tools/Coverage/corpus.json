@@ -13,7 +13,7 @@
     {"name": "SwiftUIExperiments", "repo": "mikelikesdesign/SwiftUI-experiments"},
     {"name": "Dime", "repo": "rafsoh/dimeApp"},
     {"name": "Thunderbird", "repo": "thunderbird/thunderbird-ios"},
-    {"name": "SwiftUITodo", "repo": "devxoul/SwiftUITodo"},
+    {"name": "SwiftUITodo", "repo": "devxoul/SwiftUITodo", "ref": "907eb95832cc7fe247398da6efd22a53331ea905", "source_edits": [{"path": "SwiftUITodo/UserDefaultsValue.swift", "old": "struct UserDefaultValue<Value: Codable> {\n", "new": "// swiftui-web: the scan's copy only. The 2019 beta property wrappers read `value`; Swift 5.1 and later (Xcode 27 too) read `wrappedValue`, so it forwards to `value`.\nstruct UserDefaultValue<Value: Codable> { var wrappedValue: Value { get { value } set { value = newValue } }\n", "why": "its property wrapper is written to the 2019 beta rules (`value`), which no Swift compiler accepts now, Xcode 27 included; a `wrappedValue` that forwards to `value` is added on that line"}]},
     {"name": "Harbour", "repo": "rrroyal/Harbour"},
     {"name": "Clendar", "repo": "vinhnx/Clendar"},
     {"name": "SimpleSwiftUI", "repo": "twostraws/simple-swiftui"},

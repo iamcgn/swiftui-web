@@ -193,6 +193,23 @@ def clone(repo, dest, ref=None):
     return sh(["git", "rev-parse", "HEAD"], cwd=dest).stdout.strip()
 
 
+def apply_source_edits(entry, dest):
+    """corpus.json's `source_edits` for an app: [{"path", "old", "new", "why"}], each an exact
+    piece of the app's own source that no compiler of today accepts (Xcode's neither), replaced in
+    our copy of the app alone. Each must match once, or it is left out with a note: the app's code
+    moved, and the scan shows its errors as they are."""
+    notes = []
+    for edit in entry.get("source_edits") or []:
+        file = dest / edit["path"]
+        text = file.read_text() if file.is_file() else ""
+        if text.count(edit["old"]) != 1:
+            notes.append(f"source edit to {edit['path']} not made: its text isn't there once")
+            continue
+        file.write_text(text.replace(edit["old"], edit["new"]))
+        notes.append(f"{edit['path']} edited in our copy: {edit['why']}")
+    return notes
+
+
 # Submodules on GitHub, fetched over https whatever form .gitmodules gives (ssh needs a key).
 SUBMODULE_URLS = ["-c", "url.https://github.com/.insteadOf=git@github.com:",
                   "-c", "url.https://github.com/.insteadOf=ssh://git@github.com/"]
@@ -1941,12 +1958,14 @@ def cmd_plan(args):
             apps.append({**entry, "sha": None, "error": str(e).splitlines()[0][:300]})
             print(f"{entry['name']}: {e}", file=sys.stderr)
             continue
+        edit_notes = apply_source_edits(entry, dest)
         try:
             info = describe_app(entry, dest, work)
         except Exception as e:  # one app's odd package must not stop the sweep: build it without packages
             print(f"{entry['name']}: packages not usable ({type(e).__name__}: {str(e)[:200]}); building without them", file=sys.stderr)
             info = describe_app(entry, dest)
             info["notes"].append(f"its packages could not be described ({type(e).__name__}); built without them")
+        info["notes"] = edit_notes + info["notes"]
         apps.append({**entry, "sha": sha, **info})
         print(f"{entry['name']}: {sha[:10]} {info['files']} files, {len(info['targets'])} targets, missing imports {info['missing_imports']}")
         gpu = gpu_census(dest)
@@ -1970,6 +1989,8 @@ def cmd_fetch(args):
     for app in plan["apps"]:
         if app.get("batch") == args.batch:
             clone(app["repo"], Path(args.work) / app["name"], app["sha"])
+            for note in apply_source_edits(app, Path(args.work) / app["name"]):
+                print(f"{app['name']}: {note}")
             fetch_packages(Path(args.work), {i: p for i, p in (app.get("pins") or {}).items()
                                              if package_key(i, p) in set(app.get("packages", []))})
 
