@@ -8,6 +8,8 @@
 // is painted here too, placed by its gravity.
 
 #if !canImport(CoreGraphics) || os(WASI)
+import WebFoundationFormats
+
 extension UIGraphicsRecordingContext {
     /// Draws `image` scaled into `rect`, flipped as CoreGraphics draws it.
     public func draw(_ image: CGImage, in rect: CGRect) {
@@ -33,11 +35,19 @@ extension UIGraphicsRecordingContext {
 
     /// Draws a bitmap image into caller memory, as CoreGraphics draws it: its first row at the
     /// rectangle's maximum y, each covered pixel sampling the image (bilinearly when it
-    /// interpolates) and composited over what is there at the current alpha. An image whose
-    /// pixels only the browser decodes (an image file, a recording) is not drawn into memory.
+    /// interpolates) and composited over what is there at the current alpha. A PNG file is
+    /// decoded here for it (the browser decodes images only for the painters); an image whose
+    /// pixels only the browser makes (another file type, a recording) is not drawn into memory.
     private func paint(_ image: CGImage, in rect: CGRect, into memory: _BitmapMemory) {
-        guard case .bitmap(let bitmap) = image._content, image.width > 0, image.height > 0,
-              rect.width > 0, rect.height > 0 else { return }
+        let bitmap: DisplayBitmap
+        switch image._content {
+        case .bitmap(let pixels): bitmap = pixels
+        case .file(let data, let info, _) where info.kind == .png:
+            guard let decoded = _PNGPixels(png: [UInt8](data)) else { return }
+            bitmap = DisplayBitmap(width: decoded.width, height: decoded.height, pixels: decoded.rgba)
+        default: return
+        }
+        guard image.width > 0, image.height > 0, rect.width > 0, rect.height > 0 else { return }
         let transform = currentTransform
         guard let range = memory.pixelRange(of: rect, transform: transform) else { return }
         let w = image.width, h = image.height

@@ -222,7 +222,10 @@ let foundationIsCurrent: Bool = {
             // test runs on (month lengths, the DST change): those offsets are compared against the
             // formatter at a fixed reference below instead (CI at 00:04 UTC on 2026-10-12 saw
             // Foundation say "in 1 month" where an hour earlier it said "in 4 weeks").
-            let dateDependent = abs(offset) == 2_592_000 || abs(offset) == 5_184_000
+            // 730 days ahead depends on the date too: CI on 2026-12-31 saw Foundation say "in 2
+            // years", and at 00:2x UTC on 2027-01-01 (730 days ending 2028-12-31, across the leap
+            // day: one year, eleven months and thirty days) "in 1 year" (#1591).
+            let dateDependent = abs(offset) == 2_592_000 || abs(offset) == 5_184_000 || offset == 63_072_000
             for (presentation, theirPresentation) in [(_RelativeDateText.Presentation.numeric, Date.RelativeFormatStyle.Presentation.numeric), (.named, .named)] where !dateDependent {
                 for (units, theirUnits) in [(_RelativeDateText.UnitsStyle.wide, Date.RelativeFormatStyle.UnitsStyle.wide), (.abbreviated, .abbreviated), (.narrow, .narrow), (.spellOut, .spellOut)] {
                     let now = Date()
