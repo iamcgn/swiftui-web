@@ -60,13 +60,15 @@ public enum _Code128 {
         while i < message.count {
             let run = digitRun(i)
             let atStart = set == nil, reachesEnd = i + run == message.count
-            // Pairs of digits go in C from the start for 4 or more (or 2 that are the whole
-            // message), and after other characters for 6 or more, at the end too: Core Image
-            // keeps "abc123def4567"'s last four digits in B.
-            let wantsC = set == .c ? run >= 2 : (atStart ? (run >= 4 || (run == 2 && reachesEnd)) : run >= 6)
+            // Pairs of digits go in C from the start for 4 or more (or 2 or more that are the
+            // whole message), and after other characters for 6 or more, at the end too: Core
+            // Image keeps "abc123def4567"'s last four digits in B.
+            let wantsC = set == .c ? run >= 2 : (atStart ? (run >= 4 || (run >= 2 && reachesEnd)) : run >= 6)
             if wantsC {
-                // An odd run starts with one digit in A or B, unless C is already in use.
-                if run % 2 == 1 && set != .c {
+                // An odd run after other characters starts with one digit in A or B; at the start
+                // the pairs come first and the odd digit after them ("123" is C 12, B 3, as Core
+                // Image writes it).
+                if run % 2 == 1 && set != nil && set != .c {
                     enter(set ?? letterSet(i))
                     symbols.append(Int(message[i]) - 32)
                     i += 1

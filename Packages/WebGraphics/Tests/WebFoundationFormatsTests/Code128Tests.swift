@@ -47,9 +47,9 @@ import CoreGraphics
         let control = try #require(_Code128.values([9, 65]))
         let controlExpected: [Int] = [103, 73, 33]
         #expect(Array(control.dropLast()) == controlExpected)
-        // An odd run of digits at the start: one digit in B, then pairs.
+        // An odd run of digits at the start: pairs in C, then the last digit in B (Core Image).
         let odd = try #require(_Code128.values(Array("12345".utf8)))
-        let oddExpected: [Int] = [104, 17, 99, 23, 45]
+        let oddExpected: [Int] = [105, 12, 34, 100, 21]
         #expect(Array(odd.dropLast()) == oddExpected)
         // Four digits at the end stay in B (Core Image's values for this message).
         let tail = try #require(_Code128.values(Array("abc123def4567".utf8)))
