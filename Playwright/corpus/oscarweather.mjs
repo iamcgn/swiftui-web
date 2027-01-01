@@ -104,6 +104,14 @@ const controls = () => page.evaluate(() => [...document.querySelectorAll('[aria-
   const r = e.getBoundingClientRect();
   return { label: e.getAttribute('aria-label') || '', id: e.getAttribute('data-testid') || '', x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height };
 }).filter(b => b.w > 0 && b.h > 0 && b.label !== 'SwiftUI content'));
+// The controls a person can see and tap: on screen, in a screen that is showing (a tab view keeps
+// its other tabs' controls in the page, off to the side or covered).
+const visibleControls = () => page.evaluate(() => [...document.querySelectorAll('[aria-label], [data-testid]')].map(e => {
+  const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+  const on = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && r.width > 0 && r.height > 0;
+  const top = on ? document.elementFromPoint(x, y) : null;
+  return { label: e.getAttribute('aria-label') || '', id: e.getAttribute('data-testid') || '', x, y, shown: !!top && (top === e || e.contains(top) || top.contains(e)) };
+}).filter(b => b.shown && b.label !== 'SwiftUI content'));
 const mapState = () => page.evaluate(() => {
   const el = [...document.querySelectorAll('div')].find(d => d.__map);
   if (!el) return null;
@@ -147,14 +155,14 @@ if (launched) {
   check('a MapLibre map is on the page', !!state, JSON.stringify(state));
   if (state) {
     await page.waitForFunction(() => { const el = [...document.querySelectorAll('div')].find(d => d.__map); return el && el.__map.loaded(); }, null, { timeout: 60000 }).catch(() => {});
-    info('controls on the map', (await controls()).map(c => (c.label || '#' + c.id).slice(0, 40)).slice(0, 120));
+    info('controls on the map', (await visibleControls()).map(c => (c.label || '#' + c.id).slice(0, 40)).slice(0, 120));
     for (const label of taps) {
       const pattern = new RegExp('^(' + label + ')$', 'i');
-      const target = (await controls()).find(c => pattern.test(c.label));
+      const target = (await visibleControls()).find(c => pattern.test(c.label));
       info('tapping', target ? target.label : 'nothing labelled ' + label);
-      if (target) { await page.touchscreen.tap(target.x, target.y); await page.waitForTimeout(3000); info('controls now', (await controls()).map(c => (c.label || '#' + c.id).slice(0, 40)).slice(0, 120)); }
+      if (target) { await page.touchscreen.tap(target.x, target.y); await page.waitForTimeout(3000); info('controls now', (await visibleControls()).map(c => (c.label || '#' + c.id).slice(0, 40)).slice(0, 120)); }
     }
-    if (taps.length) info('controls after tapping', (await controls()).map(c => (c.label || '#' + c.id).slice(0, 40)).slice(0, 120));
+    if (taps.length) info('controls after tapping', (await visibleControls()).map(c => (c.label || '#' + c.id).slice(0, 40)).slice(0, 120));
     // The app adds its radar layer once its radar data is in: up to 40 s more for it.
     for (let i = 0; i < 80; i++) { state = await mapState(); if (state && expected.length && expected.every(id => state.present.includes(id))) break; await page.waitForTimeout(500); }
     await page.waitForTimeout(3000);
