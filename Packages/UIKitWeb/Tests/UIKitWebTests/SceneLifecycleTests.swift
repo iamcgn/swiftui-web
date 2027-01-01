@@ -4,9 +4,8 @@
 // generators do nothing.
 import Testing
 @testable import UIKitWebCore
-#if os(WASI)
 import WebFoundation
-#else
+#if !os(WASI)
 import Foundation
 #endif
 
