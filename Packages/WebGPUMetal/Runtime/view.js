@@ -2,7 +2,7 @@
 // canvas at the view's size in pixels and, for a view, asks the app for a frame as the display
 // refreshes, holding back while three frames are still on the GPU.
 (() => {
-  const M = globalThis.__swiftuiwebMetal;
+  let M = globalThis.__swiftuiwebMetal;   // made with the WebGPU device, which can come after a view on the WebGL2 one
   const start = (el) => {
     const v = el.__metal; let last = -1e9;
     const size = () => {
@@ -47,13 +47,14 @@
   };
   globalThis.__swiftuiwebElements.modules.metal = {
     mount(el, text, send, ask) {
+      M ??= globalThis.__swiftuiwebMetal;
       const state = JSON.parse(text), canvas = document.createElement('canvas');
       canvas.style.cssText = 'display:block;width:100%;height:100%';
       const v = el.__metal = { state, canvas, ask, turn: 0, frames: 0, held: 0, spent: 0, failed: (why) => M.message(el, 'The GPU stopped: ' + why) };
       el.append(canvas); globalThis.__swiftuiwebMetalView = v;
       canvas.width = Math.max(1, state.w); canvas.height = Math.max(1, state.h);
       if (state.gl) {
-        // The WebGL2 device (decision 0031) draws through the page's replay, for comparing the two.
+        // The WebGL2 device (decision 0031) draws through the page's replay, which MTKView brings.
         const gl = canvas.getContext('webgl2', { alpha: !state.opaque, antialias: false }), replay = globalThis.__swiftuiwebMetalGL;
         if (gl && replay) { const st = { programs: {}, textures: {}, buffers: {}, samplers: {}, scratch: [] }; v.gl = gl; v.replay = (answer) => { const f = JSON.parse(answer); if (f.clear) { gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(...f.clear); gl.clear(gl.COLOR_BUFFER_BIT); } replay(gl, st, f); }; }
       } else {

@@ -149,6 +149,21 @@ for (const [name, text, prepare, act] of [
   report[`page-${name}`] = { ok, says }; console.log(ok ? 'PASS' : 'FAIL', `page-${name}`, says);
   await page.close();
 }
+// An MTKView on the WebGL2 device draws on a page with no map on it (issue 1613), WebGPU or not.
+{
+  const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
+  let colours = 0, says = '';
+  try {
+    await page.goto(`${url}?scene=swarm&gpu=webgl&count=200&bare`, { waitUntil: 'commit', timeout: 120000 });
+    await page.waitForFunction(() => globalThis.__swiftuiwebMetalView?.frames >= 20 && getComputedStyle(document.querySelector('#loading')).display === 'none', null, { timeout: 120000 });
+    const shot = await page.screenshot({ path: `${out}/webgl.png` });
+    colours = await page.evaluate(async (png) => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const d = c.getContext('2d'); d.drawImage(i, 0, 0); return new Set(new Uint32Array(d.getImageData(0, 0, i.width, i.height).data.buffer)).size; }, shot.toString('base64'));
+  } catch (e) { says = String(e).slice(0, 300); }
+  const ok = colours >= 8; if (!ok) bad++;
+  report.webgl = { ok, colours, says }; console.log(ok ? 'PASS' : 'FAIL', 'webgl', colours, says);
+  await page.close();
+}
 // What the app paints behind a see-through MTKView stays (issue 1589): the stand-in leaves the view's
 // own canvas clear, so the page shows the orange behind it.
 if (!real) {
