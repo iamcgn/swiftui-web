@@ -26,8 +26,8 @@ nonisolated(unsafe) var _playingSystemSounds: [ObjectIdentifier: any _AVAudioPla
 /// The host's player and vibration are parameters so that a test can hand in its own.
 func _playSystemSound(_ id: SystemSoundID, alert: Bool, _ completion: (@Sendable () -> Void)?,
                       makePlayer: ((URL) -> (any _AVAudioPlayback)?)? = _AVAudioHost.makePlayer,
-                      vibrate: ((Int) -> Void)? = _AVAudioHost.vibrate) {
-    if id == kSystemSoundID_Vibrate || alert { vibrate?(_vibrationMilliseconds) }
+                      vibrate: (([Int]) -> Void)? = _AVAudioHost.vibrate) {
+    if id == kSystemSoundID_Vibrate || alert { vibrate?([_vibrationMilliseconds]) }
     guard let url = _registeredSystemSounds[id], let playback = makePlayer?(url) else {
         completion?()
         return

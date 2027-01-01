@@ -19,10 +19,18 @@ enum MediaHost {
         }
         _AVAudioHost.openMicrophone = { bufferSize, deliver, failed in MicrophoneCapture(bufferSize: bufferSize, deliver: deliver, failed: failed) }
         // navigator.vibrate buzzes a phone's motor (Chrome on Android); Safari has none.
-        _AVAudioHost.vibrate = { milliseconds in
-            let navigator = JSObject.global.navigator
-            guard let object = navigator.object, let vibrate = object.vibrate.function else { return }
-            _ = vibrate(this: object, milliseconds)
+        _AVAudioHost.vibrate = { pattern in
+            guard let navigator = JSObject.global.navigator.object, let vibrate = navigator.vibrate.function,
+                  let steps = JSObject.global.Array.function?.new() else { return }
+            for (index, milliseconds) in pattern.enumerated() { steps[index] = .number(Double(max(0, milliseconds))) }
+            _ = vibrate(this: navigator, steps)
+        }
+        // Chrome on a desktop has the call but no motor, so only a touch screen counts.
+        _AVAudioHost.canVibrate = {
+            guard let navigator = JSObject.global.navigator.object, navigator.vibrate.function != nil,
+                  let matchMedia = JSObject.global.matchMedia.function,
+                  let query = matchMedia(this: JSObject.global, "(pointer: coarse)").object else { return false }
+            return query.matches.boolean ?? false
         }
     }
 

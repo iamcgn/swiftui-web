@@ -1,11 +1,61 @@
-// CoreHaptics on the web: the engine, patterns, events and players an app builds, all of which
-// work as values and calls, over hardware that cannot play them. A browser has no haptic
-// engine (`navigator.vibrate` is a single on/off motor, and Safari has none), so
-// `capabilitiesForHardware().supportsHaptics` is false, as on an iPad or a Mac, and the path
-// apps already take for those devices is the one that runs: they check it and skip haptics.
-// An app that plays anyway gets no error and no feedback.
+// CoreHaptics on the web: the engine, patterns, events and players an app builds, over the one
+// motor a browser can drive. `navigator.vibrate` turns a phone's motor on and off (Chrome on
+// Android; Safari has none, and a desktop has no motor), so where the page has a touch screen and
+// that call, `capabilitiesForHardware().supportsHaptics` is true and a pattern plays as on and off
+// steps: each transient event a tap as strong as its intensity, each continuous event on for its
+// duration. Elsewhere it is false, as on an iPad or a Mac, and apps take the path they already have
+// for those devices; one that plays anyway gets no error and no feedback.
 // Apple's frameworks re-export Foundation: a file importing only this module names TimeInterval.
 @_exported import WebFoundation
+import AVFAudioHost
+
+/// A pattern as the browser's vibration call takes it: milliseconds on, off, on and so on, from
+/// the pattern's start. A transient event is a tap of 10 ms at no intensity up to 30 ms at full,
+/// a continuous event is on for its duration (events with no intensity are skipped), overlapping
+/// events join, and audio events have no part.
+func _vibrationSteps(_ pattern: CHHapticPattern) -> [Int] {
+    var spans: [(start: Double, end: Double)] = []
+    for event in pattern.events where event.type == .hapticTransient || event.type == .hapticContinuous {
+        let intensity = Double(event.eventParameters.first { $0.parameterID == .hapticIntensity }?.value ?? 1)
+        guard intensity > 0 else { continue }
+        let start = event.relativeTime * 1000
+        let length: Double = event.type == .hapticTransient ? 10 + 20 * Swift.min(intensity, 1) : Swift.max(event.duration * 1000, 1)
+        spans.append((start, start + length))
+    }
+    spans.sort { $0.start < $1.start }
+    var steps: [Int] = []
+    var cursor = 0.0
+    var current: (start: Double, end: Double)?
+    func flush(_ span: (start: Double, end: Double)) {
+        let gap = Int((span.start - cursor).rounded())
+        let on = Swift.max(Int((span.end - span.start).rounded()), 1)
+        steps.append(gap)
+        steps.append(on)
+        cursor = span.start + Double(on)
+    }
+    for span in spans {
+        if let open = current, span.start <= open.end {
+            current = (open.start, Swift.max(open.end, span.end))
+        } else {
+            if let open = current { flush(open) }
+            current = span
+        }
+    }
+    if let open = current { flush(open) }
+    // The call starts with an on step: a leading gap of 0 is dropped, any other becomes an
+    // off step after a zero-length on.
+    if let first = steps.first {
+        if first == 0 { steps.removeFirst() } else { steps.insert(0, at: 0) }
+    }
+    return steps
+}
+
+/// Plays `pattern` on the device's motor, if it has one and nothing is muted.
+func _vibrate(_ pattern: CHHapticPattern, engine: CHHapticEngine?, muted: Bool) {
+    guard !muted, engine?.isMutedForHaptics != true, engine?.playsAudioOnly != true, _AVAudioHost.canVibrate?() == true else { return }
+    let steps = _vibrationSteps(pattern)
+    if !steps.isEmpty { _AVAudioHost.vibrate?(steps) }
+}
 
 /// A value that indicates the playback should start immediately.
 public let CHHapticTimeImmediate: TimeInterval = 0
@@ -108,7 +158,8 @@ public protocol CHHapticDeviceCapability {
 
 /// The documented ranges of CoreHaptics' parameters, which a page reports though it plays none.
 struct _WebHapticCapability: CHHapticDeviceCapability {
-    var supportsHaptics: Bool { false }
+    /// True where the page has a touch screen and the browser's vibration call.
+    var supportsHaptics: Bool { _AVAudioHost.canVibrate?() ?? false }
     var supportsAudio: Bool { false }
 
     func attributes(forEventParameter inParameter: CHHapticEvent.ParameterID, eventType type: CHHapticEvent.EventType) throws -> any CHHapticParameterAttributes {
@@ -151,7 +202,7 @@ open class CHHapticEngine: @unchecked Sendable {
     public typealias CompletionHandler = (Error?) -> Void
     public typealias FinishedHandler = (Error?) -> FinishedAction
 
-    /// The device's haptic capabilities: none in a browser.
+    /// The device's haptic capabilities: a motor where the browser can vibrate one.
     open class func capabilitiesForHardware() -> any CHHapticDeviceCapability { _WebHapticCapability() }
 
     /// Called when the engine stops for an external reason.
@@ -177,12 +228,20 @@ open class CHHapticEngine: @unchecked Sendable {
     open func stop() async throws { running = false }
     open func notifyWhenPlayersFinished(finishedHandler: @escaping FinishedHandler) { _ = finishedHandler(nil) }
 
-    open func makePlayer(with pattern: CHHapticPattern) throws -> any CHHapticPatternPlayer { _SilentPlayer() }
-    open func makeAdvancedPlayer(with pattern: CHHapticPattern) throws -> any CHHapticAdvancedPatternPlayer { _SilentPlayer() }
+    open func makePlayer(with pattern: CHHapticPattern) throws -> any CHHapticPatternPlayer { _MotorPlayer(pattern, engine: self) }
+    open func makeAdvancedPlayer(with pattern: CHHapticPattern) throws -> any CHHapticAdvancedPatternPlayer { _MotorPlayer(pattern, engine: self) }
 
-    /// Plays the pattern in an AHAP file: nothing to play here.
-    open func playPattern(from url: URL) throws {}
-    open func playPattern(from data: Data) throws {}
+    /// Plays the pattern in an AHAP file.
+    open func playPattern(from url: URL) throws {
+        let pattern = try CHHapticPattern(contentsOf: url)
+        _vibrate(pattern, engine: self, muted: false)
+    }
+    open func playPattern(from data: Data) throws {
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw CHHapticError(.invalidPatternData) }
+        let dictionary = Dictionary(uniqueKeysWithValues: object.map { (CHHapticPattern.Key(rawValue: $0.key), $0.value) })
+        let pattern = try CHHapticPattern(dictionary: dictionary)
+        _vibrate(pattern, engine: self, muted: false)
+    }
     open func registerAudioResource(_ resourceURL: URL, options: [AnyHashable: Any] = [:]) throws -> CHHapticAudioResourceID { 0 }
     open func unregisterAudioResource(_ resourceID: CHHapticAudioResourceID) throws {}
 }
@@ -221,18 +280,32 @@ public protocol CHHapticAdvancedPatternPlayer: CHHapticPatternPlayer {
     var completionHandler: CHHapticAdvancedPatternPlayerCompletionHandler? { get set }
 }
 
-final class _SilentPlayer: CHHapticAdvancedPatternPlayer {
+/// A player that plays its pattern on the device's motor when it starts, and stops the motor
+/// when it stops or is cancelled. Pausing stops it too; parameters sent while it plays are kept
+/// by nothing, as the motor has one strength.
+final class _MotorPlayer: CHHapticAdvancedPatternPlayer {
+    let pattern: CHHapticPattern
+    weak var engine: CHHapticEngine?
     var isMuted = false
     var loopEnabled = false
     var loopEnd: TimeInterval = 0
     var playbackRate: Float = 1
     var completionHandler: CHHapticAdvancedPatternPlayerCompletionHandler?
-    func start(atTime time: TimeInterval) throws { completionHandler?(nil) }
-    func stop(atTime time: TimeInterval) throws {}
-    func cancel() throws {}
+
+    init(_ pattern: CHHapticPattern, engine: CHHapticEngine?) {
+        self.pattern = pattern
+        self.engine = engine
+    }
+
+    func start(atTime time: TimeInterval) throws {
+        _vibrate(pattern, engine: engine, muted: isMuted)
+        completionHandler?(nil)
+    }
+    func stop(atTime time: TimeInterval) throws { _AVAudioHost.vibrate?([0]) }
+    func cancel() throws { _AVAudioHost.vibrate?([0]) }
     func sendParameters(_ parameters: [CHHapticDynamicParameter], atTime time: TimeInterval) throws {}
     func scheduleParameterCurve(_ parameterCurve: CHHapticParameterCurve, atTime time: TimeInterval) throws {}
-    func pause(atTime time: TimeInterval) throws {}
+    func pause(atTime time: TimeInterval) throws { _AVAudioHost.vibrate?([0]) }
     func resume(atTime time: TimeInterval) throws {}
     func seek(toOffset offsetTime: TimeInterval) throws {}
 }

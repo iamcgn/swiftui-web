@@ -3,7 +3,7 @@
 // code, the capability reports the documented parameter ranges, and the players take dynamic
 // parameters and curves under Apple's names.
 import Testing
-import CoreHaptics
+@testable import CoreHaptics
 import WebFoundation
 
 @Suite struct CoreHapticsTests {
@@ -110,6 +110,30 @@ import WebFoundation
         let options: [AnyHashable: Any] = [CHHapticAudioResourceKeyLoopEnabled: true, CHHapticAudioResourceKeyUseVolumeEnvelope: false]
         _ = try engine.registerAudioResource(url(), options: options)
         try await engine.stop()
+    }
+
+    /// A pattern plays on a phone's motor as on and off steps (navigator.vibrate's pattern).
+    @Test func aPatternBecomesTheMotorsSteps() throws {
+        func intensity(_ value: Float) -> CHHapticEventParameter { CHHapticEventParameter(parameterID: .hapticIntensity, value: value) }
+        let events: [CHHapticEvent] = [
+            CHHapticEvent(eventType: .hapticTransient, parameters: [intensity(1)], relativeTime: 0),
+            CHHapticEvent(eventType: .hapticContinuous, parameters: [intensity(0.8)], relativeTime: 0.1, duration: 0.2),
+            // Inside the continuous event: joined with it.
+            CHHapticEvent(eventType: .hapticTransient, parameters: [intensity(0.5)], relativeTime: 0.25),
+            // No intensity, or sound only: no step.
+            CHHapticEvent(eventType: .hapticTransient, parameters: [intensity(0)], relativeTime: 0.5),
+            CHHapticEvent(audioResourceID: 1, parameters: [], relativeTime: 0.6, duration: 1),
+            // A weak tap is shorter than a strong one.
+            CHHapticEvent(eventType: .hapticTransient, parameters: [intensity(0)], relativeTime: 0.7),
+            CHHapticEvent(eventType: .hapticTransient, parameters: [intensity(0.25)], relativeTime: 0.8),
+        ]
+        let steps = _vibrationSteps(try CHHapticPattern(events: events, parameters: []))
+        // On 30, off 70, on 200, off 500, on 15.
+        #expect(steps == [30, 70, 200, 500, 15], "\(steps)")
+        // A pattern that starts later opens with a zero-length on step.
+        let later = _vibrationSteps(try CHHapticPattern(events: [CHHapticEvent(eventType: .hapticTransient, parameters: [], relativeTime: 0.05)], parameters: []))
+        #expect(later == [0, 50, 30])
+        #expect(_vibrationSteps(try CHHapticPattern(events: [], parameters: [])).isEmpty)
     }
 
     private func url() -> URL { URL(fileURLWithPath: "/tmp/sound.wav") }

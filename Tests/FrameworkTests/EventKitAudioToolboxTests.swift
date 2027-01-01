@@ -76,7 +76,7 @@ import WebFoundation
         final class Log: @unchecked Sendable {
             var sounds: [FakeSound] = []
             var urls: [URL] = []
-            var vibrations: [Int] = []
+            var vibrations: [[Int]] = []
             var finished = 0
         }
         let log = Log()
@@ -86,7 +86,7 @@ import WebFoundation
             log.sounds.append(sound)
             return sound
         }
-        let vibrate: (Int) -> Void = { log.vibrations.append($0) }
+        let vibrate: ([Int]) -> Void = { log.vibrations.append($0) }
         let url = try #require(URL(string: "assets/tap.wav"))
         let id = _registerSystemSound(url)
         #expect(id > kSystemSoundID_Vibrate)
@@ -99,7 +99,7 @@ import WebFoundation
         // The vibrate ID and an alert vibrate for 400 ms; a built-in sound finishes at once.
         _playSystemSound(kSystemSoundID_Vibrate, alert: false, { log.finished += 1 }, makePlayer: makePlayer, vibrate: vibrate)
         _playSystemSound(1005, alert: true, nil, makePlayer: makePlayer, vibrate: vibrate)
-        #expect(log.vibrations == [400, 400] && log.finished == 2 && log.sounds.count == 2)
+        #expect(log.vibrations == [[400], [400]] && log.finished == 2 && log.sounds.count == 2)
         // Disposed, the identifier is silent.
         _registeredSystemSounds[id] = nil
         _playSystemSound(id, alert: false, nil, makePlayer: makePlayer, vibrate: vibrate)

@@ -227,7 +227,7 @@ let package = Package(
         // Hashes, HMAC and symmetric keys; haptics on hardware without an engine; the app's calls
         // to its widgets (none on the web). Pure Swift values over WebFoundation.
         .target(name: "CryptoKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "CoreHaptics", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "CoreHaptics", dependencies: ["AVFAudioHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Its preview context conforms to SwiftUI's `PreviewContext`, as Apple's does.
         .target(name: "WidgetKit", dependencies: ["SwiftUI", "SwiftUIWebMacros", "Intents", "AppIntents", "ActivityKit", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Siri's shortcut, interaction and preference types, and the Add to Siri button and sheets.
