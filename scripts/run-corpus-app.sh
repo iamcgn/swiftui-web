@@ -99,7 +99,7 @@ for source, dest in bundle["resources"]:
 # reaches a real project.
 import re
 uses_firebase = any(re.search(r"^\s*import\s+Firebase", f.read_text(errors="replace"), re.M)
-                    for f in root.rglob("*.swift") if ".build" not in f.parts)
+                    for f in root.rglob("*.swift") if ".build" not in f.parts and f.is_file())
 if uses_firebase or (out / "GoogleService-Info.plist").exists():
     out.mkdir(parents=True, exist_ok=True)
     shutil.copy2(Path(sys.argv[1]) / "fixtures" / "GoogleService-Info.plist", out / "GoogleService-Info.plist")
