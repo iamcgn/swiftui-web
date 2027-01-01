@@ -16,7 +16,6 @@ import Testing
         for seconds in [0, 3600, -19_800, 20_700, 86_400] {
             print("TZPROBE seconds \(seconds) \(TimeZone(secondsFromGMT: seconds)?.identifier ?? "nil")")
         }
-        print("TZPROBE version \(TimeZone.timeZoneDataVersion.isEmpty ? "empty" : "set")")
     }
 }
 #endif
