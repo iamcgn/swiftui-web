@@ -52,7 +52,7 @@ import simd
     @Test func theAnswersMatchApplesSimd() {
         guard #available(macOS 15, iOS 18, *) else { return }
         let w4 = Self.m4
-        let a4 = simd.simd_half4x4(w4.columns.0, w4.columns.1, w4.columns.2, w4.columns.3)
+        let a4 = simd.simd_half4x4(columns: (w4.columns.0, w4.columns.1, w4.columns.2, w4.columns.3))
         let point = SIMD4<Float16>(0.5, -2, 3, 1)
         #expect(near(w4.determinant, a4.determinant))
         for c in 0..<4 {
@@ -61,11 +61,11 @@ import simd
         }
         #expect(near(w4 * point, a4 * point))
         let w3 = Self.m3
-        let a3 = simd.simd_half3x3(w3.columns.0, w3.columns.1, w3.columns.2)
+        let a3 = simd.simd_half3x3(columns: (w3.columns.0, w3.columns.1, w3.columns.2))
         #expect(near(w3.determinant, a3.determinant))
         for c in 0..<3 { #expect(near(w3.inverse[c], a3.inverse[c])) }
         let w2 = Self.m2
-        let a2 = simd.simd_half2x2(w2.columns.0, w2.columns.1)
+        let a2 = simd.simd_half2x2(columns: (w2.columns.0, w2.columns.1))
         #expect(near(w2.determinant, a2.determinant))
         for c in 0..<2 { #expect(near(w2.inverse[c], a2.inverse[c])) }
     }
