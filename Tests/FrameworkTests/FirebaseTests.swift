@@ -161,7 +161,9 @@ private struct Car: Codable, Equatable {
     }
 
     @Test func aReloadListsTheLinkedProviders() async throws {
-        let (app, _) = configured("providers", [
+        // A name of its own each run: the session is kept in UserDefaults, which a Mac keeps
+        // between runs, and a user restored from an earlier run already lists the provider.
+        let (app, _) = configured("providers-\(UUID().uuidString.prefix(8))", [
             ("accounts:signUp", 200, ["localId": "u3", "idToken": "tok3", "refreshToken": "ref3", "expiresIn": "3600"]),
             ("accounts:lookup", 200, ["users": [["localId": "u3", "email": "c@example.invalid",
                                                  "providerUserInfo": [["providerId": "apple.com", "rawId": "a1", "email": "c@example.invalid"]]]]]),
@@ -179,6 +181,7 @@ private struct Car: Codable, Equatable {
         auth.shareAuthStateAcrossDevices = true
         #expect(auth.shareAuthStateAcrossDevices)
         Firestore.enableLogging(false)
+        try auth.signOut()
     }
 
     @Test func aRegionGivesItsMeasurementSystem() {
