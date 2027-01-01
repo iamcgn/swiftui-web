@@ -3,10 +3,23 @@
 // Swedish, Danish, Norwegian, Russian, Polish, Chinese and Japanese, with Spanish's "e" and "u"
 // before words that start with the sounds of "y" and "o", as ICU writes them. English has its
 // short and narrow widths; the other languages write their standard form for every width.
-// Any other language is written as English. Held to Foundation's output on macOS by
-// WebFoundationTests.
+// Any other language goes to the browser's `Intl.ListFormat` (CLDR's patterns, as Foundation's
+// ICU has them) when the page's host has it, and is written as English otherwise. Held to
+// Foundation's output on macOS by WebFoundationTests.
 
 package enum _ListPatterns {
+    /// The host's list formatter for a language the table doesn't carry: a BCP 47 locale, the
+    /// items, "or" rather than "and", and the width (0 standard, 1 short, 2 narrow).
+    nonisolated(unsafe) package static var host: ((_ locale: String, _ items: [String], _ or: Bool, _ width: Int) -> String?)?
+
+    /// The languages the table carries.
+    private static let carried: Set<String> = ["en", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "no", "nn", "ru", "pl", "zh", "ja"]
+
+    /// A locale identifier as BCP 47 ("fr_CA@calendar=…" is "fr-CA").
+    static func bcp47(_ identifier: String) -> String {
+        String(identifier.prefix { $0 != "@" }).replacingOccurrences(of: "_", with: "-")
+    }
+
     /// One language's patterns: what joins two items, what joins the items before the last,
     /// and what joins the last.
     private struct Patterns {
@@ -50,6 +63,8 @@ package enum _ListPatterns {
 
     /// The items joined as the locale's prose ("a, b, and c"; "a, b und c").
     package static func join(_ items: [String], or: Bool = false, width: Int = 0, localeIdentifier: String) -> String {
+        let language = localeIdentifier.split(whereSeparator: { $0 == "_" || $0 == "-" }).first.map(String.init)?.lowercased() ?? "en"
+        if !carried.contains(language), items.count > 1, let text = host?(bcp47(localeIdentifier), items, or, width) { return text }
         let patterns = patterns(localeIdentifier, or: or, width: width)
         let spanish = localeIdentifier.lowercased().hasPrefix("es")
         func joiner(_ pattern: String, before next: String) -> String {

@@ -2259,6 +2259,8 @@ enum IntlBridge {
     nonisolated(unsafe) private static var formatters: [String: JSObject] = [:]
     /// One `Intl.DisplayNames` per locale and kind of code, made on first use.
     nonisolated(unsafe) private static var displayNames: [String: JSObject] = [:]
+    /// One `Intl.ListFormat` per locale, type and width, made on first use.
+    nonisolated(unsafe) private static var listFormats: [String: JSObject] = [:]
 
     static func install() {
         let intl = JSObject.global.Intl
@@ -2291,6 +2293,28 @@ enum IntlBridge {
                 // `of` throws a RangeError for a malformed code; an undefined answer is unknown.
                 guard code.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }), !code.isEmpty else { return nil }
                 return names.of?(code.replacingOccurrences(of: "_", with: "-")).string
+            }
+        }
+        if intl.ListFormat.function != nil {
+            // Lists in the languages WebFoundation's table doesn't carry, as CLDR writes them.
+            _ListPatterns.host = { locale, items, or, width in
+                let key = locale + "|" + (or ? "or" : "and") + "|" + String(width)
+                let format: JSObject
+                if let known = listFormats[key] {
+                    format = known
+                } else {
+                    let options = JSObject.global.Object.function!.new()
+                    options.type = .string(or ? "disjunction" : "conjunction")
+                    options.style = .string(width == 1 ? "short" : width == 2 ? "narrow" : "long")
+                    // A malformed locale makes the constructor throw; keep to tag characters.
+                    guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                          let made = JSObject.global.Intl.ListFormat.function?.new(locale, options) else { return nil }
+                    format = made
+                    listFormats[key] = made
+                }
+                let array = JSObject.global.Array.function!.new()
+                for item in items { _ = array.push!(item) }
+                return format.format?(array).string
             }
         }
         let navigator = JSObject.global.navigator

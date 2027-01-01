@@ -3193,7 +3193,7 @@
         {
           "api": "ListFormatter",
           "status": "partial",
-          "notes": "`localizedString(byJoining:)`, `string(from:)` and `string(for:)` as prose in the locale's language: English with the serial comma, and since 2026-12-30 CLDR's list patterns for German, French, Spanish (with its 'e' and 'u'), Italian, Portuguese, Dutch, Swedish, Danish, Norwegian, Russian, Polish, Chinese and Japanese, held to Foundation's on macOS; other languages as English, an `itemFormatter` for the items (decision 0021, 2026-10-12)",
+          "notes": "`localizedString(byJoining:)`, `string(from:)` and `string(for:)` as prose in the locale's language: English with the serial comma, and since 2026-12-30 CLDR's list patterns for German, French, Spanish (with its 'e' and 'u'), Italian, Portuguese, Dutch, Swedish, Danish, Norwegian, Russian, Polish, Chinese and Japanese, held to Foundation's on macOS, an `itemFormatter` for the items (decision 0021, 2026-10-12). 2027-01-01: every other language comes from the browser's Intl.ListFormat (CLDR's patterns, the source of Foundation's), Finnish and Turkish checked in Chromium (probe/intl-lists); as English only where the host has no Intl.ListFormat. Not done: those languages held to Foundation's output on macOS",
           "noFixture": "Strings, not a screen; WasmFoundationTests."
         },
         {

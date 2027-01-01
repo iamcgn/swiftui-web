@@ -109,5 +109,13 @@ check(`iOS: the unlabelled segmented picker is a radiogroup named Scene (${iosSc
 ax = await axTree();
 const rows = axFind(ax, n => n.role === 'button' && /^(Slow|Fast)/.test(n.name || '')).map(n => `${n.name}${n.pressed === true ? '*' : ''}`).join(',');
 check(`iOS: the inline picker's rows are buttons, the checked one pressed (${rows})`, rows === 'Slow*,Fast');
+// probe/intl-lists: a list in a language WebFoundation's table doesn't carry comes from the
+// browser's Intl.ListFormat, in that language's words.
+await page.goto(`${url}?fixture=${encodeURIComponent('probe/intl-lists')}`, { timeout: 120000 });
+await page.waitForFunction(() => window.__swiftuiwebDebug && window.__swiftuiwebDebug.frameCount() > 0, null, { timeout: 120000 });
+await page.waitForTimeout(100);
+ax = await axTree();
+const lists = axFind(ax, n => /^a, b /.test(n.name || '')).map(n => n.name).join('|');
+check(`lists in Finnish and Turkish from Intl (${lists})`, lists === 'a, b ja c|a, b ve c');
 await browser.close();
 process.exit(ok ? 0 : 1);

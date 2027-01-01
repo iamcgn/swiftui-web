@@ -93,7 +93,24 @@ public enum AccessibilityFixtures {
         }
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [basic, actions, pickers, iOSPickers]
+    /// Lists in languages WebFoundation's table doesn't carry, which the browser's
+    /// Intl.ListFormat writes; Playwright/accessibility-probe.mjs reads the texts.
+    public static let intlLists = Fixture("probe/intl-lists", size: CGSize(width: 300, height: 120)) {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(["fi_FI", "tr_TR"], id: \.self) { identifier in
+                Text(AccessibilityFixtures.list(["a", "b", "c"], identifier))
+            }
+        }
+        .padding()
+    }
+
+    static func list(_ items: [String], _ identifier: String) -> String {
+        let formatter = ListFormatter()
+        formatter.locale = Locale(identifier: identifier)
+        return formatter.string(from: items) ?? ""
+    }
+
+    public static let all: [Fixture] = [basic, actions, pickers, iOSPickers, intlLists]
 }
 
 @Observable
