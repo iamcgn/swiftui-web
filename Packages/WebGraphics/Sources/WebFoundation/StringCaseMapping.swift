@@ -21,7 +21,7 @@ import Foundation
 #endif
 
 /// The case mapping a locale asks for.
-enum _CaseMapping {
+package enum _CaseMapping {
     /// Whether `locale` maps i with Turkish rules.
     /// The host's case mapping for Greek and Lithuanian, whose special rules the tables don't
     /// keep (Greek uppercase drops accents, "άδεια" → "ΑΔΕΙΑ"; Lithuanian lowercase keeps the
