@@ -398,6 +398,12 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
             el.__images = s ? s.images : {};
             el.__custom = s ? (s.custom || []) : []; el.__repaint = c.repaint;
             customs(el, map);
+            // A restyle GL JS can't apply as a diff reloads the whole style when it has loaded,
+            // later than the update that asked for it, and that drops the custom layers: they
+            // join again whenever the style has changed and one is missing.
+            map.on('styledata', () => {
+              if (applied(map) && (el.__custom || []).some((w) => !map.getLayer(w.id))) customs(el, map);
+            });
             map.on('styleimagemissing', (e) => missing(el, map, e.id));
             if (s) styled(el, c); else send('{"event":"restyle"}');
             map.on('idle', () => send('{"event":"idle"}'));
