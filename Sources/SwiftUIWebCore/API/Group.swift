@@ -48,3 +48,15 @@ extension Group: Commands where Content: Commands {
     public var body: Never { fatalError("Group has no body") }
     nonisolated public var _commandMenus: [_CommandMenuData] { content._commandMenus }
 }
+
+/// A group of scenes: its windows are its content's, as if the scenes sat in the enclosing
+/// builder (SwiftUI's `Group: Scene`, used to share a scene modifier or an `if` over several).
+extension Group: Scene where Content: Scene {
+    /// Creates a group of scenes.
+    public init(@SceneBuilder content: () -> Content) {
+        self.init(_content: content())
+    }
+
+    public var body: Never { fatalError("Group has no body") }
+    public static func _windows(of scene: Group<Content>) -> [_WindowDescriptor] { Content._windows(of: scene.content) }
+}

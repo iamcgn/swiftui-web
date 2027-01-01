@@ -7,7 +7,7 @@
         {
           "api": "App / Scene / WindowGroup / @main",
           "status": "partial",
-          "notes": "App/Scene/WindowGroup/SceneBuilder API; main() mounts the first WindowGroup in the canvas host (wasm) or lays out headlessly; Tier B (Chromium) within tolerance",
+          "notes": "App/Scene/WindowGroup/SceneBuilder API; main() mounts the first WindowGroup in the canvas host (wasm) or lays out headlessly; Tier B (Chromium) within tolerance WindowGroup and Window take Text, LocalizedStringKey and StringProtocol titles in every form (Jan 1, 2027); left: a string literal title picks the String form, so it isn't looked up in the app's strings as Apple's is.",
           "fixtures": [
             "layout/root-centering",
             "nav/title"
@@ -44,7 +44,7 @@
         {
           "api": "EmptyView / TupleView / Group / _ConditionalContent / Optional",
           "status": "partial",
-          "notes": "Structural nodes transparent to layout; Group forwards its modifiers to each child (layout/group-modifier), EmptyView takes no room; Group also holds toolbar content and commands: its items join the enclosing toolbar and its menus the scene's commands (2026-11-25, Mlem)",
+          "notes": "Structural nodes transparent to layout; Group forwards its modifiers to each child (layout/group-modifier), EmptyView takes no room; Group also holds toolbar content and commands: its items join the enclosing toolbar and its menus the scene's commands (2026-11-25, Mlem) Group is a Scene over scenes (Jan 1, 2027); left: Group as AccessibilityRotorContent, and _ConditionalContent and Optional as ToolbarContent and Commands.",
           "fixtures": [
             "layout/group-modifier",
             "foreach/empty"
@@ -52,8 +52,8 @@
         },
         {
           "api": "AnyView",
-          "status": "partial",
-          "notes": "A type-erased node rebuilt when the wrapped type changes and updated in place otherwise (customlayout/any hosts a layout through it)",
+          "status": "full",
+          "notes": "A type-erased node rebuilt when the wrapped type changes and updated in place otherwise (customlayout/any hosts a layout through it) Under an animation, a change of the wrapped view's type now transitions the old view out and the new one in, as an if/else does (Jan 1, 2027, AnimationTests).",
           "fixtures": [
             "customlayout/any"
           ]
@@ -66,8 +66,8 @@
         },
         {
           "api": "ViewModifier / ModifiedContent / EmptyModifier / modifier(_:)",
-          "status": "partial",
-          "notes": "Modifier nodes with bodies, dynamic properties and the environment; layout modifiers distribute over list content (one proxy per element). EmptyModifier and concatenated modifiers applied to a view directly no longer stop the program (LayoutReachTests, 2026-12-29).",
+          "status": "full",
+          "notes": "Modifier nodes with bodies, dynamic properties and the environment; layout modifiers distribute over list content (one proxy per element). EmptyModifier and concatenated modifiers applied to a view directly no longer stop the program (LayoutReachTests, 2026-12-29). ModifiedContent is DynamicViewContent when its content is, so ForEach { }.modifier(M()).onDelete { } deletes rows (Jan 1, 2027, ListEditingTests).",
           "fixtures": [
             "layout/group-modifier",
             "paint/background-overlay"
@@ -86,7 +86,7 @@
         {
           "api": "Transaction / TransactionKey / @Entry / withTransaction",
           "status": "partial",
-          "notes": "animation, disablesAnimations, isContinuous and custom keys; withTransaction and withAnimation record the animation for the flush and layout that apply the change; the transaction reaches a representable's updateUIView (ios/representable, 2026-09-18)",
+          "notes": "animation, disablesAnimations, isContinuous and custom keys; withTransaction and withAnimation record the animation for the flush and layout that apply the change; the transaction reaches a representable's updateUIView (ios/representable, 2026-09-18) A binding's transaction now reaches the write it makes (Jan 1, 2027); left: a transaction(_:) closure and a representable's context see only the animation, not custom keys or flags, and isContinuous, tracksVelocity and the scroll keys are stored but unread.",
           "fixtures": [
             "animation/implicit",
             "animation/frame"
@@ -94,8 +94,8 @@
         },
         {
           "api": "id(_:) / IDView",
-          "status": "partial",
-          "notes": "Identity change rebuilds the subtree; Tier B (Chromium) within tolerance",
+          "status": "full",
+          "notes": "Identity change rebuilds the subtree; Tier B (Chromium) within tolerance Under an animation, an id change now transitions the old view out and the new one in, as SwiftUI does (Jan 1, 2027, AnimationTests).",
           "fixtures": [
             "foreach/identity",
             "ios/representable/lifecycle"
@@ -888,7 +888,7 @@
         {
           "api": "Layout protocol / custom layouts / layoutValue",
           "status": "partial",
-          "notes": "sizeThatFits, placeSubviews, spacing, explicitAlignment, cache; placements mirrored under right-to-left as SwiftUI mirrors them (layout/rtl-custom); Tier B (Chromium) within tolerance",
+          "notes": "sizeThatFits, placeSubviews, spacing, explicitAlignment, cache; placements mirrored under right-to-left as SwiftUI mirrors them (layout/rtl-custom); Tier B (Chromium) within tolerance LayoutSubviews carry the inherited layout direction, and AnyLayout keeps the erased layout's properties, so a Spacer and a Divider in AnyLayout(HStackLayout()) behave as in the stack (Jan 1, 2027, CustomLayoutTests); left: AnyLayout doesn't animate the erased layout's animatableData.",
           "fixtures": [
             "customlayout/flow",
             "customlayout/radial",
@@ -1216,8 +1216,8 @@
       "entries": [
         {
           "api": "@State",
-          "status": "partial",
-          "notes": "Box per node; writes coalesce; writes under withAnimation or a Binding.animation carry the transaction's animation; Tier B (Chromium) within tolerance",
+          "status": "full",
+          "notes": "Box per node; writes coalesce; writes under withAnimation or a Binding.animation carry the transaction's animation; Tier B (Chromium) within tolerance A write through $value.animation(_:) or $value.transaction(_:) is made under that transaction, so a control bound that way animates the change (Jan 1, 2027, BindingTransactionTests).",
           "fixtures": [
             "button/basic",
             "toggle/steps",
@@ -1226,8 +1226,8 @@
         },
         {
           "api": "@Binding",
-          "status": "partial",
-          "notes": "get/set, constant, dynamic member lookup, optional and collection projections; Tier B (Chromium) within tolerance; a binding of a Sendable value is Sendable, as SwiftUI's is, so @Sendable closures can capture it (2026-12-07, Hipstapaper)",
+          "status": "full",
+          "notes": "get/set, constant, dynamic member lookup, optional and collection projections; Tier B (Chromium) within tolerance; a binding of a Sendable value is Sendable, as SwiftUI's is, so @Sendable closures can capture it (2026-12-07, Hipstapaper) Audited Jan 1, 2027: every initialiser, projection and conformance is here; a write through a binding that carries a transaction is made under it, and element bindings of a collection carry it too (BindingTransactionTests).",
           "fixtures": [
             "foreach/binding",
             "textfield/steps",
@@ -1246,8 +1246,8 @@
         },
         {
           "api": "@Observable / @Bindable",
-          "status": "partial",
-          "notes": "Per-body withObservationTracking; only reading nodes invalidate. Bindable via ReferenceWritableKeyPath; Tier B (Chromium) within tolerance",
+          "status": "full",
+          "notes": "Per-body withObservationTracking; only reading nodes invalidate. Bindable via ReferenceWritableKeyPath; Tier B (Chromium) within tolerance Bindable is a DynamicProperty, as Apple's is, and $model.value.animation() animates the change (Jan 1, 2027).",
           "fixtures": [
             "observable/object",
             "foreach/identity",
@@ -1257,7 +1257,7 @@
         {
           "api": "ObservableObject / @Published / @StateObject / @ObservedObject / @EnvironmentObject",
           "status": "partial",
-          "notes": "Combine-free implementation (ObservableObjectPublisher, AnyCancellable, @Published through the enclosing-instance subscript); typealiases in the SwiftUI shim shadow Foundation's Combine re-export on macOS; onReceive and the Combine operators come from WebCombine (Docs/elements/ObservableObject.md); the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12)",
+          "notes": "Combine-free implementation (ObservableObjectPublisher, AnyCancellable, @Published through the enclosing-instance subscript); typealiases in the SwiftUI shim shadow Foundation's Combine re-export on macOS; onReceive and the Combine operators come from WebCombine (Docs/elements/ObservableObject.md); the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12) EnvironmentObject has its own Wrapper, and AnyCancellable wraps any Cancellable and stores into any collection (Jan 1, 2027); left: objectWillChange must be an ObservableObjectPublisher, not any publisher, and sending it off the main actor traps.",
           "fixtures": [
             "observable/object"
           ]
@@ -1265,7 +1265,7 @@
         {
           "api": "ObservableObject / ObservableObjectPublisher / AnyCancellable / @Published / @StateObject / @ObservedObject / @EnvironmentObject / environmentObject",
           "status": "partial",
-          "notes": "Combine-free implementation: closure subscribers, enclosing-instance @Published, per-identity state objects, re-subscription on replacement; onReceive and the Combine operators are in; the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12)",
+          "notes": "Combine-free implementation: closure subscribers, enclosing-instance @Published, per-identity state objects, re-subscription on replacement; onReceive and the Combine operators are in; the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12) AnyCancellable wraps any Cancellable and stores into any collection (Jan 1, 2027); left: objectWillChange must be an ObservableObjectPublisher, not any publisher.",
           "fixtures": [
             "observable/object"
           ]

@@ -495,5 +495,52 @@ import WebGraphics
         let painted = commands(r)
         #expect(!painted.contains { $0.contains(Self.red) } && painted.contains("beginGroup(opacity: 0.75)"), "\(painted)")
     }
+
+    struct Reidentified: View {
+        let model: Model
+        var body: some View { VStack { (model.red ? Color.red : Color.blue).frame(width: 40, height: 40).id(model.red) } }
+    }
+
+    struct Retyped: View {
+        let model: Model
+        var body: some View {
+            VStack {
+                model.red ? AnyView(Color.red.frame(width: 40, height: 40)) : AnyView(Rectangle().fill(Color.blue).frame(width: 40, height: 40))
+            }
+        }
+    }
+
+    /// Whether, after `model.red` turns false with or without an animation, the old (red) view is
+    /// painted beside the new (blue) one halfway, and whether it is gone at the end.
+    private func replaced<V: View>(_ make: (Model) -> V, animated: Bool) -> (oldHalfway: Bool, newHalfway: Bool, fading: Bool, oldAtEnd: Bool) {
+        let model = Model()
+        let r = runtime(make(model))
+        if animated { withAnimation(.linear(duration: 1)) { model.red = false } } else { model.red = false }
+        relayout(r)
+        if animated { r.advanceAnimations(elapsed: 0.5) }
+        let painted = commands(r)
+        let fading = painted.contains { $0.hasPrefix("beginGroup(opacity: 0.5") }
+        r.advanceAnimations(elapsed: 0.6)
+        relayout(r)
+        return (painted.contains { $0.contains(Self.red) }, painted.contains { $0.contains(Self.blue) }, fading,
+                commands(r).contains { $0.contains(Self.red) })
+    }
+
+    /// A new `id` is a new view: under an animation the old one fades out while the new one
+    /// fades in, as the branches of an `if` do; without one the old one is gone at once.
+    @Test func anIDChangeTransitionsTheOldViewOutAndTheNewIn() {
+        let animated = replaced({ Reidentified(model: $0) }, animated: true)
+        #expect(animated == (true, true, true, false))
+        let immediate = replaced({ Reidentified(model: $0) }, animated: false)
+        #expect(immediate == (false, true, false, false))
+    }
+
+    /// An `AnyView` whose wrapped type changes holds a new view, transitioned the same way.
+    @Test func anAnyViewTypeChangeTransitionsTheOldViewOutAndTheNewIn() {
+        let animated = replaced({ Retyped(model: $0) }, animated: true)
+        #expect(animated == (true, true, true, false))
+        let immediate = replaced({ Retyped(model: $0) }, animated: false)
+        #expect(immediate == (false, true, false, false))
+    }
 }
 #endif

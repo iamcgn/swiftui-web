@@ -13,7 +13,49 @@ import SwiftUIWebCore
     }
 }
 
+/// `Group: Scene`: its windows are its content's, in order, beside the scenes around it.
+@MainActor @SceneBuilder private func groupedScenes() -> some Scene {
+    Group {
+        WindowGroup(id: "one") { Color.red }
+        Window("Two", id: "two") { Color.blue }
+    }
+    WindowGroup(id: "three") { Color.green }
+}
+
 @Suite @MainActor struct SceneAvailabilityTests {
+    private func title<S: Scene>(_ scene: S) -> String? { S._windows(of: scene).first?.title }
+
+    /// SwiftUI's title forms for `WindowGroup` and `Window`: a `Text`, a localized key and any
+    /// string, each kept as the title's text, beside the `String` form a literal still takes.
+    @Test func windowTitleForms() {
+        let board: Substring = "Board"[...]
+        // One scene a statement, so each call resolves on its own.
+        let literal = WindowGroup("Literal") { Color.red }
+        let text = WindowGroup(Text("Text")) { Color.red }
+        let key = WindowGroup(LocalizedStringKey("Key"), id: "key") { Color.red }
+        let string = WindowGroup(board) { Color.red }
+        let values = WindowGroup(Text("Values"), for: Int.self) { value in Text("\(value.wrappedValue ?? 0)") }
+        let defaulted = WindowGroup(board, id: "board", for: Int.self) { value in Text("\(value.wrappedValue)") } defaultValue: { 1 }
+        let made = WindowGroup(LocalizedStringKey("Made"), makeContent: { Color.red })
+        let tools = Window(Text("Tools"), id: "tools") { Color.red }
+        let palette = Window(LocalizedStringKey("Palette"), id: "palette") { Color.red }
+        let boardWindow = Window(board, id: "boardWindow") { Color.red }
+        let titles: [String?] = [title(literal), title(text), title(key), title(string), title(values), title(defaulted),
+                                 title(made), title(tools), title(palette), title(boardWindow)]
+        #expect(titles == ["Literal", "Text", "Key", "Board", "Values", "Board", "Made", "Tools", "Palette", "Board"])
+        let windows = type(of: key)._windows(of: key)
+        #expect(windows.first?.id == "key" && windows.first?.kind == .windowGroup)
+        let valueType = type(of: defaulted)._windows(of: defaulted).first?.valueType
+        #expect(valueType == Int.self)
+    }
+
+    @Test func aGroupOfScenesHasItsContentsWindows() {
+        let scene = groupedScenes()
+        let windows = type(of: scene)._windows(of: scene)
+        #expect(windows.map(\.id) == ["one", "two", "three"])
+        #expect(windows.map(\.kind) == [.windowGroup, .window, .windowGroup])
+    }
+
     @Test func availabilityBlockAddsItsWindows() {
         let scene = availableScenes()
             .restorationBehavior(.disabled)
