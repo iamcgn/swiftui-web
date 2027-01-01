@@ -15,7 +15,7 @@ struct SeeThroughMetalApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack(alignment: .topLeading) {
-                Color.red
+                Color(red: 1, green: 0, blue: 0)
                 Pane(clear: MTLClearColor(red: 0, green: 1, blue: 0, alpha: 0.5), opaque: false)
                     .frame(width: 100, height: 100)
                     .offset(x: 50, y: 50)
