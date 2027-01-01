@@ -261,11 +261,15 @@ private final class LineTextEngine: TextEngine {
 
     // Linear and radial gradients are PDF shadings through their region, with the stops as
     // one stitched colour function; a gradient's alpha goes through an ExtGState.
+    /// `UIKit.CGGradient`'s init is failable on macOS and not on Linux, where no other
+    /// CGGradient is in scope; either reads as an optional here.
+    private func maybe<T>(_ value: T?) -> T? { value }
+
     @Test func gradientsAreShadings() throws {
         let colours = [UIColor.red.cgColor, UIColor.green.cgColor, UIColor.blue.cgColor] as CFArray
         let locations: [CGFloat] = [0, 0.25, 1]
-        let gradient = try #require(UIKit.CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: locations))
-        let faint = try #require(UIKit.CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor.red.withAlphaComponent(0.5).cgColor, UIColor.blue.withAlphaComponent(0.5).cgColor] as CFArray, locations: nil))
+        let gradient = try #require(maybe(UIKit.CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: locations)))
+        let faint = try #require(maybe(UIKit.CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor.red.withAlphaComponent(0.5).cgColor, UIColor.blue.withAlphaComponent(0.5).cgColor] as CFArray, locations: nil)))
         let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 100)).pdfData { context in
             context.beginPage()
             let cg = context.cgContext
