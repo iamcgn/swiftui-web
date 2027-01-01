@@ -264,8 +264,8 @@ private final class LineTextEngine: TextEngine {
     @Test func gradientsAreShadings() throws {
         let colours = [UIColor.red.cgColor, UIColor.green.cgColor, UIColor.blue.cgColor] as CFArray
         let locations: [CGFloat] = [0, 0.25, 1]
-        let gradient = try #require(CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: locations))
-        let faint = try #require(CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor.red.withAlphaComponent(0.5).cgColor, UIColor.blue.withAlphaComponent(0.5).cgColor] as CFArray, locations: nil))
+        let gradient = try #require(UIKit.CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: locations))
+        let faint = try #require(UIKit.CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor.red.withAlphaComponent(0.5).cgColor, UIColor.blue.withAlphaComponent(0.5).cgColor] as CFArray, locations: nil))
         let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 100)).pdfData { context in
             context.beginPage()
             let cg = context.cgContext
