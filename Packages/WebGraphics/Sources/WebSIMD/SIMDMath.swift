@@ -74,6 +74,51 @@ public typealias simd_ulong2 = SIMD2<UInt>
 public typealias simd_ulong3 = SIMD3<UInt>
 public typealias simd_ulong4 = SIMD4<UInt>
 public typealias simd_ulong8 = SIMD8<UInt>
+// The packed vector types (simd/packed.h): aligned to their element, not their size, in C, which
+// Swift can't say, so they import as the same SIMD types as the aligned ones, as Apple's do.
+public typealias simd_packed_char2 = SIMD2<Int8>
+public typealias simd_packed_char4 = SIMD4<Int8>
+public typealias simd_packed_char8 = SIMD8<Int8>
+public typealias simd_packed_char16 = SIMD16<Int8>
+public typealias simd_packed_char32 = SIMD32<Int8>
+public typealias simd_packed_char64 = SIMD64<Int8>
+public typealias simd_packed_uchar2 = SIMD2<UInt8>
+public typealias simd_packed_uchar4 = SIMD4<UInt8>
+public typealias simd_packed_uchar8 = SIMD8<UInt8>
+public typealias simd_packed_uchar16 = SIMD16<UInt8>
+public typealias simd_packed_uchar32 = SIMD32<UInt8>
+public typealias simd_packed_uchar64 = SIMD64<UInt8>
+public typealias simd_packed_short2 = SIMD2<Int16>
+public typealias simd_packed_short4 = SIMD4<Int16>
+public typealias simd_packed_short8 = SIMD8<Int16>
+public typealias simd_packed_short16 = SIMD16<Int16>
+public typealias simd_packed_short32 = SIMD32<Int16>
+public typealias simd_packed_ushort2 = SIMD2<UInt16>
+public typealias simd_packed_ushort4 = SIMD4<UInt16>
+public typealias simd_packed_ushort8 = SIMD8<UInt16>
+public typealias simd_packed_ushort16 = SIMD16<UInt16>
+public typealias simd_packed_ushort32 = SIMD32<UInt16>
+public typealias simd_packed_int2 = SIMD2<Int32>
+public typealias simd_packed_int4 = SIMD4<Int32>
+public typealias simd_packed_int8 = SIMD8<Int32>
+public typealias simd_packed_int16 = SIMD16<Int32>
+public typealias simd_packed_uint2 = SIMD2<UInt32>
+public typealias simd_packed_uint4 = SIMD4<UInt32>
+public typealias simd_packed_uint8 = SIMD8<UInt32>
+public typealias simd_packed_uint16 = SIMD16<UInt32>
+public typealias simd_packed_float2 = SIMD2<Float>
+public typealias simd_packed_float4 = SIMD4<Float>
+public typealias simd_packed_float8 = SIMD8<Float>
+public typealias simd_packed_float16 = SIMD16<Float>
+public typealias simd_packed_long2 = SIMD2<Int>
+public typealias simd_packed_long4 = SIMD4<Int>
+public typealias simd_packed_long8 = SIMD8<Int>
+public typealias simd_packed_ulong2 = SIMD2<UInt>
+public typealias simd_packed_ulong4 = SIMD4<UInt>
+public typealias simd_packed_ulong8 = SIMD8<UInt>
+public typealias simd_packed_double2 = SIMD2<Double>
+public typealias simd_packed_double4 = SIMD4<Double>
+public typealias simd_packed_double8 = SIMD8<Double>
 #if !(os(macOS) && arch(x86_64))
 // Half precision: Float16 is missing on Intel Macs, as Apple's half types are there.
 public typealias simd_half1 = Float16
@@ -83,6 +128,11 @@ public typealias simd_half4 = SIMD4<Float16>
 public typealias simd_half8 = SIMD8<Float16>
 public typealias simd_half16 = SIMD16<Float16>
 public typealias simd_half32 = SIMD32<Float16>
+public typealias simd_packed_half2 = SIMD2<Float16>
+public typealias simd_packed_half4 = SIMD4<Float16>
+public typealias simd_packed_half8 = SIMD8<Float16>
+public typealias simd_packed_half16 = SIMD16<Float16>
+public typealias simd_packed_half32 = SIMD32<Float16>
 #endif
 
 public typealias float2 = SIMD2<Float>
