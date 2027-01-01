@@ -39,7 +39,8 @@ private final class AnswersWithBytes: NSObject, AVAssetResourceLoaderDelegate {
 
 @MainActor
 @Suite(.serialized) struct AssetLoadingTests {
-    let movie = URL(string: "https://example.com/clip.mp4")!
+    // A URL of this suite's own: other suites' players read their movies' metadata too.
+    let movie = URL(string: "https://example.com/asset-loading-clip.mp4")!
 
     /// The item learns its picture's size from the movie's metadata, and a layer showing it
     /// places the picture by its gravity.
@@ -80,7 +81,7 @@ private final class AnswersWithBytes: NSObject, AVAssetResourceLoaderDelegate {
         // The item a player is made from keeps the same asset, so it is not read again.
         let item = AVPlayerItem(asset: asset)
         #expect(try await item.asset.load(.tracks).count == 1)
-        #expect(StandInMetadata.reads == [movie.absoluteString])
+        #expect(StandInMetadata.reads.filter { $0 == movie.absoluteString } == [movie.absoluteString])
     }
 
     @Test func soundTheBrowserDoesNotReportIsTakenToBeThere() async throws {
@@ -109,8 +110,24 @@ private final class AnswersWithBytes: NSObject, AVAssetResourceLoaderDelegate {
         let duration = try await asset.load(.duration)
         #expect(duration.seconds == 3)
         // A data: URL, or a blob: URL while ResourceLoaderTests has its stand-in host installed.
-        let read = StandInMetadata.reads
+        let read = StandInMetadata.reads.filter { !$0.hasPrefix("http") }
         #expect(read.count == 1 && (read.first?.hasPrefix("data:video/mp4;base64,") == true || read.first?.hasPrefix("blob:") == true))
+    }
+
+    /// An item is ready once the movie's metadata is read, with its length; a movie the
+    /// browser can't read fails it, with an error.
+    @Test func anItemIsReadyOnceItsMetadataIsRead() async throws {
+        StandInMetadata.install(_AVMovieInfo(duration: 90, width: 640, height: 480, hasAudio: true))
+        defer { _AVFrameHost.info = nil }
+        let item = AVPlayerItem(url: movie)
+        #expect(item.status == .unknown && item.duration == .invalid)
+        for _ in 0..<100 where item.status == .unknown { try await Task.sleep(nanoseconds: 10_000_000) }
+        #expect(item.status == .readyToPlay && item.duration.seconds == 90 && item.error == nil)
+        StandInMetadata.install(nil)
+        let broken = AVPlayerItem(url: URL(string: "https://example.com/asset-loading-broken.mp4")!)
+        _ = broken.status
+        for _ in 0..<100 where broken.status == .unknown { try await Task.sleep(nanoseconds: 10_000_000) }
+        #expect(broken.status == .failed && broken.error is AVError)
     }
 
     @Test func itemsKeepWhereTheyWereSoughtTo() {
