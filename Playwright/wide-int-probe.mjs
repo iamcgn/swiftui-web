@@ -1,7 +1,7 @@
 // A 64-bit Int crossing into JavaScript (Examples/WideInt, decision 0033): the app, a debug build
 // with the -objc-int64 SDK, passes integers above 32 bits to JavaScript and back and leaves what
 // it saw in `globalThis.__wideInt`. As released, JavaScriptKit asserts a 32-bit Int, so the app
-// stopped at the first one (EasyCrypto's crash at launch); scripts/patches/javascriptkit-int64.patch.
+// stopped at the first one (EasyCrypto's crash at launch); scripts/patch-javascriptkit-int64.py.
 //   node wide-int-probe.mjs <url>
 import { chromium } from 'playwright';
 const url = process.argv[2];

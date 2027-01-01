@@ -78,7 +78,7 @@ BUILD_SYSTEM=(); [[ "$SDK" != "$STOCK_SDK" ]] && BUILD_SYSTEM=(--build-system na
 # A 64-bit Int (decision 0033) builds with a patched JavaScriptKit: as released it assumes 32 bits.
 if [[ "$SDK" == *-int64 ]]; then
   swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --scratch-path "$SCRATCH" resolve
-  "$ROOT/scripts/patch-javascriptkit-int64.sh" "$SCRATCH"
+  python3 "$ROOT/scripts/patch-javascriptkit-int64.py" "$SCRATCH"
 fi
 if [[ $DEBUG == 1 ]]; then
   wasm_build swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --swift-sdk "$SDK" --scratch-path "$SCRATCH" "${NO_MODHASH[@]}" js $PRODUCT_FLAG --use-cdn --debug-info-format dwarf
