@@ -178,6 +178,29 @@ private final class Finished: @unchecked Sendable { var value: Bool? }
         #expect(clears == [CGRect(x: 0, y: 80, width: 320, height: 120)], "\(clears)")
     }
 
+    /// A view whose element the page shows above the canvas (a see-through MTKView).
+    @MainActor final class OverlaidScriptView: UIView, _UIHostElementProviding {
+        var _hostElementKind: HostElement.Kind? { .script(name: "metal", code: "", state: "{}") }
+        var _hostElementIsAbove: Bool { true }
+    }
+    struct HostedOverlaidView: UIViewRepresentable {
+        let view: OverlaidScriptView
+        func makeUIView(context: Context) -> OverlaidScriptView { view }
+        func updateUIView(_ uiView: OverlaidScriptView, context: Context) {}
+    }
+
+    /// What is painted behind an element shown above the canvas stays: no frame is cleared.
+    @Test @MainActor func anElementAboveTheCanvasKeepsWhatIsBehindIt() {
+        let runtime = render(ZStack {
+            Color.red
+            HostedOverlaidView(view: OverlaidScriptView()).frame(width: 100, height: 100)
+        })
+        #expect(runtime.hostElements().count == 1)
+        runtime.layout(in: CGSize(width: 320, height: 240))
+        let clears = runtime.render(scale: 2).commands.filter { if case .beginBlend(.destinationOut, _) = $0 { return true } else { return false } }
+        #expect(clears.isEmpty, "\(clears)")
+    }
+
     /// A controller that dismisses itself, as `SFSafariViewController`'s Done does.
     final class Closer: UIViewController {
         func close() { dismiss(animated: false) }
