@@ -2718,9 +2718,9 @@
         },
         {
           "api": "CATiledLayer",
-          "status": "partial",
-          "notes": "objc-bridging (2026-12-28, Docs/elements/UIKit/Drawing.md): draw(in:) is called once a tile of tileSize pixels, the context clipped to it (boundingBoxOfClipPath gives the tile); only tiles on screen and inside the masking superlayers are drawn, more as they scroll into view; drawn at once without fading, and levelsOfDetail and its bias change nothing as the drawing stays vector",
-          "noFixture": "Which tiles are drawn, not a picture: TiledLayerTests."
+          "status": "full",
+          "notes": "objc-bridging (2026-12-28, 2027-01-01, Docs/elements/UIKit/Drawing.md): the whole of CATiledLayer's API. draw(in:) is called once a tile of tileSize pixels, the context clipped to it (boundingBoxOfClipPath gives the tile); only tiles on screen and inside the masking superlayers are drawn, more as they scroll into view; new tiles fade in over fadeDuration() (0.25 s; a subclass returning 0 shows them at once); a zoomed layer draws at the level of detail its scale on screen asks for, within levelsOfDetail and levelsOfDetailBias, each level halving the tiles in points. Modelled from Apple's documentation: the fade is linear and the level is the sharpest one the zoom needs; the drawing stays vector, so a level past the bias is kept sharp rather than magnified.",
+          "noFixture": "Which tiles are drawn, their fade and the level of detail, not a picture: TiledLayerTests."
         },
         {
           "api": "CATransition (fade, moveIn, push, reveal; subtype; startProgress / endProgress)",
