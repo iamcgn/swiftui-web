@@ -161,9 +161,15 @@ package final class _PlatformViewHostNode<V: View>: LeafNode<V>, _Interactive, _
     /// frame; ios/representable/update: a new text re-measures).
     private var measured: [ProposedViewSize: CGSize] = [:]
 
-    package init(_ context: _NodeContext<V>, tree: any _PlatformViewTree, propagatesSafeArea: Bool = true,
+    /// The representable's dynamic properties' storage (`@EnvironmentObject`, `@Environment`,
+    /// `@State`), shared with the install its creation made (`_installedForCreation`).
+    private var propertyStorage: AnyObject?
+
+    package init(_ context: _NodeContext<V>, tree: any _PlatformViewTree, propertyStorage: AnyObject? = nil,
+                 propagatesSafeArea: Bool = true,
                  sizing: @escaping @MainActor (ProposedViewSize, V, EnvironmentValues) -> CGSize,
                  update: @escaping @MainActor (V, EnvironmentValues, Transaction) -> Void) {
+        self.propertyStorage = propertyStorage
         self.tree = tree
         self.propagatesSafeArea = propagatesSafeArea
         self.sizing = sizing
@@ -175,6 +181,7 @@ package final class _PlatformViewHostNode<V: View>: LeafNode<V>, _Interactive, _
         tree.onNeedsFrame = { [weak self] in self?.treeNeedsFrame() }
         tree.onFocusedTextFieldChange = { [weak self] identifier in self?.treeFocusedTextFieldDidChange(to: identifier) }
         prepareTree()
+        _DynamicPropertyFields<V>.installAll(into: &view, node: self, slot: &propertyStorage)
         pushContent()
     }
 
@@ -205,7 +212,10 @@ package final class _PlatformViewHostNode<V: View>: LeafNode<V>, _Interactive, _
         self.view = view
         self.environment = environment
         clearNeedsUpdate()
-        if changed { pushContent() }
+        if changed {
+            _DynamicPropertyFields<V>.installAll(into: &self.view, node: self, slot: &propertyStorage)
+            pushContent()
+        }
     }
 
     /// An observed property the update read changed: the content is pushed again from the
@@ -423,4 +433,15 @@ extension Runtime {
                           text: { [weak self] in self?.pasteboardText },
                           set: { [weak self] text in self?.setPasteboard(text.map { [_TransferItem($0)] } ?? []) })
     }
+}
+
+/// A representable with its dynamic properties installed from the context it is created in, for
+/// `makeCoordinator()` and `makeUIView(context:)`, which run before its node exists: SwiftUI has
+/// `@EnvironmentObject` and `@Environment` set by then (GoCycling's map reads its preferences in
+/// `makeCoordinator()`). The node installs them again into the same `slot`, as its own.
+@MainActor package func _installedForCreation<V: View>(_ context: _NodeContext<V>, slot: inout AnyObject?) -> V {
+    var view = context.view
+    let creation = ViewNode(parent: context.parent, runtime: context.runtime, environment: context.environment)
+    _DynamicPropertyFields<V>.installAll(into: &view, node: creation, slot: &slot)
+    return view
 }

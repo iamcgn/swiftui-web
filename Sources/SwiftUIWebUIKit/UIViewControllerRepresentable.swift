@@ -80,7 +80,9 @@ public struct UIViewControllerRepresentableContext<Representable: UIViewControll
 
 extension UIViewControllerRepresentable {
     static func _makeHostNode(_ context: _NodeContext<Self>) -> TypedNode<Self> {
-        let coordinator = context.view.makeCoordinator()
+        var propertyStorage: AnyObject?
+        let representable = _installedForCreation(context, slot: &propertyStorage)
+        let coordinator = representable.makeCoordinator()
         let makeContext = { (environment: EnvironmentValues, transaction: Transaction) in
             Context(coordinator: coordinator, transaction: transaction, environment: environment)
         }
@@ -89,12 +91,12 @@ extension UIViewControllerRepresentable {
         let tree = RepresentableTree()
         tree.prepare(textEngine: context.runtime.textEngine, assetCatalog: context.runtime.assetCatalog)
         let controller = RepresentableTree.withBaseline(of: context.environment) {
-            context.view.makeUIViewController(context: makeContext(context.environment, Transaction._current ?? Transaction()))
+            representable.makeUIViewController(context: makeContext(context.environment, Transaction._current ?? Transaction()))
         }
         tree.hosted.setRootViewController(controller)
         tree.dismantleContent = { Self.dismantleUIViewController(controller, coordinator: coordinator) }
         return _PlatformViewHostNode(
-            context, tree: tree, propagatesSafeArea: Self._layoutOptions(controller).contains(.propagatesSafeArea),
+            context, tree: tree, propertyStorage: propertyStorage, propagatesSafeArea: Self._layoutOptions(controller).contains(.propagatesSafeArea),
             sizing: { proposal, representable, environment in
                 representable.sizeThatFits(proposal, uiViewController: controller, context: makeContext(environment, Transaction()))
                     ?? RepresentableSizing.size(for: proposal, of: controller)
