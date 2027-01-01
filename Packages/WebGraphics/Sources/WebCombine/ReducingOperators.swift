@@ -419,7 +419,13 @@ extension Publisher {
     /// Values the downstream hasn't asked for yet are kept for it, as a buffer keeps them;
     /// `size` and `whenFull` are not enforced (values arrive as they are published).
     @_disfavoredOverload func buffer(size: Int, prefetch: Publishers.PrefetchStrategy, whenFull: Publishers.BufferingStrategy<Failure>) -> _Pipe<Output, Failure> {
-        _Pipe(policy: .hold) { receive, complete in self._subscribeOnMain(receive, complete) }
+        let full: _BufferFull
+        switch whenFull {
+        case .dropNewest: full = .dropNewest
+        case .dropOldest: full = .dropOldest
+        case .customError(let error): full = .fail { error() }
+        }
+        return _Pipe(policy: .bounded(size: size, whenFull: full)) { receive, complete in self._subscribeOnMain(receive, complete) }
     }
 }
 

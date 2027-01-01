@@ -124,6 +124,19 @@ private struct Boom: Error, Equatable {}
         #expect(subject.removeDuplicates()._demandPolicy == .hold)
     }
 
+    private func typeName<T>(_ value: T) -> String { String(describing: T.self) }
+
+    /// A literal interval with a scheduler, as apps write it, gives Apple's named types too.
+    @Test func literalIntervalsWithASchedulerGiveTheNamedTypes() {
+        typealias Ints = PassthroughSubject<Int, Never>
+        let subject = Ints()
+        let scheduler = ImmediateScheduler.shared
+        #expect(typeName(subject.debounce(for: 0.5, scheduler: scheduler)) == String(describing: Publishers.Debounce<Ints, ImmediateScheduler>.self))
+        #expect(typeName(subject.delay(for: 1, scheduler: scheduler)) == String(describing: Publishers.Delay<Ints, ImmediateScheduler>.self))
+        #expect(typeName(subject.throttle(for: 0.25, scheduler: scheduler, latest: false)) == String(describing: Publishers.Throttle<Ints, ImmediateScheduler>.self))
+        #expect(typeName(subject.timeout(2, scheduler: scheduler)) == String(describing: Publishers.Timeout<Ints, ImmediateScheduler>.self))
+    }
+
     /// The timed and positional operators name their types too, with Apple's properties.
     @Test func timedAndPositionalOperatorsNameTheirTypes() {
         typealias Ints = PassthroughSubject<Int, Never>
