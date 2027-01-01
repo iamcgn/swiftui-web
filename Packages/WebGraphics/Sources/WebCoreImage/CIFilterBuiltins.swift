@@ -56,6 +56,11 @@ public protocol CIQRCodeGenerator: CIFilterProtocol {
     var message: Data { get set }
     var correctionLevel: String { get set }
 }
+public protocol CICode128BarcodeGenerator: CIFilterProtocol {
+    var message: Data { get set }
+    var quietSpace: Float { get set }
+    var barcodeHeight: Float { get set }
+}
 
 public protocol CILinearGradient: CIFilterProtocol {
     var point0: CGPoint { get set }
@@ -193,7 +198,7 @@ public protocol CISharpenLuminance: CIFilterProtocol {
 }
 
 /// The class behind every typed built-in filter.
-final class _CIBuiltinFilter: CIFilter, CIGaussianBlur, CISepiaTone, CIColorControls, CIExposureAdjust, CIColorMatrix, CIColorInvert, CIPhotoEffect, CICompositeOperation, CIConstantColorGenerator, CIQRCodeGenerator,
+final class _CIBuiltinFilter: CIFilter, CIGaussianBlur, CISepiaTone, CIColorControls, CIExposureAdjust, CIColorMatrix, CIColorInvert, CIPhotoEffect, CICompositeOperation, CIConstantColorGenerator, CIQRCodeGenerator, CICode128BarcodeGenerator,
                               CILinearGradient, CISmoothLinearGradient, CIRadialGradient, CICheckerboardGenerator, CIStripesGenerator, CIAffineTransform, CILanczosScaleTransform,
                               CIHueAdjust, CIColorMonochrome, CIFalseColor, CIMaskToAlpha, CIVibrance, CITemperatureAndTint, CIBoxBlur, CIDiscBlur, CIMotionBlur, CIBloom, CIGloom, CIVignette, CIVignetteEffect, CIPixellate, CICrystallize, CIEdges, CITwirlDistortion, CIUnsharpMask, CISharpenLuminance {
     private func pointValue(_ key: String) -> CGPoint {
@@ -332,6 +337,14 @@ final class _CIBuiltinFilter: CIFilter, CIGaussianBlur, CISepiaTone, CIColorCont
         get { value(forKey: "inputCorrectionLevel") as? String ?? "M" }
         set { setValue(newValue, forKey: "inputCorrectionLevel") }
     }
+    var quietSpace: Float {
+        get { Float(number("inputQuietSpace")) }
+        set { setValue(Double(newValue), forKey: "inputQuietSpace") }
+    }
+    var barcodeHeight: Float {
+        get { Float(number("inputBarcodeHeight")) }
+        set { setValue(Double(newValue), forKey: "inputBarcodeHeight") }
+    }
 }
 
 extension CIFilter {
@@ -364,6 +377,7 @@ extension CIFilter {
     public class func luminosityBlendMode() -> CIFilter & CICompositeOperation { _CIBuiltinFilter(name: "CILuminosityBlendMode")! }
     public class func constantColorGenerator() -> CIFilter & CIConstantColorGenerator { _CIBuiltinFilter(name: "CIConstantColorGenerator")! }
     public class func qrCodeGenerator() -> CIFilter & CIQRCodeGenerator { _CIBuiltinFilter(name: "CIQRCodeGenerator")! }
+    public class func code128BarcodeGenerator() -> CIFilter & CICode128BarcodeGenerator { _CIBuiltinFilter(name: "CICode128BarcodeGenerator")! }
     public class func linearGradient() -> CIFilter & CILinearGradient { _CIBuiltinFilter(name: "CILinearGradient")! }
     public class func smoothLinearGradient() -> CIFilter & CISmoothLinearGradient { _CIBuiltinFilter(name: "CISmoothLinearGradient")! }
     public class func radialGradient() -> CIFilter & CIRadialGradient { _CIBuiltinFilter(name: "CIRadialGradient")! }

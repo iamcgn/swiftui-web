@@ -103,7 +103,7 @@ public enum MetalShaderTranslator {
                 if let first = tokens.first, first.text == "constant" || first.text == "constexpr" {
                     tokens[0] = Token(kind: .identifier, text: "const")
                 }
-                if let text = try? Rewriter(structs: structNames).rewrite(tokens, intNames: []) { helpers.append(text) }
+                if let text = try? Rewriter(structs: structNames).rewrite(tokens, intNames: [], locals: false) { helpers.append(text) }
             case .function(let name, let returnType, let params, let body, let isStitchable):
                 if isStitchable {
                     stitchable.append((name, returnType, params, body))
@@ -491,7 +491,10 @@ struct Rewriter {
 
     /// Rewrites a run of tokens: types, Metal's names and qualifiers, literals, layer samples,
     /// brace initialisers, and the arrays the function's arguments became.
-    func rewrite(_ input: [Token], intNames: Set<String>, floatNames: Set<String> = []) throws -> String {
+    /// `locals`: the tokens are a function's (its body, or a whole helper), whose `const` and
+    /// `constexpr` locals lose the word: GLSL ES takes `const` only with a constant expression
+    /// (`const vec2 p = uv * 2.0;` does not build), and a local needs no more than a name.
+    func rewrite(_ input: [Token], intNames: Set<String>, floatNames: Set<String> = [], locals: Bool = true) throws -> String {
         var tokens = input
         // `layer.sample(` becomes the painter's sampler.
         if let layer {
@@ -520,6 +523,7 @@ struct Rewriter {
                 i += (i + 1 < tokens.count && tokens[i + 1].text == "::") ? 2 : 1
                 continue
             }
+            if locals, t.text == "const" || t.text == "constexpr" { i += 1; continue }
             if t.text == "constexpr" { cleaned.append(Token(kind: .identifier, text: "const")); i += 1; continue }
             if t.text == "*" , i > 0, Self.types[tokens[i - 1].text] != nil || Self.intTypes.contains(tokens[i - 1].text) {
                 throw TranslationError("it uses a pointer")

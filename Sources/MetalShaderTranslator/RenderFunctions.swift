@@ -570,7 +570,7 @@ struct RenderTranslation {
             if let first = tokens.first, first.text == "constant" || first.text == "constexpr" {
                 tokens[0] = Token(kind: .identifier, text: "const")
             }
-            if let line = try? Rewriter(structs: Set(file.structs.keys)).rewrite(Self.portable(tokens), intNames: []) { text.append(line) }
+            if let line = try? Rewriter(structs: Set(file.structs.keys)).rewrite(Self.portable(tokens), intNames: [], locals: false) { text.append(line) }
         }
         text.append("uniform vec2 _mtl_viewport;")
         for index in dataBuffers.sorted() {

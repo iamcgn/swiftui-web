@@ -119,6 +119,8 @@ enum Site {
     /// The pages published next to this one (decision 0016): the fixture gallery and the progress page.
     static let gallery = URL(string: "gallery/")!
     static let progress = URL(string: "progress/")!
+    /// Examples/MetalDemo (decision 0032), published by scripts/build-landing.sh at /metal/.
+    static let metal = URL(string: "metal/")!
     /// The apps of decision 0021, published by scripts/build-landing.sh at /apps/<app>/ (the phone look).
     static let scrumdinger = URL(string: "apps/scrumdinger/?platform=ios")!
     static let ember = URL(string: "apps/ember/?platform=ios")!
@@ -398,6 +400,7 @@ struct RealApps: View {
                 }
             }
             Link("How the apps are built and verified", destination: Site.appsReadme).font(.callout)
+            Link("Metal in the browser: MetalKit scenes and compute shaders through WebGPU", destination: Site.metal).font(.callout)
         }
         .padding(.vertical, 40)
     }

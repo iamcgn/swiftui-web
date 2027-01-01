@@ -206,6 +206,91 @@ let foundationIsCurrent: Bool = {
         }
     }
 
+    /// Calendar years: the same span of one year, 11 months and 30 days is "next year" from
+    /// January 1 and "in 2 years" from December 31 (Foundation's answers on those days).
+    @Test func relativeYearsCountCalendarYears() {
+        let newYear: Double = 1_798_762_080        // 2027-01-01 00:08Z
+        let newYearsEve: Double = 1_798_675_680    // 2026-12-31 00:08Z
+        let span: Double = 730 * 86400
+        let fromNewYear = _RelativeDateText.Components(from: newYear, to: newYear + span, math: Self.math)
+        let fromEve = _RelativeDateText.Components(from: newYearsEve, to: newYearsEve + span, math: Self.math)
+        let back = _RelativeDateText.Components(from: newYear, to: newYear - span, math: Self.math)
+        let numeric: String = _RelativeDateText.text(fromNewYear, presentation: .numeric, unitsStyle: .wide)
+        let named: String = _RelativeDateText.text(fromNewYear, presentation: .named, unitsStyle: .wide)
+        let eve: String = _RelativeDateText.text(fromEve, presentation: .numeric, unitsStyle: .wide)
+        let ago: String = _RelativeDateText.text(back, presentation: .numeric, unitsStyle: .wide)
+        #expect(numeric == "in 1 year")
+        #expect(named == "next year")
+        #expect(eve == "in 2 years")
+        #expect(ago == "2 years ago")
+        // The formatter keeps whole units: still one year.
+        let whole: String = _RelativeDateText.text(fromEve, presentation: .numeric, unitsStyle: .wide, rounding: false)
+        #expect(whole == "in 1 year")
+        // Months and weeks from the reference's week and month (Foundation's answers on macOS).
+        let cases: [(Double, Double, String)] = [
+            (1_798_762_080, 27, "next month"),        // Friday 2027-01-01: a month from Sunday, December 27
+            (1_773_554_400, 27, "in 3 weeks"),        // Sunday 2026-03-15: three weeks by the calendar
+            (1_773_554_400, 13, "next week"),
+            (1_835_438_400, -60, "last month"),       // 2028-02-29 back to 2027-12-31
+            (1_835_438_400, -91, "2 months ago"),
+            (1_798_762_080, 364, "in 11 months"),     // to 2027-12-31: not yet a year from January 1
+            (1_798_762_080, -340, "last year"),       // to 2026-01-26
+            (1_830_297_600, -6, "6 days ago"),        // midnight, 2028-01-01
+        ]
+        for (reference, days, expected) in cases {
+            let target: Double = reference + days * 86400
+            let span = _RelativeDateText.Components(from: reference, to: target, math: Self.math)
+            let text: String = _RelativeDateText.text(span, presentation: .named, unitsStyle: .wide)
+            #expect(text == expected, "\(reference) \(days)")
+        }
+    }
+
+    #if canImport(ObjectiveC)
+    /// Foundation's answers at fixed dates (New Year, leap days, month ends, past and future),
+    /// through `Date.AnchoredRelativeFormatStyle`, which tells its anchor relative to the date it
+    /// formats, as `Date.RelativeFormatStyle` tells a date relative to now.
+    @Test func relativeFormsMatchFoundationOnFixedDates() {
+        guard #available(macOS 15, iOS 18, *) else { return }
+        let nows: [Double] = [1_798_762_080, 1_798_675_680, 1_791_763_440, 1_791_759_840, 1_835_438_400, 1_830_297_600,
+                              1_813_062_630, 1_738_281_600, 1_893_455_999, 1_773_554_400, 1_911_753_900]
+        let seconds: [Double] = [5, 59, 60, 119, 3599, 3600, 7200, 86399]
+        let days: [Double] = [1, 2, 6, 7, 13, 14, 20, 21, 27, 28, 29, 30, 31, 45, 59, 60, 61, 75, 89, 90, 91, 120, 150, 179, 180, 181,
+                              200, 240, 270, 300, 330, 334, 340, 345, 350, 355, 360, 364, 365, 366, 400, 450, 500, 547, 548, 549,
+                              600, 700, 720, 729, 730, 731, 800, 1000, 1095, 1096, 1460, 3650]
+        var offsets: [Double] = seconds
+        for day in days { offsets.append(day * 86400) }
+        var calendar = Self.calendar
+        calendar.timeZone = Self.zone
+        var mismatches: [String] = []
+        var total = 0
+        for now in nows {
+            for magnitude in offsets {
+                for offset in [magnitude, -magnitude] {
+                    let reference = Date(timeIntervalSince1970: now)
+                    let date = reference.addingTimeInterval(offset)
+                    let numericStyle = Date.AnchoredRelativeFormatStyle(anchor: date, presentation: .numeric, unitsStyle: .wide, locale: Self.locale, calendar: calendar)
+                    let namedStyle = Date.AnchoredRelativeFormatStyle(anchor: date, presentation: .named, unitsStyle: .wide, locale: Self.locale, calendar: calendar)
+                    let components = _RelativeDateText.Components(from: now, to: now + offset, math: Self.math)
+                    let pairs: [(String, String, String)] = [
+                        ("numeric", _RelativeDateText.text(components, presentation: .numeric, unitsStyle: .wide), numericStyle.format(reference)),
+                        ("named", _RelativeDateText.text(components, presentation: .named, unitsStyle: .wide), namedStyle.format(reference)),
+                    ]
+                    for (kind, ours, theirs) in pairs {
+                        total += 1
+                        if ours != theirs {
+                            let split = "\(components.years)y \(components.months)m \(components.weeks)w \(components.days)d \(components.hours)h"
+                            mismatches.append("RELGRID now=\(Int(now)) \(reference) offset=\(offset / 86400)d \(kind) ours=\(ours) theirs=\(theirs) [\(split)]")
+                        }
+                    }
+                }
+            }
+        }
+        print("RELGRID \(mismatches.count) of \(total) differ")
+        for line in mismatches { print(line) }
+        #expect(mismatches.isEmpty, "\(mismatches.count) of \(total) relative forms differ from Foundation's (RELGRID lines)")
+    }
+    #endif
+
     @Test func relativeFormsMatchFoundation() {
         let offsets: [Double] = [-5, -59, -60, -119, -3599, -3600, -7200, -86399, -86400, -172800, -604800, -1_209_600, -2_592_000, -5_184_000, -31_536_000, -63_072_000,
                                  5, 59, 60, 3600, 7200, 86400, 172800, 604800, 2_592_000, 31_536_000, 63_072_000, 0]
@@ -218,15 +303,11 @@ let foundationIsCurrent: Bool = {
         #endif
         for offset in offsets {
             // The style measures from the current time; the reference is taken just before each call.
-            // Thirty and sixty days are "4 weeks" or "1 month" depending on the calendar date the
-            // test runs on (month lengths, the DST change): those offsets are compared against the
-            // formatter at a fixed reference below instead (CI at 00:04 UTC on 2026-10-12 saw
-            // Foundation say "in 1 month" where an hour earlier it said "in 4 weeks").
-            // 730 days ahead depends on the date too: CI on 2026-12-31 saw Foundation say "in 2
-            // years", and at 00:2x UTC on 2027-01-01 (730 days ending 2028-12-31, across the leap
-            // day: one year, eleven months and thirty days) "in 1 year" (#1591).
-            let dateDependent = abs(offset) == 2_592_000 || abs(offset) == 5_184_000 || offset == 63_072_000
-            for (presentation, theirPresentation) in [(_RelativeDateText.Presentation.numeric, Date.RelativeFormatStyle.Presentation.numeric), (.named, .named)] where !dateDependent {
+            // Thirty days, sixty and two years depend on the date the test runs on (30 days is
+            // "in 1 month" from Monday, 2026-10-12 and "in 4 weeks" from the Sunday before; 730
+            // days "in 1 year" from 2027-01-01), which `_RelativeDateText.Components` measures as
+            // Foundation does, so every offset is compared on whatever day this runs (#1591).
+            for (presentation, theirPresentation) in [(_RelativeDateText.Presentation.numeric, Date.RelativeFormatStyle.Presentation.numeric), (.named, .named)] {
                 for (units, theirUnits) in [(_RelativeDateText.UnitsStyle.wide, Date.RelativeFormatStyle.UnitsStyle.wide), (.abbreviated, .abbreviated), (.narrow, .narrow), (.spellOut, .spellOut)] {
                     let now = Date()
                     let date = now.addingTimeInterval(offset)
@@ -251,12 +332,16 @@ let foundationIsCurrent: Bool = {
             }
             #endif
         }
-        // Calendar months, not thirty-day spans: a month after the 15th is the 15th (one month),
-        // thirty days after the 11th of October is the 10th of November (four weeks).
-        let october = Date(timeIntervalSince1970: 1_791_763_200)   // 2026-10-11 00:00Z
+        // Months measured from the reference's week: thirty days from Sunday, 2026-10-11 is
+        // "4 weeks" (a month from that Sunday is November 11, a day past), from Monday, 2026-10-12
+        // "1 month" (measured from the Sunday before).
+        let october = Date(timeIntervalSince1970: 1_791_676_800)   // 2026-10-11 00:00Z, a Sunday
         let thirtyDays = _RelativeDateText.Components(from: october.timeIntervalSince1970, to: october.timeIntervalSince1970 + 2_592_000, math: Self.math)
         #expect(_RelativeDateText.text(thirtyDays, presentation: .numeric, unitsStyle: .wide) == "in 4 weeks")
-        let september = Date(timeIntervalSince1970: 1_789_171_200)   // 2026-09-11 00:00Z
+        let monday: Double = 1_791_763_200   // 2026-10-12 00:00Z
+        let thirtyFromMonday = _RelativeDateText.Components(from: monday, to: monday + 2_592_000, math: Self.math)
+        #expect(_RelativeDateText.text(thirtyFromMonday, presentation: .numeric, unitsStyle: .wide) == "in 1 month")
+        let september = Date(timeIntervalSince1970: 1_789_171_200)   // 2026-09-12 00:00Z
         let thirtyFromSeptember = _RelativeDateText.Components(from: september.timeIntervalSince1970, to: september.timeIntervalSince1970 + 2_592_000, math: Self.math)
         #expect(_RelativeDateText.text(thirtyFromSeptember, presentation: .numeric, unitsStyle: .wide) == "in 1 month")
         #expect(_RelativeDateText.text(.init(minutes: 59, seconds: 59), presentation: .numeric, unitsStyle: .wide) == "in 1 hour")

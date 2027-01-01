@@ -102,11 +102,36 @@ for (const [device, viewport, scale] of [['wide', { width: 900, height: 600 }, 1
         check.draw(red); expect(`a texture with a frame: completed`, await until(() => check.handled() === 1));
         expect(`a texture with a frame: ${red}, not ${check.red()}`, check.red() === red);
       }
+      // Two shader files that include their own Shade.h, one of 3 and one of 7 (issue 1585).
+      expect('shades: the kernels are in the library', check.shades()); expect('shades: completed', await until(() => check.handled() === 1));
+      expect(`shades: 307, not ${check.value()}`, check.value() === 307);
       return wrong.concat(wrong.length ? globalThis.__swiftuiwebMetal.errors : []).join('; ');
     });
   } catch (e) { failed = String(e).slice(0, 400); }
   failed ||= log.join('; '); if (failed) bad++;
   report.completion = { failed }; console.log(failed ? 'FAIL' : 'PASS', 'completion', failed);
+  await page.close();
+}
+// The page always shows something (Examples/MetalDemo/index.html): its line over the scene, or why
+// there is none.
+for (const [name, text, prepare, act] of [
+  ['drawn', real ? /^Drawn with WebGPU, \d+ frames a second$/ : /frames a second/],   // the stand-in leaves the canvas itself empty
+  ['no-webgpu', /can't start here: this browser has no WebGPU/, page => page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }))],
+  ['no-adapter', /can't start here: WebGPU found no GPU it can use/, page => page.addInitScript(() => { GPU.prototype.requestAdapter = async () => null; })],
+  ['no-wasm', /couldn't start: HTTP 404 for MetalDemo\.wasm/, page => page.route('**/MetalDemo.wasm', r => r.fulfill({ status: 404, body: '' }))],
+  ['no-bundle', /couldn't start: /, page => page.route('**/index.js', r => r.fulfill({ status: 404, body: '' }))],
+  ['lost', /^The GPU stopped: /, null, page => page.evaluate(() => globalThis.__swiftuiwebGPU.device.destroy())],
+]) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  if (!real) await page.addInitScript(standIn);
+  await prepare?.(page);
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('#loading.failed .status, #says:not([hidden])')].filter(e => e.checkVisibility()).map(e => e.textContent).join(' / '));
+  const until = async (is) => { for (let i = 0; i < 120; i++) { if (is.test(await shown())) return true; await new Promise(r => setTimeout(r, 500)); } return false; };
+  let ok = false;
+  try { await page.goto(url, { waitUntil: 'commit', timeout: 120000 }); if (act) { await until(/frames a second/); await act(page); } ok = await until(text); } catch (e) { report[`page-${name}-error`] = String(e).slice(0, 300); }
+  const says = await shown().catch(String); if (!ok) bad++;
+  await page.screenshot({ path: `${out}/page-${name}.png` }).catch(() => {});
+  report[`page-${name}`] = { ok, says }; console.log(ok ? 'PASS' : 'FAIL', `page-${name}`, says);
   await page.close();
 }
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1)); await browser.close(); process.exit(bad ? 1 : 0);
