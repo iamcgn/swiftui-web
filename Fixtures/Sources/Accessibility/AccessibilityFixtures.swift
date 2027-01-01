@@ -104,7 +104,7 @@ public enum AccessibilityFixtures {
             Text(AccessibilityFixtures.russianDate())
             Text(AccessibilityFixtures.germanFormatStyle())
             Text(AccessibilityFixtures.germanRelative())
-            Text("km " + Measurement(value: 5, unit: UnitLength.kilometers).formatted(.measurement(width: .wide).locale(Locale(identifier: "de_DE"))))
+            Text(AccessibilityFixtures.germanKilometers())
             Text("dur " + Duration.seconds(11_100).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(Locale(identifier: "de_DE"))))
             Text("el " + "άδεια".uppercased(with: Locale(identifier: "el_GR")))
             Text("sv " + ["ö", "z", "a"].sorted { $0.compare($1, locale: Locale(identifier: "sv_SE")) == .orderedAscending }.joined(separator: " "))
@@ -137,6 +137,16 @@ public enum AccessibilityFixtures {
     }
 
     /// German relative dates, numeric and named (the browser's Intl on wasm).
+    /// A German unit name (the browser's Intl on wasm).
+    static func germanKilometers() -> String {
+        #if os(Linux)
+        // Linux's Foundation has no measurement format style; the probe reads the wasm build.
+        return "km"
+        #else
+        return "km " + Measurement(value: 5, unit: UnitLength.kilometers).formatted(.measurement(width: .wide).locale(Locale(identifier: "de_DE")))
+        #endif
+    }
+
     static func germanRelative() -> String {
         #if os(Linux)
         // Linux's Foundation has no RelativeDateTimeFormatter here; the probe reads the wasm build.
