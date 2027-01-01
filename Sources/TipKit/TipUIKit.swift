@@ -279,14 +279,14 @@ open class TipUICollectionReusableView: UICollectionReusableView {
 open class TipUIPopoverViewController: UIViewController {
     let host = _TipUIHost()
 
-    /// The view or bar button item the popover points at.
-    open var sourceItem: AnyObject? { didSet { applySource() } }
+    /// The view, bar button item or other item the popover points at.
+    open var sourceItem: (any UIPopoverPresentationControllerSourceItem)? { didSet { applySource() } }
     /// The popover's delegate (`.none` from its adaptive style keeps it a popover on the iPhone).
     open weak var presentationDelegate: (any UIPopoverPresentationControllerDelegate)? { didSet { applySource() } }
 
     /// A popover showing the tip from `sourceItem` (a view or a bar button item), calling the
     /// handler with the action the person picks.
-    public init(_ tip: some Tip, sourceItem: AnyObject? = nil, actionHandler: @escaping (Tips.Action) -> Void = { _ in }) {
+    public init(_ tip: some Tip, sourceItem: (any UIPopoverPresentationControllerSourceItem)? = nil, actionHandler: @escaping (Tips.Action) -> Void = { _ in }) {
         super.init(nibName: nil, bundle: nil)
         host.tip = AnyTip(tip)
         host.actionHandler = actionHandler
@@ -348,13 +348,7 @@ open class TipUIPopoverViewController: UIViewController {
 
     private func applySource() {
         guard modalPresentationStyle == .popover, let popover = popoverPresentationController else { return }
-        if let view = sourceItem as? UIView {
-            popover.sourceView = view
-            popover.barButtonItem = nil
-        } else if let item = sourceItem as? UIBarButtonItem {
-            popover.barButtonItem = item
-            popover.sourceView = nil
-        }
+        if let sourceItem { popover.sourceItem = sourceItem }
         if let presentationDelegate { popover.delegate = presentationDelegate }
     }
 

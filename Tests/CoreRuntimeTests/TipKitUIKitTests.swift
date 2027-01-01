@@ -71,8 +71,26 @@ struct TipKitUIKitTests {
         controller.sourceItem = other
         #expect(controller.popoverPresentationController?.sourceView === other)
 
+        // A bar button item, and an app's own item that says where it is.
+        let item = UIBarButtonItem(title: "Save", style: .plain, target: nil, action: nil)
+        controller.sourceItem = item
+        #expect(controller.popoverPresentationController?.barButtonItem === item)
+        #expect(controller.popoverPresentationController?.sourceView == nil)
+        let spot = Spot()
+        controller.sourceItem = spot
+        #expect(controller.popoverPresentationController?.sourceItem === spot)
+        #expect(controller.popoverPresentationController?.barButtonItem == nil)
+        let reference = UIView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        #expect(spot.frame(in: reference) == CGRect(x: 5, y: 6, width: 7, height: 8))
+        // A view off screen has no frame to point at.
+        #expect(button.frame(in: reference) == nil)
+
         let empty = TipUIPopoverViewController(nibName: nil, bundle: nil)
         #expect(empty.modalPresentationStyle == .popover)
+    }
+
+    final class Spot: UIPopoverPresentationControllerSourceItem {
+        func frame(in referenceView: UIView) -> CGRect? { CGRect(x: 5, y: 6, width: 7, height: 8) }
     }
 
     @Test func identifiersAreStrings() {

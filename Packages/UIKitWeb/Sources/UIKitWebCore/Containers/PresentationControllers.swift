@@ -142,9 +142,56 @@ public struct UIPopoverArrowDirection: OptionSet, Hashable, Sendable {
     public static let unknown = UIPopoverArrowDirection(rawValue: UInt.max)
 }
 
+/// Something a popover can point at (iOS 16): a view, a bar button item, or an app's own type
+/// that says where it is.
+@preconcurrency @MainActor
+public protocol UIPopoverPresentationControllerSourceItem: AnyObject {
+    /// The item's frame in `referenceView`'s coordinates, nil when it isn't on screen (iOS 17).
+    func frame(in referenceView: UIView) -> CGRect?
+}
+
+extension UIView: UIPopoverPresentationControllerSourceItem {
+    public func frame(in referenceView: UIView) -> CGRect? {
+        window == nil ? nil : convert(bounds, to: referenceView)
+    }
+}
+
+extension UIBarButtonItem: UIPopoverPresentationControllerSourceItem {
+    /// A custom view's frame; a standard item is found among the window's bars when a popover
+    /// points at it, so it has none of its own here.
+    public func frame(in referenceView: UIView) -> CGRect? {
+        customView?.frame(in: referenceView)
+    }
+}
+
 /// A popover's source and arrow.
 @preconcurrency @MainActor
 open class UIPopoverPresentationController: UIPresentationController {
+    /// What the popover points at: setting a view or a bar button item sets `sourceView` or
+    /// `barButtonItem`; any other item points it at the frame the item gives.
+    open var sourceItem: (any UIPopoverPresentationControllerSourceItem)? {
+        get {
+            if let barButtonItem { return barButtonItem }
+            if let sourceView { return sourceView }
+            return otherSourceItem
+        }
+        set {
+            otherSourceItem = nil
+            if let view = newValue as? UIView {
+                barButtonItem = nil
+                sourceView = view
+            } else if let item = newValue as? UIBarButtonItem {
+                sourceView = nil
+                barButtonItem = item
+            } else {
+                sourceView = nil
+                barButtonItem = nil
+                otherSourceItem = newValue
+                presentedViewController.presentationContainer?.setNeedsLayout()
+            }
+        }
+    }
+    private weak var otherSourceItem: (any UIPopoverPresentationControllerSourceItem)?
     open weak var sourceView: UIView? { didSet { presentedViewController.presentationContainer?.setNeedsLayout() } }
     open var sourceRect = CGRect.null { didSet { presentedViewController.presentationContainer?.setNeedsLayout() } }
     /// A bar button item (or any item) the popover is anchored to.
@@ -176,7 +223,7 @@ open class UIPopoverPresentationController: UIPresentationController {
             }
             if let platter { return platter.convert(platter.bounds, to: container) }
         }
-        return nil
+        return otherSourceItem?.frame(in: container)
     }
 
     /// Whether the popover stays a popover on the iPhone (the delegate answers `.none`).
