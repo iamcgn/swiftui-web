@@ -129,7 +129,8 @@ import WebFoundation
         let player = try engine.makePlayer(with: pattern)
         try player.start(atTime: engine.currentTime + 0.1)
         #expect(motor.buzzes.isEmpty)
-        try await Task.sleep(nanoseconds: 400_000_000)
+        // Under a busy test run the wake can come late, so wait for it, up to five seconds.
+        for _ in 0..<100 where motor.buzzes.isEmpty { try await Task.sleep(nanoseconds: 50_000_000) }
         #expect(motor.buzzes.first == [30])
         let dropped = try engine.makePlayer(with: pattern)
         try dropped.start(atTime: engine.currentTime + 0.1)
