@@ -787,8 +787,8 @@
         },
         {
           "api": "sensoryFeedback / SensoryFeedback (press, release, selection)",
-          "status": "approximate",
-          "notes": "pf-everyday (2026-12-11): every feedback compiles, including the iOS 26 press, release and selection forms with their control kinds and selection states. A page has no haptic engine, so the modifiers leave the view as it is.",
+          "status": "partial",
+          "notes": "pf-everyday (2026-12-11): every feedback compiles, including the iOS 26 press, release and selection forms with their control kinds and selection states. 2027-01-01: each feedback buzzes the browser's motor when its trigger changes (and its condition holds, or its closure names one), through navigator.vibrate on a touch screen that has it (Chrome on Android phones); a desktop or Safari has none, so nothing happens there, as on a Mac without a Force Touch trackpad. One tap for most, two for success, warning and pathComplete, three for error, a tap's length growing with the impact's weight and intensity: modelled on the Taptic Engine's, not measured (Tests/CoreRuntimeTests/SensoryFeedbackTests.swift). Not done: the Taptic Engine's own waveforms, which no browser can play.",
           "noFixture": "Haptics have nothing to draw."
         },
         {
