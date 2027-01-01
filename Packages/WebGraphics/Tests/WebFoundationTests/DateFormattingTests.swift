@@ -230,7 +230,7 @@ let foundationIsCurrent: Bool = {
         let cases: [(Double, Double, String)] = [
             (1_798_762_080, 27, "next month"),        // Friday 2027-01-01: a month from Sunday, December 27
             (1_773_554_400, 27, "in 3 weeks"),        // Sunday 2026-03-15: three weeks by the calendar
-            (1_773_554_400, 13, "in 1 week"),
+            (1_773_554_400, 13, "next week"),
             (1_835_438_400, -60, "last month"),       // 2028-02-29 back to 2027-12-31
             (1_835_438_400, -91, "2 months ago"),
             (1_798_762_080, 364, "in 11 months"),     // to 2027-12-31: not yet a year from January 1
@@ -332,12 +332,16 @@ let foundationIsCurrent: Bool = {
             }
             #endif
         }
-        // Calendar months, not thirty-day spans: a month after the 15th is the 15th (one month),
-        // thirty days after the 11th of October is the 10th of November (four weeks).
-        let october = Date(timeIntervalSince1970: 1_791_763_200)   // 2026-10-11 00:00Z
+        // Months measured from the reference's week: thirty days from Sunday, 2026-10-11 is
+        // "4 weeks" (a month from that Sunday is November 11, a day past), from Monday, 2026-10-12
+        // "1 month" (measured from the Sunday before).
+        let october = Date(timeIntervalSince1970: 1_791_676_800)   // 2026-10-11 00:00Z, a Sunday
         let thirtyDays = _RelativeDateText.Components(from: october.timeIntervalSince1970, to: october.timeIntervalSince1970 + 2_592_000, math: Self.math)
         #expect(_RelativeDateText.text(thirtyDays, presentation: .numeric, unitsStyle: .wide) == "in 4 weeks")
-        let september = Date(timeIntervalSince1970: 1_789_171_200)   // 2026-09-11 00:00Z
+        let monday: Double = 1_791_763_200   // 2026-10-12 00:00Z
+        let thirtyFromMonday = _RelativeDateText.Components(from: monday, to: monday + 2_592_000, math: Self.math)
+        #expect(_RelativeDateText.text(thirtyFromMonday, presentation: .numeric, unitsStyle: .wide) == "in 1 month")
+        let september = Date(timeIntervalSince1970: 1_789_171_200)   // 2026-09-12 00:00Z
         let thirtyFromSeptember = _RelativeDateText.Components(from: september.timeIntervalSince1970, to: september.timeIntervalSince1970 + 2_592_000, math: Self.math)
         #expect(_RelativeDateText.text(thirtyFromSeptember, presentation: .numeric, unitsStyle: .wide) == "in 1 month")
         #expect(_RelativeDateText.text(.init(minutes: 59, seconds: 59), presentation: .numeric, unitsStyle: .wide) == "in 1 hour")
