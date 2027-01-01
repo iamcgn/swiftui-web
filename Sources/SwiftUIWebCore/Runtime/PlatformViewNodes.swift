@@ -181,7 +181,7 @@ package final class _PlatformViewHostNode<V: View>: LeafNode<V>, _Interactive, _
         tree.onNeedsFrame = { [weak self] in self?.treeNeedsFrame() }
         tree.onFocusedTextFieldChange = { [weak self] identifier in self?.treeFocusedTextFieldDidChange(to: identifier) }
         prepareTree()
-        _DynamicPropertyFields<V>.installAll(into: &view, node: self, slot: &propertyStorage)
+        _DynamicPropertyFields<V>.installAll(into: &view, node: self, slot: &self.propertyStorage)
         pushContent()
     }
 
