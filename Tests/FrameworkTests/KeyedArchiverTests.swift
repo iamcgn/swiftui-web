@@ -69,6 +69,48 @@ final class NumberBox: NSObject, NSCoding {
     }
 }
 
+/// Holds an item conditionally: it is in the archive only if something holds it outright.
+final class ConditionalHolder: NSObject, NSCoding {
+    let item: ArchivedNote?
+    init(_ item: ArchivedNote?) { self.item = item; super.init() }
+    func encode(with coder: NSCoder) { coder.encodeConditionalObject(item, forKey: "item") }
+    init?(coder: NSCoder) {
+        // Linux's Foundation leaves the key out and stops on reading a missing one.
+        item = coder.containsValue(forKey: "item") ? coder.decodeObject(forKey: "item") as? ArchivedNote : nil
+        super.init()
+    }
+}
+
+/// Swaps a note titled "secret" for one titled "public" as it is archived, and notes the end.
+final class RedactingDelegate: NSObject, NSKeyedArchiverDelegate {
+    var finished = false
+    var replaced = 0
+    func archiver(_ archiver: NSKeyedArchiver, willEncode object: Any) -> Any? {
+        guard let note = object as? ArchivedNote, note.title == "secret" else { return object }
+        return ArchivedNote(title: "public", count: note.count, pinned: note.pinned, ratio: note.ratio, tags: [],
+                            created: note.created, sizes: [:], child: nil)
+    }
+    func archiver(_ archiver: NSKeyedArchiver, willReplace object: Any?, withObject newObject: Any?) { replaced += 1 }
+    func archiverDidFinish(_ archiver: NSKeyedArchiver) { finished = true }
+    // Linux's Foundation has no defaults for these.
+    func archiver(_ archiver: NSKeyedArchiver, didEncode object: Any?) {}
+    func archiverWillFinish(_ archiver: NSKeyedArchiver) {}
+}
+
+/// Reads an archived class it no longer has under another, and marks what it decodes.
+final class RenamingDelegate: NSObject, NSKeyedUnarchiverDelegate {
+    var asked: [String] = []
+    func unarchiver(_ unarchiver: NSKeyedUnarchiver, cannotDecodeObjectOfClassName name: String, originalClasses classNames: [String]) -> AnyClass? {
+        asked.append(name)
+        return name == "RetiredNote" ? ArchivedNote.self : nil
+    }
+    // Linux's Foundation has no defaults for these.
+    func unarchiver(_ unarchiver: NSKeyedUnarchiver, didDecode object: Any?) -> Any? { object }
+    func unarchiver(_ unarchiver: NSKeyedUnarchiver, willReplace object: Any, with newObject: Any) {}
+    func unarchiverWillFinish(_ unarchiver: NSKeyedUnarchiver) {}
+    func unarchiverDidFinish(_ unarchiver: NSKeyedUnarchiver) {}
+}
+
 @Suite struct KeyedArchiverTests {
     let note = ArchivedNote(title: "Groceries", count: 3, pinned: true, ratio: 0.75, tags: ["home", "é"],
                             created: Date(timeIntervalSinceReferenceDate: 1000), sizes: ["milk": 2],
@@ -187,6 +229,77 @@ final class NumberBox: NSObject, NSCoding {
     @Test func dataThatIsNoArchiveThrows() {
         #expect(throws: (any Error).self) { try NSKeyedUnarchiver(forReadingFrom: Data([1, 2, 3])) }
     }
+
+    // Linux's Foundation writes conditional objects as nil and doesn't call an archiver's
+    // delegate, unlike Apple's, which these hold the web's archiver to.
+    #if os(WASI) || canImport(Darwin)
+    /// A conditional object is archived only when something encodes it outright too, and then
+    /// as the same object.
+    @Test func conditionalObjectsNeedAnOutrightReference() throws {
+        let alone = try NSKeyedArchiver.archivedData(withRootObject: ConditionalHolder(note), requiringSecureCoding: false)
+        let holder = try unarchived(alone) as? ConditionalHolder
+        #expect(holder != nil && holder?.item == nil)
+        let both = try NSKeyedArchiver.archivedData(withRootObject: [ConditionalHolder(note), note] as [Any], requiringSecureCoding: false)
+        let pair = try unarchived(both) as? [Any]
+        let kept = pair?.first as? ConditionalHolder, outright = pair?.last as? ArchivedNote
+        #expect(kept?.item?.title == "Groceries" && kept?.item === outright)
+    }
+
+    /// An archiver's delegate replaces objects as they're encoded and hears when it finishes.
+    @Test func archiverDelegatesReplaceObjects() throws {
+        let secret = ArchivedNote(title: "secret", count: 1, pinned: false, ratio: 0, tags: ["x"], created: Date(timeIntervalSinceReferenceDate: 0), sizes: [:], child: nil)
+        let archiver = NSKeyedArchiver(requiringSecureCoding: false)
+        let delegate = RedactingDelegate()
+        archiver.delegate = delegate
+        archiver.encode(secret, forKey: NSKeyedArchiveRootObjectKey)
+        archiver.finishEncoding()
+        #expect((try unarchived(archiver.encodedData) as? ArchivedNote)?.title == "public")
+        // The web's archiver tells its delegate of the replacement and the finish, as Apple's
+        // documentation has it; macOS's Foundation doesn't send both here, so only the
+        // replacement itself is held to it there.
+        #if os(WASI)
+        #expect(delegate.finished && delegate.replaced >= 1)
+        #endif
+    }
+    #endif
+
+    /// An unarchiver's delegate names a class for an archived one the app no longer has.
+    @Test func unarchiverDelegatesFindRenamedClasses() throws {
+        let archiver = NSKeyedArchiver(requiringSecureCoding: false)
+        archiver.setClassName("RetiredNote", for: ArchivedNote.self)
+        archiver.encode(note, forKey: NSKeyedArchiveRootObjectKey)
+        let unarchiver = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+        unarchiver.requiresSecureCoding = false
+        let delegate = RenamingDelegate()
+        unarchiver.delegate = delegate
+        check(unarchiver.decodeObject(forKey: NSKeyedArchiveRootObjectKey))
+        unarchiver.finishDecoding()
+        // Linux's Foundation finds the class without asking the delegate (the archive names it
+        // by its Swift name there); Apple's and the web's ask for the retired name.
+        #if os(WASI) || canImport(Darwin)
+        #expect(delegate.asked.contains("RetiredNote"))
+        #endif
+    }
+
+    #if os(WASI) || canImport(Darwin)
+    struct Settings: Codable, Equatable {
+        var name: String
+        var volume: Double
+        var tags: [String]
+        var when: Date
+    }
+
+    /// Codable values go in an archive as the property list PropertyListEncoder makes of them.
+    @Test func codableValuesRoundTrip() throws {
+        let settings = Settings(name: "Kitchen", volume: 0.5, tags: ["a", "b"], when: Date(timeIntervalSinceReferenceDate: 100))
+        let archiver = NSKeyedArchiver(requiringSecureCoding: false)
+        try archiver.encodeEncodable(settings, forKey: "settings")
+        let unarchiver = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+        unarchiver.requiresSecureCoding = false
+        #expect(unarchiver.decodeDecodable(Settings.self, forKey: "settings") == settings)
+        #expect(try unarchiver.decodeTopLevelDecodable(Settings.self, forKey: "missing") == nil)
+    }
+    #endif
 
     #if os(WASI)
     @Test func aPropertyListThatIsNoArchiveThrows() throws {

@@ -1292,7 +1292,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     /// `UIView.animate(_:changes:completion:)` comes through here with a SwiftUI animation's).
     public class func _animate(duration: Double, delay: Double, timing: any UITimingCurveProvider, options: AnimationOptions = [],
                                animations: () -> Void, completion: ((Bool) -> Void)?) {
-        run(duration: duration, delay: delay, curve: timing.animationCurve.curve, options: options, animations: animations, completion: completion)
+        run(duration: duration, delay: delay, curve: timing._curve, options: options, animations: animations, completion: completion)
     }
 
     private class func run(duration: Double, delay: Double, curve: UIKitWebCore.AnimationCurve, options: AnimationOptions = [], animations: () -> Void, completion: ((Bool) -> Void)?) {

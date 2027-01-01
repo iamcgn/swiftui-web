@@ -45,6 +45,65 @@ import UIKit
         }
     }
 
+    /// The cap, join and dash lengths take Core Animation's own types, as iOS code writes them
+    /// (`CAShapeLayerLineCap.round`, `[NSNumber(value: 4), 2]`), and paint as the stroke's style;
+    /// a name Core Animation doesn't know draws as the default.
+    @Test func capJoinAndDashTakeCoreAnimationsTypes() throws {
+        let (scene, box) = setUp()
+        let shape = line()
+        shape.lineCap = CAShapeLayerLineCap.round
+        shape.lineJoin = .bevel
+        shape.lineDashPattern = [NSNumber(value: 4), 2]
+        shape.lineDashPhase = 1
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        box.layer.addSublayer(shape)
+        CATransaction.commit()
+        let style = try #require(scene.render(scale: 2, background: false).commands.compactMap {
+            if case .strokePath(_, let style, _) = $0 { return style }
+            return nil
+        }.first)
+        #expect(style.lineCap == .round && style.lineJoin == .bevel)
+        #expect(style.dash == [4, 2] && style.dashPhase == 1)
+        #expect(shape.lineDashPattern?.map(\.doubleValue) == [4, 2])
+        #expect(CAShapeLayerLineCap.square.rawValue == "square" && CAShapeLayerLineJoin.miter.rawValue == "miter")
+        #expect(CAShapeLayerLineCap(rawValue: "wavy").cgLineCap == .butt && CAShapeLayerLineJoin(rawValue: "wavy").cgLineJoin == .miter)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        shape.lineDashPattern = nil
+        CATransaction.commit()
+        let plain = try #require(scene.render(scale: 2, background: false).commands.compactMap {
+            if case .strokePath(_, let style, _) = $0 { return style }
+            return nil
+        }.first)
+        #expect(plain.dash.isEmpty)
+    }
+
+    /// A shape layer and a shadow take CoreGraphics paths, as on iOS: a CGMutablePath built in
+    /// code, CGPath(rect:), or a bezier path's cgPath; reading one back gives the same shape.
+    @Test func pathsAreCoreGraphicsPaths() throws {
+        let (scene, box) = setUp()
+        let mutable = CGMutablePath()
+        mutable.move(to: CGPoint(x: 0, y: 0))
+        mutable.addLine(to: CGPoint(x: 60, y: 0))
+        mutable.addLine(to: CGPoint(x: 60, y: 30))
+        mutable.closeSubpath()
+        let shape = CAShapeLayer()
+        shape.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+        shape.fillColor = UIColor.red.cgColor
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        shape.path = mutable
+        box.layer.addSublayer(shape)
+        box.layer.shadowPath = CGPath(rect: CGRect(x: 0, y: 0, width: 50, height: 20), transform: nil)
+        CATransaction.commit()
+        #expect(shape.path?.boundingBox == CGRect(x: 0, y: 0, width: 60, height: 30))
+        #expect(box.layer.shadowPath?.boundingBox == CGRect(x: 0, y: 0, width: 50, height: 20))
+        let filled = fills(scene)
+        #expect(filled.contains { abs($0.width - 60) < 0.01 && abs($0.height - 30) < 0.01 }, "\(filled)")
+        shape.path = UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 10, height: 10)).cgPath
+        #expect(shape.path?.boundingBox.width == 10)
+        shape.path = nil
+        #expect(shape.path == nil)
+    }
+
     private func strokeEnd(_ shape: CAShapeLayer) -> Double {
         shape.presented(.strokeEnd, model: .scalar(Double(shape.strokeEnd))).scalar
     }
