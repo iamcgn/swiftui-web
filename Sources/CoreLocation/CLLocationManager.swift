@@ -91,7 +91,8 @@ open class CLLocationManager: NSObject {
 
     /// The most recent position the browser reported, to any manager.
     open var location: CLLocation? { Self.lastLocation }
-    open var heading: CLHeading? { nil }
+    /// The most recent compass reading this manager received.
+    open var heading: CLHeading? { lastHeading }
     open var authorizationStatus: CLAuthorizationStatus { Self.status }
     /// The browser gives a page its full accuracy once it is allowed.
     open var accuracyAuthorization: CLAccuracyAuthorization { .fullAccuracy }
@@ -111,13 +112,15 @@ open class CLLocationManager: NSObject {
 
     deinit {
         if let id = watchID { _CoreLocationHost.clearWatch?(id) }
+        if let id = headingWatchID { _CoreLocationHost.clearHeadingWatch?(id) }
     }
 
     // MARK: Availability
 
     open class func locationServicesEnabled() -> Bool { _CoreLocationHost.locate != nil }
     open class func authorizationStatus() -> CLAuthorizationStatus { status }
-    open class func headingAvailable() -> Bool { false }
+    /// True where the browser reads a compass: a phone's orientation events.
+    open class func headingAvailable() -> Bool { _CoreLocationHost.headingAvailable?() ?? false }
     open class func significantLocationChangeMonitoringAvailable() -> Bool { _CoreLocationHost.watch != nil }
     open class func isMonitoringAvailable(for regionClass: AnyClass) -> Bool {
         _CoreLocationHost.watch != nil && regionClass is CLCircularRegion.Type
@@ -225,8 +228,38 @@ open class CLLocationManager: NSObject {
 
     // MARK: What a page has no hardware for
 
-    open func startUpdatingHeading() {}
-    open func stopUpdatingHeading() {}
+    /// Compass readings from the browser's orientation events, each at least `headingFilter`
+    /// degrees from the last one delivered. The true heading needs the magnetic declination where
+    /// the device is, which a page doesn't have, so it reads -1 (not valid), as Apple's does
+    /// without a location.
+    open func startUpdatingHeading() {
+        guard headingWatchID == nil else { return }
+        guard let watch = _CoreLocationHost.watchHeading else {
+            later { $0.delegate?.locationManager($0, didFailWithError: CLError(.headingFailure)) }
+            return
+        }
+        let box = self.box
+        headingWatchID = watch { reading in box.value?.receiveHeading(reading) }
+    }
+
+    open func stopUpdatingHeading() {
+        guard let id = headingWatchID else { return }
+        _CoreLocationHost.clearHeadingWatch?(id)
+        headingWatchID = nil
+    }
+
+    private func receiveHeading(_ reading: _CoreLocationHost.Heading) {
+        if let last = lastHeading, headingFilter != kCLHeadingFilterNone {
+            let turn = Swift.abs(reading.magnetic - last.magneticHeading).truncatingRemainder(dividingBy: 360)
+            guard Swift.min(turn, 360 - turn) >= headingFilter else { return }
+        }
+        // Android's absolute orientation event gives no accuracy; a negative one would tell the app
+        // the reading is invalid, so it reads as 25 degrees, a phone compass's usual spread.
+        let accuracy = reading.accuracy >= 0 ? reading.accuracy : 25
+        let heading = CLHeading(magneticHeading: reading.magnetic, trueHeading: -1, headingAccuracy: accuracy)
+        lastHeading = heading
+        delegate?.locationManager(self, didUpdateHeading: heading)
+    }
     open func dismissHeadingCalibrationDisplay() {}
     open func startMonitoringVisits() {}
     open func stopMonitoringVisits() {}
@@ -318,6 +351,8 @@ open class CLLocationManager: NSObject {
     private var updating = false
     private var significant = false
     private var watchID: Int?
+    private var headingWatchID: Int?
+    private var lastHeading: CLHeading?
     private var regions: [Monitored] = []
     private var lastDelivered: CLLocation?
     private var lastSignificant: CLLocation?

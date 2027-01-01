@@ -98,6 +98,49 @@ import CoreLocation
         return manager
     }
 
+    /// Compass readings from the browser, filtered by `headingFilter`, with no true heading.
+    @Test func headingsFollowTheBrowsersCompass() async {
+        final class HeadingRecorder: NSObject, CLLocationManagerDelegate {
+            var headings: [CLHeading] = []
+            var errors: [CLError.Code] = []
+            func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) { headings.append(newHeading) }
+            func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
+                if let error = error as? CLError { errors.append(error.code) }
+            }
+        }
+        _CoreLocationHost.headingAvailable = nil
+        _CoreLocationHost.watchHeading = nil
+        let recorder = HeadingRecorder()
+        let manager = CLLocationManager()
+        manager.delegate = recorder
+        #expect(!CLLocationManager.headingAvailable())
+        manager.startUpdatingHeading()
+        await settled { !recorder.errors.isEmpty }
+        #expect(recorder.errors == [.headingFailure])
+        nonisolated(unsafe) var update: (@MainActor (_CoreLocationHost.Heading) -> Void)?
+        nonisolated(unsafe) var cleared: [Int] = []
+        _CoreLocationHost.headingAvailable = { true }
+        _CoreLocationHost.watchHeading = { given in update = given; return 7 }
+        _CoreLocationHost.clearHeadingWatch = { cleared.append($0) }
+        defer {
+            _CoreLocationHost.headingAvailable = nil
+            _CoreLocationHost.watchHeading = nil
+            _CoreLocationHost.clearHeadingWatch = nil
+        }
+        #expect(CLLocationManager.headingAvailable())
+        manager.headingFilter = 5
+        manager.startUpdatingHeading()
+        update?(.init(magnetic: 90, accuracy: 10))
+        update?(.init(magnetic: 93, accuracy: 10))    // under the filter
+        update?(.init(magnetic: 358, accuracy: -1))   // 92 degrees the other way round
+        update?(.init(magnetic: 2, accuracy: -1))     // 4 degrees across north: under the filter
+        #expect(recorder.headings.map(\.magneticHeading) == [90, 358])
+        #expect(recorder.headings.map(\.headingAccuracy) == [10, 25] && recorder.headings.allSatisfy { $0.trueHeading == -1 })
+        #expect(manager.heading?.magneticHeading == 358)
+        manager.stopUpdatingHeading()
+        #expect(cleared == [7])
+    }
+
     @Test func withoutAHostServicesAreOffAndUpdatesFail() async {
         Browser.remove()
         CLLocationManager._resetForTesting()

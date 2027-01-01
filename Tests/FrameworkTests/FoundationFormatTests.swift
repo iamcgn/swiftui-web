@@ -720,6 +720,25 @@ extension Locale: CurrencyNaming {}
         print("LPROBE languages \(languages.count) two-letter \(languages.filter { $0.count == 2 }.count) others \(languages.filter { $0.count != 2 }.joined(separator: ","))")
         let regions = Locale.isoRegionCodes
         print("LPROBE regions \(regions.count) others \(regions.filter { $0.count != 2 }.joined(separator: ","))")
+        // Date ranges across days, months and years with times, which the wasm formatter writes
+        // with each end whole.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "GMT")!
+        let ten = Date(timeIntervalSince1970: 1_767_434_400)   // 2026-01-03 10:00Z
+        let ends: [(String, Date)] = [("next day", ten.addingTimeInterval(86_400 + 3600)), ("next month", ten.addingTimeInterval(40 * 86_400)),
+                                      ("next year", ten.addingTimeInterval(400 * 86_400)), ("next day PM", ten.addingTimeInterval(86_400 + 5 * 3600))]
+        let interval = DateIntervalFormatter()
+        interval.locale = Locale(identifier: "en_US")
+        interval.calendar = calendar
+        interval.timeZone = calendar.timeZone
+        for (dateStyle, timeStyle) in [(DateIntervalFormatter.Style.medium, DateIntervalFormatter.Style.short), (.short, .short), (.long, .short), (.medium, .medium)] {
+            interval.dateStyle = dateStyle
+            interval.timeStyle = timeStyle
+            for (name, end) in ends { print("DPROBE formatter \(dateStyle.rawValue)/\(timeStyle.rawValue) \(name) => \(interval.string(from: ten, to: end).debugDescription)") }
+        }
+        var style = Date.IntervalFormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated).year().hour().minute()
+        style.locale = Locale(identifier: "en_US")
+        for (name, end) in ends { print("DPROBE style \(name) => \((ten..<end).formatted(style).debugDescription)") }
         #expect(Bool(true))
     }
 }
