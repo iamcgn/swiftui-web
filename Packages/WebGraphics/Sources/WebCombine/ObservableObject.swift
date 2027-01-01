@@ -147,13 +147,17 @@ public struct Published<Value> {
         storage storageKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Published<Value>>
     ) -> Value {
         get { object[keyPath: storageKeyPath].stored }
-        set {
-            nonisolated(unsafe) let target = object
-            MainActor.assumeIsolated { _publishedChanges(of: target).send() }
-            object[keyPath: storageKeyPath].changes.subscribers.send(newValue)
-            object[keyPath: storageKeyPath].stored = newValue
-            object[keyPath: storageKeyPath].changes.current = newValue
-        }
+        set { Self.set(newValue, in: object, storage: storageKeyPath) }
+    }
+
+    /// A write: the object's `objectWillChange`, then the property's subscribers, then the storage.
+    private static func set<EnclosingSelf: AnyObject>(_ newValue: Value, in object: EnclosingSelf,
+                                                      storage storageKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Published<Value>>) {
+        nonisolated(unsafe) let target = object
+        MainActor.assumeIsolated { _publishedChanges(of: target).send() }
+        object[keyPath: storageKeyPath].changes.subscribers.send(newValue)
+        object[keyPath: storageKeyPath].stored = newValue
+        object[keyPath: storageKeyPath].changes.current = newValue
     }
 
     public static subscript<EnclosingSelf: AnyObject>(
@@ -164,9 +168,9 @@ public struct Published<Value> {
         get {
             // The projection holds the property's changes, not the object, which it outlives
             // as Combine's does (#1042); its writer holds the object weakly.
-            nonisolated(unsafe) let wrapped = wrappedKeyPath
+            nonisolated(unsafe) let storage = storageKeyPath
             return Publisher(changes: object[keyPath: storageKeyPath].changes) { [weak object] value in
-                object?[keyPath: wrapped] = value
+                if let object { Self.set(value, in: object, storage: storage) }
             }
         }
         set {}
