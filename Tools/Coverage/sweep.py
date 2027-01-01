@@ -2608,6 +2608,19 @@ def cmd_prepare(args):
             declared.add(t["module"])
             clone_dir = root if t.get("port") else work / (t.get("base") or app["name"])
             dest_root = pkg / "Sources" / t["module"]
+            # A target's Metal files, and the headers beside them, go to a folder of their own
+            # outside the sources (SwiftPM builds `.metal` only on Apple's platforms), where
+            # scripts/build-wasm.sh finds them for the app's default Metal library (decision 0031).
+            source_dir = clone_dir / t["source_root"] if t.get("source_root") not in (None, ".") else clone_dir
+            if not t.get("macro") and source_dir.is_dir():
+                metal = [f for f in files_under(source_dir, ".metal") if ".build" not in f.parts]
+                if metal:
+                    shader_root = pkg / "Metal" / t["module"]
+                    headers = [f for f in files_under(source_dir) if f.suffix in (".h", ".hpp") and ".build" not in f.parts]
+                    for f in metal + headers:
+                        dest = shader_root / f.relative_to(source_dir)
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(f, dest)
             if t.get("c") == "sqlite":
                 sqlite_stand_in(clone_dir / t["source_root"], dest_root)
                 decls.append(

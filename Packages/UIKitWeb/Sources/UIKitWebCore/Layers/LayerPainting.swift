@@ -254,8 +254,9 @@ extension CALayer {
         if !paintedContents { view?.drawContent(into: &list, context: child, style: effective) }
         closePart()
         // What a page script draws beneath the canvas for this view (a MapLibre map) shows
-        // through its frame, cleared here, under its subviews and what is painted after it.
-        if let provider = view as? _UIHostElementProviding, case .script? = provider._hostElementKind {
+        // through its frame, cleared here, under its subviews and what is painted after it. One
+        // the page shows above the canvas (a see-through MTKView) keeps what is painted behind it.
+        if let provider = view as? _UIHostElementProviding, case .script? = provider._hostElementKind, !provider._hostElementIsAbove {
             list.append(.beginBlend(.destinationOut, bounds: rect))
             list.append(.fillRect(rect, .black))
             list.append(.endGroup)

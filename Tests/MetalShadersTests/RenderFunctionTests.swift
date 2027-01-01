@@ -102,6 +102,28 @@ import MetalShaderTranslator
         #expect(!glsl.contains("sampler smooth") && !glsl.contains("constexpr"), "\(glsl)")
     }
 
+    /// A `const` local keeps its value but not the word: GLSL ES takes `const` only with a constant
+    /// expression, so `const float2 p = c * 2;` would not build (OscarWeather's wind shaders).
+    @Test func constLocalsLoseTheWordAndFileConstantsKeepIt() throws {
+        let source = """
+        #include <metal_stdlib>
+        using namespace metal;
+        constant float kScale = 2.0;
+        struct Out { float4 position [[position]]; };
+        vertex Out trail(uint vid [[vertex_id]], constant float2* points [[buffer(0)]]) {
+            const float2 p = points[vid] * kScale;
+            constexpr float fade = 0.5;
+            Out out;
+            out.position = float4(p * fade, 0, 1);
+            return out;
+        }
+        """
+        let vertex = try #require(MetalShaderTranslator.translateRender(source).functions.first)
+        #expect(vertex.glsl.contains("const float kScale=2.0;"), "\(vertex.glsl)")
+        #expect(!vertex.glsl.contains("const vec2 p") && !vertex.glsl.contains("const float fade"), "\(vertex.glsl)")
+        #expect(vertex.glsl.contains("vec2 p=") && vertex.glsl.contains("float fade=0.5;"), "\(vertex.glsl)")
+    }
+
     @Test func pointersMovedByAnInstanceReadFromTheirNewStart() throws {
         let source = """
         struct Trail { float width; uint length; };
