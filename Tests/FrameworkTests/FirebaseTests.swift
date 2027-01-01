@@ -176,6 +176,9 @@ private struct Car: Codable, Equatable {
         #expect(provider.email == "c@example.invalid")
         try auth.useUserAccessGroup("TEAM.com.example.shared")
         #expect(auth.userAccessGroup == "TEAM.com.example.shared")
+        auth.shareAuthStateAcrossDevices = true
+        #expect(auth.shareAuthStateAcrossDevices)
+        Firestore.enableLogging(false)
     }
 
     @Test func aRegionGivesItsMeasurementSystem() {

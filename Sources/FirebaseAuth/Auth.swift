@@ -93,6 +93,13 @@ public final class Auth: NSObject, @unchecked Sendable {
     /// the site's code, so the group is kept and the session stays where it was.
     public var userAccessGroup: String? { lock.withLock { _userAccessGroup } }
     private var _userAccessGroup: String?
+    /// Whether the session syncs to the user's other devices through iCloud Keychain. A page's
+    /// storage doesn't sync, so it is kept and the session stays on this browser.
+    public var shareAuthStateAcrossDevices: Bool {
+        get { lock.withLock { _shareAuthStateAcrossDevices } }
+        set { lock.withLock { _shareAuthStateAcrossDevices = newValue } }
+    }
+    private var _shareAuthStateAcrossDevices = false
     public func useUserAccessGroup(_ accessGroup: String?) throws {
         lock.withLock { _userAccessGroup = accessGroup }
     }
