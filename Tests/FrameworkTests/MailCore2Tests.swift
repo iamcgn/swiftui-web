@@ -70,8 +70,8 @@ import WebFoundationFormats
         #expect(parser.header.from.displayName == "André")
         #expect(parser.header.subject == "Hello world")
         #expect(parser.header.date == Date(timeIntervalSince1970: 1_204_624_800))
-        #expect(parser.plainTextBodyRendering().hasPrefix("Café au lait"))
-        #expect(parser.htmlBodyRendering().hasPrefix("Café au lait"))
+        #expect(parser.plainTextBodyRendering()!.hasPrefix("Café au lait"))
+        #expect(parser.htmlBodyRendering()!.hasPrefix("Café au lait"))
     }
 
     @Test func messagesArchiveAndUnarchive() throws {
@@ -94,6 +94,30 @@ import WebFoundationFormats
         #expect(back[0].header.to.first?.mailbox == "steve@example.org")
     }
 
+    /// MailCore's headers carry no nullability, so Swift sees its operations, folders and
+    /// renderings as implicitly unwrapped: apps chain `op?.start`, pass a `String?` folder and set
+    /// a fetch's one-argument item progress, as OldOS's mail code does.
+    @Test func operationsHaveTheShapesSwiftSeesFromMailCore() async {
+        let session = MCOIMAPSession()
+        session.dispatchQueue = DispatchQueue(label: "mailcore-shapes")
+        let folder: String? = "INBOX"
+        let op = session.fetchMessagesOperation(withFolder: folder, requestKind: .headers, uids: MCOIndexSet(range: MCORangeMake(1, 5)))
+        op?.progress = { (current: UInt32) in _ = current }
+        let info = session.folderInfoOperation(folder)
+        let content = session.fetchMessageOperation(withFolder: folder, uid: 1)
+        content?.progress = { (current: UInt32, maximum: UInt32) in _ = (current, maximum) }
+        let failed: Bool = await withCheckedContinuation { done in
+            info?.start { error, folderInfo in done.resume(returning: error != nil && folderInfo == nil) }
+        }
+        #expect(failed)
+        let disconnected: Bool = await withCheckedContinuation { done in
+            session.disconnectOperation().start { error in done.resume(returning: error != nil) }
+        }
+        #expect(disconnected)
+        let html = MCOMessageBuilder().htmlRendering(with: nil)
+        #expect(html != nil)
+    }
+
     @Test func serverOperationsEndWithTheConnectionError() async {
         let session = MCOIMAPSession()
         session.hostname = "imap.example.org"
@@ -101,7 +125,7 @@ import WebFoundationFormats
         session.connectionType = .TLS
         session.authType = .xoAuth2
         session.dispatchQueue = DispatchQueue(label: "mailcore-test")
-        let operation = session.fetchMessagesOperation(withFolder: "INBOX", requestKind: [.headers, .flags],
+        let operation: MCOIMAPFetchMessagesOperation = session.fetchMessagesOperation(withFolder: "INBOX", requestKind: [.headers, .flags],
                                                        uids: MCOIndexSet(range: MCORangeMake(1, 50)))
         let error: NSError? = await withCheckedContinuation { done in
             operation.start { failure, messages, _ in

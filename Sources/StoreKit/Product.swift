@@ -3,6 +3,8 @@
 // loads (`Product.products(for:)` answers none), there are no transactions or entitlements, and
 // a purchase can't start. Apps that sell things compile unchanged and show their store as
 // unavailable, the way they do on a device whose storefront doesn't offer the products.
+// StoreKit is a stub only in a browser and the desktop app, since neither can reach the App
+// Store: the calls that ask it warn once in the console (`_WebStub`) and answer as above.
 #if os(WASI)
 // Apple's StoreKit re-exports Foundation: a file that imports only StoreKit names `Date` and
 // `NSObject` (RevenueCat's StoreKit wrappers, the sweep), and `NSLocale` where the app takes
@@ -17,6 +19,7 @@
 import WebDecimalFormats
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 
 /// Information about a product configured in App Store Connect.
@@ -89,23 +92,35 @@ public struct Product: Identifiable, Equatable, Hashable, Sendable {
     /// offers none, so the answer is empty.
     public static func products<Identifiers: Collection>(for identifiers: Identifiers) async throws -> [Product]
         where Identifiers.Element == Product.ID {
-        []
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Product.products(for:)", "no product loads: the answer is empty")
+        return []
     }
 
     /// Starts a purchase. On the web there is no store to buy from, so this throws
     /// `Product.PurchaseError.productUnavailable`.
     public func purchase(options: Set<Product.PurchaseOption> = []) async throws -> Product.PurchaseResult {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Product.purchase(options:)", "every purchase throws Product.PurchaseError.productUnavailable")
         throw Product.PurchaseError.productUnavailable
     }
 
     /// The customer's current entitlement to this product: none on the web.
     public var currentEntitlement: VerificationResult<Transaction>? {
-        get async { nil }
+        get async {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("Product.currentEntitlement", "there is none: it is nil")
+            return nil
+        }
     }
 
     /// The latest transaction for this product: none on the web.
     public var latestTransaction: VerificationResult<Transaction>? {
-        get async { nil }
+        get async {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("Product.latestTransaction", "there is none: it is nil")
+            return nil
+        }
     }
 
     // MARK: Types
@@ -332,18 +347,34 @@ public struct Product: Identifiable, Equatable, Hashable, Sendable {
         /// Whether the customer can take the introductory offer: never on the web, where
         /// nothing can be bought.
         public var isEligibleForIntroOffer: Bool {
-            get async { false }
+            get async {
+                // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+                _WebStub.used("Product.SubscriptionInfo.isEligibleForIntroOffer", "the customer is never eligible: it is false")
+                return false
+            }
         }
 
-        public static func isEligibleForIntroOffer(for groupID: String) async -> Bool { false }
+        public static func isEligibleForIntroOffer(for groupID: String) async -> Bool {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("Product.SubscriptionInfo.isEligibleForIntroOffer(for:)", "the customer is never eligible: it is false")
+            return false
+        }
 
         /// The statuses of this subscription for the customer and their family: none on the web.
         public var status: [Product.SubscriptionInfo.Status] {
-            get async throws { [] }
+            get async throws {
+                // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+                _WebStub.used("Product.SubscriptionInfo.status", "there is no status: the answer is empty")
+                return []
+            }
         }
 
         /// The statuses of a subscription group: none on the web.
-        public static func status(for groupID: String) async throws -> [Product.SubscriptionInfo.Status] { [] }
+        public static func status(for groupID: String) async throws -> [Product.SubscriptionInfo.Status] {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("Product.SubscriptionInfo.status(for:)", "there is no status: the answer is empty")
+            return []
+        }
 
         /// The renewal state of a subscription.
         public struct RenewalState: RawRepresentable, Equatable, Hashable, Sendable {
@@ -388,7 +419,11 @@ public struct Product: Identifiable, Equatable, Hashable, Sendable {
 
             /// Status changes as they happen. On the web there are none, so the sequence ends
             /// without an element.
-            public static var updates: Statuses { Statuses() }
+            public static var updates: Statuses {
+                // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+                _WebStub.used("Product.SubscriptionInfo.Status.updates", "the sequence ends without a status")
+                return Statuses()
+            }
 
             /// A sequence of subscription statuses. On the web it ends without an element.
             public struct Statuses: AsyncSequence, Sendable {
@@ -404,7 +439,9 @@ public struct Product: Identifiable, Equatable, Hashable, Sendable {
 
             /// All subscription statuses for the customer: none on the web.
             public static var all: AsyncStream<(groupID: String, statuses: [Product.SubscriptionInfo.Status])> {
-                AsyncStream { $0.finish() }
+                // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+                _WebStub.used("Product.SubscriptionInfo.Status.all", "the stream ends without a status")
+                return AsyncStream { $0.finish() }
             }
         }
     }

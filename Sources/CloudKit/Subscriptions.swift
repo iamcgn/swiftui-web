@@ -1,6 +1,8 @@
 // Subscriptions and the notifications they send. Saving a subscription fails like any other
 // request (no iCloud account in the browser), and no push from CloudKit reaches a page, so a
-// notification is never made from a remote notification's payload.
+// notification is never made from a remote notification's payload. Both are stubs only in a
+// browser and the desktop app, which have no iCloud account and get no Apple push: each warns
+// once in the console (`_WebStub`).
 @_exported import WebFoundation
 #if os(WASI)
 // Exported here as in Records.swift: a plain scoped import of the same class in one file can
@@ -149,6 +151,8 @@ open class CKNotification: @unchecked Sendable {
     /// The CloudKit notification a remote notification carries: none reach a page, so there is
     /// never one.
     public convenience init?(fromRemoteNotificationDictionary notificationDictionary: [AnyHashable: Any]) {
+        // Stub only (SwiftUI Web): CloudKit's pushes come through Apple's push service to the device, which reaches no page or desktop app.
+        _WebStub.used("CKNotification.init(fromRemoteNotificationDictionary:)", "it returns nil")
         return nil
     }
 }

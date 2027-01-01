@@ -46,13 +46,29 @@ extension AppIntent {
     /// Offers the intent to Siri's suggestions. Nothing learns from donations on the web, but
     /// `IntentDonationManager` keeps them, so the app can delete them.
     @discardableResult
-    public func donate() async throws -> IntentDonationIdentifier { IntentDonationManager.record(self) }
+    public func donate() async throws -> IntentDonationIdentifier {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so nothing learns from a donation.
+        _WebStub.used("AppIntent.donate()", "the donation is kept for the page, so it can be deleted, and nothing learns from it")
+        return IntentDonationManager.record(self)
+    }
     @discardableResult
-    public func donate() -> IntentDonationIdentifier { IntentDonationManager.record(self) }
+    public func donate() -> IntentDonationIdentifier {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so nothing learns from a donation.
+        _WebStub.used("AppIntent.donate()", "the donation is kept for the page, so it can be deleted, and nothing learns from it")
+        return IntentDonationManager.record(self)
+    }
     @discardableResult
-    public func donate(result: some IntentResult) async throws -> IntentDonationIdentifier { IntentDonationManager.record(self) }
+    public func donate(result: some IntentResult) async throws -> IntentDonationIdentifier {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so nothing learns from a donation.
+        _WebStub.used("AppIntent.donate(result:)", "the donation is kept for the page, so it can be deleted, and nothing learns from it")
+        return IntentDonationManager.record(self)
+    }
     @discardableResult
-    public func donate(result: some IntentResult) -> IntentDonationIdentifier { IntentDonationManager.record(self) }
+    public func donate(result: some IntentResult) -> IntentDonationIdentifier {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so nothing learns from a donation.
+        _WebStub.used("AppIntent.donate(result:)", "the donation is kept for the page, so it can be deleted, and nothing learns from it")
+        return IntentDonationManager.record(self)
+    }
 
     /// Runs the intent and answers its value.
     public func callAsFunction(donate donateOnCompletion: Bool = true) async throws -> Self.PerformResult.Value where Self.PerformResult: ReturnsValue {

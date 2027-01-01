@@ -1,10 +1,13 @@
 // Transactions, verification, the App Store and the app's own purchase record. On the web the
 // customer has bought nothing in the app: the transaction sequences end without an element,
 // there is no entitlement, and `AppTransaction.shared` throws because no App Store signed one.
+// These are stubs only in a browser and the desktop app, since neither can reach the App Store:
+// each call that asks it warns once in the console (`_WebStub`) and answers as above.
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 #if canImport(FoundationNetworking) && !os(WASI)
 import FoundationNetworking   // Linux keeps URLError's networking codes here
@@ -191,35 +194,71 @@ public struct Transaction: Identifiable, Equatable, Hashable, Sendable {
     }
 
     /// Transactions made outside the app or on another device, as they arrive.
-    public static var updates: Transactions { Transactions() }
+    public static var updates: Transactions {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Transaction.updates", "the sequence ends without a transaction")
+        return Transactions()
+    }
     /// Every transaction the customer made in the app.
-    public static var all: Transactions { Transactions() }
+    public static var all: Transactions {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Transaction.all", "the sequence ends without a transaction")
+        return Transactions()
+    }
     /// The transactions that entitle the customer to products now.
-    public static var currentEntitlements: Transactions { Transactions() }
+    public static var currentEntitlements: Transactions {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Transaction.currentEntitlements", "the sequence ends without a transaction: nothing is owned")
+        return Transactions()
+    }
     /// Transactions the app hasn't finished.
-    public static var unfinished: Transactions { Transactions() }
+    public static var unfinished: Transactions {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Transaction.unfinished", "the sequence ends without a transaction")
+        return Transactions()
+    }
 
     /// The transactions that entitle the customer to one product now.
-    public static func currentEntitlements(for productID: String) -> Transactions { Transactions() }
+    public static func currentEntitlements(for productID: String) -> Transactions {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Transaction.currentEntitlements(for:)", "the sequence ends without a transaction: nothing is owned")
+        return Transactions()
+    }
     /// All transactions for one product.
-    public static func all(for productID: String) -> Transactions { Transactions() }
+    public static func all(for productID: String) -> Transactions {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Transaction.all(for:)", "the sequence ends without a transaction")
+        return Transactions()
+    }
 
     /// The transaction that entitles the customer to a product: none on the web.
-    public static func currentEntitlement(for productID: String) async -> VerificationResult<Transaction>? { nil }
+    public static func currentEntitlement(for productID: String) async -> VerificationResult<Transaction>? {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Transaction.currentEntitlement(for:)", "there is none: it is nil")
+        return nil
+    }
 
     /// The customer's latest transaction for a product: none on the web.
-    public static func latest(for productID: String) async -> VerificationResult<Transaction>? { nil }
+    public static func latest(for productID: String) async -> VerificationResult<Transaction>? {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Transaction.latest(for:)", "there is none: it is nil")
+        return nil
+    }
 
     /// Asks the App Store for a refund of a transaction. There is no App Store on the web, so
     /// this throws `RefundRequestError.failed`.
     @MainActor
     public static func beginRefundRequest(for transactionID: UInt64, in scene: UIWindowScene) async throws -> RefundRequestStatus {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Transaction.beginRefundRequest(for:in:)", "it throws RefundRequestError.failed")
         throw RefundRequestError.failed
     }
 
     /// Asks the App Store for a refund of this transaction (throws on the web).
     @MainActor
     public func beginRefundRequest(in scene: UIWindowScene) async throws -> RefundRequestStatus {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Transaction.beginRefundRequest(in:)", "it throws RefundRequestError.failed")
         throw RefundRequestError.failed
     }
 
@@ -270,27 +309,45 @@ public enum AppStore {
     }
 
     /// Whether the customer can make payments: never on the web.
-    public static var canMakePayments: Bool { false }
+    public static var canMakePayments: Bool {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("AppStore.canMakePayments", "it is false")
+        return false
+    }
 
     /// Syncs the customer's transactions with the App Store. There is nothing to sync on the
     /// web, so this returns at once.
-    public static func sync() async throws {}
+    public static func sync() async throws {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("AppStore.sync()", "it returns with nothing synced")
+    }
 
     /// Asks for an App Store rating. The web has no rating prompt, so nothing is shown.
     @MainActor
-    public static func requestReview(in scene: UIWindowScene) {}
+    public static func requestReview(in scene: UIWindowScene) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("AppStore.requestReview(in:)", "no rating prompt shows")
+    }
 
     /// Shows the App Store's subscription management. The web has none, so nothing is shown.
     @MainActor
-    public static func showManageSubscriptions(in scene: UIWindowScene) async throws {}
+    public static func showManageSubscriptions(in scene: UIWindowScene) async throws {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("AppStore.showManageSubscriptions(in:)", "nothing is shown and it returns")
+    }
 
     /// Shows the App Store's subscription management for one group (nothing on the web).
     @MainActor
-    public static func showManageSubscriptions(in scene: UIWindowScene, subscriptionGroupID: String) async throws {}
+    public static func showManageSubscriptions(in scene: UIWindowScene, subscriptionGroupID: String) async throws {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("AppStore.showManageSubscriptions(in:)", "nothing is shown and it returns")
+    }
 
     /// Shows the App Store's offer code redemption. The web has none, so this throws.
     @MainActor
     public static func presentOfferCodeRedeemSheet(in scene: UIWindowScene) async throws {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("AppStore.presentOfferCodeRedeemSheet(in:)", "it throws StoreKitError.unsupported")
         throw StoreKitError.unsupported
     }
 }
@@ -307,11 +364,17 @@ public struct AppTransaction: Equatable, Hashable, Sendable {
     /// The app transaction. No App Store signed one for a web page, so this throws
     /// `StoreKitError.unsupported`.
     public static var shared: VerificationResult<AppTransaction> {
-        get async throws { throw StoreKitError.unsupported }
+        get async throws {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("AppTransaction.shared", "it throws StoreKitError.unsupported")
+            throw StoreKitError.unsupported
+        }
     }
 
     /// Asks the App Store for the app transaction again (throws on the web).
     public static func refresh() async throws -> VerificationResult<AppTransaction> {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("AppTransaction.refresh()", "it throws StoreKitError.unsupported")
         throw StoreKitError.unsupported
     }
 }

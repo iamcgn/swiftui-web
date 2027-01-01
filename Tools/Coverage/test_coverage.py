@@ -6,6 +6,7 @@ protocol declaring it, report.py says which branches of `#if os(iOS)` the shards
 sweep.py imports Core Text implicitly for a file that calls it importing only UIKit.
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -326,6 +327,33 @@ class SourcePorts(unittest.TestCase):
             port = {"module": "MailCore", "package_dir": "mailcore2", "port": True,
                     "files": [str(f.relative_to(sweep.REPO_ROOT)) for f in folder.glob("*.swift")]}
             self.assertTrue(all((sweep.target_base(port, None, root) / f).is_file() for f in port["files"]))
+
+    def test_an_unpinned_branch_resolves_as_of_the_apps_commit(self):
+        # Thunderbird keeps no Package.resolved and asks for swift-nio-imap's `main`, whose head
+        # has since dropped the API the app calls: the branch resolves to its commit on that day.
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp)
+            env = {"GIT_AUTHOR_DATE": "2026-11-02T10:00:00+00:00", "GIT_COMMITTER_DATE": "2026-11-02T10:00:00+00:00",
+                   "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                   "GIT_COMMITTER_EMAIL": "t@t", "PATH": os.environ["PATH"]}
+            subprocess.run(["git", "init", "-q", str(app)], check=True)
+            subprocess.run(["git", "-C", str(app), "commit", "-q", "--allow-empty", "-m", "app"], check=True, env=env)
+            self.assertTrue(sweep.app_commit_date(app).startswith("2026-11-02"))
+        self.assertIsNone(sweep.app_commit_date(None))
+        asked = []
+        real_refs, real_before = sweep.remote_refs, sweep.branch_commit_before
+        sweep.remote_refs = lambda repo: {"heads": {"main": "h" * 40}, "tags": {}}
+        sweep.branch_commit_before = lambda repo, branch, before: asked.append((repo, branch, before)) or "o" * 40
+        try:
+            self.assertEqual(sweep.resolve_requirements("apple/swift-nio-imap", [("branch", "main")],
+                                                        before="2026-11-02T10:00:00+00:00"), "o" * 40)
+            self.assertEqual(asked, [("apple/swift-nio-imap", "main", "2026-11-02T10:00:00+00:00")])
+            self.assertEqual(sweep.resolve_requirements("apple/swift-nio-imap", [("branch", "main")]), "h" * 40)
+            sweep.branch_commit_before = lambda repo, branch, before: None  # history unreadable: the head
+            self.assertEqual(sweep.resolve_requirements("apple/swift-nio-imap", [("branch", "main")],
+                                                        before="2026-11-02T10:00:00+00:00"), "h" * 40)
+        finally:
+            sweep.remote_refs, sweep.branch_commit_before = real_refs, real_before
 
     def test_a_package_builds_with_the_traits_its_dependents_ask(self):
         # Scan 53098231006: Thunderbird's IMAP asks swift-nio-imap for a trait its default set

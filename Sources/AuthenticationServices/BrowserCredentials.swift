@@ -4,8 +4,10 @@
 // request it is handed and the ways it answers). A page is itself inside a browser, which keeps
 // its passkeys to itself, so the manager lists none and is never authorized; and no single
 // sign-on extension runs in a page, so its requests are only ever made by tests or hosts, which
-// read back how the extension answered.
-import WebFoundation
+// read back how the extension answered. Platform SSO and the extension's own interface are stubs
+// only in a browser and the desktop app, which have neither: each warns once in the console
+// (`_WebStub`).
+import WebFoundation   // and _WebStub
 #if canImport(FoundationNetworking) && !os(WASI)
 import FoundationNetworking   // Linux keeps HTTPURLResponse here
 #endif
@@ -200,7 +202,11 @@ open class ASAuthorizationProviderExtensionAuthorizationRequest: NSObject, @unch
     /// The Platform SSO login manager for this request. The browser has no device or user
     /// registration with an identity provider, so there is none and callers take their
     /// unsupported branch.
-    public var loginManager: ASAuthorizationProviderExtensionLoginManager? { nil }
+    public var loginManager: ASAuthorizationProviderExtensionLoginManager? {
+        // Stub only (SwiftUI Web): Platform SSO registers a device and its user with an identity provider, which a page and the desktop app can't.
+        _WebStub.used("ASAuthorizationProviderExtensionAuthorizationRequest.loginManager", "it is nil")
+        return nil
+    }
 
     /// How the extension answered, if it has.
     package var answer: Answer? { lock.withLock { _answer } }
@@ -224,9 +230,15 @@ open class ASAuthorizationProviderExtensionAuthorizationRequest: NSObject, @unch
 
     /// Shows the extension's interface; fails on the web, where the extension has no window.
     open func presentAuthorizationViewController(completion: @escaping (Bool, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): a single sign-on extension's interface needs the system's sheet, which a page and the desktop app lack.
+        _WebStub.used("ASAuthorizationProviderExtensionAuthorizationRequest.presentAuthorizationViewController(completion:)",
+                      "it fails with ASAuthorizationError.notHandled")
         completion(false, ASAuthorizationError(.notHandled))
     }
     open func presentAuthorizationViewController() async throws -> Bool {
+        // Stub only (SwiftUI Web): a single sign-on extension's interface needs the system's sheet, which a page and the desktop app lack.
+        _WebStub.used("ASAuthorizationProviderExtensionAuthorizationRequest.presentAuthorizationViewController(completion:)",
+                      "it fails with ASAuthorizationError.notHandled")
         throw ASAuthorizationError(.notHandled)
     }
 }
