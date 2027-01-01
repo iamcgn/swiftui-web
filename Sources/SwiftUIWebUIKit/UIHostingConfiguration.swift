@@ -42,7 +42,10 @@ public struct UIHostingConfiguration<Content: View, Background: View>: UIContent
     }
 
     /// The margins on `edges` from `insets`; the other edges keep theirs (the cell's default
-    /// until set). With every edge, as `margins(insets)`, the insets replace them all.
+    /// until set).
+    /// Every margin from `insets`.
+    public func margins(_ insets: EdgeInsets) -> Self { margins(.all, insets) }
+
     public func margins(_ edges: Edge.Set = .all, _ insets: EdgeInsets) -> Self {
         var copy = self
         var current = copy.marginInsets ?? Self.defaultMargins
