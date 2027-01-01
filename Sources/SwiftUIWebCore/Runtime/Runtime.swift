@@ -189,6 +189,9 @@ public final class Runtime {
     public var interfaceStyleOverride: ColorScheme? {
         didSet { if interfaceStyleOverride != oldValue { requestLayout() } }
     }
+    /// The colours an app gave `UINavigationBar.appearance()`, read when an iOS navigation bar
+    /// paints (SwiftUIWebUIKit installs it with the scene's window).
+    public var _navigationBarAppearance: (@MainActor () -> _NavigationBarAppearance)?
     /// The scheme the window shows: the preferred one, else the window's override, else the
     /// host's. Hosts paint their background with it (`paintsWindowBackground`).
     public var effectiveColorScheme: ColorScheme { rootEnvironment.colorScheme }

@@ -112,10 +112,25 @@ for (const [device, viewport, scale] of [['wide', { width: 900, height: 600 }, 1
   report.completion = { failed }; console.log(failed ? 'FAIL' : 'PASS', 'completion', failed);
   await page.close();
 }
+// The page's line looks at the scene's canvas (issue 1600). `__shows` says what it finds there: the
+// stand-in leaves the canvas itself empty.
+const looks = (real) => {
+  const draw = CanvasRenderingContext2D.prototype.drawImage;
+  if (!real) globalThis.__shows ??= true;
+  CanvasRenderingContext2D.prototype.drawImage = function (from, ...rest) {
+    const view = [...(globalThis.__swiftuiwebMetal?.views ?? [])].some(v => v.canvas === from);
+    if (!view || globalThis.__shows === undefined) return draw.call(this, from, ...rest);
+    if (globalThis.__shows) { this.fillStyle = '#123456'; this.fillRect(0, 0, 9, 9); }
+  };
+};
+const shows = async (page, until, first, then) => { if (!await until(first)) throw new Error('never said ' + first); await page.evaluate(then => { globalThis.__shows = then; }, then); };
 // The page always shows something (Examples/MetalDemo/index.html): its line over the scene, or why
 // there is none.
 for (const [name, text, prepare, act] of [
-  ['drawn', real ? /^Drawn with WebGPU, \d+ frames a second$/ : /frames a second/],   // the stand-in leaves the canvas itself empty
+  ['drawn', /^Drawn with WebGPU, \d+ frames a second$/],
+  ['empty', /but the picture looks empty/, page => page.addInitScript(() => { globalThis.__shows = false; })],
+  ['drawn-then-empty', /but the picture looks empty/, null, (page, until) => shows(page, until, /^Drawn with/, false)],
+  ['empty-then-drawn', /^Drawn with WebGPU, \d+ frames a second$/, page => page.addInitScript(() => { globalThis.__shows = false; }), (page, until) => shows(page, until, /looks empty/, true)],
   ['no-webgpu', /can't start here: this browser has no WebGPU/, page => page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }))],
   ['no-adapter', /can't start here: WebGPU found no GPU it can use/, page => page.addInitScript(() => { GPU.prototype.requestAdapter = async () => null; })],
   ['no-wasm', /couldn't start: HTTP 404 for MetalDemo\.wasm/, page => page.route('**/MetalDemo.wasm', r => r.fulfill({ status: 404, body: '' }))],
@@ -124,14 +139,31 @@ for (const [name, text, prepare, act] of [
 ]) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   if (!real) await page.addInitScript(standIn);
-  await prepare?.(page);
+  await prepare?.(page); await page.addInitScript(looks, real);
   const shown = () => page.evaluate(() => [...document.querySelectorAll('#loading.failed .status, #says:not([hidden])')].filter(e => e.checkVisibility()).map(e => e.textContent).join(' / '));
   const until = async (is) => { for (let i = 0; i < 120; i++) { if (is.test(await shown())) return true; await new Promise(r => setTimeout(r, 500)); } return false; };
   let ok = false;
-  try { await page.goto(url, { waitUntil: 'commit', timeout: 120000 }); if (act) { await until(/frames a second/); await act(page); } ok = await until(text); } catch (e) { report[`page-${name}-error`] = String(e).slice(0, 300); }
+  try { await page.goto(url, { waitUntil: 'commit', timeout: 120000 }); if (act) { await until(/frames a second/); await act(page, until); } ok = await until(text); } catch (e) { report[`page-${name}-error`] = String(e).slice(0, 300); }
   const says = await shown().catch(String); if (!ok) bad++;
   await page.screenshot({ path: `${out}/page-${name}.png` }).catch(() => {});
   report[`page-${name}`] = { ok, says }; console.log(ok ? 'PASS' : 'FAIL', `page-${name}`, says);
+  await page.close();
+}
+// What the app paints behind a see-through MTKView stays (issue 1589): the stand-in leaves the view's
+// own canvas clear, so the page shows the orange behind it.
+if (!real) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } }); await page.addInitScript(standIn);
+  let colour = 'nothing', above = false;
+  try {
+    await page.goto(`${url}?scene=cubes&over&bare`, { waitUntil: 'commit', timeout: 120000 });
+    await page.waitForFunction(() => [...(globalThis.__swiftuiwebMetal?.views ?? [])][0]?.frames >= 20 && !document.querySelector('#loading:not(.done)'), null, { timeout: 120000 });
+    await new Promise(r => setTimeout(r, 1000));
+    above = await page.evaluate(() => !!document.querySelector('[data-metal-over] canvas'));
+    const shot = await page.screenshot({ path: `${out}/see-through.png` });
+    colour = await page.evaluate(async (png) => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const d = c.getContext('2d'); d.drawImage(i, 0, 0); return [...d.getImageData(i.width / 2, i.height / 2, 1, 1).data].slice(0, 3).join(' '); }, shot.toString('base64'));
+  } catch (e) { colour = String(e).slice(0, 300); }
+  const [r, g, b] = colour.split(' ').map(Number), ok = above && r > 220 && g > 110 && g < 180 && b < 90; if (!ok) bad++;
+  report['see-through'] = { ok, colour, above }; console.log(ok ? 'PASS' : 'FAIL', 'see-through', colour, above ? 'above' : 'beneath');
   await page.close();
 }
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1)); await browser.close(); process.exit(bad ? 1 : 0);

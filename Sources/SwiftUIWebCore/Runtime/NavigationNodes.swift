@@ -979,6 +979,13 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         var bounds = absoluteBounds(context)
         let profile = environment.platformProfile
         let color = (environment.foregroundColor ?? .primary).resolve(in: environment).multiplyingAlpha(by: opacity)
+        // UIKit's appearance proxy (`UINavigationBar.appearance()`): its titles' colours and its
+        // appearances' backgrounds, which SwiftUI's bars follow on iOS (EasyCrypto's white titles).
+        let look = profile.isIOS ? runtime._navigationBarAppearance?() : nil
+        let inlineColor = look?.titleColor.map { $0.resolve(in: environment).multiplyingAlpha(by: opacity) } ?? color
+        let largeColor = look?.largeTitleColor.map { $0.resolve(in: environment).multiplyingAlpha(by: opacity) } ?? color
+        let atScrollEdge = bar.large && !bar.collapsed
+        let proxyBackground = atScrollEdge ? look?.scrollEdgeBackground : look?.background
         // The band fills from the stack's top; the title, glass and back button sit `barTopInset` lower.
         let band = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: bar.height)
         bounds.origin.y += barTopInset
@@ -988,10 +995,12 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         let background = runtime.toolbarBackground(for: .navigationBar)
         if let style = background.style {
             style._fill(Path(band), in: band, eoFill: false, environment: environment, scale: context.scale, into: &list)
+        } else if background.visibility != .hidden, let proxyBackground {
+            list.append(.fillRect(band, proxyBackground.resolve(in: environment).multiplyingAlpha(by: opacity)))
         } else if background.visibility == .visible {
             list.append(.fillRect(band, environment._windowBackground))
         }
-        if profile.isIOS, bar.large, bar.collapsed, background.visibility != .hidden, background.style == nil { paintGlass(strength: 1, collapsed: true, into: &list, bounds: bounds) }
+        if profile.isIOS, bar.large, bar.collapsed, background.visibility != .hidden, background.style == nil, proxyBackground == nil { paintGlass(strength: 1, collapsed: true, into: &list, bounds: bounds) }
         if let title = bar.title {
             if bar.showsLargeTitle {
                 // The large title scrolls up with the content until it is under the inline zone
@@ -1033,7 +1042,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                         let band = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: PlatformMetrics.navigationBarLargeHeight + PlatformMetrics.navigationSubtitleLargeExtra)
                         list.append(.beginFilter(.blur(radius: blur, opaque: false), bounds: band))
                     }
-                    list.append(.drawText(title, DisplayFont(font), origin: origin, color))
+                    list.append(.drawText(title, DisplayFont(font), origin: origin, largeColor))
                     drawSubtitle(alpha: 1)
                     if blur > 0 { list.append(.endGroup) }
                     paintGlass(strength: strength, into: &list, bounds: bounds)
@@ -1043,7 +1052,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                         list.append(.clipRect(CGRect(x: bounds.minX, y: bounds.minY + PlatformMetrics.navigationBarInlineHeight, width: bounds.width,
                                                      height: PlatformMetrics.navigationBarLargeHeight - PlatformMetrics.navigationBarInlineHeight)))
                     }
-                    list.append(.drawText(title, DisplayFont(font), origin: origin, color))
+                    list.append(.drawText(title, DisplayFont(font), origin: origin, largeColor))
                     drawSubtitle(alpha: 1)
                     if scroll > 0 { list.append(.restore) }
                 }
@@ -1057,7 +1066,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                     // centred in the bar.
                     let titleFont = Font.subheadline.weight(.semibold).resolve(profile: profile)
                     let titleWidth = runtime.layoutText(title, font: titleFont, width: nil).size.width
-                    list.append(.drawText(title, DisplayFont(titleFont), origin: CGPoint(x: bounds.midX - titleWidth / 2, y: bounds.minY + PlatformMetrics.navigationSubtitleInlineTitleBaseline), color))
+                    list.append(.drawText(title, DisplayFont(titleFont), origin: CGPoint(x: bounds.midX - titleWidth / 2, y: bounds.minY + PlatformMetrics.navigationSubtitleInlineTitleBaseline), inlineColor))
                     let subFont = Font.caption.resolve(profile: profile)
                     let subWidth = runtime.layoutText(subtitle, font: subFont, width: nil).size.width
                     let secondary = Color.secondary.resolve(in: environment).multiplyingAlpha(by: opacity)
@@ -1083,7 +1092,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                         }
                     }
                     let origin = CGPoint(x: x, y: bounds.minY + (PlatformMetrics.navigationBarInlineHeight - metrics.lineHeight) / 2 + metrics.baseline)
-                    list.append(.drawText(title, DisplayFont(font), origin: origin, color))
+                    list.append(.drawText(title, DisplayFont(font), origin: origin, inlineColor))
                 }
             }
         }

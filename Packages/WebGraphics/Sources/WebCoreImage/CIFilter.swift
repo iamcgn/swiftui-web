@@ -2,7 +2,7 @@
 // does, and its output image is the input's recipe with one more step. The built-in filters
 // here are the ones a display list can draw: colour matrices (colour controls, exposure,
 // colour matrix, invert, monochrome effects, sepia), Gaussian blur, source-over and blend-mode
-// composites, constant colours, QR codes, affine transforms and crops, and the photo filters
+// composites, constant colours, QR codes and Code 128 barcodes (CIBarcodes.swift), affine transforms and crops, and the photo filters
 // in CIFilterEffects.swift. Any other name gives nil.
 
 #if !canImport(CoreGraphics) || os(WASI)
@@ -301,6 +301,7 @@ open class CIFilter: CustomStringConvertible, NSCopying {
         ]
         for (name, mode) in modes { k[name] = blend(mode) }
         for (name, kind) in effectKinds() { k[name] = kind }
+        for (name, kind) in barcodeKinds() { k[name] = kind }
         return k
     }()
 }
