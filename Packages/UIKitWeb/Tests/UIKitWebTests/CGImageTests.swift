@@ -222,9 +222,8 @@ import Foundation
         let image = try #require(UIImage(data: Data(Self.greyPNG))?.cgImage)
         var levels = [UInt8](repeating: 0, count: 4)
         let drawn = levels.withUnsafeMutableBytes { raw -> Bool in
-            guard let ctx = CGContext(data: raw.baseAddress, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 2,
+            guard let ctx = UIGraphicsRecordingContext(data: raw.baseAddress, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 2,
                                       space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
-            ctx.interpolationQuality = .none
             ctx.draw(image, in: CGRect(x: 0, y: 0, width: 2, height: 2))
             return true
         }
