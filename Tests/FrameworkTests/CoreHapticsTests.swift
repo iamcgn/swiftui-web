@@ -113,6 +113,9 @@ import WebFoundation
         try await engine.stop()
     }
 
+    // Native only: the wait needs a timer, and wasm's test runner under node has no event loop to
+    // run one ("async io not supported"). In a page the start ahead runs on the browser's timer.
+    #if !os(WASI)
     /// A player started at a time ahead on the engine's clock buzzes then, and a cancel before
     /// it comes drops it.
     @Test func aStartAheadWaitsForItsTime() async throws {
@@ -142,6 +145,7 @@ import WebFoundation
         try player.start(atTime: CHHapticTimeImmediate)
         #expect(motor.buzzes.last == [30])
     }
+    #endif
 
     /// A pattern plays on a phone's motor as on and off steps (navigator.vibrate's pattern).
     @Test func aPatternBecomesTheMotorsSteps() throws {
