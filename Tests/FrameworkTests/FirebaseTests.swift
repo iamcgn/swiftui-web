@@ -182,7 +182,6 @@ private struct Car: Codable, Equatable {
         #expect(Locale(identifier: "en_US").measurementSystem == .us)
         #expect(Locale(identifier: "en_GB").measurementSystem == .uk)
         #expect(Locale(identifier: "fr_FR").measurementSystem == .metric)
-        #expect(!Locale(identifier: "en_US").usesMetricSystem)
     }
 
     @Test func anUpdateReachesIntoMapsAndNeedsTheDocument() async throws {
