@@ -13,6 +13,12 @@ WASM="$(ls "$DIR"/*.wasm | head -1)"
 RAW=$(stat -f%z "$WASM" 2>/dev/null || stat -c%s "$WASM")
 BR=$(brotli -q 11 -c "$WASM" | wc -c | tr -d ' ')
 echo "$WASM: raw $RAW bytes, brotli $BR bytes (budget $BUDGET)"
+# Full Foundation on wasm brings ICU's data and FoundationInternationalization (decision 0006):
+# about 43 MB raw, 11 MB brotli in the gallery of Dec 31, 2026, from one fixture file's
+# `import Foundation` (issue 1579). SwiftUI and the shadows re-export WebFoundation instead.
+if grep -qaF -e "-lFoundationInternationalization" "$WASM"; then
+  echo "::warning::$PKG links full Foundation and ICU: a target it builds imports Foundation where WebFoundation is meant (look for a bare 'import Foundation' outside #if !os(WASI))"
+fi
 if [[ "$BR" -gt "$BUDGET" ]]; then
   if [[ "${SIZE_GATE_ENFORCE:-0}" == 1 ]]; then echo "size gate FAILED"; exit 1; fi
   echo "::warning::$PKG is $((BR - BUDGET)) bytes over its brotli budget of $BUDGET (not enforced until parity)"

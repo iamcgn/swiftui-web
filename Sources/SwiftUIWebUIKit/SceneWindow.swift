@@ -26,6 +26,12 @@ public final class _SwiftUISceneWindow: UIWindow {
     /// Registers the scene's window for `runtime` unless the app brought a window of its own
     /// (an app delegate's, made during the launch the app's body ran).
     public static func install(for runtime: Runtime) {
+        // SwiftUI's navigation bars follow `UINavigationBar.appearance()`, as on a phone.
+        runtime._navigationBarAppearance = {
+            let look = UINavigationBar._proxyLook
+            return _NavigationBarAppearance(titleColor: look.title.map { Color(uiColor: $0) }, largeTitleColor: look.largeTitle.map { Color(uiColor: $0) },
+                                            background: look.background.map { Color(uiColor: $0) }, scrollEdgeBackground: look.scrollEdgeBackground.map { Color(uiColor: $0) })
+        }
         let scene = UIKitScene.shared
         guard scene.windows.isEmpty else { return }
         let window = _SwiftUISceneWindow(windowScene: scene.windowScene)
