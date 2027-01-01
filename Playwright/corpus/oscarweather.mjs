@@ -292,6 +292,34 @@ if (launched) {
       const ok = !!diff && !diff.error && diff.changed >= 0.005 * diff.of && diff.changed >= 10 * Math.max(diff.control, 1);
       check(`the ${id} layer draws its own pixels`, ok, JSON.stringify(diff));
     }
+    // How long the app takes to answer each of GL JS's draw calls (its Metal frame, as JSON,
+    // in the build the run made: debug unless the run asked for release), and how large the answers are, over three seconds of drawing.
+    const timing = await Promise.race([page.evaluate(() => new Promise((done) => {
+      const el = [...document.querySelectorAll('div')].find(d => d.__map), map = el.__map, ask = el.__ask, times = [];
+      let lastParts = null, lastBufferBytes = null;
+      el.__ask = (question) => {
+        // The app adds its own split of the time only when asked.
+        const timed = typeof question === 'string' ? question.replace(/\}$/, ',"timing":true}') : question;
+        const t = performance.now(); const answer = ask(timed); const asked = performance.now() - t;
+        // The app's own split (the layer's drawing, then the frame written), and the page's parse.
+        const split = answer && answer.match(/"ms":\[([0-9.e+-]+),([0-9.e+-]+)\]/);
+        const tail = answer && answer.match(/"parts":\[([^\]]*)\],"bufferBytes":([0-9]+)\}$/);
+        if (tail) { lastParts = tail[1]; lastBufferBytes = +tail[2]; }
+        const p = performance.now(); if (answer) JSON.parse(answer); const parsed = performance.now() - p;
+        times.push([asked, answer ? answer.length : 0, split ? +split[1] : null, split ? +split[2] : null, parsed]);
+        return answer;
+      };
+      const tick = setInterval(() => map.triggerRepaint(), 50);
+      setTimeout(() => {
+        clearInterval(tick); el.__ask = ask;
+        const ms = times.map(t => t[0]).sort((a, b) => a - b), bytes = times.reduce((n, t) => n + t[1], 0);
+        const at = (q) => ms.length ? +ms[Math.min(ms.length - 1, Math.floor(q * ms.length))].toFixed(2) : null;
+        const median = (i) => { const v = times.map(t => t[i]).filter(x => x !== null).sort((a, b) => a - b); return v.length ? +v[v.length >> 1].toFixed(2) : null; };
+        done({ answers: ms.length, medianMs: at(0.5), p90Ms: at(0.9), maxMs: ms.length ? +ms[ms.length - 1].toFixed(2) : null, meanBytes: ms.length ? Math.round(bytes / ms.length) : 0,
+          medianDrawMs: median(2), medianWriteMs: median(3), medianParseMs: median(4), lastWriteParts: lastParts, lastBufferBytes });
+      }, 3000);
+    })).catch(e => ({ error: String(e) })), new Promise((done) => setTimeout(() => done({ error: 'the page gave no answer in 30 s' }), 30000))]);
+    info('the app\'s draw answers', timing);
     // --moves-east <layer>: the made-up wind blows from the west, so what the layer draws should
     // move east. Two frames of the layer's own pixels (those that differ from the frame without
     // it) a second apart, compared two ways (see the check below).

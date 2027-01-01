@@ -8,7 +8,11 @@
 # Nothing of the app is kept in this repository or published: the clone and the bundle live in
 # the work folder, which CI leaves on the runner.
 #
-#   scripts/run-corpus-app.sh <App> <commit> [--work dir] [--ios] [--sdk name]
+#   scripts/run-corpus-app.sh <App> <commit> [--work dir] [--ios] [--sdk name] [--release]
+#
+# The build is a debug one, as an app's screenshot mode and other `#if DEBUG` code need. With
+# --release it is a release build with DEBUG still defined for every target, to time the app as
+# users run it.
 #
 # Prints, last, the folder to serve (its index.html loads the bundle).
 set -euo pipefail
@@ -16,12 +20,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="${1:?usage: run-corpus-app.sh <App> <commit> [--work dir] [--ios] [--sdk name]}"
 REF="${2:?the commit to build}"
 shift 2
-WORK="${RUNNER_TEMP:-/tmp}/corpus-run"; IOS=""; SDK="swift-$(cat "$ROOT/.swift-version")-RELEASE_wasm"
+WORK="${RUNNER_TEMP:-/tmp}/corpus-run"; IOS=""; RELEASE=""; SDK="swift-$(cat "$ROOT/.swift-version")-RELEASE_wasm"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --work) WORK="$2"; shift 2;;
     --ios) IOS="--ios"; shift;;
     --sdk) SDK="$2"; shift 2;;
+    --release) RELEASE=1; shift;;
     *) echo "unknown argument $1"; exit 1;;
   esac
 done
@@ -54,11 +59,21 @@ assert anchor in text, "the sweep's manifest has no dependencies list"
 text = text.replace(anchor, anchor + '        .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.49.0"),\n', 1)
 open(path, "w").write(text)
 PY
+if [[ -n "$RELEASE" ]]; then
+  python3 -I - "$WORK/pkg/Package.swift" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+assert "swiftSettings: [" in text
+open(path, "w").write(text.replace("swiftSettings: [", 'swiftSettings: [.define("DEBUG"), '))
+PY
+fi
 # swiftly picks its toolchain from the nearest .swift-version, and the work folder is outside
 # this checkout (a runner's home can hold an older one): this repository's version, here too.
 cp "$ROOT/.swift-version" "$WORK/pkg/.swift-version"
 # The page: the apps' own, which loads the bundle and the asset manifest from .build/wasm.
 cp "$ROOT/Apps/index.html" "$WORK/pkg/index.html"
-SWIFTUIWEB_WASM_SDK="$SDK" "$ROOT/scripts/build-wasm.sh" "$WORK/pkg" --debug --product "$PRODUCT"
+CONFIG=(--debug); [[ -n "$RELEASE" ]] && CONFIG=()
+SWIFTUIWEB_WASM_SDK="$SDK" "$ROOT/scripts/build-wasm.sh" "$WORK/pkg" ${CONFIG[@]+"${CONFIG[@]}"} --product "$PRODUCT"
 echo "corpus app: $APP ($PRODUCT) at $REF"
 echo "$WORK/pkg"

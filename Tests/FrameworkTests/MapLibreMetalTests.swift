@@ -204,6 +204,51 @@ private func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as?
         #expect(radii.first == 0 && abs((radii.last ?? 0) - 0.999) < 1e-6, "\(radii.prefix(3)) \(radii.suffix(3))")
     }
 
+    // A frame's buffers go as base64 written through pointers: the same text as Foundation's,
+    // for every length's padding, and the comparison that says a buffer changed.
+    @Test func buffersGoAsFoundationsBase64() {
+        for count in [0, 1, 2, 3, 4, 5, 63, 64, 1000] {
+            let bytes = (0..<count).map { UInt8(truncatingIfNeeded: $0 &* 37 &+ 11) }
+            let ours = bytes.withUnsafeBytes { _WebGLBase64.encode($0) }
+            #expect(ours == Data(bytes).base64EncodedString(), "\(count) bytes")
+            var other = bytes
+            #expect(bytes.withUnsafeBytes { a in other.withUnsafeBytes { b in _WebGLBase64.equal(a, b) } })
+            if count > 0 {
+                other[count - 1] ^= 1
+                #expect(!bytes.withUnsafeBytes { a in other.withUnsafeBytes { b in _WebGLBase64.equal(a, b) } }, "\(count) bytes")
+            }
+        }
+    }
+
+    // A buffer the app rewrites goes again, and one it left alone doesn't.
+    @Test func aRewrittenBufferGoesAgain() throws {
+        let device = _WebGLDevice()
+        let library = try device.makeLibrary(source: source, options: nil)
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = library.makeFunction(name: "spot_vertex")
+        descriptor.fragmentFunction = library.makeFunction(name: "spot_fragment")
+        let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        let corners = try #require(device.makeBuffer(length: 64, options: []))
+        func frame() throws -> [String: Any] {
+            device._beginFrame(context: "buffers", width: 10, height: 10)
+            let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+            let encoder = try #require(buffer.makeRenderCommandEncoder(descriptor: MTLRenderPassDescriptor()))
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setVertexBuffer(corners, offset: 0, index: 0)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            encoder.endEncoding()
+            buffer.commit()
+            return json(device._endFrame())
+        }
+        let first = try #require(try frame()["buffers"] as? [[String: Any]])
+        #expect(first.count == 1 && first.first?["d"] as? String == Data(count: 64).base64EncodedString())
+        #expect((try frame()["buffers"] as? [Any])?.isEmpty == true)
+        corners.contents().storeBytes(of: 1, toByteOffset: 60, as: UInt8.self)
+        let third = try #require(try frame()["buffers"] as? [[String: Any]])
+        var expected = [UInt8](repeating: 0, count: 64); expected[60] = 1
+        #expect(third.first?["d"] as? String == Data(expected).base64EncodedString())
+    }
+
     @Test func drawsOutsideAFrameAreDropped() throws {
         let device = _WebGLDevice()
         let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())
