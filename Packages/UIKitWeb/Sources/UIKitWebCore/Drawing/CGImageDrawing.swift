@@ -8,7 +8,7 @@
 // is painted here too, placed by its gravity.
 
 #if !canImport(CoreGraphics) || os(WASI)
-import WebFoundationFormats
+import WebPNG
 
 extension UIGraphicsRecordingContext {
     /// Draws `image` scaled into `rect`, flipped as CoreGraphics draws it.

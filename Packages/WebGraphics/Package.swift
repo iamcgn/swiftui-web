@@ -24,6 +24,7 @@ let package = Package(
     products: [
         .library(name: "WebFoundation", targets: ["WebFoundation"]),
         .library(name: "WebFoundationFormats", targets: ["WebFoundationFormats"]),
+        .library(name: "WebPNG", targets: ["WebPNG"]),
         .library(name: "WebDecimalFormats", targets: ["WebDecimalFormats"]),
         .library(name: "WebCombine", targets: ["WebCombine"]),
         .library(name: "WebGraphics", targets: ["WebGraphics"]),
@@ -63,11 +64,18 @@ let package = Package(
             name: "WebDecimalDivision",
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
+        // PNG pixels and raw DEFLATE, with no dependencies: UIKitWebCore draws PNGs into caller
+        // memory with them, and linking WebFoundationFormats for that added 0.8 MB (brotli) to
+        // every app (Counter, #1568).
+        .target(
+            name: "WebPNG",
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
         // Foundation's less used formatting, calendar search and XMLParser on wasm, re-exported by
         // `import Foundation` only (Packages/Shadows), so an app that never uses them does not ship them.
         .target(
             name: "WebFoundationFormats",
-            dependencies: ["WebFoundation"],
+            dependencies: ["WebFoundation", "WebPNG"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         // `Decimal.FormatStyle` on wasm. Naming `Decimal` links Foundation's Decimal (3.4 MB), so
@@ -157,7 +165,7 @@ let package = Package(
         ),
         .testTarget(
             name: "WebFoundationFormatsTests",
-            dependencies: ["WebFoundationFormats"],
+            dependencies: ["WebFoundationFormats", "WebPNG"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
