@@ -223,6 +223,48 @@ import SwiftUIWebHeadless
         #expect(log.inserted.last?.0 == 2)
     }
 
+    final class InsertLog {
+        var inserted: [(offset: Int, providers: [NSItemProvider])] = []
+    }
+
+    struct InsertingRows: View {
+        let log: InsertLog
+        let names = ["Ada", "Grace"]
+        var body: some View {
+            List {
+                ForEach(names, id: \.self) { name in Text(name)._probe(name) }
+                    .onInsert(of: [.plainText]) { offset, providers in log.inserted.append((offset, providers)) }
+            }
+        }
+    }
+
+    /// `ForEach.onInsert(of:perform:)`: a drop of items of the content types between a list's
+    /// rows calls the action with the insertion offset and an item provider per matching item;
+    /// a drop of other types is not taken.
+    @Test func onInsertTakesDropsBetweenListRows() {
+        let log = InsertLog()
+        let r = runtime(InsertingRows(log: log))
+        let ada = r.probeFrames["Ada"]!, grace = r.probeFrames["Grace"]!
+        #expect(!r.externalDragUpdated(types: ["image/png"], at: CGPoint(x: 100, y: grace.midY - 5)))
+        r.externalDragExited()
+        #expect(r.externalDragUpdated(types: ["text/plain"], at: CGPoint(x: 100, y: grace.midY - 5)))
+        #expect(commands(r).contains { $0.hasPrefix("fillRect(") && $0.contains(", 2) ") }, "an insertion line")
+        r.externalDrop(items: [ExternalDragItem(type: "text/plain", text: "Linus"), ExternalDragItem(type: "image/png", data: Data([1]))],
+                       at: CGPoint(x: 100, y: grace.midY - 5))
+        #expect(log.inserted.count == 1 && log.inserted[0].offset == 1 && log.inserted[0].providers.count == 1)
+        let provider = log.inserted.first?.providers.first
+        #expect(provider?.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) == true)
+        #if !canImport(Darwin)
+        var text: String?
+        provider?.loadDataRepresentation(forTypeIdentifier: UTType.plainText.identifier) { data, _ in
+            text = data.map { String(decoding: $0, as: UTF8.self) }
+        }
+        #expect(text == "Linus")
+        #endif
+        r.externalDrop(items: [ExternalDragItem(type: "text/plain", text: "Top")], at: CGPoint(x: 100, y: ada.midY - 5))
+        #expect(log.inserted.last?.offset == 0)
+    }
+
     // MARK: The generic forms packages write over SwiftUI's (swiftdata-transferrable)
 
     struct GenericRows: View {

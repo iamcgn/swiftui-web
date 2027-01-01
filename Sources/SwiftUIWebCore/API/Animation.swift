@@ -311,6 +311,11 @@ public struct BlurReplaceTransition: Sendable {
     }
     public var configuration: Configuration
     public init(configuration: Configuration = .downUp) { self.configuration = configuration }
+
+    /// The blur at the removed end, in points (the Gaussian's radius `blur(radius:)` takes).
+    /// Not measured against SwiftUI: chosen so the view is an unreadable smear where it is
+    /// already nearly transparent and still soft halfway.
+    package static let blurRadius: CGFloat = 20
 }
 
 /// A type-erased transition: how a view enters and leaves the tree under an animation.
@@ -388,16 +393,21 @@ public struct AnyTransition: Sendable {
         AnyTransition(kind: kind, animation: animation)
     }
 
-    /// Blurs and scales the view as it is inserted and removed, iOS 17's blur replace; here it
-    /// fades and scales, without the blur (transitions paint as fades, moves and scales).
+    /// Blurs, scales and fades the view as it is inserted and removed, iOS 17's blur replace.
     public static var blurReplace: AnyTransition { blurReplace(.downUp) }
     /// The blur replace transition with the configuration's scaling: down on removal and up on
-    /// insertion (`downUp`), or up both ways (`upUp`).
+    /// insertion (`downUp`), or up both ways (`upUp`). Both ways the view is blurred at the
+    /// removed end (`blur(radius:)` of `BlurReplaceTransition.blurRadius`, animating to none as
+    /// it comes in and back as it goes, as a `modifier(active:identity:)` part), and scaled and
+    /// faded by the built-in parts.
     public static func blurReplace(_ configuration: BlurReplaceTransition.Configuration = .downUp) -> AnyTransition {
+        let blur = AnyTransition.modifier(active: _BlurEffect(radius: BlurReplaceTransition.blurRadius, opaque: false),
+                                          identity: _BlurEffect(radius: 0, opaque: false))
         let inserted = AnyTransition.scale(0.8).combined(with: .opacity)
-        return configuration.scalesUpOnRemoval
-            ? .asymmetric(insertion: inserted, removal: AnyTransition.scale(1.2).combined(with: .opacity))
+        let scaled = configuration.scalesUpOnRemoval
+            ? AnyTransition.asymmetric(insertion: inserted, removal: AnyTransition.scale(1.2).combined(with: .opacity))
             : inserted
+        return blur.combined(with: scaled)
     }
 
     /// The symbol images inside the view appear and disappear with the appear and disappear

@@ -17,7 +17,7 @@ Apple docs: [ForEach](https://developer.apple.com/documentation/swiftui/foreach)
 | `init(_ data: Binding<C>, content: (Binding<C.Element>) -> R)` and the `id:` form | implemented; `Data == LazyMapSequence<C.Indices, (C.Index, ID)>`. Note that `Binding` is itself a `RandomAccessCollection` of element bindings, so `ForEach($items)` resolves to the plain collection initialiser with `Data == Binding<[Item]>`; behaviour is identical |
 | `init(_ data: Binding<C>, editActions:…)` (iOS 16 / macOS 13) | missing (needs `List`) |
 | `init(subviews:)`, `init(sections:)`, `ForEach(_:id:) { … }` over `Subviews` (iOS 18 / macOS 15) | missing |
-| `DynamicViewContent` (`data`), `onDelete`, `onMove`, `onInsert`, `ForEach(_:editActions:)` | `onDelete` and `onMove` drive a list's editing (`Docs/elements/List.md`, 2026-09-18); `onInsert` is accepted without effect |
+| `DynamicViewContent` (`data`), `onDelete`, `onMove`, `onInsert`, `ForEach(_:editActions:)` | `onDelete` and `onMove` drive a list's editing (`Docs/elements/List.md`, 2026-09-18); `onInsert(of:perform:)` takes a drop between a list's rows of items of its content types, with the insertion offset and an item provider per matching item (`ForEach`'s own form and the `DynamicViewContent` one, 2027-01-01) |
 
 `Section<Parent, Content, Footer>`:
 
@@ -82,7 +82,7 @@ inside lazy containers (resolved eagerly), the `ForEach(sections:)` form inside 
 ## Open
 
 - `Section` header styling inside `Form`, `Picker` (`List` is done: `Docs/elements/List.md`).
-- Duplicate-id warning; `onInsert` by drop.
+- Duplicate-id warning.
 - Tier B: Chromium and WebKit exact frames on all 14 fixtures (every identity step included);
   Firefox measures "Vegetables" 0.5 pt wider, which shifts the leading-aligned column of
   `section/title` and `section/foreach` by 0.25 pt (text-width class, not a ForEach/Section issue).

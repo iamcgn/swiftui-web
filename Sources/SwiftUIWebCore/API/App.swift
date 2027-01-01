@@ -629,8 +629,9 @@ public protocol App {
 /// The one instance of each app type, with its dynamic properties installed (decision 0021):
 /// a `@StateObject` model declared on the `App` lives for the process, as SwiftUI keeps one
 /// `App` value. The properties install into a node of their own; when one changes, the host
-/// reads the app's body again and updates the main window's root in place (`_appRemount`;
-/// the other windows keep their descriptors from launch).
+/// reads the app's body again and updates the main window's root in place (`_appRemount`),
+/// then hands the read's scenes to the runtime, which updates the other open windows and the
+/// commands in place (`Runtime.updateWindows`), as SwiftUI updates every scene.
 @MainActor private var appInstances: [ObjectIdentifier: (app: Any, storage: AnyObject?, made: Any)] = [:]
 @MainActor private let appPropertyRuntime = Runtime()
 @MainActor private let appPropertyNode = _AppPropertyNode(parent: nil, runtime: appPropertyRuntime, environment: EnvironmentValues())
@@ -638,6 +639,10 @@ public protocol App {
 /// How a host re-reads the app's body after an app-level state change: its runtime (whose
 /// scheduler coalesces the changes of one flush) and the re-mount.
 @MainActor public var _appRemount: (runtime: Runtime, apply: @MainActor () -> Void)?
+
+/// The scenes the latest read of the app's body described (`_windows()`), so a re-read the
+/// host makes through `_appRemount` reaches every window and the commands.
+@MainActor private var _appReadWindows: [_WindowDescriptor]?
 
 /// Told by a host once the app's root is mounted in its runtime, before the host runs: the
 /// framework registers what the app may reach through UIKit (the scene's window, decision 0021).
@@ -693,7 +698,11 @@ public protocol App {
         pending = true
         runtime.scheduler.enqueue { [weak self] in
             self?.pending = false
+            _appReadWindows = nil
             apply()
+            // The host's re-mount read the body; its scenes update the other windows and the
+            // commands (a host whose apply does not read the body leaves them as they are).
+            if let windows = _appReadWindows { runtime.updateWindows(windows) }
         }
     }
 }
@@ -755,8 +764,8 @@ extension App {
             for action in reading.actions { action() }
         }
         let objects = _appEnvironmentObjects
-        guard !objects.isEmpty else { return windows }
-        return windows.map { descriptor in
+        guard !objects.isEmpty else { _appReadWindows = windows; return windows }
+        let wrapped = windows.map { descriptor in
             var descriptor = descriptor
             let make = descriptor.make
             descriptor.make = { box in
@@ -766,6 +775,8 @@ extension App {
             }
             return descriptor
         }
+        _appReadWindows = wrapped
+        return wrapped
     }
 
     /// The root of the main window: the first window group (or window). A document group's

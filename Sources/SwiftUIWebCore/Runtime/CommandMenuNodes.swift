@@ -47,6 +47,19 @@ extension Runtime {
         }
     }
 
+    /// Updates the menus from another read of the app's body (`updateWindows`): each menu's
+    /// content updates its hidden root in place, keeping its views' state, as SwiftUI updates
+    /// the commands; menus added or taken out by the read mount the set again.
+    package func updateCommands(_ menus: [_CommandMenuData]) {
+        guard menus.count == commandsRoots.count,
+              zip(menus, commandMenuData).allSatisfy({ $0.title == $1.title && $0.placement == $1.placement && $0.position == $1.position })
+        else { return installCommands(menus) }
+        commandMenuData = menus
+        for (menu, root) in zip(menus, commandsRoots) {
+            root.update(view: menu.content, environment: root.environment)
+        }
+    }
+
     /// The menus for a host's menu bar: every menu's buttons, toggles and dividers in order,
     /// with their shortcuts and enabled states (read after a layout: the tree updates then).
     public var commandMenus: [_CommandMenu] {

@@ -121,6 +121,7 @@ package final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Cont
     private func reconcile(previous: [Entry], environment: EnvironmentValues, force: Bool) {
         // Lazy only inside a scroll view: everything else shows every element anyway.
         lazyAxis = hasEnclosingScrollView ? environment._lazyContainerAxis : nil
+        releasesElements = lazyAxis != nil && isInLazyContainer
         // Group survivors by id; a queue per id keeps duplicates stable in order.
         var available: [ID: [TypedNode<Content>]] = [:]
         var placeholders: [ID: [LazyPlaceholderNode]] = [:]
@@ -159,6 +160,21 @@ package final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Cont
     }
 
     // MARK: Laziness
+
+    /// Whether scrolled-away elements are released: a lazy stack's or grid's are; a list's rows
+    /// are kept (a list holds per-row state of its own: selection, swipes, editing).
+    private var releasesElements = false
+
+    /// Whether the nearest lazy container up to the scroll view is a lazy stack or grid.
+    private var isInLazyContainer: Bool {
+        var node = parent
+        while let current = node {
+            if current is any _LazyContainerNode { return true }
+            if current is any _ScrollViewport { return false }
+            node = current.parent
+        }
+        return false
+    }
 
     private var hasEnclosingScrollView: Bool {
         var node = parent
@@ -215,9 +231,40 @@ package final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Cont
         return changed
     }
 
-    /// Elements were created inside a layout pass: the estimate the remaining placeholders are
-    /// sized by changes, so their memos go, with this node's and its ancestors'; nothing else on
-    /// the page is re-measured.
+    /// SwiftUI keeps a lazy container's elements only while they are near the visible region:
+    /// one scrolled well out of view is released, its state and the subtree with it (an
+    /// `onDisappear` in it runs), and made afresh if it comes back. A placeholder of the size
+    /// the element last had stands for it, so the content's extent and what is in view do not
+    /// move. An element whose content makes several layout children (or none) is kept: one
+    /// placeholder could not take their places. A list keeps its rows (`releasesElements`).
+    package func release(outside keep: CGRect, contentOrigin origin: CGPoint) -> Bool {
+        guard releasesElements, isMounted, !keep.isEmpty else { return false }
+        var released = false
+        for index in entries.indices {
+            guard let node = entries[index].node else { continue }
+            let layout = node.layoutChildren
+            guard layout.count == 1, let target = layout.first, target.hasBeenPlaced else { continue }
+            let frame = target.frameInRoot
+            let rect = CGRect(x: frame.minX - origin.x, y: frame.minY - origin.y, width: frame.width, height: frame.height)
+            // Inside the window along both axes (a point-sized element on its edge counts as in).
+            func within(_ lower: CGFloat, _ upper: CGFloat, _ keepLower: CGFloat, _ keepUpper: CGFloat) -> Bool {
+                upper >= keepLower && lower <= keepUpper
+            }
+            guard !(within(rect.minX, rect.maxX, keep.minX, keep.maxX) && within(rect.minY, rect.maxY, keep.minY, keep.maxY)) else { continue }
+            let measured = LazyPlaceholderNode.Released(sizes: target.memoisedSizes, size: target.frame.size, spacing: target.layoutSpacing)
+            let placeholder = LazyPlaceholderNode(owner: self, released: measured)
+            node.unmount()
+            entries[index].node = nil
+            entries[index].placeholder = placeholder
+            released = true
+        }
+        if released { didMaterialize() }
+        return released
+    }
+
+    /// Elements were created (or released) inside a layout pass: the estimate the remaining
+    /// placeholders are sized by changes, so their memos go, with this node's and its
+    /// ancestors'; nothing else on the page is re-measured.
     private func didMaterialize() {
         estimate = nil
         for entry in entries { entry.placeholder?.invalidateSizeMemo() }
@@ -259,6 +306,14 @@ package final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Cont
         var total = CGSize.zero
         var count = 0
         for entry in entries {
+            // A released element counts with the size it had, so releasing one does not move
+            // the placeholders of the elements never made.
+            if let size = entry.placeholder?.releasedSize(for: proposal) {
+                total[axis] += size[axis]
+                total[axis == .vertical ? .horizontal : .vertical] = max(total[axis == .vertical ? .horizontal : .vertical], size[axis == .vertical ? .horizontal : .vertical])
+                count += 1
+                continue
+            }
             guard let node = entry.node else { continue }
             var along: CGFloat = 0, across: CGFloat = 0
             for child in node.layoutChildren {

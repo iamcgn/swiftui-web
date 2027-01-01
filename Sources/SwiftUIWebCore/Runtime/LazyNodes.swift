@@ -16,6 +16,10 @@ package protocol _LazyMaterializing: AnyObject {
     func materialize(id: AnyHashable) -> Bool
     /// Whether a placeholder stands for the element identified by `id`.
     func hasPlaceholder(id: AnyHashable) -> Bool
+    /// Releases the created elements that lie wholly outside `keep` (content coordinates, as
+    /// for `materialize`): each is torn down and a placeholder of its measured size stands for
+    /// it again; true when any was released.
+    func release(outside keep: CGRect, contentOrigin origin: CGPoint) -> Bool
 }
 
 /// The owner of placeholders: estimates their size from the elements it has created.
@@ -33,19 +37,39 @@ public struct _LazyPlaceholder: View {
 }
 
 /// Stands in for an element not yet created: the average size of the created ones along the
-/// lazy axis, the proposal across it; paints nothing.
+/// lazy axis, the proposal across it; paints nothing. One that stands for a released element
+/// keeps what the element measured, so the content keeps its extent and whatever is in view
+/// stays where it was.
 @MainActor
 package final class LazyPlaceholderNode: LayoutNode<_LazyPlaceholder> {
-    private unowned let owner: any _LazyEstimating
+    /// What a released element measured in its last layout: its sizes for the proposals it was
+    /// asked, the size it was placed at, and its spacing to its neighbours.
+    package struct Released {
+        package var sizes: [ProposedViewSize: CGSize]
+        package var size: CGSize
+        package var spacing: ViewSpacing
+    }
 
-    init(owner: any _LazyEstimating & ViewNode) {
+    private unowned let owner: any _LazyEstimating
+    private let released: Released?
+
+    init(owner: any _LazyEstimating & ViewNode, released: Released? = nil) {
         self.owner = owner
+        self.released = released
         super.init(view: _LazyPlaceholder(), parent: owner, runtime: owner.runtime, environment: owner.environment)
     }
 
-    override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
-        owner.estimatedSize(for: proposal)
+    /// The released element's size for `proposal`: what it answered then, else the size it was
+    /// placed at. Nil for an element never created.
+    package func releasedSize(for proposal: ProposedViewSize) -> CGSize? {
+        released.map { $0.sizes[proposal] ?? $0.size }
     }
+
+    override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
+        releasedSize(for: proposal) ?? owner.estimatedSize(for: proposal)
+    }
+
+    override package var layoutSpacing: ViewSpacing { released?.spacing ?? super.layoutSpacing }
 
     override package var nodeDescription: String { "LazyPlaceholder" }
 }
@@ -68,10 +92,15 @@ package func _lazySectionRole(of node: ViewNode, in container: ViewNode) -> _Laz
     return nil
 }
 
+/// A lazy stack's or grid's node, as a `ForEach` inside looks for it (only these release the
+/// elements that scroll well out of view; a list keeps its rows).
+@MainActor
+package protocol _LazyContainerNode: AnyObject {}
+
 /// Node for `_LazyContainer`: sizes and places its single layout child, then pins the sections'
 /// headers and footers within the enclosing scroll view's visible region (`lazy/pinned-*`).
 @MainActor
-package final class LazyContainerNode<Content: View>: LayoutNode<_LazyContainer<Content>> {
+package final class LazyContainerNode<Content: View>: LayoutNode<_LazyContainer<Content>>, _LazyContainerNode {
     package private(set) var child: TypedNode<Content>!
     /// Header and footer nodes moved to a pinned position, painted after everything else.
     private var pinnedNodes: [ViewNode] = []

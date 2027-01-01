@@ -28,7 +28,7 @@ questions decide painting:
   design, on the font's own line, so lines wrap by character; a single line is `count × advance` rounded to the nearest half point.
   A system symbol takes the placeholder frame, the same for every symbol.
 - `_drawsPlaceholders`: the placeholder layout, or the privacy reason on privacy-sensitive
-  content, which keeps its plain layout under the bars.
+  content, which takes the placeholder layout inside the size it has unredacted (below).
 
 Bars are `fillRRect`s in `_placeholderColor` (13.7 % ink: black in light, white in dark), one per
 line, standing on the baseline, as tall as the font's cap height rounded up to the half point,
@@ -114,15 +114,14 @@ as plain text and 50.5 as a placeholder; a button around it 80 and 74.5.
   an 80 pt frame around a 74.5 pt bezel, and a marked `VStack` takes 56 with its 50.5 pt text
   2.75 in.
 
-Ours approximates this with one flag: content marked itself (a text, an image, or a view with a
-body such as a button, toggle or label, also through environment modifiers such as `font`)
-keeps its plain layout, so its frame is right and its bar is the plain width (56 for 50);
-content inside a marked stack, group or layout modifier takes the placeholder layout, so its
-own frame is right and the container is 5.5 narrower than Apple's. Reproducing the modifier's
-frame needs the content measured unredacted as well, which the node tree does not do.
+Ours does the same (2027-01-01): `privacySensitive` is a layout modifier
+(`PrivacySensitiveNode`) that, under the privacy reason, measures its content for a proposal
+as it is unredacted (its subtree's memoised sizes set aside, sensitive content laid out plainly
+while `_PrivacyMeasurement.unredacted` is set) for its own size, and places the content, laid
+out as placeholders for the same proposal, in the middle of it. Without the privacy reason, or
+with `privacySensitive(false)`, it is its content.
 
 ## Not yet covered
 
-The exact corner radius; the `privacySensitive` modifier's own frame (see "Where
-privacySensitive sits"); the advance of the rounded and other designs at text styles rather than point sizes
+The exact corner radius; the advance of the rounded and other designs at text styles rather than point sizes
 (assumed the same per point size); the serif design's line at sizes that were not measured.

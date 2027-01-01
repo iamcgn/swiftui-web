@@ -196,15 +196,14 @@ extension ForEach where Content: View {
     }
 
     /// Sets the insertion action: a drop between the rows of a list carrying one of the content
-    /// types calls it with the insertion offset and the dropped values (the payloads themselves
-    /// here, where Apple hands item providers).
-    public func onInsert(of supportedContentTypes: [UTType], perform action: @escaping (Int, [Any]) -> Void) -> ForEach<Data, ID, Content> {
-        var copy = self
-        copy._dropInsert = _ForEachDrop(
-            accepts: { item in item.exporters.contains { exporter in exporter.contentType.map { type in supportedContentTypes.contains { type.conforms(to: $0) } } ?? false } || (item.value is String && supportedContentTypes.contains { $0.isText }) },
-            perform: { item, offset, _ in action(offset, item.isExternal ? item.external.compactMap { $0.text ?? ($0.data.map { $0 as Any }) } : [item.value]) },
-            isTargeted: { _ in })
-        return copy
+    /// types calls it with the insertion offset and an item provider for each dropped item of
+    /// those types, as SwiftUI does on iOS and macOS. Returns the `ForEach` itself (Apple's
+    /// `some DynamicViewContent`).
+    public func onInsert(of supportedContentTypes: [UTType], perform action: @escaping (Int, [NSItemProvider]) -> Void) -> ForEach<Data, ID, Content> {
+        _droppingBetweenRows(_ForEachDrop(
+            accepts: { !$0.itemProviders(for: supportedContentTypes).isEmpty },
+            perform: { item, offset, _ in action(offset, item.itemProviders(for: supportedContentTypes)) },
+            isTargeted: { _ in }))
     }
 
     /// Makes the rows a drop destination for `payloadType`: a drop between them calls `action`

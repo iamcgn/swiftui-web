@@ -21,6 +21,17 @@ import WebGraphics
         func body(content: Content) -> some View { content.opacity(amount) }
     }
 
+    /// An animatable modifier whose opacity is the square of its amount: interpolated, it is at
+    /// 0.25 halfway, where a tween of the opacity alone would be at 0.5.
+    struct Squared: AnimatableModifier {
+        var amount: Double
+        nonisolated var animatableData: Double {
+            get { amount }
+            set { amount = newValue }
+        }
+        func body(content: Content) -> some View { content.opacity(amount * amount) }
+    }
+
     struct Dim: Transition {
         func body(content: Content, phase: TransitionPhase) -> some View { content.opacity(phase.isIdentity ? 1 : 0.5) }
     }
@@ -105,6 +116,67 @@ import WebGraphics
         model.show = false
         relayout(r)
         #expect(!commands(r).contains { $0.contains(Self.red) } && count.left == 1)
+    }
+
+    /// An animatable active modifier is interpolated: its body is evaluated each frame with the
+    /// amount between the active and identity ones.
+    @Test func anAnimatableModifierIsInterpolated() {
+        let model = Model(), count = Count()
+        let r = runtime(model, .modifier(active: Squared(amount: 0), identity: Squared(amount: 1)), count)
+        withAnimation(.linear(duration: 1)) { model.show = true }
+        relayout(r)
+        #expect(!redShows(r))
+        r.advanceAnimations(elapsed: 0)
+        relayout(r)
+        r.advanceAnimations(elapsed: 0.5)
+        relayout(r)
+        #expect(commands(r).contains("beginGroup(opacity: 0.25)"))
+        r.advanceAnimations(elapsed: 0.6)
+        relayout(r)
+        #expect(redShows(r) && !commands(r).contains { $0.hasPrefix("beginGroup(opacity: 0.") })
+        withAnimation(.linear(duration: 1)) { model.show = false }
+        relayout(r)
+        r.advanceAnimations(elapsed: 0.5)
+        relayout(r)
+        #expect(commands(r).contains("beginGroup(opacity: 0.25)") && count.left == 0)
+        r.advanceAnimations(elapsed: 0.6)
+        relayout(r)
+        #expect(count.left == 1)
+    }
+
+    /// `blurReplace` blurs the view at its removed end as well as scaling and fading it: inserted
+    /// at the full blur, which animates to none, and removed back to it.
+    @Test func blurReplacePaintsItsBlur() {
+        let model = Model(), count = Count()
+        let r = runtime(model, .blurReplace, count)
+        func blur(_ radius: String) -> Bool { commands(r).contains { $0.hasPrefix("beginFilter(blur(\(radius))") } }
+        withAnimation(.linear(duration: 1)) { model.show = true }
+        relayout(r)
+        // Inserted transparent (nothing painted), at the full blur.
+        #expect(!commands(r).contains { $0.contains(Self.red) } && count.appeared == 1)
+        r.advanceAnimations(elapsed: 0)
+        relayout(r)
+        r.advanceAnimations(elapsed: 0.5)
+        #expect(blur("10"))
+        r.advanceAnimations(elapsed: 0.6)
+        relayout(r)
+        let settled = commands(r)
+        #expect(settled.contains { $0.contains(Self.red) } && !settled.contains { $0.hasPrefix("beginFilter(blur") })
+        withAnimation(.linear(duration: 1)) { model.show = false }
+        relayout(r)
+        r.advanceAnimations(elapsed: 0.25)
+        #expect(blur("5") && count.left == 0)
+        r.advanceAnimations(elapsed: 0.8)
+        relayout(r)
+        #expect(!commands(r).contains { $0.contains(Self.red) } && count.left == 1)
+        // Without an animation there is no blur at all.
+        model.show = true
+        relayout(r)
+        #expect(redShows(r) && !commands(r).contains { $0.hasPrefix("beginFilter(blur") })
+        // The Transition type reads as the same transition: the blur part beside the scale and fade.
+        let upUp = AnyTransition(BlurReplaceTransition(configuration: .upUp))
+        let parts = upUp.customParts()
+        #expect(parts.count == 1 && upUp.effects(insertion: false).scale == 1.2 && upUp.effects(insertion: false).fades)
     }
 
     /// An asymmetric transition applies the app's part on its own side only: inserted with the

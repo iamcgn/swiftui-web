@@ -76,6 +76,9 @@ public final class NativeHost {
                 guard let self else { return }
                 self.runtime.mount(self.root())
                 self.runtime.requestLayout()
+                // The runtime updates the commands from the same read once this returns; the
+                // menu bar follows them after that (its signature skips an unchanged bar).
+                Task { @MainActor [weak self] in self?.installMenuBar() }
             })
             _appDidMount?(self.runtime)
             self.runtime.restoreWindows()

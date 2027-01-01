@@ -230,6 +230,13 @@ open class ViewNode {
         planCache.removeAll(keepingCapacity: true)
     }
 
+    /// The sizes memoised in the current layout pass, by proposal: a lazy element released
+    /// mid-layout hands them to the placeholder that stands for it.
+    package final var memoisedSizes: [ProposedViewSize: CGSize] {
+        refreshSizeMemo()
+        return sizeCache
+    }
+
     /// The memos go when the runtime's layout generation moved on.
     private func refreshSizeMemo() {
         let generation = runtime.layoutGeneration

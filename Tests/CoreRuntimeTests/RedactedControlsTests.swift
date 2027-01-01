@@ -67,8 +67,8 @@ import SwiftUIWebHeadless
         #expect(has(commands(field, iOS: true), "drawText(\"Hello\""))
     }
 
-    /// Under the privacy reason a text marked itself keeps its plain width; inside a marked
-    /// stack, group or padding it takes the placeholder layout (redacted/privacy-nesting).
+    /// Under the privacy reason a text marked itself keeps its plain width (the modifier's frame);
+    /// inside a marked stack, group or padding it takes the placeholder layout (redacted/privacy-nesting).
     @Test func sensitiveContainersUseThePlaceholderLayout() throws {
         func width<V: View>(_ view: V) throws -> CGFloat {
             try #require(runtime(view.redacted(reason: .privacy)).probeFrames["t"]).width
@@ -81,6 +81,35 @@ import SwiftUIWebHeadless
         #expect(try width(VStack { Text("Bordered")._probe("t") }.privacySensitive()) == placeholder)
         #expect(try width(Group { Text("Bordered")._probe("t") }.privacySensitive()) == placeholder)
         #expect(try width(Text("Bordered")._probe("t").padding(4).privacySensitive()) == placeholder)
+    }
+
+    /// The `privacySensitive` modifier keeps the size its content has unredacted and centres the
+    /// redacted content in it (macOS 27.0.1: a text marked itself is a 56 pt frame around a 50 pt
+    /// bar, a button an 80 pt frame around a 74.5 pt bezel, a marked VStack 56 with its 50.5 pt
+    /// text 2.75 in).
+    @Test func theModifierKeepsTheUnredactedSizeAroundCentredContent() throws {
+        func frames<V: View>(_ view: V, redaction: RedactionReasons = .privacy) throws -> (outer: CGRect, inner: CGRect) {
+            let probes = runtime(view._probe("out").redacted(reason: redaction)).probeFrames
+            return try (#require(probes["out"]), #require(probes["in"]))
+        }
+        let plain = try #require(runtime(Text("Bordered")._probe("t")).probeFrames["t"]).width
+        let stack = try frames(VStack { Text("Bordered")._probe("in") }.privacySensitive())
+        #expect(stack.outer.width == plain && stack.inner.width == 50.5)
+        #expect(stack.inner.minX - stack.outer.minX == (plain - 50.5) / 2)
+        let text = try frames(Text("Bordered")._probe("in").privacySensitive())
+        #expect(text.outer.width == plain && text.inner.width == 50.5 && text.inner.midX == text.outer.midX)
+        // Its bar is the placeholder's, inside the plain frame.
+        let bars = runtime(Text("Bordered").privacySensitive().redacted(reason: .privacy)).render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("fillRRect") }
+        #expect(bars.count == 1 && bars[0].contains(", 50.5, "), "\(bars)")
+        let plainButton = try #require(runtime(Button("Bordered") {}._probe("b")).probeFrames["b"]).width
+        let placeholderButton = try #require(runtime(Button("Bordered") {}._probe("b").redacted(reason: .placeholder)).probeFrames["b"]).width
+        let button = try frames(Button("Bordered") {}._probe("in").privacySensitive())
+        #expect(button.outer.width == plainButton && button.inner.width == placeholderButton && placeholderButton < plainButton)
+        // Without the privacy reason, or unmarked, the modifier is its content.
+        let shown = try frames(Text("Bordered")._probe("in").privacySensitive(), redaction: .placeholder)
+        #expect(shown.outer == shown.inner && shown.outer.width == plain)
+        let unmarked = try frames(Text("Bordered")._probe("in").privacySensitive(false))
+        #expect(unmarked.outer == unmarked.inner && unmarked.outer.width == plain)
     }
 }
 #endif
