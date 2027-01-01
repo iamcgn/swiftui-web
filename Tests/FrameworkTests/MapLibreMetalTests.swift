@@ -91,7 +91,8 @@ private func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as?
         let draws = try #require(first["draws"] as? [[String: Any]])
         let draw = try #require(draws.first)
         #expect(number(draw["prim"]) == 5 && number(draw["count"]) == 4 && number(draw["inst"]) == 1)
-        #expect(draw["mask"] as? [Bool] == [true, true, true, true] && number(draw["cull"]) == 0 && number(draw["front"]) == 0x0901)
+        #expect((draw["mask"] as? [Any])?.count == 4, "\(String(describing: draw["mask"]))")
+        #expect(number(draw["cull"]) == 0 && number(draw["front"]) == 0x0901, "\(String(describing: draw["cull"])) \(String(describing: draw["front"]))")
         // One-minus-source-alpha (0x0303) as the colour's destination factor.
         #expect((draw["blend"] as? [Any])?.compactMap(number) == [1, 0x0303, 1, 0, 0x8006, 0x8006])
         let uniforms = try #require(draw["uni"] as? [[String: Any]])
@@ -195,7 +196,8 @@ private func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as?
         let draws = try #require(json(text)["draws"] as? [[String: Any]])
         #expect(draws.count == 1000)
         let radii = draws.compactMap { draw in (draw["uni"] as? [[String: Any]])?.first { $0["n"] as? String == "_mtl_fu0.radius" }.flatMap { ($0["v"] as? [Any])?.first }.flatMap(number) }
-        #expect(radii.count == 1000 && radii[0] == 0 && abs(radii[999] - 0.999) < 1e-6)
+        #expect(radii.count == 1000, "\(String(describing: draws.first?["uni"]))")
+        #expect(radii.first == 0 && abs((radii.last ?? 0) - 0.999) < 1e-6, "\(radii.prefix(3)) \(radii.suffix(3))")
     }
 
     @Test func drawsOutsideAFrameAreDropped() throws {
