@@ -31,6 +31,59 @@ public typealias simd_uint4 = SIMD4<UInt32>
 public typealias simd_uchar4 = SIMD4<UInt8>
 public typealias simd_ushort2 = SIMD2<UInt16>
 public typealias simd_bool = Bool
+// The other element types and widths simd names.
+public typealias simd_char1 = Int8
+public typealias simd_char2 = SIMD2<Int8>
+public typealias simd_char3 = SIMD3<Int8>
+public typealias simd_char4 = SIMD4<Int8>
+public typealias simd_char8 = SIMD8<Int8>
+public typealias simd_char16 = SIMD16<Int8>
+public typealias simd_char32 = SIMD32<Int8>
+public typealias simd_char64 = SIMD64<Int8>
+public typealias simd_uchar1 = UInt8
+public typealias simd_uchar2 = SIMD2<UInt8>
+public typealias simd_uchar3 = SIMD3<UInt8>
+public typealias simd_uchar8 = SIMD8<UInt8>
+public typealias simd_uchar16 = SIMD16<UInt8>
+public typealias simd_uchar32 = SIMD32<UInt8>
+public typealias simd_uchar64 = SIMD64<UInt8>
+public typealias simd_short1 = Int16
+public typealias simd_short2 = SIMD2<Int16>
+public typealias simd_short3 = SIMD3<Int16>
+public typealias simd_short4 = SIMD4<Int16>
+public typealias simd_short8 = SIMD8<Int16>
+public typealias simd_short16 = SIMD16<Int16>
+public typealias simd_short32 = SIMD32<Int16>
+public typealias simd_ushort1 = UInt16
+public typealias simd_ushort3 = SIMD3<UInt16>
+public typealias simd_ushort4 = SIMD4<UInt16>
+public typealias simd_ushort8 = SIMD8<UInt16>
+public typealias simd_ushort16 = SIMD16<UInt16>
+public typealias simd_ushort32 = SIMD32<UInt16>
+public typealias simd_int8 = SIMD8<Int32>
+public typealias simd_int16 = SIMD16<Int32>
+public typealias simd_uint8 = SIMD8<UInt32>
+public typealias simd_uint16 = SIMD16<UInt32>
+public typealias simd_long1 = Int
+public typealias simd_long2 = SIMD2<Int>
+public typealias simd_long3 = SIMD3<Int>
+public typealias simd_long4 = SIMD4<Int>
+public typealias simd_long8 = SIMD8<Int>
+public typealias simd_ulong1 = UInt
+public typealias simd_ulong2 = SIMD2<UInt>
+public typealias simd_ulong3 = SIMD3<UInt>
+public typealias simd_ulong4 = SIMD4<UInt>
+public typealias simd_ulong8 = SIMD8<UInt>
+#if !(os(macOS) && arch(x86_64))
+// Half precision: Float16 is missing on Intel Macs, as Apple's half types are there.
+public typealias simd_half1 = Float16
+public typealias simd_half2 = SIMD2<Float16>
+public typealias simd_half3 = SIMD3<Float16>
+public typealias simd_half4 = SIMD4<Float16>
+public typealias simd_half8 = SIMD8<Float16>
+public typealias simd_half16 = SIMD16<Float16>
+public typealias simd_half32 = SIMD32<Float16>
+#endif
 
 public typealias float2 = SIMD2<Float>
 public typealias float3 = SIMD3<Float>
@@ -206,3 +259,27 @@ public func floor<V: SIMD>(_ x: V) -> V where V.Scalar: BinaryFloatingPoint { si
 public func ceil<V: SIMD>(_ x: V) -> V where V.Scalar: BinaryFloatingPoint { simd_ceil(x) }
 public func trunc<V: SIMD>(_ x: V) -> V where V.Scalar: BinaryFloatingPoint { simd_trunc(x) }
 public func sqrt<V: SIMD>(_ x: V) -> V where V.Scalar: BinaryFloatingPoint { simd_sqrt(x) }
+
+// MARK: - Fast, precise and fused forms
+
+// simd's fast forms trade the last bits for speed and its precise ones don't; both answer the
+// plain forms' values here, which are the precise ones.
+public func simd_fast_length<V: SIMD>(_ x: V) -> V.Scalar where V.Scalar: BinaryFloatingPoint { simd_length(x) }
+public func simd_precise_length<V: SIMD>(_ x: V) -> V.Scalar where V.Scalar: BinaryFloatingPoint { simd_length(x) }
+public func simd_fast_distance<V: SIMD>(_ x: V, _ y: V) -> V.Scalar where V.Scalar: BinaryFloatingPoint { simd_distance(x, y) }
+public func simd_precise_distance<V: SIMD>(_ x: V, _ y: V) -> V.Scalar where V.Scalar: BinaryFloatingPoint { simd_distance(x, y) }
+public func simd_fast_normalize<V: SIMD>(_ x: V) -> V where V.Scalar: BinaryFloatingPoint { simd_normalize(x) }
+public func simd_precise_normalize<V: SIMD>(_ x: V) -> V where V.Scalar: BinaryFloatingPoint { simd_normalize(x) }
+public func simd_fast_recip<V: SIMD>(_ x: V) -> V where V.Scalar: BinaryFloatingPoint { simd_recip(x) }
+public func simd_precise_recip<V: SIMD>(_ x: V) -> V where V.Scalar: BinaryFloatingPoint { simd_recip(x) }
+public func simd_fast_rsqrt<V: SIMD>(_ x: V) -> V where V.Scalar: BinaryFloatingPoint { simd_rsqrt(x) }
+public func simd_precise_rsqrt<V: SIMD>(_ x: V) -> V where V.Scalar: BinaryFloatingPoint { simd_rsqrt(x) }
+public func simd_fast_recip<T: BinaryFloatingPoint>(_ x: T) -> T { simd_recip(x) }
+public func simd_precise_recip<T: BinaryFloatingPoint>(_ x: T) -> T { simd_recip(x) }
+public func simd_fast_rsqrt<T: BinaryFloatingPoint>(_ x: T) -> T { simd_rsqrt(x) }
+public func simd_precise_rsqrt<T: BinaryFloatingPoint>(_ x: T) -> T { simd_rsqrt(x) }
+/// `x × y + z`, rounded once.
+public func simd_muladd<V: SIMD>(_ x: V, _ y: V, _ z: V) -> V where V.Scalar: BinaryFloatingPoint {
+    V(x.indices.map { z[$0].addingProduct(x[$0], y[$0]) })
+}
+public func simd_muladd<T: BinaryFloatingPoint>(_ x: T, _ y: T, _ z: T) -> T { z.addingProduct(x, y) }
