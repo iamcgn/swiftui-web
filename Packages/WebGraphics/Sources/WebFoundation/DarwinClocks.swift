@@ -36,7 +36,8 @@ public func clock_gettime_nsec_np(_ clock_id: _DarwinClockID) -> UInt64 {
 public func clock_gettime(_ clock_id: _DarwinClockID, _ time: UnsafeMutablePointer<timespec>!) -> Int32 {
     let nanoseconds = clock_gettime_nsec_np(clock_id)
     time.pointee.tv_sec = time_t(nanoseconds / 1_000_000_000)
-    time.pointee.tv_nsec = Int(nanoseconds % 1_000_000_000)
+    // `long`: Int on wasm32, Int32 where Int is 64 bits wide (decision 0033, EasyCrypto).
+    time.pointee.tv_nsec = .init(nanoseconds % 1_000_000_000)
     return 0
 }
 #endif
