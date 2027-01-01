@@ -322,6 +322,10 @@ class SourcePorts(unittest.TestCase):
             text = "\n".join(f.read_text() for f in folder.glob("*.swift"))
             self.assertIn("@_exported import MailCore2", text)
             self.assertIn("MailCore2", sweep.PORTS)
+            # PR 1608's sweep-graph check: describe_app read the stand-in's file from OldOS's clone.
+            port = {"module": "MailCore", "package_dir": "mailcore2", "port": True,
+                    "files": [str(f.relative_to(sweep.REPO_ROOT)) for f in folder.glob("*.swift")]}
+            self.assertTrue(all((sweep.target_base(port, None, root) / f).is_file() for f in port["files"]))
 
     def test_a_package_builds_with_the_traits_its_dependents_ask(self):
         # Scan 53098231006: Thunderbird's IMAP asks swift-nio-imap for a trait its default set

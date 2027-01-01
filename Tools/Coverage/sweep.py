@@ -1675,7 +1675,7 @@ def describe_app(entry, root: Path, work: Path = None):
         for t in targets[:local_count]:
             imported = set()
             for f in t["files"]:
-                for line in (root / f).read_text(errors="replace").splitlines():
+                for line in (target_base(t, None, root) / f).read_text(errors="replace").splitlines():
                     m = IMPORT.match(line)
                     if m:
                         imported.add(m.group(3))
@@ -1747,12 +1747,12 @@ def describe_app(entry, root: Path, work: Path = None):
                          | {p.stem for p in root.rglob("*.symbolset")})
     model_entities = sorted(set(re.findall(r'<entity name="([^"]+)"', "\n".join(
         c.read_text(errors="replace") for c in root.rglob("contents") if ".xcdatamodel" in str(c)))))
-    os_conditions = sum(1 for t in targets if not t.get("remote") for f in t["files"]
+    os_conditions = sum(1 for t in targets if not t.get("remote") and not t.get("port") for f in t["files"]
                         if re.search(r"#(?:else)?if\b[^\n]*\bos\((?:iOS|macOS|watchOS|tvOS|visionOS)\)", (root / f).read_text(errors="replace")))
     return {
         "targets": targets, "notes": notes, "missing_imports": missing,
         "asset_names": asset_names, "model_entities": model_entities, "os_condition_files": os_conditions,
-        "files": sum(len(t["files"]) for t in targets if not t.get("skip") and not t.get("remote")),
+        "files": sum(len(t["files"]) for t in targets if not t.get("skip") and not t.get("remote") and not t.get("port")),
         "packages": sorted({t["remote"] for t in targets if t.get("remote")}),
         "pins": pins,
     }
@@ -3275,7 +3275,7 @@ def cmd_run(args):
                     print("  end of the build output:")
                     for line in status[-1]["tail"].splitlines():
                         print(f"    | {line}")
-        files = [f for t in app["targets"] if not t.get("skip") and not t.get("remote") for f in t["files"]]
+        files = [f for t in app["targets"] if not t.get("skip") and not t.get("remote") and not t.get("port") for f in t["files"]]
         results["apps"].append({
             **{k: app.get(k) for k in ("name", "repo", "sha", "control", "missing_imports", "asset_names",
                                        "model_entities", "os_condition_files", "files", "notes")},
