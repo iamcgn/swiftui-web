@@ -19,6 +19,29 @@ echo "$WASM: raw $RAW bytes, brotli $BR bytes (budget $BUDGET)"
 if grep -qaF -e "-lFoundationInternationalization" "$WASM"; then
   echo "::warning::$PKG links full Foundation and ICU: a target it builds imports Foundation where WebFoundation is meant (look for a bare 'import Foundation' outside #if !os(WASI))"
 fi
+# Which of our larger modules the bundle links, by their mangled names (a Swift module M appears
+# as <length>M in the symbols and metadata that name it). SIZE_GATE_NO_MODULES lists modules the
+# bundle must not link: Counter had WebFoundationFormats put back through Core Image's barcodes
+# (#1577) a day after #1597 took it out, 0.85 MB brotli that no size check named. Like the
+# budgets, it warns by name until parity and fails only with SIZE_GATE_ENFORCE=1; at parity it
+# turns into a failure with the other limits.
+python3 - "$WASM" "$PKG" "${SIZE_GATE_NO_MODULES:-}" "${SIZE_GATE_ENFORCE:-0}" <<'PY'
+import re, sys
+wasm, pkg, banned, enforce = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4] == "1"
+data = open(wasm, "rb").read()
+def links(module):
+    return re.search(rb"(?<![0-9])%d%s(?![a-z])" % (len(module), module.encode()), data) is not None
+if not links("SwiftUI") and not links("UIKitWebCore"):
+    print(f"::warning::{pkg}: the bundle carries no module names, so the module check can't run")
+    sys.exit(0)
+watched = ["WebFoundationFormats", "WebMetal", "WebPNG", "WebBarcodes", "WebImageDestination"]
+print(f"{pkg} links: " + (", ".join(m for m in watched if links(m)) or "none of " + ", ".join(watched)))
+bad = [m for m in banned if links(m)]
+for m in bad:
+    level = "error" if enforce else "warning"
+    print(f"::{level}::{pkg} LINKS {m}, WHICH IT MUST NOT: a target every app links has started depending on it (check the Package.swift dependencies that name it)")
+sys.exit(1 if bad and enforce else 0)
+PY
 if [[ "$BR" -gt "$BUDGET" ]]; then
   if [[ "${SIZE_GATE_ENFORCE:-0}" == 1 ]]; then echo "size gate FAILED"; exit 1; fi
   echo "::warning::$PKG is $((BR - BUDGET)) bytes over its brotli budget of $BUDGET (not enforced until parity)"

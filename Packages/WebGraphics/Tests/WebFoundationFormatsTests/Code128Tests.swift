@@ -1,8 +1,8 @@
-// Code 128 barcodes (WebFoundationFormats' Code128.swift): the code sets the encoder picks, the
+// Code 128 barcodes (WebBarcodes' Code128.swift): the code sets the encoder picks, the
 // check symbol, the bars read back through the symbol table, and on macOS, where Apple's Core
 // Image is at hand, the same bars as `CICode128BarcodeGenerator` draws.
 import Testing
-@testable import WebFoundationFormats
+@testable import WebBarcodes
 #if canImport(CoreImage)
 import CoreImage
 import CoreGraphics
