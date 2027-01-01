@@ -30,6 +30,8 @@ import Testing
         #expect(parent.completedUnitCount == 6)
     }
 
+    // Linux's Foundation has no performAsCurrent.
+    #if os(WASI) || canImport(Darwin)
     @Test func performAsCurrentGivesTheUnitsToWhatTheWorkMakes() {
         let outer = Progress(totalUnitCount: 1)
         let made = outer.performAsCurrent(withPendingUnitCount: 1) { Progress(totalUnitCount: 5) }
@@ -37,6 +39,7 @@ import Testing
         made.completedUnitCount = 5
         #expect(outer.isFinished)
     }
+    #endif
 }
 
 /// Waiting on an operation queue: Foundation's blocks until the work is done; WebFoundation's
