@@ -1,0 +1,35 @@
+name: webgpu-probe-try
+on: { push: { branches: [claude/webgpu-probe-try] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env: { SWIFT_VERSION: "6.4.4" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/ci-git-auth.sh
+      - run: |
+          scripts/ci-linux-browser-setup.sh > setup.log 2>&1 || { tail -30 setup.log; exit 1; }
+          . ~/.swiftly/env.sh
+          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
+            --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          . ~/.swiftly/env.sh; sudo apt-get install -y -q brotli binaryen > /dev/null
+          export ROOT="$PWD" DIST="$PWD/Examples/Landing/dist"; mkdir -p "$DIST"
+          (echo 'set -euo pipefail'; sed -n '/^# The Metal demo (decision 0032)/,/^fi$/p' scripts/build-landing.sh) > /tmp/part.sh
+          bash /tmp/part.sh > b.log 2>&1 || { grep -A6 "error:" b.log | head -60; tail -20 b.log; exit 1; }
+          grep -E "^metal:|warning::build" b.log || true; ls -la "$DIST/metal" "$DIST"/metal/bundle*; grep -n "bundle-\|data-wasm-bytes=" "$DIST/metal/index.html"
+          scripts/size-gate.sh Examples/MetalDemo 4718592; gzip -9 -c "$DIST"/metal/bundle*/MetalDemo.wasm | wc -c
+      - run: |
+          (cd Playwright && npm install && npx playwright install --with-deps chromium) > /tmp/pw.log 2>&1
+          python3 -m http.server 8789 --bind 127.0.0.1 --directory Examples/Landing/dist >/dev/null 2>&1 & sleep 1
+          cd Playwright && timeout 700 node --import ./ci-local-shim.mjs webgpu-metal/probe.mjs http://127.0.0.1:8789/metal/ --out /tmp/o --channel chrome | cut -c1-900
+          exit ${PIPESTATUS[0]}
+      - if: always()
+        run: |
+          . ~/.swiftly/env.sh; scripts/build-wasm.sh Examples/SeeThroughMetal > b2.log 2>&1 || { grep -A6 "error:" b2.log | head -40; tail -5 b2.log; exit 1; }
+          python3 -m http.server 8790 --bind 127.0.0.1 --directory Examples/SeeThroughMetal >/dev/null 2>&1 & sleep 1
+          cd Playwright && timeout 300 node --import ./ci-local-shim.mjs see-through-metal-probe.mjs http://127.0.0.1:8790/index.html --out /tmp/st
