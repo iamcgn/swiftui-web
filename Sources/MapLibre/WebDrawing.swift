@@ -12,8 +12,12 @@
 #if os(WASI)
 import WebFoundation
 import WebMetal
+/// The Metal device's replay of a frame on the map's WebGL2 context (the page global
+/// `__swiftuiwebMetalGL`); off wasm there's no device and no page.
+private let metalReplayScript = _WebGLDevice._pageReplayScript
 #else
 import Foundation
+private let metalReplayScript = ""
 #endif
 
 extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostElementAnswering {
@@ -190,7 +194,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
       // Custom layers (MetalBackend.swift): GL JS asks the app to draw each while it draws its
       // frame, with its projection in world pixels as Native's is, and replays the frame the app
       // recorded on the map's own context.
-      \(_WebGLDevice._pageReplayScript)
+      \(metalReplayScript)
       const replay = globalThis.__swiftuiwebMetalGL;
       const custom = (el, id) => ({ id, type: 'custom', renderingMode: '2d',
         render(gl, a) {
