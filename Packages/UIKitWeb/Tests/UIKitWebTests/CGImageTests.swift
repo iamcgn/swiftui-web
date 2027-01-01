@@ -209,6 +209,29 @@ import Foundation
                         provider: levels, decode: nil, shouldInterpolate: true, intent: .defaultIntent) == nil)
     }
 
+    /// A 2 × 2 grey PNG: levels 10 and 20 on the top row, then 30 and 40 (its second row is
+    /// filtered Up).
+    static let greyPNG: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 2, 8, 0, 0, 0, 0,
+        87, 221, 82, 248, 0, 0, 0, 14, 73, 68, 65, 84, 120, 156, 99, 224, 18, 97, 18, 17, 1, 0, 0, 202, 0, 73, 111, 32, 213, 194,
+        0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]
+
+    /// A PNG file drawn into caller memory is decoded in Swift, so the buffer holds its pixels, as
+    /// OscarWeather reads its baked radar field back out of a grey context (the browser decodes
+    /// image files only for the painters).
+    @Test func aPNGFileDrawnIntoMemoryFillsIt() throws {
+        let image = try #require(UIImage(data: Data(Self.greyPNG))?.cgImage)
+        var levels = [UInt8](repeating: 0, count: 4)
+        let drawn = levels.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx = CGContext(data: raw.baseAddress, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 2,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            ctx.interpolationQuality = .none
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: 2, height: 2))
+            return true
+        }
+        #expect(drawn)
+        #expect(levels == [10, 20, 30, 40])
+    }
+
     @Test func aRecordedImageDrawsOnlyWithinItsBounds() throws {
         let ctx = try #require(UIGraphicsRecordingContext(data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
