@@ -680,7 +680,10 @@ package enum _RelativeDateText {
             let difference = math.difference(from: start, to: end, units: units)
             years = difference[.year] ?? 0; months = difference[.month] ?? 0; weeks = difference[.weekOfYear] ?? 0
             days = difference[.day] ?? 0; hours = difference[.hour] ?? 0; minutes = difference[.minute] ?? 0; seconds = difference[.second] ?? 0
-            (calendarPlace, calendarCount) = Self.calendarSpan(from: start, to: end, math: math) ?? (nil, 0)
+            if let span = Self.calendarSpan(from: start, to: end, math: math) {
+                calendarPlace = span.place
+                calendarCount = span.count
+            }
         }
 
         /// Foundation measures a span of weeks or more from the reference's own calendar unit: from
@@ -692,7 +695,7 @@ package enum _RelativeDateText {
         /// January 1) and from 2026-12-31 "in 2 years" (two from December 1); 27 days from
         /// Friday 2027-01-01 is "next month" (a month from Sunday, December 27) and from Sunday
         /// 2026-03-15 "in 3 weeks". (Found from Foundation's answers at 11 dates, 66 spans each way.)
-        static func calendarSpan(from start: Double, to end: Double, math: _CalendarMath) -> (Int, Int)? {
+        static func calendarSpan(from start: Double, to end: Double, math: _CalendarMath) -> (place: Int, count: Int)? {
             let future = end >= start
             let fields = math.fields(start)
             func beginning(_ unit: _CalendarUnit) -> Double {
