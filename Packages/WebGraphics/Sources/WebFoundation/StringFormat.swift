@@ -5,9 +5,15 @@
 // The arguments are `Any`, because strings aren't `CVarArg` without Objective-C bridging; an
 // argument that doesn't fit its conversion prints as its description. Numbers go through the C
 // library's `vsnprintf`, as Apple's Foundation formats them, so rounding and padding match.
+// The formatter itself also builds natively, where FoundationFormatParityTests hold it to
+// Foundation's `String(format:)`.
 #if os(WASI)
 import WASILibc
+#else
+import Foundation
+#endif
 
+#if os(WASI)
 extension String {
     public init(format: String, _ arguments: Any...) {
         self = _PrintfFormat.format(format, arguments)
@@ -36,6 +42,7 @@ extension String {
         self + _PrintfFormat.format(format, arguments)
     }
 }
+#endif
 
 public enum _PrintfFormat {
     struct Spec {
@@ -50,7 +57,9 @@ public enum _PrintfFormat {
     public static func format(_ format: String, _ arguments: [Any], locale: Locale? = nil) -> String {
         // A format a bundle looked up with plural forms (`.stringsdict`, a catalog's variations):
         // its forms are chosen by the numbers filled in, as Foundation's are.
+        #if os(WASI)
         if let entry = _LocalizedText.registered[format] { return entry.format(arguments, locale: locale ?? .current) }
+        #endif
         return formatPlain(format, arguments, locale: locale)
     }
 
@@ -296,4 +305,3 @@ extension Optional: _OptionalForFormat {
         }
     }
 }
-#endif
