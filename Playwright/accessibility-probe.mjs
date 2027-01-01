@@ -123,6 +123,8 @@ const sjis = [...new Set(axFind(ax, n => /^sjis /.test(n.name || '')).map(n => n
 check(`Shift JIS text through TextDecoder (${sjis})`, sjis === 'sjis あいう');
 // Russian month names and a full date from Intl.DateTimeFormat.
 const ru = [...new Set(axFind(ax, n => /^ru /.test(n.name || '')).map(n => n.name))].join('|');
+const de = [...new Set(axFind(ax, n => /^de /.test(n.name || '')).map(n => n.name))].join('|');
+check(`German Date.FormatStyle from Intl (${de})`, de === 'de 1. Januar 2027|Freitag');
 check(`Russian dates from Intl (${ru})`, /^ru января\|январь\|.*1 января 2027/.test(ru));
 await browser.close();
 process.exit(ok ? 0 : 1);

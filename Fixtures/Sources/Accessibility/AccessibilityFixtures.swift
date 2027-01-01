@@ -102,6 +102,7 @@ public enum AccessibilityFixtures {
             }
             Text(AccessibilityFixtures.shiftJIS([0x82, 0xA0, 0x82, 0xA2, 0x82, 0xA4]))
             Text(AccessibilityFixtures.russianDate())
+            Text(AccessibilityFixtures.germanFormatStyle())
         }
         .padding()
     }
@@ -119,6 +120,14 @@ public enum AccessibilityFixtures {
         formatter.dateStyle = .full
         return "ru " + formatter.monthSymbols[0] + "|" + formatter.standaloneMonthSymbols[0] + "|"
             + formatter.string(from: Date(timeIntervalSince1970: 1_798_761_600))
+    }
+
+    /// A German `Date.FormatStyle`, by style and by fields (the browser's Intl on wasm).
+    static func germanFormatStyle() -> String {
+        let date = Date(timeIntervalSince1970: 1_798_761_600)
+        let style = Date.FormatStyle(date: .long, time: .omitted, locale: Locale(identifier: "de_DE"), timeZone: TimeZone(identifier: "UTC")!)
+        let fields = Date.FormatStyle(locale: Locale(identifier: "de_DE"), timeZone: TimeZone(identifier: "UTC")!).weekday(.wide)
+        return "de " + style.format(date) + "|" + fields.format(date)
     }
 
     static func list(_ items: [String], _ identifier: String) -> String {

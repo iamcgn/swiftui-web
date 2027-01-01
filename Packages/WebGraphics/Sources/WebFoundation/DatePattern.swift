@@ -119,6 +119,29 @@ package enum _DatePattern {
     /// IANA zone and seconds since 1970; nil when it has none.
     nonisolated(unsafe) package static var hostStyled: ((_ locale: String, _ dateStyle: Int, _ timeStyle: Int, _ zone: String, _ time: Double) -> String?)?
 
+    /// The host's text for a date's skeleton ("yMMMd", "jmm") in a locale (the browser's
+    /// Intl.DateTimeFormat, which picks the locale's pattern for the fields as ICU does): a BCP 47
+    /// locale, the skeleton, an IANA zone and seconds since 1970; nil when it has none or can't
+    /// write a field.
+    nonisolated(unsafe) package static var hostSkeleton: ((_ locale: String, _ skeleton: String, _ zone: String, _ time: Double) -> String?)?
+
+    /// A `Date.FormatStyle`'s text through the host, for a language other than English.
+    package static func skeletonThroughHost(localeIdentifier: String, language: String?, skeleton: String, zone: String, time: Double,
+                                            host: ((String, String, String, Double) -> String?)? = hostSkeleton) -> String? {
+        guard let language = language?.lowercased(), language != "en", !skeleton.isEmpty, let host else { return nil }
+        guard zone.contains("/") || zone == "UTC" || zone == "GMT" else { return nil }
+        let locale = String(localeIdentifier.prefix { $0 != "@" }).replacingOccurrences(of: "_", with: "-")
+        return host(locale, skeleton, zone, time)
+    }
+
+    /// The skeleton of `Date.FormatStyle`'s date and time styles (1 numeric to 4 complete, and
+    /// 1 shortened to 3 complete).
+    package static func styleSkeleton(date: Int, time: Int) -> String {
+        let dates = ["", "yMd", "yMMMd", "yMMMMd", "yMMMMEEEEd"]
+        let times = ["", "jmm", "jmmss", "jmmssz"]
+        return (date < dates.count ? dates[date] : "") + (time < times.count ? times[time] : "")
+    }
+
     /// The styled text through the host, for a language the tables don't carry.
     package static func styledThroughHost(localeIdentifier: String, language: String?, dateStyle: Int, timeStyle: Int, zone: String, time: Double,
                                           host: ((String, Int, Int, String, Double) -> String?)? = hostStyled) -> String? {

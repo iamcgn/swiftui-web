@@ -81,7 +81,17 @@ extension Date {
         }
 
         public func format(_ value: Date) -> String {
-            _DatePattern.format(pattern, Date.input(value, calendar: calendar, timeZone: timeZone))
+            // Other languages as the browser's Intl writes the same fields.
+            if calendar.identifier == .gregorian {
+                let fields = skeleton.isEmpty
+                    ? _DatePattern.styleSkeleton(date: dateStyle?.rawValue ?? (timeStyle == nil ? 1 : 0), time: timeStyle?.rawValue ?? (dateStyle == nil ? 1 : 0))
+                    : skeleton
+                if let text = _DatePattern.skeletonThroughHost(localeIdentifier: locale.identifier, language: locale.languageCode, skeleton: fields,
+                                                               zone: timeZone.identifier, time: value.timeIntervalSince1970) {
+                    return text
+                }
+            }
+            return _DatePattern.format(pattern, Date.input(value, calendar: calendar, timeZone: timeZone))
         }
 
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }

@@ -281,6 +281,21 @@ import Foundation
         #expect(_DatePattern.styledThroughHost(localeIdentifier: "ru_RU", language: "ru", dateStyle: 2, timeStyle: 0, zone: "UTC",
                                                time: 0, host: nil) == nil)
     }
+
+    /// A `Date.FormatStyle` in a language other than English goes to the host with its
+    /// skeleton: the fields named, or the styles' own.
+    @Test func formatStylesOtherThanEnglishGoToTheHost() {
+        let host: (String, String, String, Double) -> String? = { locale, skeleton, zone, _ in "\(locale) \(skeleton) \(zone)" }
+        func text(_ identifier: String, _ language: String?, _ skeleton: String, _ zone: String = "UTC") -> String? {
+            _DatePattern.skeletonThroughHost(localeIdentifier: identifier, language: language, skeleton: skeleton, zone: zone, time: 0, host: host)
+        }
+        #expect(text("de_DE", "de", "yMMMd") == "de-DE yMMMd UTC")
+        #expect(text("ja_JP", "ja", _DatePattern.styleSkeleton(date: 4, time: 1), "Asia/Tokyo") == "ja-JP yMMMMEEEEdjmm Asia/Tokyo")
+        #expect(text("en_GB", "en", "yMMMd") == nil)
+        #expect(text("de_DE", "de", "yMMMd", "GMT+0100") == nil)
+        #expect(_DatePattern.styleSkeleton(date: 1, time: 0) == "yMd")
+        #expect(_DatePattern.styleSkeleton(date: 0, time: 3) == "jmmssz")
+    }
 }
 
 @Suite struct NumberFormattingTests {

@@ -2310,6 +2310,13 @@ enum IntlBridge {
                   let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
             return format.format?(time * 1000).string
         }
+        _DatePattern.hostSkeleton = { locale, skeleton, zone, time in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  let options = dateTimeOptions(skeleton), let constructor = JSObject.global.Intl.DateTimeFormat.function else { return nil }
+            options.timeZone = .string(zone)
+            guard let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
+            return format.format?(time * 1000).string
+        }
         if JSObject.global.TextDecoder.function != nil {
             // Text in the East Asian legacy encodings, through the browser's WHATWG tables; a
             // replacement character means bytes the encoding doesn't hold.
@@ -2376,6 +2383,38 @@ enum IntlBridge {
         let count = Int(parts.length.number ?? 0)
         for index in 0..<count where parts[index].type.string == "timeZoneName" { return parts[index].value.string }
         return nil
+    }
+
+    /// Intl.DateTimeFormat's options for an LDML skeleton's fields; nil for a field Intl has no
+    /// option for (quarters, weeks, days of the year).
+    private static func dateTimeOptions(_ skeleton: String) -> JSObject? {
+        let options = JSObject.global.Object.function!.new()
+        var runs: [(Character, Int)] = []
+        for c in skeleton {
+            if let last = runs.last, last.0 == c { runs[runs.count - 1].1 += 1 } else { runs.append((c, 1)) }
+        }
+        func text(_ count: Int) -> String { count >= 5 ? "narrow" : count == 4 ? "long" : "short" }
+        for (c, count) in runs {
+            switch c {
+            case "G": options.era = .string(text(count))
+            case "y", "u": options.year = .string(count == 2 ? "2-digit" : "numeric")
+            case "M", "L": options.month = .string(count == 1 ? "numeric" : count == 2 ? "2-digit" : text(count))
+            case "d": options.day = .string(count == 2 ? "2-digit" : "numeric")
+            case "E", "e", "c": options.weekday = .string(text(max(count, 3)))
+            case "h", "K": options.hour = .string(count == 2 ? "2-digit" : "numeric"); options.hour12 = .boolean(true)
+            case "H", "k": options.hour = .string(count == 2 ? "2-digit" : "numeric"); options.hour12 = .boolean(false)
+            case "j", "J", "C": options.hour = .string(count == 2 ? "2-digit" : "numeric")
+            case "a", "b", "B": break
+            case "m": options.minute = .string(count == 2 ? "2-digit" : "numeric")
+            case "s": options.second = .string(count == 2 ? "2-digit" : "numeric")
+            case "S": options.fractionalSecondDigits = .number(Double(min(count, 3)))
+            case "z": options.timeZoneName = .string(count >= 4 ? "long" : "short")
+            case "v": options.timeZoneName = .string(count >= 4 ? "longGeneric" : "shortGeneric")
+            case "O", "Z", "x", "X": options.timeZoneName = .string(count >= 4 ? "longOffset" : "shortOffset")
+            default: return nil
+            }
+        }
+        return options
     }
 
     /// A language's month and weekday names and day periods, as Intl writes them: months in a
