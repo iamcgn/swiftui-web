@@ -91,6 +91,9 @@ final class RedactingDelegate: NSObject, NSKeyedArchiverDelegate {
     }
     func archiver(_ archiver: NSKeyedArchiver, willReplace object: Any?, withObject newObject: Any?) { replaced += 1 }
     func archiverDidFinish(_ archiver: NSKeyedArchiver) { finished = true }
+    // Linux's Foundation has no defaults for these.
+    func archiver(_ archiver: NSKeyedArchiver, didEncode object: Any?) {}
+    func archiverWillFinish(_ archiver: NSKeyedArchiver) {}
 }
 
 /// Reads an archived class it no longer has under another, and marks what it decodes.
@@ -100,6 +103,11 @@ final class RenamingDelegate: NSObject, NSKeyedUnarchiverDelegate {
         asked.append(name)
         return name == "RetiredNote" ? ArchivedNote.self : nil
     }
+    // Linux's Foundation has no defaults for these.
+    func unarchiver(_ unarchiver: NSKeyedUnarchiver, didDecode object: Any?) -> Any? { object }
+    func unarchiver(_ unarchiver: NSKeyedUnarchiver, willReplace object: Any, with newObject: Any) {}
+    func unarchiverWillFinish(_ unarchiver: NSKeyedUnarchiver) {}
+    func unarchiverDidFinish(_ unarchiver: NSKeyedUnarchiver) {}
 }
 
 @Suite struct KeyedArchiverTests {
