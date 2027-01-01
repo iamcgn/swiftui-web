@@ -75,8 +75,8 @@ extension Publisher {
     /// property is set, and its object's `objectWillChange` sent, for every value, for as long as
     /// the property lives.
     public func assign(to published: inout Published<Output>.Publisher) where Failure == Never {
-        guard let changes = published.changes, let write = published.write else { return }
-        nonisolated(unsafe) let write = write
+        guard let changes = published.changes, let writer = published.write else { return }
+        nonisolated(unsafe) let write = writer
         changes.assignment = _subscribeFromAnywhere({ write($0) }) { _ in }
     }
 
