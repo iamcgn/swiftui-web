@@ -58,7 +58,7 @@ jobs:
             scene: wind
             commit: b623929feaac4e9e1db5149793230f965502ebf7
             flow: oscarweather.mjs
-            # The scene opens the map; its layer picker chooses the wind (the app is in German).
+            # The scene opens the map with the radar; its Radar chip opens the layers, one of them the wind.
             flow_args: --scene mapWind --layers oscar-wind-particles --tap "Ebenen|Karten-?ebenen|Layers|Kartentyp",Wind
     name: corpus run on Linux (${{ matrix.app }}, ${{ matrix.scene }})
     env:
