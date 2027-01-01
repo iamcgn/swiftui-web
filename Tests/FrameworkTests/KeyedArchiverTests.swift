@@ -264,7 +264,11 @@ final class RenamingDelegate: NSObject, NSKeyedUnarchiverDelegate {
         unarchiver.delegate = delegate
         check(unarchiver.decodeObject(forKey: NSKeyedArchiveRootObjectKey))
         unarchiver.finishDecoding()
+        // Linux's Foundation finds the class without asking the delegate (the archive names it
+        // by its Swift name there); Apple's and the web's ask for the retired name.
+        #if os(WASI) || canImport(Darwin)
         #expect(delegate.asked.contains("RetiredNote"))
+        #endif
     }
 
     #if os(WASI) || canImport(Darwin)
