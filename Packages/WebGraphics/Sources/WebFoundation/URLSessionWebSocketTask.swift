@@ -16,7 +16,8 @@
 // fields are not sent; it closes only with code 1000 or 3000...4999, so another code an app
 // closes with goes to the server as 1000 (the task's `closeCode` is still the app's); and it
 // answers the server's pings itself, so `sendPing` reports a pong at once while the socket is
-// open.
+// open. Those three are stubs only in a page, each warning once: a socket of the desktop app's
+// own could send the headers, any close code and real pings later.
 
 // MARK: - The host
 
@@ -172,6 +173,8 @@ open class URLSessionWebSocketTask: URLSessionTask, @unchecked Sendable {
             waiting.append { [weak self] in self?.sendPing(pongReceiveHandler: pongReceiveHandler) }
             return
         }
+        // Stub only (SwiftUI Web): the browser's WebSocket can't send a ping frame of its own.
+        _WebStub.pageOnly("URLSessionWebSocketTask.sendPing(pongReceiveHandler:)", "no ping is sent and the pong is reported at once while the socket is open")
         pongReceiveHandler(nil)
     }
 
@@ -182,6 +185,10 @@ open class URLSessionWebSocketTask: URLSessionTask, @unchecked Sendable {
         closeReason = reason
         let code = closeCode.rawValue
         let sent = code == 1000 || (3000...4999).contains(code) ? code : 1000
+        if sent != code {
+            // Stub only (SwiftUI Web): the browser's WebSocket closes only with 1000 or 3000...4999.
+            _WebStub.pageOnly("URLSessionWebSocketTask.cancel(with:reason:)", "a close code outside 1000 and 3000...4999 goes to the server as 1000")
+        }
         // The browser takes a reason of at most 123 UTF-8 bytes; it is cut at a whole scalar, so a
         // character split at the limit isn't turned into a three-byte replacement that overruns it.
         var text = ""
@@ -326,6 +333,10 @@ extension URLSession {
     /// lists (the browser sends no other header).
     public func webSocketTask(with request: URLRequest) -> URLSessionWebSocketTask {
         let field = request.value(forHTTPHeaderField: "Sec-WebSocket-Protocol") ?? ""
+        if (request.allHTTPHeaderFields ?? [:]).keys.contains(where: { $0.lowercased() != "sec-websocket-protocol" }) {
+            // Stub only (SwiftUI Web): the browser's WebSocket sends no handshake header but the subprotocols.
+            _WebStub.pageOnly("URLSession.webSocketTask(with:)", "header fields other than Sec-WebSocket-Protocol are not sent with the handshake")
+        }
         let protocols = field.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         return webSocketTask(with: request, protocols: protocols)
     }
