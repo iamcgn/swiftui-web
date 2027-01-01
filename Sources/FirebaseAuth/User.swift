@@ -14,7 +14,37 @@ public final class UserMetadata: NSObject, @unchecked Sendable {
 }
 
 /// A signed-in Firebase user.
-public final class User: NSObject, @unchecked Sendable {
+/// What a sign-in provider knows of a user (Firebase's `FIRUserInfo`): the user itself, and
+/// each provider linked to it in `providerData`.
+public protocol UserInfo: NSObjectProtocol {
+    var providerID: String { get }
+    var uid: String { get }
+    var displayName: String? { get }
+    var photoURL: URL? { get }
+    var email: String? { get }
+    var phoneNumber: String? { get }
+}
+
+/// One linked provider, from the account lookup's `providerUserInfo`.
+final class _ProviderUserInfo: NSObject, UserInfo, @unchecked Sendable {
+    let providerID: String
+    let uid: String
+    let displayName: String?
+    let photoURL: URL?
+    let email: String?
+    let phoneNumber: String?
+
+    init(_ entry: [String: Any]) {
+        providerID = entry["providerId"] as? String ?? ""
+        uid = entry["rawId"] as? String ?? entry["federatedId"] as? String ?? ""
+        displayName = entry["displayName"] as? String
+        photoURL = (entry["photoUrl"] as? String).flatMap { URL(string: $0) }
+        email = entry["email"] as? String
+        phoneNumber = entry["phoneNumber"] as? String
+    }
+}
+
+public final class User: NSObject, UserInfo, @unchecked Sendable {
     private weak var auth: Auth?
     private let lock = NSLock()
     /// The user's ID in the project.
@@ -41,6 +71,11 @@ public final class User: NSObject, @unchecked Sendable {
         set { lock.withLock { values["isAnonymous"] = newValue } }
     }
     public var providerID: String { "Firebase" }
+    /// The sign-in providers linked to the account ("password", "google.com" ...), as the
+    /// account lookup and the sign-in replies list them.
+    public var providerData: [UserInfo] {
+        ((value("providerUserInfo") as [[String: Any]]?) ?? []).map(_ProviderUserInfo.init)
+    }
     public var refreshToken: String? { lock.withLock { refresh } }
     public var tenantID: String? { value("tenantId") }
     public var metadata: UserMetadata {
@@ -182,7 +217,7 @@ public final class User: NSObject, @unchecked Sendable {
     /// Takes on what a reply from the service says about the user.
     func apply(_ reply: [String: Any]) {
         lock.withLock {
-            for key in ["email", "displayName", "photoUrl", "emailVerified", "phoneNumber", "createdAt", "lastLoginAt", "tenantId"] {
+            for key in ["email", "displayName", "photoUrl", "emailVerified", "phoneNumber", "createdAt", "lastLoginAt", "tenantId", "providerUserInfo"] {
                 if let value = reply[key] { values[key] = value }
             }
             if let token = reply["idToken"] as? String {

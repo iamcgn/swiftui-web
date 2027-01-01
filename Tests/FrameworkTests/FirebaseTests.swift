@@ -95,7 +95,14 @@ private struct Car: Codable, Equatable {
         let auth = Auth.auth(app: app)
         _ = try await auth.signInAnonymously()
         let car = Car(id: "ignored", name: "Civic", mileage: 120_000, serviced: Date(timeIntervalSince1970: 1_700_000_000), tags: ["daily"])
-        try await Firestore.firestore(app: app).collection("users/u2/cars").document("c1").setData(from: car)
+        let document = Firestore.firestore(app: app).collection("users/u2/cars").document("c1")
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            do {
+                try document.setData(from: car) { error in if let error { done.resume(throwing: error) } else { done.resume() } }
+            } catch {
+                done.resume(throwing: error)
+            }
+        }
         let commit = try #require(transport.requests.last)
         #expect(commit.url?.absoluteString == "https://firestore.googleapis.com/v1/projects/demo-write/databases/(default)/documents:commit?key=test-key-write")
         #expect(commit.value(forHTTPHeaderField: "Authorization") == "Bearer tok2")
@@ -138,6 +145,43 @@ private struct Car: Codable, Equatable {
         #expect(filter["op"] as? String == "GREATER_THAN")
         #expect((filter["value"] as? [String: Any])?["integerValue"] as? String == "10")
         #expect(((query["orderBy"] as? [[String: Any]])?.first?["direction"]) as? String == "DESCENDING")
+    }
+
+    @Test func aCountAsksForTheAggregateAlone() async throws {
+        // CarMaintenance's widget counts a vehicle's events with `collection(…).count`.
+        let (app, transport) = configured("count", [(":runAggregationQuery", 200, [["result": ["aggregateFields": ["count": ["integerValue": "7"]]],
+                                                                                     "readTime": "2024-01-01T00:00:00Z"]])])
+        let snapshot = try await Firestore.firestore(app: app).collection("vehicles/v1/events").count.getAggregation(source: .server)
+        #expect(snapshot.count == 7)
+        #expect(transport.requests.first?.url?.absoluteString
+            == "https://firestore.googleapis.com/v1/projects/demo-count/databases/(default)/documents/vehicles/v1:runAggregationQuery?key=test-key-count")
+        let body = try #require(transport.body(0)["structuredAggregationQuery"] as? [String: Any])
+        #expect(((body["structuredQuery"] as? [String: Any])?["from"] as? [[String: Any]])?.first?["collectionId"] as? String == "events")
+        #expect((body["aggregations"] as? [[String: Any]])?.first?["alias"] as? String == "count")
+    }
+
+    @Test func aReloadListsTheLinkedProviders() async throws {
+        let (app, _) = configured("providers", [
+            ("accounts:signUp", 200, ["localId": "u3", "idToken": "tok3", "refreshToken": "ref3", "expiresIn": "3600"]),
+            ("accounts:lookup", 200, ["users": [["localId": "u3", "email": "c@example.invalid",
+                                                 "providerUserInfo": [["providerId": "apple.com", "rawId": "a1", "email": "c@example.invalid"]]]]]),
+        ])
+        let auth = Auth.auth(app: app)
+        let user = try await auth.signInAnonymously().user
+        #expect(user.providerData.isEmpty)
+        try await user.reload()
+        let provider = try #require(user.providerData.first)
+        #expect(provider.providerID == "apple.com")
+        #expect(provider.uid == "a1")
+        #expect(provider.email == "c@example.invalid")
+        try auth.useUserAccessGroup("TEAM.com.example.shared")
+        #expect(auth.userAccessGroup == "TEAM.com.example.shared")
+    }
+
+    @Test func aRegionGivesItsMeasurementSystem() {
+        #expect(Locale(identifier: "en_US").measurementSystem == .us)
+        #expect(Locale(identifier: "en_GB").measurementSystem == .uk)
+        #expect(Locale(identifier: "fr_FR").measurementSystem == .metric)
     }
 
     @Test func anUpdateReachesIntoMapsAndNeedsTheDocument() async throws {
