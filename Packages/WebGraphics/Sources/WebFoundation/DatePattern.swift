@@ -666,10 +666,10 @@ package enum _RelativeDateText {
     /// `Calendar.dateComponents(from:to:)` splits them (all the same sign).
     package struct Components: Hashable, Sendable {
         package var years = 0, months = 0, weeks = 0, days = 0, hours = 0, minutes = 0, seconds = 0
-        /// The calendar years between the two instants: the difference of their year numbers, which
-        /// is what a span told in years counts (2027-01-01 to 2028-12-31 is "next year", one day
-        /// short of two whole years but not two calendar years on). Nil when no instants were given.
-        package var calendarYears: Int?
+        /// Years, months or weeks as Foundation's relative styles tell them (place 0, 1 or 2 and
+        /// the count), nil for less than a week or when no instants were given. See `init(from:to:)`.
+        package var calendarPlace: Int?
+        package var calendarCount = 0
         package init(years: Int = 0, months: Int = 0, weeks: Int = 0, days: Int = 0, hours: Int = 0, minutes: Int = 0, seconds: Int = 0) {
             self.years = years; self.months = months; self.weeks = weeks; self.days = days
             self.hours = hours; self.minutes = minutes; self.seconds = seconds
@@ -680,7 +680,52 @@ package enum _RelativeDateText {
             let difference = math.difference(from: start, to: end, units: units)
             years = difference[.year] ?? 0; months = difference[.month] ?? 0; weeks = difference[.weekOfYear] ?? 0
             days = difference[.day] ?? 0; hours = difference[.hour] ?? 0; minutes = difference[.minute] ?? 0; seconds = difference[.second] ?? 0
-            calendarYears = math.fields(end).year - math.fields(start).year
+            if let span = Self.calendarSpan(from: start, to: end, math: math) {
+                calendarPlace = span.place
+                calendarCount = span.count
+            }
+        }
+
+        /// Foundation measures a span of weeks or more from the reference's own calendar unit: from
+        /// the start of its month, week or day for a later date, from the last instant of it for an
+        /// earlier one. A span is in years when a year has passed measured from the reference's
+        /// month, in months when a month has passed measured from its week, in weeks when a week
+        /// has passed measured from its day; the count is measured from the reference's year, month
+        /// or week, and is at least one. So 730 days from 2027-01-01 is "next year" (one year from
+        /// January 1) and from 2026-12-31 "in 2 years" (two from December 1); 27 days from
+        /// Friday 2027-01-01 is "next month" (a month from Sunday, December 27) and from Sunday
+        /// 2026-03-15 "in 3 weeks". (Found from Foundation's answers at 11 dates, 66 spans each way.)
+        static func calendarSpan(from start: Double, to end: Double, math: _CalendarMath) -> (place: Int, count: Int)? {
+            let future = end >= start
+            let fields = math.fields(start)
+            func beginning(_ unit: _CalendarUnit) -> Double {
+                switch unit {
+                case .year: return math.time(year: fields.year, month: 1, day: 1, era: fields.era)
+                case .month: return math.time(year: fields.year, month: fields.month, day: 1, era: fields.era)
+                case .weekOfYear:
+                    let back = (fields.weekday - math.firstWeekday + 7) % 7
+                    return math.adding(.day, -back, to: math.startOfDay(start))
+                default: return math.startOfDay(start)
+                }
+            }
+            func anchor(_ unit: _CalendarUnit) -> Double {
+                let first = beginning(unit)
+                if future { return first }
+                let next: Double
+                switch unit {
+                case .year, .month: next = math.adding(unit, 1, to: first)
+                case .weekOfYear: next = math.adding(.day, 7, to: first)
+                default: next = math.adding(.day, 1, to: first)
+                }
+                return next - 0.001
+            }
+            func count(_ unit: _CalendarUnit, from place: _CalendarUnit) -> Int {
+                abs(math.difference(from: anchor(place), to: end, units: [unit])[unit] ?? 0)
+            }
+            if count(.year, from: .month) != 0 { return (0, max(1, count(.year, from: .year))) }
+            if count(.month, from: .weekOfYear) != 0 { return (1, max(1, count(.month, from: .month))) }
+            if count(.weekOfYear, from: .day) != 0 { return (2, max(1, count(.weekOfYear, from: .weekOfYear))) }
+            return nil
         }
         var isZero: Bool { years == 0 && months == 0 && weeks == 0 && days == 0 && hours == 0 && minutes == 0 && seconds == 0 }
         var isFuture: Bool { [years, months, weeks, days, hours, minutes, seconds].first { $0 != 0 }.map { $0 > 0 } ?? true }
@@ -714,11 +759,11 @@ package enum _RelativeDateText {
             while index > 0, allowed.contains(index - 1), values[index] >= sizes[index - 1] { values[index - 1] += 1; index -= 1 }
         }
         var count = values[index]
-        // A rounded span told in years counts calendar years, never fewer than one: Foundation
-        // says "in 1 year" from January 1 to December 31 of the next year, and "in 2 years" from
-        // December 31 to December 30 two years on, though both are one year, 11 months and 30 days.
-        if rounding, index == 0, let calendarYears = components.calendarYears {
-            count = max(1, abs(calendarYears))
+        // Weeks and more are told as Foundation tells them, from the reference's calendar units
+        // (`Components.calendarSpan`), when every unit from years to weeks may be used.
+        if rounding, let place = components.calendarPlace, allowed.isSuperset(of: [0, 1, 2]) {
+            index = place
+            count = components.calendarCount
         }
         if presentation == .named, count == 1 {
             switch names[index] {

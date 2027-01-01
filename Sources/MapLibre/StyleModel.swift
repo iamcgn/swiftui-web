@@ -108,6 +108,7 @@ open class MLNStyle: NSObject, @unchecked Sendable {
             custom.willMove(from: mapView)
             custom.style = nil
         }
+        if layer is MLNCustomStyleLayer { _MLNDebug.log("custom layer \(layer.identifier) removed") }
         changed()
     }
     private func insert(_ layer: MLNStyleLayer, at index: Int) {
@@ -117,6 +118,7 @@ open class MLNStyle: NSObject, @unchecked Sendable {
         if let custom = layer as? MLNCustomStyleLayer {
             custom.style = self
             if let mapView { custom.didMove(to: mapView) }
+            _MLNDebug.log("custom layer \(custom.identifier) added at \(layers.firstIndex(of: layer) ?? -1) of \(layers.count), visible \(custom.isVisible), map view \(mapView != nil)")
         }
         changed()
     }
@@ -202,5 +204,16 @@ extension MLNStyleLayer {
         out["layout"] = layoutJSON
         if !paintJSON.isEmpty { out["paint"] = paintJSON }
         return out
+    }
+}
+
+
+/// What the map's custom layers do, on the console, for a page started with the launch argument
+/// `-MLNDebugCustomLayers YES` (`?arg=-MLNDebugCustomLayers&arg=YES`): runs that check a scanned
+/// app's layers read why one isn't drawing. MapLibre Native logs none of this.
+enum _MLNDebug {
+    static var enabled: Bool { UserDefaults.standard.bool(forKey: "MLNDebugCustomLayers") }
+    static func log(_ message: @autoclosure () -> String) {
+        if enabled { print("MapLibre: " + message()) }
     }
 }

@@ -18,11 +18,25 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
     public nonisolated(unsafe) static var defaultLibrarySources: [String] = []
     private var defaultLibrary: _WebGLLibrary??
 
-    /// The app's `.metal` files, read from the bundle (synchronously, as a file read is).
+    /// The app's `.metal` files, read from the bundle (synchronously, as a file read is), with
+    /// the headers they include (`#include "Common.h"`, copied beside them) read in once each.
     private func bundledMetalSources() -> [String] {
-        Bundle.main.paths(forResourcesOfType: "metal", inDirectory: "metal").compactMap { path in
-            guard let url = URL(string: path), let data = try? Data(contentsOf: url) else { return nil }
-            return String(data: data, encoding: .utf8)
+        func read(_ type: String) -> [(path: String, text: String)] {
+            Bundle.main.paths(forResourcesOfType: type, inDirectory: "metal").compactMap { path in
+                guard let url = URL(string: path), let data = try? Data(contentsOf: url),
+                      let text = String(data: data, encoding: .utf8) else { return nil }
+                // The path below the library's `metal/` folder.
+                let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+                let relative = parts.lastIndex(of: "metal").map { parts[($0 + 1)...].joined(separator: "/") } ?? path
+                return (relative, text)
+            }
+        }
+        var headers: [String: String] = [:]
+        for type in ["h", "hpp"] { for header in read(type) { headers[header.path] = header.text } }
+        var included = Set<String>()
+        return read("metal").map { file in
+            let folder = file.path.split(separator: "/").dropLast().joined(separator: "/")
+            return MetalShaderTranslator.inlineIncludes(file.text, directory: folder, headers: headers, included: &included)
         }
     }
 
@@ -139,8 +153,12 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
         }
         sent[frame.context] = known
         let object: [String: Any] = ["programs": programs, "textures": textures, "buffers": buffers, "draws": frame.draws]
-        guard let data = try? JSONSerialization.data(withJSONObject: object) else { return "" }
-        return String(data: data, encoding: .utf8) ?? ""
+        // Written straight from the Swift values: JSONSerialization bridged every draw through
+        // Foundation's objects, most of a frame's cost on a busy map.
+        var text = ""
+        text.reserveCapacity(256 + frame.draws.count * 256)
+        _WebGLJSON.append(object, to: &text)
+        return text
     }
 
     /// A context was made afresh (or lost): it gets everything again.
@@ -306,9 +324,32 @@ public final class _WebGLTexture: MTLTexture, @unchecked Sendable {
         }
     }
 
-    /// Fills the levels below the first by averaging (`generateMipmaps`).
+    /// Fills the levels below the first by averaging (`generateMipmaps`): each channel of each
+    /// texel is the mean of the four below it, as 8-bit, 16-bit float or 32-bit float values.
     func generateMipmaps() {
-        guard levels.count > 1, !format.hasSuffix("f") else { return }
+        guard levels.count > 1 else { return }
+        // A channel's width in bytes: 1 for 8-bit, 2 for half floats, 4 for floats.
+        let channelBytes = format.hasSuffix("32f") ? 4 : format.hasSuffix("16f") ? 2 : 1
+        let channels = bytesPerPixel / channelBytes
+        func read(_ bytes: [UInt8], _ at: Int) -> Float {
+            switch channelBytes {
+            case 4: return Float(bitPattern: UInt32(bytes[at]) | UInt32(bytes[at + 1]) << 8 | UInt32(bytes[at + 2]) << 16 | UInt32(bytes[at + 3]) << 24)
+            case 2: return Float(halfBits: UInt16(bytes[at]) | UInt16(bytes[at + 1]) << 8)
+            default: return Float(bytes[at])
+            }
+        }
+        func write(_ value: Float, _ bytes: inout [UInt8], _ at: Int) {
+            switch channelBytes {
+            case 4:
+                let bits = value.bitPattern
+                for i in 0..<4 { bytes[at + i] = UInt8(truncatingIfNeeded: bits >> (8 * UInt32(i))) }
+            case 2:
+                let bits = value.halfBits
+                bytes[at] = UInt8(truncatingIfNeeded: bits); bytes[at + 1] = UInt8(truncatingIfNeeded: bits >> 8)
+            default:
+                bytes[at] = UInt8(max(0, min(255, value.rounded(.down))))
+            }
+        }
         for level in 1..<levels.count {
             let (w, h) = size(level)
             let (pw, ph) = size(level - 1)
@@ -316,13 +357,13 @@ public final class _WebGLTexture: MTLTexture, @unchecked Sendable {
             var next = [UInt8](repeating: 0, count: w * h * bytesPerPixel)
             for y in 0..<h {
                 for x in 0..<w {
-                    for c in 0..<bytesPerPixel {
-                        var total = 0
+                    for c in 0..<channels {
+                        var total: Float = 0
                         for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                             let sx = min(pw - 1, 2 * x + dx), sy = min(ph - 1, 2 * y + dy)
-                            total += Int(previous[(sy * pw + sx) * bytesPerPixel + c])
+                            total += read(previous, (sy * pw + sx) * bytesPerPixel + c * channelBytes)
                         }
-                        next[(y * w + x) * bytesPerPixel + c] = UInt8(total / 4)
+                        write(total / 4, &next, (y * w + x) * bytesPerPixel + c * channelBytes)
                     }
                 }
             }
@@ -623,6 +664,84 @@ public final class _WebGLRenderCommandEncoder: MTLRenderCommandEncoder {
     }
 }
 
+/// JSON text for the frames the page reads, written from the dictionaries, arrays, strings and
+/// numbers the device records. A number JSON can't hold (infinity, not a number) goes as null.
+public enum _WebGLJSON {
+    /// `value` as JSON text.
+    public static func text(_ value: Any) -> String {
+        var text = ""
+        append(value, to: &text)
+        return text
+    }
+
+    static func append(_ value: Any, to text: inout String) {
+        switch value {
+        case let string as String: appendString(string, to: &text)
+        case let int as Int: text += String(int)
+        case let double as Double: appendNumber(double, to: &text)
+        case let float as Float: appendNumber(Double(float), to: &text)
+        case let bool as Bool: text += bool ? "true" : "false"
+        case let ints as [Int]:
+            text += "["
+            for (i, v) in ints.enumerated() { if i > 0 { text += "," }; text += String(v) }
+            text += "]"
+        case let doubles as [Double]:
+            text += "["
+            for (i, v) in doubles.enumerated() { if i > 0 { text += "," }; appendNumber(v, to: &text) }
+            text += "]"
+        case let object as [String: Any]:
+            text += "{"
+            var first = true
+            for (key, v) in object {
+                if !first { text += "," }
+                first = false
+                appendString(key, to: &text)
+                text += ":"
+                append(v, to: &text)
+            }
+            text += "}"
+        case let array as [Any]:
+            text += "["
+            for (i, v) in array.enumerated() { if i > 0 { text += "," }; append(v, to: &text) }
+            text += "]"
+        case let number as any BinaryInteger: text += String(describing: number)
+        case let number as any BinaryFloatingPoint: appendNumber(Double(number), to: &text)
+        default: text += "null"
+        }
+    }
+
+    static func appendNumber(_ value: Double, to text: inout String) {
+        guard value.isFinite else { text += "null"; return }
+        if value == value.rounded(.towardZero), abs(value) < 1e15 { text += String(Int64(value)); return }
+        text += String(value)
+    }
+
+    static func appendString(_ string: String, to text: inout String) {
+        // Base64 data and most GLSL need no escapes: copied whole.
+        if !string.utf8.contains(where: { $0 < 0x20 || $0 == 0x22 || $0 == 0x5c }) {
+            text += "\""
+            text += string
+            text += "\""
+            return
+        }
+        text += "\""
+        for scalar in string.unicodeScalars {
+            switch scalar {
+            case "\"": text += "\\\""
+            case "\\": text += "\\\\"
+            case "\n": text += "\\n"
+            case "\r": text += "\\r"
+            case "\t": text += "\\t"
+            case _ where scalar.value < 0x20:
+                let hex = String(scalar.value, radix: 16)
+                text += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+            default: text.unicodeScalars.append(scalar)
+            }
+        }
+        text += "\""
+    }
+}
+
 // MARK: - WebGL's numbers
 
 enum _WebGLConstants {
@@ -740,6 +859,34 @@ enum _WebGLConstants {
 }
 
 extension Float {
+    /// The nearest 16-bit float, as its bits (rounding to nearest even; out-of-range values become
+    /// infinity, and values too small for a half become zero or a subnormal).
+    var halfBits: UInt16 {
+        let bits = bitPattern
+        let sign = UInt16((bits >> 16) & 0x8000)
+        let exponent = Int((bits >> 23) & 0xff)
+        var mantissa = bits & 0x7f_ffff
+        if exponent == 0xff { return sign | 0x7c00 | (mantissa != 0 ? 0x200 : 0) }
+        var e = exponent - 127 + 15
+        if e >= 0x1f { return sign | 0x7c00 }
+        if e <= 0 {
+            if e < -10 { return sign }
+            mantissa |= 0x80_0000
+            let shift = UInt32(14 - e)
+            var half = mantissa >> shift
+            let rest = mantissa & ((1 << shift) - 1), halfway = UInt32(1) << (shift - 1)
+            if rest > halfway || (rest == halfway && half & 1 == 1) { half += 1 }
+            return sign | UInt16(half)
+        }
+        var half = mantissa >> 13
+        let rest = mantissa & 0x1fff
+        if rest > 0x1000 || (rest == 0x1000 && half & 1 == 1) {
+            half += 1
+            if half == 0x400 { half = 0; e += 1; if e >= 0x1f { return sign | 0x7c00 } }
+        }
+        return sign | UInt16(e) << 10 | UInt16(half)
+    }
+
     /// A 16-bit float's value.
     fileprivate init(halfBits bits: UInt16) {
         let sign: Float = bits & 0x8000 != 0 ? -1 : 1
