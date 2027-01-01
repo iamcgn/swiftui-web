@@ -3055,7 +3055,7 @@
         {
           "api": "NSError.UserInfoKey / NSURLError* codes and keys / URLError.failureURLString",
           "status": "full",
-          "notes": "On wasm: the user info key is a string, as in Swift on Apple platforms; the URL error codes and keys carry Foundation's values.",
+          "notes": "On wasm: the user info key is a string, as in Swift on Apple platforms; the URL error codes and keys carry Foundation's values. everyday batch 20 (2027-01-01): every NSURLError code Foundation defines (the background session, file, certificate, download and App Transport Security codes among them), the background task cancellation reasons and the peer trust, reason and resume data keys, each held to Foundation's value on macOS (Tests/FrameworkTests/ErrorKeysAndDirectoriesTests.swift).",
           "noFixture": "Foundation API with nothing on screen; ErrorKeysAndDirectoriesTests holds it to Foundation on macOS and Linux and checks the wasm forms."
         },
         {
