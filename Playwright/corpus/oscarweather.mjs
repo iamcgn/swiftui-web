@@ -298,7 +298,9 @@ if (launched) {
       const el = [...document.querySelectorAll('div')].find(d => d.__map), map = el.__map, ask = el.__ask, times = [];
       let lastParts = null, lastBufferBytes = null;
       el.__ask = (question) => {
-        const t = performance.now(); const answer = ask(question); const asked = performance.now() - t;
+        // The app adds its own split of the time only when asked.
+        const timed = typeof question === 'string' ? question.replace(/\}$/, ',"timing":true}') : question;
+        const t = performance.now(); const answer = ask(timed); const asked = performance.now() - t;
         // The app's own split (the layer's drawing, then the frame written), and the page's parse.
         const split = answer && answer.match(/"ms":\[([0-9.e+-]+),([0-9.e+-]+)\]/);
         const tail = answer && answer.match(/"parts":\[([^\]]*)\],"bufferBytes":([0-9]+)\}$/);
