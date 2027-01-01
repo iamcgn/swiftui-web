@@ -158,6 +158,11 @@ if (launched) {
   if (state) {
     await page.waitForFunction(() => { const el = [...document.querySelectorAll('div')].find(d => d.__map); return el && el.__map.loaded(); }, null, { timeout: 60000 }).catch(() => {});
     info('controls on the map', (await visibleControls()).map(c => (c.label || '#' + c.id).slice(0, 40)).slice(0, 120));
+    if (taps.length) {
+      // What the map's screen draws and every control the page holds, to find the ones to tap.
+      info('texts on the map', [...new Set(await texts())].slice(0, 80));
+      info('every control', [...new Set((await controls()).map(c => (c.label || '#' + c.id).slice(0, 30) + ' @' + Math.round(c.x) + ',' + Math.round(c.y)))].slice(-150));
+    }
     for (const label of taps) {
       const pattern = new RegExp('^(' + label + ')$', 'i');
       const target = (await visibleControls()).find(c => pattern.test(c.label));
