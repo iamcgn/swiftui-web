@@ -22,8 +22,8 @@ public enum AccessibilityFixtures {
             Image("icon").accessibilityLabel("Icon image").probe("image")
             Text("Secret").accessibilityHidden(true).probe("hidden")
             HStack(spacing: 8) {
-                Text("Card")
-                Text("Detail")
+            Text("Card")
+            Text("Detail")
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Card with detail")
@@ -51,22 +51,22 @@ public enum AccessibilityFixtures {
     ) { model in
         VStack(alignment: .leading, spacing: 12) {
             Picker("Scene", selection: Binding(get: { model.scene }, set: { model.scene = $0 })) {
-                Text("Cubes").tag(0); Text("Particles").tag(1); Text("Fractal").tag(2); Text("Glow").tag(3); Text("Swarm").tag(4)
+            Text("Cubes").tag(0); Text("Particles").tag(1); Text("Fractal").tag(2); Text("Glow").tag(3); Text("Swarm").tag(4)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             #if !os(iOS)   // macOS-only API (true on macOS, wasm and Linux); the iOS builds render only ios/ fixtures
             Picker("Size", selection: Binding(get: { model.size }, set: { model.size = $0 })) {
-                Text("Small").tag(0); Text("Medium").tag(1); Text("Large").tag(2)
+            Text("Small").tag(0); Text("Medium").tag(1); Text("Large").tag(2)
             }
             .pickerStyle(.radioGroup)
             #endif
             Picker("Speed", selection: Binding(get: { model.speed }, set: { model.speed = $0 })) {
-                Text("Slow").tag(0); Text("Fast").tag(1)
+            Text("Slow").tag(0); Text("Fast").tag(1)
             }
             .pickerStyle(.inline)
             Picker("Tool", selection: Binding(get: { model.tool }, set: { model.tool = $0 })) {
-                Text("Pen").tag(0); Text("Brush").tag(1)
+            Text("Pen").tag(0); Text("Brush").tag(1)
             }
             .pickerStyle(.palette)
             Text("Scene \(model.scene) size \(model.size) speed \(model.speed) tool \(model.tool)")
@@ -81,7 +81,7 @@ public enum AccessibilityFixtures {
     ) { model in
         VStack(spacing: 12) {
             Picker("Scene", selection: Binding(get: { model.scene }, set: { model.scene = $0 })) {
-                Text("Cubes").tag(0); Text("Particles").tag(1); Text("Fractal").tag(2)
+            Text("Cubes").tag(0); Text("Particles").tag(1); Text("Fractal").tag(2)
             }
             .pickerStyle(.segmented)
             Form {
@@ -98,19 +98,9 @@ public enum AccessibilityFixtures {
     public static let intlLists = Fixture("probe/intl-lists", size: CGSize(width: 300, height: 120)) {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(["fi_FI", "tr_TR"], id: \.self) { identifier in
-                Text(AccessibilityFixtures.list(["a", "b", "c"], identifier))
+            Text(AccessibilityFixtures.list(["a", "b", "c"], identifier))
             }
-            Text(AccessibilityFixtures.shiftJIS([0x82, 0xA0, 0x82, 0xA2, 0x82, 0xA4]))
-            Text(AccessibilityFixtures.russianDate())
-            Text(AccessibilityFixtures.germanFormatStyle())
-            Text(AccessibilityFixtures.germanRelative())
-            Text(AccessibilityFixtures.germanKilometers())
-            Text("idn " + (URL(string: "https://\u{FF22}\u{FC}cher.example/")?.host ?? "none"))
-            Text("cur " + 1.5.formatted(.currency(code: "USD").locale(Locale(identifier: "fr_CA"))))
-            Text("dur " + Duration.seconds(11_100).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(Locale(identifier: "de_DE"))))
-            Text("el " + "άδεια".uppercased(with: Locale(identifier: "el_GR")))
-            Text("sv " + ["ö", "z", "a"].sorted { $0.compare($1, locale: Locale(identifier: "sv_SE")) == .orderedAscending }.joined(separator: " "))
-            Text("cmp " + 1_234_567.formatted(.number.notation(.compactName).locale(Locale(identifier: "de_DE"))))
+            HostFormattedTexts()
         }
         .padding()
     }
@@ -204,8 +194,8 @@ struct AccessibilityActionsDemo: View {
             Text("Second").probe("second")
             Text("Ticker").accessibilityAddTraits(.updatesFrequently).help("Updates every second").probe("ticker")
             VStack(alignment: .leading, spacing: 10) {
-                Text("Apple").accessibilityRotorEntry(id: "apple", in: fruit).probe("apple")
-                Text("Banana").accessibilityRotorEntry(id: "banana", in: fruit).probe("banana")
+            Text("Apple").accessibilityRotorEntry(id: "apple", in: fruit).probe("apple")
+            Text("Banana").accessibilityRotorEntry(id: "banana", in: fruit).probe("banana")
             }
             .accessibilityRotor("Fruit") {
                 AccessibilityRotorEntry("Apple", id: "apple", in: fruit)
@@ -213,5 +203,25 @@ struct AccessibilityActionsDemo: View {
             }
         }
         .probe("stack")
+    }
+}
+
+/// Texts the browser's Intl, TextDecoder and URL parser write. Their strings are made in a body,
+/// so when the gallery mounts the fixture, after its host has installed those bridges.
+struct HostFormattedTexts: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(AccessibilityFixtures.shiftJIS([0x82, 0xA0, 0x82, 0xA2, 0x82, 0xA4]))
+            Text(AccessibilityFixtures.russianDate())
+            Text(AccessibilityFixtures.germanFormatStyle())
+            Text(AccessibilityFixtures.germanRelative())
+            Text(AccessibilityFixtures.germanKilometers())
+            Text("idn " + (URL(string: "https://\u{FF22}\u{FC}cher.example/")?.host ?? "none"))
+            Text("cur " + 1.5.formatted(.currency(code: "USD").locale(Locale(identifier: "fr_CA"))))
+            Text("dur " + Duration.seconds(11_100).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(Locale(identifier: "de_DE"))))
+            Text("el " + "άδεια".uppercased(with: Locale(identifier: "el_GR")))
+            Text("sv " + ["ö", "z", "a"].sorted { $0.compare($1, locale: Locale(identifier: "sv_SE")) == .orderedAscending }.joined(separator: " "))
+            Text("cmp " + 1_234_567.formatted(.number.notation(.compactName).locale(Locale(identifier: "de_DE"))))
+        }
     }
 }
