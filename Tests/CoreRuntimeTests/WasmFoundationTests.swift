@@ -905,8 +905,9 @@ import WebCombine
         let mirror = Mirror(reflecting: data)
         let labels = mirror.children.map { $0.label ?? "" }
         #expect(labels == ["count", "pointer", "bytes"] && mirror.displayStyle == .struct)
-        let firstCount: Int? = mirror.children.first?.value as? Int
-        let lastBytes: [UInt8]? = mirror.children.last?.value as? [UInt8]
+        let children = Array(mirror.children)   // Mirror.Children has no last
+        let firstCount: Int? = children.first?.value as? Int
+        let lastBytes: [UInt8]? = children.last?.value as? [UInt8]
         #expect(firstCount == 3)
         #expect(lastBytes == [0x89, 0x50, 0x4E])
         let large = Mirror(reflecting: Data(count: 64)).children.map { $0.label ?? "" }
