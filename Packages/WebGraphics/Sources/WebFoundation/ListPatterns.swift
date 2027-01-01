@@ -17,6 +17,40 @@ package enum _HostUnits {
     nonisolated(unsafe) package static var host: ((_ locale: String, _ amounts: [(unit: String, value: Double)], _ width: Int,
                                                    _ integerDigits: Int, _ fractionDigits: Int) -> String?)?
 
+    /// A unit's name around a number in a language other than English (Intl.NumberFormat's unit
+    /// style): a BCP 47 locale, the CLDR unit ("kilometer"), the value (which picks the plural
+    /// form) and the width (0 wide, 1 abbreviated, 2 narrow); what comes before the number and
+    /// after it. Nil when it has none.
+    nonisolated(unsafe) package static var measure: ((_ locale: String, _ unit: String, _ value: Double, _ width: Int) -> (before: String, after: String)?)?
+
+    /// CLDR's unit names for Foundation's unit symbols, as Intl takes them.
+    static let cldrUnits: [String: String] = [
+        "km": "kilometer", "m": "meter", "cm": "centimeter", "mm": "millimeter", "in": "inch", "ft": "foot", "yd": "yard",
+        "mi": "mile", "smi": "mile-scandinavian", "kg": "kilogram", "g": "gram", "oz": "ounce", "lb": "pound", "st": "stone",
+        "°C": "celsius", "°F": "fahrenheit", "L": "liter", "mL": "milliliter", "gal": "gallon", "fl oz": "fluid-ounce",
+        "km/h": "kilometer-per-hour", "mph": "mile-per-hour", "m/s": "meter-per-second", "hr": "hour", "min": "minute",
+        "s": "second", "ms": "millisecond", "B": "byte", "kB": "kilobyte", "MB": "megabyte", "GB": "gigabyte", "TB": "terabyte",
+        "ha": "hectare", "ac": "acre", "°": "degree",
+    ]
+
+    /// A unit's name and what goes before it, in a language other than English, from the host
+    /// (width 0 wide, 1 abbreviated, 2 narrow); nil in English, for a unit Intl doesn't name, or
+    /// where the name would come before the number.
+    package static func unitName(symbol: String, value: Double, width: Int, localeIdentifier: String,
+                                 host: ((String, String, Double, Int) -> (before: String, after: String)?)? = measure) -> (unit: String, separator: String)? {
+        guard let host, let tag = otherLanguage(localeIdentifier), let unit = cldrUnits[symbol] else { return nil }
+        guard let parts = host(tag, unit, value, width), parts.before.isEmpty, !parts.after.isEmpty else { return nil }
+        let separator = String(parts.after.prefix { $0.isWhitespace })
+        return (String(parts.after.dropFirst(separator.count)), separator)
+    }
+
+    /// The BCP 47 tag of a locale whose language isn't English.
+    package static func otherLanguage(_ identifier: String) -> String? {
+        let tag = _ListPatterns.bcp47(identifier)
+        let language = tag.prefix { $0 != "-" }.lowercased()
+        return language.isEmpty || language == "en" ? nil : tag
+    }
+
     /// The text through the host, for a language other than English.
     package static func text(localeIdentifier: String, amounts: [(unit: String, value: Double)], width: Int, integerDigits: Int, fractionDigits: Int,
                              host: ((String, [(unit: String, value: Double)], Int, Int, Int) -> String?)? = host) -> String? {

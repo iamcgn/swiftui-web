@@ -104,6 +104,7 @@ public enum AccessibilityFixtures {
             Text(AccessibilityFixtures.russianDate())
             Text(AccessibilityFixtures.germanFormatStyle())
             Text(AccessibilityFixtures.germanRelative())
+            Text("km " + Measurement(value: 5, unit: UnitLength.kilometers).formatted(.measurement(width: .wide).locale(Locale(identifier: "de_DE"))))
             Text("dur " + Duration.seconds(11_100).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(Locale(identifier: "de_DE"))))
             Text("el " + "άδεια".uppercased(with: Locale(identifier: "el_GR")))
             Text("sv " + ["ö", "z", "a"].sorted { $0.compare($1, locale: Locale(identifier: "sv_SE")) == .orderedAscending }.joined(separator: " "))

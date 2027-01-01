@@ -277,6 +277,21 @@ import Foundation
     }
 }
 
+@Suite struct HostMeasurementTests {
+    /// A unit in a language other than English takes the host's name and the space before it.
+    @Test func otherLanguagesNameTheirUnitsThroughTheHost() {
+        let host: (String, String, Double, Int) -> (before: String, after: String)? = { locale, unit, value, width in
+            unit == "kilometer" ? ("", "\u{00A0}\(locale)-\(unit)-\(Int(value))-\(width)") : ("km ", "")
+        }
+        let named = _HostUnits.unitName(symbol: "km", value: 5, width: 0, localeIdentifier: "de_DE", host: host)
+        #expect(named?.unit == "de-DE-kilometer-5-0" && named?.separator == "\u{00A0}")
+        #expect(_HostUnits.unitName(symbol: "km", value: 5, width: 0, localeIdentifier: "en_US", host: host) == nil)
+        #expect(_HostUnits.unitName(symbol: "furlong-ish", value: 5, width: 0, localeIdentifier: "de_DE", host: host) == nil)
+        // A name before the number stays with the table.
+        #expect(_HostUnits.unitName(symbol: "mi", value: 5, width: 2, localeIdentifier: "de_DE", host: host) == nil)
+    }
+}
+
 @Suite struct HostUnitsTests {
     /// A language other than English goes to the host with its BCP 47 tag; English stays.
     @Test func otherLanguagesGoToTheHost() {
