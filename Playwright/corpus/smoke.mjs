@@ -63,10 +63,25 @@ const report = (verdict, detail) => {
   for (const p of problems) console.log(`  problem: ${p}`);
   if (refused.size) console.log(`  network refused (hosts): ${[...refused].map(([h, n]) => `${h} x${n}`).join(', ')}`);
 };
+// Where a hanging page is stuck: the debugger pauses it, as a loop in wasm still takes an
+// interrupt, and the paused frames name the functions it is looping in.
+const cdp = await context.newCDPSession(page);
+const stuckAt = async () => {
+  try {
+    const paused = new Promise(resolve => cdp.once('Debugger.paused', e => resolve(e)));
+    await cdp.send('Debugger.enable');
+    await cdp.send('Debugger.pause');
+    const e = await Promise.race([paused, new Promise(resolve => setTimeout(() => resolve(null), 15000))]);
+    if (!e) return ['  stuck at: the debugger could not pause the page'];
+    return ['  stuck at:', ...e.callFrames.slice(0, 14).map(f => `      ${(f.functionName || '(anonymous)').slice(0, 180)}`)];
+  } catch (error) {
+    return [`  stuck at: no debugger (${String(error.message || error).slice(0, 120)})`];
+  }
+};
 setTimeout(() => {
   report('HANGS', `the page stopped answering ${((Date.now() - answered) / 1000).toFixed(0)} s before the ${((Date.now() - started) / 1000).toFixed(0)} s limit`);
   process.exit(1);
-}, timeout + 60000).unref?.();
+}, timeout + 90000).unref?.();
 await page.goto(url, { waitUntil: 'commit' });
 answered = Date.now();
 let frames = 0, ops = [];
@@ -91,6 +106,7 @@ const texts = ops.filter(op => op.startsWith('drawText')).map(op => (op.match(/"
 const verdict = crashed ? 'CRASH' : hanging() ? 'HANGS' : frames === 0 ? 'NO FRAME' : drawn.length === 0 ? 'BLANK' : 'STARTS';
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
 console.log(`SMOKE ${app}: ${verdict} (${frames} frames, ${drawn.length} draw operations, ${seconds} s)`);
+if (verdict === 'HANGS') for (const line of await stuckAt()) console.log(line);
 if (texts.length) console.log(`  first texts: ${texts.slice(0, 6).map(t => JSON.stringify(t.slice(0, 40))).join(', ')}`);
 if (crashed) console.log(`  crash: ${crashed}`);
 for (const p of problems) console.log(`  problem: ${p}`);
