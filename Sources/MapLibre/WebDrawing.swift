@@ -419,7 +419,25 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           const { c, s } = parse(t);
           el.__debugCamera = c;
           if (s) debug(el, 'update: revision', c.styleRevision, 'with its style, custom', JSON.stringify((s.custom || []).map((w) => w.id)));
-          if (s) { images(el, map, s.images); map.setStyle(s.style); styled(el, c); el.__custom = s.custom || []; customs(el, map); }
+          if (s) {
+            images(el, map, s.images);
+            if (applied(map)) {
+              map.setStyle(s.style);
+            } else {
+              // A style still loading starts again from nothing under a new one, so an app that
+              // restyles every few milliseconds (OscarWeather) kept the map from ever loading
+              // one: the newest style waits for the load instead.
+              const waiting = !!el.__pendingStyle;
+              el.__pendingStyle = s.style;
+              if (!waiting) map.once('style.load', () => {
+                const pending = el.__pendingStyle;
+                el.__pendingStyle = null;
+                if (pending) map.setStyle(pending);
+                customs(el, map);
+              });
+            }
+            styled(el, c); el.__custom = s.custom || []; customs(el, map);
+          }
           map.jumpTo(view(c));
           if (c.repaint !== el.__repaint) { el.__repaint = c.repaint; map.triggerRepaint(); }
         },
