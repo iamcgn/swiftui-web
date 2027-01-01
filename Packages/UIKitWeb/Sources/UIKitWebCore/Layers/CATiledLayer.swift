@@ -42,7 +42,11 @@ open class CATiledLayer: CALayer {
         let t = transformToRoot
         let zoom = max((t.a * t.a + t.b * t.b).squareRoot(), (t.c * t.c + t.d * t.d).squareRoot())
         guard zoom > 0, zoom.isFinite else { return 0 }
-        let wanted = Int((log2(Double(zoom)) - 1e-6).rounded(.up))
+        // The power of two at or just above the zoom (log2 rounded up, counted as doubling).
+        var wanted = 0
+        var reach: CGFloat = 1
+        while reach < zoom * (1 - 1e-6), wanted < 30 { reach *= 2; wanted += 1 }
+        while reach / 2 >= zoom * (1 - 1e-6), wanted > -30 { reach /= 2; wanted -= 1 }
         let highest = levelsOfDetailBias
         let lowest = levelsOfDetailBias - max(1, levelsOfDetail) + 1
         return min(highest, max(lowest, wanted))

@@ -623,7 +623,10 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         return CGRect(x: alignmentRect.minX - insets.left, y: alignmentRect.minY - insets.top,
                       width: alignmentRect.width + insets.left + insets.right, height: alignmentRect.height + insets.top + insets.bottom)
     }
-    open func invalidateIntrinsicContentSize() { superview?.setNeedsLayout() }
+    open func invalidateIntrinsicContentSize() {
+        superview?.setNeedsLayout()
+        selfSizingContentChanged(byConstraints: false)
+    }
 
     private var hugging: [NSLayoutConstraint.Axis: UILayoutPriority] = [:]
     private var compression: [NSLayoutConstraint.Axis: UILayoutPriority] = [:]

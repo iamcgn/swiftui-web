@@ -2600,8 +2600,8 @@
         },
         {
           "api": "Fitting sizes (systemLayoutSizeFitting, layoutFittingCompressedSize / ExpandedSize, self-sizing table rows)",
-          "status": "partial",
-          "notes": "Constrained content's compressed and expanded fits, stack views' arranged content, table rows sized by their content view's fit",
+          "status": "full",
+          "notes": "Constrained content's compressed and expanded fits, stack views' arranged content, table rows sized by their content view's fit; a visible cell resizes its row when its content asks, as selfSizingInvalidation says (2027-01-01): with .enabled, the default, invalidateIntrinsicContentSize() on the cell or its content view or a new content configuration, with .enabledIncludingConstraints also a constraint changed inside it, the rows below moving with the default animation unless made without animations; a delegate height or rowHeight is kept; estimatedSectionHeaderHeight and estimatedSectionFooterHeight are accepted, each header and footer being measured as laid out (TableSelfSizingInvalidationTests).",
           "fixtures": [
             "uikit/autolayout/fitting",
             "uikit/table/selfsizing",
