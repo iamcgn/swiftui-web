@@ -101,6 +101,7 @@ public enum AccessibilityFixtures {
                 Text(AccessibilityFixtures.list(["a", "b", "c"], identifier))
             }
             Text(AccessibilityFixtures.shiftJIS([0x82, 0xA0, 0x82, 0xA2, 0x82, 0xA4]))
+            Text(AccessibilityFixtures.russianDate())
         }
         .padding()
     }
@@ -108,6 +109,16 @@ public enum AccessibilityFixtures {
     /// Shift JIS bytes read as text (the browser's TextDecoder on wasm).
     static func shiftJIS(_ bytes: [UInt8]) -> String {
         "sjis " + (String(data: Data(bytes), encoding: .shiftJIS) ?? "none")
+    }
+
+    /// A Russian formatter's month names and full date (the browser's Intl on wasm).
+    static func russianDate() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ru_RU")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateStyle = .full
+        return "ru " + formatter.monthSymbols[0] + "|" + formatter.standaloneMonthSymbols[0] + "|"
+            + formatter.string(from: Date(timeIntervalSince1970: 1_798_761_600))
     }
 
     static func list(_ items: [String], _ identifier: String) -> String {

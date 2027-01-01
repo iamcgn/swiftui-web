@@ -262,6 +262,27 @@ import Foundation
     }
 }
 
+@Suite struct HostDateStyleTests {
+    /// A language the tables don't carry goes to the host with a BCP 47 tag, the styles and
+    /// an IANA zone; the carried ones, a fixed offset and no style at all stay with the tables.
+    @Test func uncarriedLanguagesGoToTheHost() {
+        let host: (String, Int, Int, String, Double) -> String? = { locale, date, time, zone, seconds in
+            "\(locale) \(date) \(time) \(zone) \(Int(seconds))"
+        }
+        func styled(_ identifier: String, _ language: String?, _ date: Int, _ time: Int, _ zone: String) -> String? {
+            _DatePattern.styledThroughHost(localeIdentifier: identifier, language: language, dateStyle: date, timeStyle: time,
+                                           zone: zone, time: 86_400, host: host)
+        }
+        #expect(styled("ru_RU", "ru", 4, 0, "Europe/Moscow") == "ru-RU 4 0 Europe/Moscow 86400")
+        #expect(styled("ja_JP@calendar=japanese", "ja", 2, 1, "UTC") == "ja-JP 2 1 UTC 86400")
+        #expect(styled("de_DE", "de", 2, 0, "Europe/Berlin") == nil)
+        #expect(styled("ru_RU", "ru", 0, 0, "UTC") == nil)
+        #expect(styled("ru_RU", "ru", 2, 0, "GMT+0300") == nil)
+        #expect(_DatePattern.styledThroughHost(localeIdentifier: "ru_RU", language: "ru", dateStyle: 2, timeStyle: 0, zone: "UTC",
+                                               time: 0, host: nil) == nil)
+    }
+}
+
 @Suite struct NumberFormattingTests {
     static let doubles: [Double] = [3.14159, 1.0 / 3.0, 1234.5678, 12345.6789, 0.1, 100, 2.5, 1e7, 0.000123, 123456789.123456789, -0.5, 0, 0.5, 1.5, 2.675, 1e-7]
     static let integers = [0, 7, 1234, -1234567, 1_000_000]

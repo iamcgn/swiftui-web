@@ -121,5 +121,8 @@ check(`lists in Finnish and Turkish from Intl (${lists})`, lists === 'a, b ja c|
 // Shift JIS bytes read through the browser's TextDecoder.
 const sjis = [...new Set(axFind(ax, n => /^sjis /.test(n.name || '')).map(n => n.name))].join('|');
 check(`Shift JIS text through TextDecoder (${sjis})`, sjis === 'sjis あいう');
+// Russian month names and a full date from Intl.DateTimeFormat.
+const ru = [...new Set(axFind(ax, n => /^ru /.test(n.name || '')).map(n => n.name))].join('|');
+check(`Russian dates from Intl (${ru})`, /^ru января\|январь\|.*1 января 2027/.test(ru));
 await browser.close();
 process.exit(ok ? 0 : 1);

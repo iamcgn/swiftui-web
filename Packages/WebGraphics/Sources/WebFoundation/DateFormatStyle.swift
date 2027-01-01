@@ -677,7 +677,14 @@ open class DateFormatter: Formatter, @unchecked Sendable {
     }
 
     open func string(from date: Date) -> String {
-        _DatePattern.format(dateFormat ?? "", Date.input(date, calendar: calendar, timeZone: timeZone), symbols: patternSymbols)
+        // Styles in a language the tables don't carry, as the browser's Intl writes them.
+        if explicitFormat == nil, !doesRelativeDateFormatting, calendar.identifier == .gregorian,
+           let text = _DatePattern.styledThroughHost(localeIdentifier: locale.identifier, language: locale.languageCode,
+                                                     dateStyle: Int(dateStyle.rawValue), timeStyle: Int(timeStyle.rawValue),
+                                                     zone: timeZone.identifier, time: date.timeIntervalSince1970) {
+            return text
+        }
+        return _DatePattern.format(dateFormat ?? "", Date.input(date, calendar: calendar, timeZone: timeZone), symbols: patternSymbols)
     }
 
     /// The date in `string`, read by the pattern; nil when it does not fit.

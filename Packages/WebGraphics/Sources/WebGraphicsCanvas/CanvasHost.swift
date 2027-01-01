@@ -2297,6 +2297,19 @@ enum IntlBridge {
                 return names.of?(code.replacingOccurrences(of: "_", with: "-")).string
             }
         }
+        // Date names and styles in the languages WebFoundation's tables don't carry.
+        _DateSymbols.host = { language in dateSymbols(language) }
+        _DatePattern.hostStyled = { locale, dateStyle, timeStyle, zone, time in
+            let names = ["", "short", "medium", "long", "full"]
+            let options = JSObject.global.Object.function!.new()
+            if dateStyle > 0, dateStyle < names.count { options.dateStyle = .string(names[dateStyle]) }
+            if timeStyle > 0, timeStyle < names.count { options.timeStyle = .string(names[timeStyle]) }
+            options.timeZone = .string(zone)
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  let constructor = JSObject.global.Intl.DateTimeFormat.function,
+                  let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
+            return format.format?(time * 1000).string
+        }
         if JSObject.global.TextDecoder.function != nil {
             // Text in the East Asian legacy encodings, through the browser's WHATWG tables; a
             // replacement character means bytes the encoding doesn't hold.
@@ -2363,6 +2376,50 @@ enum IntlBridge {
         let count = Int(parts.length.number ?? 0)
         for index in 0..<count where parts[index].type.string == "timeZoneName" { return parts[index].value.string }
         return nil
+    }
+
+    /// A language's month and weekday names and day periods, as Intl writes them: months in a
+    /// date's context ("15 января") and on their own ("январь"), long and short.
+    private static func dateSymbols(_ language: String) -> _DateSymbols? {
+        guard language.allSatisfy({ $0.isASCII && $0.isLetter }), let constructor = JSObject.global.Intl.DateTimeFormat.function else { return nil }
+        func formatter(_ fields: [(String, String)]) -> JSObject? {
+            let options = JSObject.global.Object.function!.new()
+            options.timeZone = .string("UTC")
+            for (key, value) in fields { options[key] = .string(value) }
+            return try? JSThrowingFunction(constructor).new(language, options)
+        }
+        func part(_ format: JSObject, _ millis: Double, _ type: String) -> String? {
+            guard let parts = format.formatToParts?(millis).object else { return nil }
+            for index in 0..<Int(parts.length.number ?? 0) where parts[index].type.string == type { return parts[index].value.string }
+            return nil
+        }
+        // Mid-month dates of 2021, and the week from Sunday, January 3.
+        let months = (0..<12).map { (1_610_668_800 + Double($0) * 30.44 * 86_400) * 1000 }
+        let days = (0..<7).map { (1_609_632_000 + Double($0) * 86_400) * 1000 }
+        guard let longInDate = formatter([("day", "numeric"), ("month", "long")]), let shortInDate = formatter([("day", "numeric"), ("month", "short")]),
+              let long = formatter([("month", "long")]), let short = formatter([("month", "short")]),
+              let weekday = formatter([("weekday", "long")]), let shortWeekday = formatter([("weekday", "short")]),
+              let hour = formatter([("hour", "numeric"), ("hourCycle", "h12")]) else { return nil }
+        let monthNames = months.compactMap { part(longInDate, $0, "month") }
+        let shortMonthNames = months.compactMap { part(shortInDate, $0, "month") }
+        let standalone = months.compactMap { part(long, $0, "month") }
+        let shortStandalone = months.compactMap { part(short, $0, "month") }
+        let weekdays = days.compactMap { part(weekday, $0, "weekday") }
+        let shortWeekdays = days.compactMap { part(shortWeekday, $0, "weekday") }
+        guard monthNames.count == 12, shortMonthNames.count == 12, standalone.count == 12, shortStandalone.count == 12,
+              weekdays.count == 7, shortWeekdays.count == 7 else { return nil }
+        var symbols = _DateSymbols.english
+        symbols.months = monthNames
+        symbols.shortMonths = shortMonthNames
+        symbols.standaloneMonths = standalone
+        symbols.shortStandaloneMonths = shortStandalone
+        symbols.weekdays = weekdays
+        symbols.shortWeekdays = shortWeekdays
+        symbols.standaloneWeekdays = weekdays
+        symbols.shortStandaloneWeekdays = shortWeekdays
+        if let am = part(hour, 3_600_000, "dayPeriod") { symbols.am = am }
+        if let pm = part(hour, 46_800_000, "dayPeriod") { symbols.pm = pm }
+        return symbols
     }
 
     /// Seconds east of GMT from "GMT", "GMT+2", "GMT-04:00" or "GMT+05:45".
