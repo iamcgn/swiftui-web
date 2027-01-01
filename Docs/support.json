@@ -3836,8 +3836,8 @@
         },
         {
           "api": "ReferenceConvertible / NSNumber and NSString made from Self / NSNumber.description(withLocale:) / NSRegularExpression.replaceMatches(in:options:range:withTemplate:) / String(bytesNoCopy:length:encoding:freeWhenDone:)",
-          "status": "partial",
-          "notes": "pf-everyday (2026-12-01, GRDB in BreadBuddy, issue 549): the Foundation calls GRDB makes around SQLite on wasm. ReferenceConvertible is the protocol alone, since no value type here names a class it bridges to, so code constrained to it compiles and applies to nothing. NSNumber's integer and double initializers and NSString's init(string:) are required, so `self.init` on a metatype makes one. Numbers print the same in every locale. replaceMatches edits the mutable string in place and counts the matches. bytesNoCopy copies the bytes, since a Swift string owns its storage. Not done: GRDB's CGFloat conformance repeats its Double one, because CGFloat is Double on wasm (decision 0006).",
+          "status": "full",
+          "notes": "pf-everyday (2026-12-01, GRDB in BreadBuddy, issue 549): the Foundation calls GRDB makes around SQLite on wasm. ReferenceConvertible is the protocol alone, since no value type here names a class it bridges to, so code constrained to it compiles and applies to nothing. NSNumber's integer and double initializers and NSString's init(string:) are required, so `self.init` on a metatype makes one. Numbers print the same in every locale. replaceMatches edits the mutable string in place and counts the matches. bytesNoCopy copies the bytes, since a Swift string owns its storage. GRDB's CGFloat conformance builds beside its Double one: since decision 0027 (2026-12-04, SDK v0.1.7) CGFloat is its own type wrapping a Double, as on iOS, in the Objective-C runtime SDK that apps build with; only the stock wasm SDK, whose compiler can't convert between the two, keeps CGFloat as Double (2027-01-01: the earlier note of a CGFloat gap was out of date).",
           "noFixture": "Nothing to draw; GRDBFoundationTests runs the same calls on Linux, macOS and WASI"
         },
         {
