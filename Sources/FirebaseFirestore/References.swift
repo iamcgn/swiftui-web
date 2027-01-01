@@ -112,13 +112,11 @@ public final class DocumentReference: NSObject, @unchecked Sendable {
     }
 
     /// Encodes `value` and writes it over the document, or into it when `merge` is true.
+    /// Synchronous, as in Firebase: an `async` form made apps' `try ref.setData(from:)` in an
+    /// async function fail to build ("expression is 'async' but is not marked with 'await'").
     public func setData<T: Encodable>(from value: T, merge: Bool = false, encoder: Firestore.Encoder = Firestore.Encoder(),
                                       completion: (@Sendable (Error?) -> Void)? = nil) throws {
         setData(try encoder.encode(value), merge: merge, completion: completion)
-    }
-
-    public func setData<T: Encodable>(from value: T, merge: Bool = false, encoder: Firestore.Encoder = Firestore.Encoder()) async throws {
-        try await setData(try encoder.encode(value), merge: merge)
     }
 
     private func run(_ write: _Carried, _ completion: (@Sendable (Error?) -> Void)?) {
@@ -188,9 +186,5 @@ public final class CollectionReference: Query, @unchecked Sendable {
     public func addDocument<T: Encodable>(from value: T, encoder: Firestore.Encoder = Firestore.Encoder(),
                                           completion: (@Sendable (Error?) -> Void)? = nil) throws -> DocumentReference {
         addDocument(data: try encoder.encode(value), completion: completion)
-    }
-
-    public func addDocument<T: Encodable>(from value: T, encoder: Firestore.Encoder = Firestore.Encoder()) async throws -> DocumentReference {
-        try await addDocument(data: try encoder.encode(value))
     }
 }

@@ -234,6 +234,13 @@ class ImplicitCLibrary(unittest.TestCase):
     def test_math_without_a_glibc_import_is_left_alone(self):
         self.assertFalse(sweep.names_foundation_without_importing("import SwiftUI\nlet r = sqrt(2.0)\n"))
 
+    def test_math_in_a_package_file_with_no_c_library_import_gets_wasilibc(self):
+        # Scan 53063868951: swift-nio-imap's FramingParser calls floor and log10 importing only NIO.
+        bare = "import NIOCore\nlet digits = Int(floor(log10(Float64(Int.max)))) + 1\n"
+        self.assertTrue(sweep.names_foundation_without_importing(bare, package=True))
+        self.assertFalse(sweep.names_foundation_without_importing(bare))
+        self.assertFalse(sweep.names_foundation_without_importing("import Foundation\n" + bare, package=True))
+
 
 class BridgedPorts(unittest.TestCase):
     """Objective-C classes an app vendors and reaches through its bridging header (OldOS)."""
@@ -247,6 +254,10 @@ class BridgedPorts(unittest.TestCase):
             (root / "OldOS" / "Vendored.h").write_text('#include <XBCurlView/XBCurlView.h>\n')
             (root / "OldOS" / "DALinedTextView.h").write_text("@interface DALinedTextView : UITextView\n@end\n")
             self.assertEqual(sweep.bridged_ports(root), ["XBCurlView", "iCarousel"])
+            # Scan 53040430143: OldOS's mail code found none of MailCore2's types, because its
+            # bridging header names the library by its umbrella header, MailCore/MailCore.h.
+            (root / "OldOS" / "Vendored.h").write_text('#include <XBCurlView/XBCurlView.h>\n#import <MailCore/MailCore.h>\n')
+            self.assertEqual(sweep.bridged_ports(root), ["MailCore2", "XBCurlView", "iCarousel"])
 
     def test_an_app_without_a_bridging_header_gets_none(self):
         with tempfile.TemporaryDirectory() as d:
@@ -276,6 +287,18 @@ class SourcePorts(unittest.TestCase):
         clone = dict(port, port=False)
         self.assertEqual(sweep.target_base(clone, work, root), work / "_packages/swift-nio-ssl@x")
         self.assertEqual(sweep.target_base({"module": "IMAP"}, work, root), root)
+
+    def test_a_port_file_is_rewritten_from_this_repository(self):
+        # Scan 53040430143 stopped in rewrite_sources: it looked for NIOSSL's files in
+        # swift-nio-ssl's clone, though prepare had copied them from this repository.
+        work = Path("/tmp/corpus")
+        where = {"app": "Thunderbird", "module": "NIOSSL", "file": "Packages/NIOSSLWeb/Sources/NIOSSL/TLSConfiguration.swift",
+                 "base": "_packages/swift-nio-ssl@x", "package": "swift-nio-ssl", "port": True}
+        self.assertEqual(sweep.mapped_source(where, work, "Thunderbird"), sweep.REPO_ROOT / where["file"])
+        self.assertTrue(sweep.mapped_source(where, work, "Thunderbird").is_file())
+        clone = {k: v for k, v in where.items() if k != "port"}
+        self.assertEqual(sweep.mapped_source(clone, work, "Thunderbird"), work / "_packages/swift-nio-ssl@x" / where["file"])
+        self.assertEqual(sweep.mapped_source({"app": "Thunderbird", "file": "App.swift"}, work, "Thunderbird"), work / "Thunderbird/App.swift")
 
     def test_each_source_port_folder_exists(self):
         for module, folder in sweep.SOURCE_PORTS.items():

@@ -1,12 +1,123 @@
 <!doctype html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Metal on WebGPU</title>
-<style>html,body{margin:0;height:100%;background:#fff;overflow:hidden;overscroll-behavior:none}#app{position:relative;width:100%;height:100%}</style></head>
+<html data-wasm-bytes="">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Metal in the browser — SwiftUIWeb</title>
+<style>
+html,body{margin:0;height:100%;background:#fff;overflow:hidden;overscroll-behavior:none}
+#app{position:relative;width:100%;height:100%}
+#loading,#says{font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
+/* The loading screen: shown until the app has painted its first frame (`swiftuiwebready`), and where the page says why it can't. */
+#loading{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:#fff;color:#1a1a1f;text-align:center;transition:opacity .3s ease}
+#loading.done{opacity:0;pointer-events:none}
+#loading .name{font-size:22px;font-weight:600;letter-spacing:-.01em}
+#loading .bar{position:relative;width:min(240px,60vw);height:4px;border-radius:2px;background:rgba(0,0,0,.08);overflow:hidden}
+#loading .fill{position:absolute;inset:0 auto 0 0;width:0;border-radius:2px;background:linear-gradient(90deg,#fa5c38,#9e33d9);transition:width .15s linear}
+#loading .fill.indeterminate{width:40%;animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{from{left:-40%}to{left:100%}}
+#loading .status{max-width:420px;font-size:13px;color:#6e6e73;font-variant-numeric:tabular-nums;min-height:1.4em}
+#loading.failed .bar{display:none}
+#loading.failed .status{font-size:15px;color:#1a1a1f}
+/* What the GPU is doing, in the page's own text: it shows whatever the scene's canvas does. */
+#says{position:fixed;z-index:1;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:4px 12px;border-radius:12px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none}
+#says.wrong{background:#b3261e}
+</style></head>
 <body><div id="app"></div>
+<div id="says" role="status" hidden></div>
+<div id="loading" role="status" aria-live="polite"><div class="name">Metal in the browser</div><div class="bar"><div class="fill indeterminate"></div></div><div class="status">Loading…</div></div>
+<noscript><style>#loading .status{display:none}</style><p style="position:fixed;z-index:3;inset:auto 0 30%;text-align:center">This demo needs JavaScript.</p></noscript>
+<script nomodule>document.querySelector("#loading .status").textContent = "This browser is too old for this demo.";</script>
 <script src="./.build/wasm/plugins/PackageToJS/outputs/Package/assets/manifest.js"></script>
 <script type="module">
-  import { init } from "./.build/wasm/plugins/PackageToJS/outputs/Package/index.js";
-  await init();
+  // `?scene=`, `?count=` and the rest are the app's (MetalDemoApp.swift); `?bare` leaves out the
+  // app's own controls and this page's line.
+  const query = new URLSearchParams(location.search), data = document.documentElement.dataset;
+  const screen = document.getElementById("loading"), says = document.getElementById("says");
+  const fill = screen.querySelector(".fill"), status = screen.querySelector(".status");
+  const phase = (text) => { status.textContent = text; fill.classList.add("indeterminate"); fill.style.width = ""; };
+  let hidden = false, failed = false;
+  const hide = () => {
+    if (hidden || failed) return;
+    hidden = true;
+    screen.classList.add("done");
+    setTimeout(() => { if (!failed) screen.style.display = "none"; }, 400);
+  };
+  const fail = (text) => { failed = true; screen.style.display = ""; screen.classList.remove("done"); screen.classList.add("failed"); status.textContent = text; };
+  const reason = (error) => String(error?.message || error).slice(0, 300);
+  // The app stopping after its first frame leaves the scene as it was: say so over it.
+  let trouble = "";
+  addEventListener("error", (e) => { trouble ||= "The demo stopped: " + reason(e.error || e.message); });
+  addEventListener("unhandledrejection", (e) => { trouble ||= "The demo stopped: " + reason(e.reason); });
+  document.addEventListener("swiftuiwebready", hide, { once: true });
+
+  // The line over the scene: frames the GPU has finished, by the second, or what went wrong.
+  const watch = () => {
+    if (query.has("bare") || query.get("gpu") === "webgl") return;
+    let started = performance.now(), before = 0, at = started, looks = 0, seen = false;
+    says.hidden = false; says.textContent = "Starting the scene…";
+    const tell = (text, wrong) => { says.textContent = text; says.classList.toggle("wrong", !!wrong); };
+    setInterval(() => {
+      const metal = globalThis.__swiftuiwebMetal, now = performance.now(), frames = metal?.presents || 0;
+      const rate = Math.round((frames - before) * 1000 / (now - at)), waited = now - started;
+      before = frames; at = now;
+      if (document.hidden) { started = now; return; }   // a page in the background is asked for no frames
+      if (metal?.lost) return tell("The GPU stopped: " + metal.lost.replace(/\.+$/, "") + ". Reload to try again.", true);
+      if (trouble || globalThis.__metalDemoTrouble) return tell(trouble || globalThis.__metalDemoTrouble, true);
+      if (metal?.errors.length) return tell("WebGPU says: " + metal.errors[0].slice(0, 300), true);
+      if (!frames) return waited > 8000 ? tell("The GPU has drawn nothing after " + Math.round(waited / 1000) + " seconds.", true) : undefined;
+      // A browser can count frames and still show an empty canvas: look at a few.
+      if (!seen && looks < 12) requestAnimationFrame(() => { looks++; seen = pictured(); });
+      if (!seen && looks >= 12) return tell("The GPU finishes " + rate + " frames a second, but the picture looks empty.", true);
+      tell("Drawn with WebGPU, " + rate + " frames a second");
+    }, 1000);
+  };
+  const small = Object.assign(document.createElement("canvas"), { width: 24, height: 24 });
+  const pictured = () => {
+    const view = [...(globalThis.__swiftuiwebMetal?.views ?? [])][0]; if (!view) return false;
+    try {
+      const two = small.getContext("2d", { willReadFrequently: true });
+      two.clearRect(0, 0, 24, 24); two.drawImage(view.canvas, 0, 0, 24, 24);
+      return new Set(new Uint32Array(two.getImageData(0, 0, 24, 24).data.buffer)).size > 1;
+    } catch { return true; }   // it can't be read, which says nothing of what it shows
+  };
+
+  try {
+    // Importing the bundle asks for the GPU first (Packages/WebGPUMetal/Runtime/boot.js).
+    phase("Looking for a GPU…");
+    const { init } = await import("./.build/wasm/plugins/PackageToJS/outputs/Package/index.js");
+    const gpu = globalThis.__swiftuiwebGPU;
+    if (!gpu?.device && query.get("gpu") !== "webgl") {
+      fail("This demo draws with WebGPU, and it can't start here: " + (gpu?.reason || "the page found no GPU") + ". Chrome and Edge have WebGPU on most computers, and Safari has it from version 26, on iPhone too.");
+    } else {
+      phase("Loading…");
+      // The bytes are counted after the browser's own decompression, against the size the build wrote into <html>.
+      const response = await fetch(new URL("./.build/wasm/plugins/PackageToJS/outputs/Package/MetalDemo.wasm", import.meta.url));
+      if (!response.ok) throw new Error("HTTP " + response.status + " for MetalDemo.wasm");
+      const declared = Number(data.wasmBytes) || 0;
+      const total = response.headers.get("content-encoding") ? declared : (Number(response.headers.get("content-length")) || declared);
+      let received = 0;
+      const progress = () => {
+        if (total > 0) {
+          const fraction = Math.min(1, received / total);
+          fill.classList.remove("indeterminate");
+          fill.style.width = (fraction * 100).toFixed(1) + "%";
+          status.textContent = "Downloading " + Math.round(fraction * 100) + "%";
+        } else {
+          status.textContent = "Downloading " + (received / 1048576).toFixed(1) + " MB";
+        }
+      };
+      const watched = response.body.pipeThrough(new TransformStream({
+        transform(chunk, controller) { received += chunk.byteLength; progress(); controller.enqueue(chunk); },
+        flush() { phase("Compiling…"); },
+      }));
+      await init({ module: new Response(watched, { headers: { "Content-Type": "application/wasm" } }) });
+      phase("Starting…");
+      setTimeout(hide, 2000);
+      watch();
+    }
+  } catch (error) {
+    fail("The demo couldn't start: " + reason(error));
+    throw error;
+  }
 </script>
 </body>
 </html>

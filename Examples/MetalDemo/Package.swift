@@ -21,7 +21,7 @@ let package = Package(
             ],
             // SwiftPM builds .metal files only on Apple's platforms; the web build copies them beside
             // the assets, where makeDefaultLibrary() finds them.
-            exclude: ["Cubes.metal", "CubeTypes.h"],
+            exclude: ["Cubes.metal", "CubeTypes.h", "Shades"],
             // wasm-ld's default 64 KB shadow stack overflows on deep view trees; give the app 4 MB.
             linkerSettings: [.unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=4194304"], .when(platforms: [.wasi]))]
         ),

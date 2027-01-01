@@ -125,6 +125,28 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
 
     /// `$property` publishes only its own property's writes, each value as it is assigned and
     /// before the storage changes, as Combine's does (issue 576).
+    /// `assign(to: &$property)` sets the property, announcing the change, for every value,
+    /// and stops when the object goes (MakeItSo's reminders list, scan 53063868951).
+    @Test func assignToAPublishedPropertyRepublishesThroughIt() {
+        final class Reminders: ObservableObject {
+            @Published var titles: [String] = []
+        }
+        let source = PassthroughSubject<[String], Never>()
+        var model: Reminders? = Reminders()
+        var announced = 0
+        let watch = model!.objectWillChange.sink { announced += 1 }
+        source.map { $0 }.assign(to: &model!.$titles)
+        source.send(["Milk"])
+        #expect(model?.titles == ["Milk"])
+        source.send(["Milk", "Bread"])
+        #expect(model?.titles == ["Milk", "Bread"] && announced == 2)
+        weak let gone = model
+        watch.cancel()
+        model = nil
+        #expect(gone == nil)
+        source.send(["Eggs"])
+    }
+
     @Test func publishedPublishesOnlyItsOwnWrites() {
         final class Pair {
             @Published var first = 0

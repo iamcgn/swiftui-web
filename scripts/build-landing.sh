@@ -49,6 +49,21 @@ if [[ -z "${1:-}" ]]; then
   # raised it): decision 0006's base budget.
   "$ROOT/scripts/size-gate.sh" Examples/Progress 4194304
 fi
+# The Metal demo (decision 0032): MetalKit scenes and compute shaders through WebGPU, at /metal/, with
+# a page that says so where the browser can't draw them. ci.yml draws it on every pull request; if
+# it doesn't build here it is left out, as an app is, and the rest of the site still deploys.
+METAL="$DIST/metal"
+if "$ROOT/scripts/build-wasm.sh" Examples/MetalDemo ${1:+"$1"} && python3 -I "$ROOT/scripts/check-wasm-imports.py" "$ROOT/Examples/MetalDemo/.build/wasm/plugins/PackageToJS/outputs/Package/MetalDemo.wasm"; then
+  mkdir -p "$METAL"
+  MBUNDLE="bundle-$(git -C "$ROOT" rev-parse --short HEAD)-$(date +%Y%m%d%H%M)"
+  cp -R "$ROOT/Examples/MetalDemo/.build/wasm/plugins/PackageToJS/outputs/Package" "$METAL/$MBUNDLE"
+  MWASM="$METAL/$MBUNDLE/MetalDemo.wasm"
+  MBYTES=$(stat -f%z "$MWASM" 2>/dev/null || stat -c%s "$MWASM")
+  sed -e "s|./.build/wasm/plugins/PackageToJS/outputs/Package/|./$MBUNDLE/|g" -e "s|data-wasm-bytes=\"\"|data-wasm-bytes=\"$MBYTES\"|" \
+    "$ROOT/Examples/MetalDemo/index.html" > "$METAL/index.html"
+else
+  echo "::warning::build-landing: MetalDemo did not build; /metal/ is left out"
+fi
 # The apps (decision 0021): the eight unmodified iOS apps, each a release build at /apps/<app>/,
 # from Apps/index.html with the bundle path, name and wasm size filled in. The submodules must be
 # checked out at their pins (scripts/check-apps.sh --verify). SwiftUI2048 needs the Objective-C

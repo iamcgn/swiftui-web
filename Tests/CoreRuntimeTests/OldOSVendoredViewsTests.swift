@@ -70,7 +70,8 @@ private final class Covers: NSObject, iCarouselDataSource, iCarouselDelegate {
         let map = UIView(frame: window.bounds)
         window.addSubview(map)
         let curl = XBCurlView(frame: window.bounds)
-        curl.curlView(map, cylinderPosition: CGPoint(x: 160, y: 300), cylinderAngle: .pi / 2, cylinderRadius: 40,
+        curl.draw(onFrontOfPage: map)
+        curl.curl(map, cylinderPosition: CGPoint(x: 160, y: 300), cylinderAngle: .pi / 2, cylinderRadius: 40,
                       animatedWithDuration: 0)
         #expect(map.isHidden)
         #expect(curl.superview === window)

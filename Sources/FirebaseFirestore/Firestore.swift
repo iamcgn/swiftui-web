@@ -57,6 +57,10 @@ public final class Firestore: NSObject, @unchecked Sendable {
     private var listeners: [ObjectIdentifier: _Listener] = [:]
 
     /// The default app's database.
+    /// Turns Firestore's debug logging on or off (to the console on the web).
+    public static func enableLogging(_ logging: Bool) { _logging.withLock { $0 = logging } }
+    static let _logging = _FirestoreLogging()
+
     public static func firestore() -> Firestore {
         guard let app = FirebaseApp.app() else {
             fatalError("Failed to get FirebaseApp instance. Please call FirebaseApp.configure() before using Firestore")
@@ -145,6 +149,7 @@ public final class Firestore: NSObject, @unchecked Sendable {
 
     func send(_ method: String, _ url: URL, body: [String: Any]? = nil) async throws -> [String: Any] {
         let token = await app._idTokenProvider?()
+        if Self._logging.isOn { print("[Firestore] \(method) \(url.path)") }  // the path alone: the query holds the API key
         do {
             return try await _FirebaseREST.json(method, url, body: body, bearer: token)
         } catch let failure as _FirebaseREST.Failure {
@@ -273,4 +278,12 @@ public struct FirestoreErrorCode: Error, CustomNSError, Hashable, Sendable {
 
     public static func == (lhs: FirestoreErrorCode, rhs: FirestoreErrorCode) -> Bool { lhs.code == rhs.code }
     public func hash(into hasher: inout Hasher) { hasher.combine(code) }
+}
+
+/// Whether `Firestore.enableLogging(_:)` is on.
+final class _FirestoreLogging: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on = false
+    func withLock<T>(_ body: (inout Bool) -> T) -> T { lock.withLock { body(&on) } }
+    var isOn: Bool { withLock { $0 } }
 }

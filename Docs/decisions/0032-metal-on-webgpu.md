@@ -41,7 +41,8 @@ Metal's by other names. It can't draw into MapLibre's WebGL context, so 0031 kee
 ## What works
 
 Checked by `Packages/MSLCompiler/Tests` (each module also goes to Chromium's own WGSL compiler)
-and `Examples/MetalDemo` in Chromium, which ci.yml draws on a software GPU.
+and `Examples/MetalDemo` in Chromium, which ci.yml draws on a software GPU. The site has it at
+`/metal/` (`scripts/build-landing.sh`), where the page says what stops it if it can't draw.
 
 | Metal | |
 | --- | --- |
@@ -50,7 +51,7 @@ and `Examples/MetalDemo` in Chromium, which ci.yml draws on a software GPU.
 | Compute | kernels, `dispatchThreads` and `dispatchThreadgroups`, threadgroup memory (declared or `[[threadgroup(n)]]`), barriers, integer atomics, reading and writing textures, kernels that write the drawable |
 | Resources | shared, private and managed buffers, `setBytes`, 2D, array, cube, 3D, depth and mipmapped textures, samplers (made or declared), blits, mipmap generation, `MTKTextureLoader` |
 | Shaders | structs of any layout, `packed_`, `half`, `short`, `uchar` and `bool` in buffers, helpers with references and pointers, overloads, function templates, struct methods, constants, enums, function constants, MRT, depth output, derivatives, gather, comparison sampling |
-| Libraries | `makeLibrary(source:)`, `makeFunction(name:constantValues:)`. `makeDefaultLibrary()` compiles the app's `.metal` files, which the build copies beside the assets with the headers they include |
+| Libraries | `makeLibrary(source:)`, `makeFunction(name:constantValues:)`. `makeDefaultLibrary()` compiles the app's `.metal` files, which the build copies beside the assets with the headers they include (`scripts/metal-sources.py`; two headers of one name stay apart) |
 
 ## What doesn't
 

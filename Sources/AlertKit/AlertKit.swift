@@ -86,10 +86,15 @@ extension View {
     }
 
     /// A custom alert card over this view, shown while `manager` says so: the content, then the
-    /// buttons in a row, each of which dismisses the alert after its action.
-    public func customAlert<AlertContent: View>(manager: CustomAlertManager, @ViewBuilder content: @escaping () -> AlertContent,
+    /// buttons in a row, each of which dismisses the alert after its action. The card is
+    /// `widthFactor` of the view's width wide, over a black dimming of `backgroundOpacity`
+    /// (EhPanda's page-jump alert passes both).
+    public func customAlert<AlertContent: View>(manager: CustomAlertManager, widthFactor: CGFloat = 0.75,
+                                                backgroundOpacity: Double = 0.2,
+                                                @ViewBuilder content: @escaping () -> AlertContent,
                                                 buttons: [AlertButton]) -> some View {
-        modifier(CustomAlertModifier(manager: manager, alertContent: { AnyView(content()) }, buttons: buttons))
+        modifier(CustomAlertModifier(manager: manager, widthFactor: widthFactor, backgroundOpacity: backgroundOpacity,
+                                     alertContent: { AnyView(content()) }, buttons: buttons))
     }
 }
 
@@ -104,6 +109,8 @@ struct AlertManagerModifier: ViewModifier {
 
 struct CustomAlertModifier: ViewModifier {
     @ObservedObject var manager: CustomAlertManager
+    let widthFactor: CGFloat
+    let backgroundOpacity: Double
     let alertContent: () -> AnyView
     let buttons: [AlertButton]
 
@@ -111,24 +118,30 @@ struct CustomAlertModifier: ViewModifier {
         ZStack {
             content
             if manager.isPresented {
-                Color.black.opacity(0.3).ignoresSafeArea()
-                VStack(spacing: 0) {
-                    alertContent().padding()
-                    Divider()
-                    HStack(spacing: 0) {
-                        ForEach(buttons.indices, id: \.self) { index in
-                            if index > 0 { Divider() }
-                            button(buttons[index])
-                        }
-                    }
-                    .frame(height: 44)
+                Color.black.opacity(backgroundOpacity).ignoresSafeArea()
+                GeometryReader { proxy in
+                    card.frame(width: max(0, proxy.size.width * widthFactor))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: 280)
-                .background(.regularMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .transition(.scale(scale: 1.1).combined(with: .opacity))
             }
         }
+    }
+
+    private var card: some View {
+        VStack(spacing: 0) {
+            alertContent().padding()
+            Divider()
+            HStack(spacing: 0) {
+                ForEach(buttons.indices, id: \.self) { index in
+                    if index > 0 { Divider() }
+                    button(buttons[index])
+                }
+            }
+            .frame(height: 44)
+        }
+        .background(.regularMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func button(_ button: AlertButton) -> some View {
