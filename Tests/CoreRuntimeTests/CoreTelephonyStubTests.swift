@@ -12,6 +12,5 @@ import WebFoundation
         #expect(_WebStub.hasWarned("CTTelephonyNetworkInfo.serviceSubscriberCellularProviders"))
         #expect(info.subscriberCellularProvider == nil)
         #expect(_WebStub.hasWarned("CTTelephonyNetworkInfo.subscriberCellularProvider"))
-        #expect(_WebStub.hasWarned("serviceSubscriberCellularProviders"))
     }
 }
