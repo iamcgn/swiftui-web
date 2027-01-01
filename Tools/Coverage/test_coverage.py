@@ -378,6 +378,13 @@ class SourcePorts(unittest.TestCase):
         for module, folder in sweep.SOURCE_PORTS.items():
             self.assertTrue(any((sweep.REPO_ROOT / folder).glob("*.swift")), module)
 
+    def test_each_source_addition_is_for_wasi_alone(self):
+        for module, folder in sweep.SOURCE_ADDITIONS.items():
+            files = list((sweep.REPO_ROOT / folder).glob("*.swift"))
+            self.assertTrue(files, module)
+            for f in files:
+                self.assertIn("#if os(WASI)", f.read_text(), f.name)
+
 class SourceEdits(unittest.TestCase):
     def test_an_edit_replaces_its_text_once_and_a_moved_one_is_left_with_a_note(self):
         with tempfile.TemporaryDirectory() as folder:

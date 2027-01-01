@@ -56,6 +56,10 @@ OURS |= PORTS
 # one): the sweep builds SwiftUIWeb's sources, from this repository's folder, in the package
 # target's place, with the dependencies they import.
 SOURCE_PORTS = {"NIOSSL": "Packages/NIOSSLWeb/Sources/NIOSSL"}
+# What a pinned package leaves out on WASI, added to its target there (swift-nio's NIOPosix is all
+# `#if !os(WASI)`, so Thunderbird's `MultiThreadedEventLoopGroup` and `ClientBootstrap` are
+# missing): the folder's sources build in the package's target beside its own.
+SOURCE_ADDITIONS = {"NIOPosix": "Packages/NIOPosixWeb/Sources/NIOPosixWeb"}
 # A library an app vendors as source, with its own Package.swift (OldOS's mailcore2, whose target
 # `MailCore` is Objective-C++ over the C libraries ctemplate, libetpan and tidy): the target is
 # built from this repository's folder, which re-exports SwiftUIWeb's web version, and the
@@ -2858,7 +2862,17 @@ def cmd_prepare(args):
             package_bundle = False
             declares_module = False
             wraps_c = bool(t.get("remote")) and any((t["remote"], d) in c_targets for d in t["deps"])
-            for f in t["files"]:
+            files = list(t["files"])
+            if t.get("remote") and t["module"] in SOURCE_ADDITIONS:
+                added = sorted((REPO_ROOT / SOURCE_ADDITIONS[t["module"]]).glob("*.swift"))
+                for extra in added:
+                    rel = (Path(t["source_root"]) if t["source_root"] != "." else Path()) / f"SwiftUIWeb_{extra.name}"
+                    (clone_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(extra, clone_dir / rel)
+                    files.append(str(rel))
+                print(f"{t['module']}: SwiftUIWeb's additions for WASI, {SOURCE_ADDITIONS[t['module']]}: "
+                      + ", ".join(f.name for f in added), flush=True)
+            for f in files:
                 rel = Path(f).relative_to(t["source_root"]) if t["source_root"] != "." else Path(f)
                 name = rel.name
                 if name.lower() in used:  # a module takes each file name once
