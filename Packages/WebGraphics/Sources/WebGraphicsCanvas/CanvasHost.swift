@@ -241,6 +241,25 @@ public final class CanvasSceneHost {
             _ = media.addEventListener?("change", listener)
             closures.append(listener)
         }
+        // Defaults another tab of the app stores (localStorage's storage event fires in the
+        // other tabs only): this tab's suites take them up, and the views showing them update.
+        let storageListener = JSClosure { [weak self] arguments in
+            guard let event = arguments.first?.object else { return .undefined }
+            let prefix = "swiftuiweb.defaults."
+            MainActor.assumeIsolated {
+                if let key = event.key.string {
+                    guard key.hasPrefix(prefix) else { return }
+                    UserDefaults._hostChanged(suite: String(key.dropFirst(prefix.count)), text: event.newValue.string)
+                } else {
+                    // Another tab cleared the storage: every suite is empty.
+                    for suite in UserDefaults._loadedSuiteNames { UserDefaults._hostChanged(suite: suite, text: nil) }
+                }
+                self?.scheduleFrame()
+            }
+            return .undefined
+        }
+        _ = window.addEventListener?("storage", storageListener)
+        closures.append(storageListener)
         // The scene phase: the page's visibility and the window's focus; the URL's fragment at
         // launch and later changes reach `onOpenURL`.
         scene.hostIsVisible = document.visibilityState.string != "hidden"
