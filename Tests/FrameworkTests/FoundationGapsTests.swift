@@ -106,6 +106,15 @@ private final class ReleasedCount: @unchecked Sendable {
         #endif
     }
 
+    #if canImport(Darwin)
+    /// Foundation's IDNA of a full-width and an eszett host, for the support list (URLPROBE).
+    @Test func printInternationalHosts() {
+        for host in ["\u{FF22}\u{FC}cher.example", "stra\u{DF}e.example", "\u{2163}.example"] {
+            print("URLPROBE", host, URL(string: "https://\(host)/")?.host ?? "nil")
+        }
+    }
+    #endif
+
     @Test func json5() throws {
         struct Settings: Decodable, Equatable { var name: String; var size: Int; var ratio: Double; var tags: [String] }
         let text = """

@@ -2395,6 +2395,13 @@ enum IntlBridge {
             for text in texts { _ = array.push!(text) }
             return list.format?(array).string
         }
+        // International host names through the browser's URL parser (UTS #46 and Punycode).
+        if let urlConstructor = JSObject.global.URL.function {
+            _Punycode.hostToASCII = { host in
+                guard let url = try? JSThrowingFunction(urlConstructor).new("http://" + host + "/") else { return nil }
+                return url.hostname.string
+            }
+        }
         // Currency symbols in languages other than English ("$ US" in Canadian French).
         _NumberFormatting.hostCurrencySymbol = { locale, code in
             guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),

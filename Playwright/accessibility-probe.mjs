@@ -139,6 +139,8 @@ const km = [...new Set(axFind(ax, n => /^km /.test(n.name || '')).map(n => n.nam
 check(`German unit names from Intl (${km})`, km === 'km 5 Kilometer');
 const cur = [...new Set(axFind(ax, n => /^cur /.test(n.name || '')).map(n => n.name))].join('|');
 check(`Canadian French currency symbol from Intl (${cur})`, cur === 'cur 1,50\u00A0$\u00A0US');
+const idn = [...new Set(axFind(ax, n => /^idn /.test(n.name || '')).map(n => n.name))].join('|');
+check(`an international host mapped by the browser's URL parser (${idn})`, idn === 'idn xn--bcher-kva.example');
 check(`Russian dates from Intl (${ru})`, /^ru января\|январь\|.*1 января 2027/.test(ru));
 await browser.close();
 process.exit(ok ? 0 : 1);

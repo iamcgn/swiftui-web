@@ -105,6 +105,7 @@ public enum AccessibilityFixtures {
             Text(AccessibilityFixtures.germanFormatStyle())
             Text(AccessibilityFixtures.germanRelative())
             Text(AccessibilityFixtures.germanKilometers())
+            Text("idn " + (URL(string: "https://\u{FF22}\u{FC}cher.example/")?.host ?? "none"))
             Text("cur " + 1.5.formatted(.currency(code: "USD").locale(Locale(identifier: "fr_CA"))))
             Text("dur " + Duration.seconds(11_100).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(Locale(identifier: "de_DE"))))
             Text("el " + "άδεια".uppercased(with: Locale(identifier: "el_GR")))
