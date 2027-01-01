@@ -61,7 +61,7 @@ public final class UIBezierPath: UIResponderBase {
     public func removeAllPoints() { _path = Path() }
     public func append(_ bezierPath: UIBezierPath) { _path.addPath(bezierPath._path) }
     public func apply(_ transform: CGAffineTransform) { _path = _path.applying(transform) }
-    public func reversing() -> UIBezierPath { UIBezierPath(_path: _path) }
+    public func reversing() -> UIBezierPath { UIBezierPath(cgPath: _path) }
     /// Whether the point is inside the path, by its fill rule, as UIKit's is.
     public func contains(_ point: CGPoint) -> Bool { _path.contains(point, eoFill: usesEvenOddFillRule) }
 
