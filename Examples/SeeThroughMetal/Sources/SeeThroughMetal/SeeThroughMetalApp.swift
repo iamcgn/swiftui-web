@@ -16,7 +16,8 @@ struct SeeThroughMetalApp: App {
         WindowGroup {
             ZStack(alignment: .topLeading) {
                 Color(red: 1, green: 0, blue: 0)
-                Pane(clear: MTLClearColor(red: 0, green: 1, blue: 0, alpha: 0.5), opaque: false)
+                // Half-transparent green, multiplied by its opacity, as a layer expects its pixels.
+                Pane(clear: MTLClearColor(red: 0, green: 0.5, blue: 0, alpha: 0.5), opaque: false)
                     .frame(width: 100, height: 100)
                     .offset(x: 50, y: 50)
                 Pane(clear: MTLClearColor(red: 0, green: 0, blue: 1, alpha: 1), opaque: true)
