@@ -46,7 +46,18 @@ public final class _WebGPUCommandQueue: MTLCommandQueue, @unchecked Sendable {
 public final class _WebGPUCommandBuffer: MTLCommandBuffer, @unchecked Sendable {
     public var label: String?
     public let device: any MTLDevice
-    public private(set) var status: MTLCommandBufferStatus = .notEnqueued
+    /// Completed only once the GPU is done and what it wrote is back. An app that looks has it brought
+    /// back, as one with a handler does; for one that never looks nothing is copied.
+    public var status: MTLCommandBufferStatus {
+        if state == .scheduled, !isWatched {
+            isWatched = true
+            if isDone { collect() }
+        }
+        return state
+    }
+    private var state: MTLCommandBufferStatus = .notEnqueued
+    /// Whether the GPU is done, and whether the app waits for that.
+    private var isDone = false, isWatched = false
     public private(set) var error: (any Error)?
     let gpu: _WebGPUDevice
     var stream = _CommandStream()
@@ -79,56 +90,73 @@ public final class _WebGPUCommandBuffer: MTLCommandBuffer, @unchecked Sendable {
 
     /// A canvas shows what was drawn in it when the page's task ends.
     public func present(_ drawable: any MTLDrawable) { presents = true }
-    public func addCompletedHandler(_ block: @escaping @Sendable (any MTLCommandBuffer) -> Void) { handlers.append(block) }
+    public func addCompletedHandler(_ block: @escaping @Sendable (any MTLCommandBuffer) -> Void) {
+        if state == .completed || state == .error { return block(self) }
+        handlers.append(block)
+        if isDone, !isWatched {
+            isWatched = true
+            collect()
+        }
+    }
 
     public func commit() {
-        guard status == .notEnqueued else { return }
-        status = .committed
+        guard state == .notEnqueued else { return }
+        state = .committed
         // The changes go first: the GPU sees memory as it is when the buffer is committed.
         var uploads = _CommandStream()
         for buffer in buffers { buffer.upload(into: &uploads) }
         for texture in textures { texture.upload(into: &uploads) }
         for object in written.values {
-            (object as? _WebGPUBuffer)?.isWrittenByGPU = true
-            (object as? _WebGPUTexture)?.isWrittenByGPU = true
+            (object as? _WebGPUBuffer)?.writes += 1
+            (object as? _WebGPUTexture)?.writes += 1
         }
         // Two blobs, so the commands' offsets stand as they were recorded.
-        var token = 0
-        if !handlers.isEmpty {
-            token = gpu.identifier()
-            gpu.waiting[token] = self
-        }
+        let token = gpu.identifier()
+        gpu.waiting[token] = self
         if !uploads.operations.isEmpty { _ = gpu.runtime.submit!(JSTypedArray<Double>(uploads.operations), JSTypedArray<UInt8>(uploads.bytes), 0) }
         _ = gpu.runtime.submit!(JSTypedArray<Double>(stream.operations), JSTypedArray<UInt8>(stream.bytes), token)
         stream = _CommandStream()
         kept = []
-        status = .scheduled
-        if token == 0 { status = .completed }
+        state = .scheduled
     }
 
-    /// The GPU is done: what it wrote comes back, then the handlers run.
+    /// The GPU is done, or it failed.
     func finished(_ succeeded: Bool) {
+        isDone = true
         guard succeeded else {
-            status = .error
+            state = .error
             error = NSError(domain: "MTLCommandBufferErrorDomain", code: 1, userInfo: [NSLocalizedDescriptionKey: "The GPU stopped before the command buffer finished."])
             run()
             return
         }
+        if isWatched || !handlers.isEmpty || written.isEmpty {
+            isWatched = true
+            collect()
+        } else {
+            buffers = []
+            textures = []
+        }
+    }
+
+    /// What the GPU wrote comes back, then the handlers run.
+    private func collect() {
         for object in written.values {
-            // While frames are being shown only small results come back: each frame would wait for them.
-            if let buffer = object as? _WebGPUBuffer, buffer.isWrittenByGPU, buffer.storageMode != .private, !presents || buffer.length <= 65536 {
+            if let buffer = object as? _WebGPUBuffer, buffer.isWrittenByGPU, buffer.storageMode != .private {
                 coming += 1
+                let written = buffer.writes
                 read(0, buffer.id, buffer.capacity, 0, 0, 0) { [self] bytes in
-                    bytes.withUnsafeBytes { buffer.receive($0) }
+                    bytes.withUnsafeBytes { buffer.receive($0, written: written) }
                     arrived()
                 }
             }
-            if let texture = object as? _WebGPUTexture, texture.isWrittenByGPU, texture.storageMode != .private, texture.storageMode != .memoryless, !texture.isDrawable, !presents, texture.sampleCount == 1, texture.textureType == .type2D {
+            if let texture = object as? _WebGPUTexture, texture.isWrittenByGPU, texture.storageMode != .private, texture.storageMode != .memoryless, !texture.isDrawable, texture.sampleCount == 1, texture.textureType == .type2D {
                 let each = _WebGPUTexture.bytes(texture.pixelFormat)
                 guard each > 0, ![.depth24Unorm_stencil8, .depth32Float_stencil8, .stencil8].contains(texture.pixelFormat) else { continue }
+                guard !presents || texture.isWantedWithFrames else { texture.leave(); continue }
                 coming += 1
+                let written = texture.writes
                 read(1, texture.id, 0, texture.width, texture.height, each) { [self] bytes in
-                    texture.receive(bytes)
+                    texture.receive(bytes, written: written)
                     arrived()
                 }
             }
@@ -142,7 +170,7 @@ public final class _WebGPUCommandBuffer: MTLCommandBuffer, @unchecked Sendable {
     }
 
     private func run() {
-        if status != .error { status = .completed }
+        if state != .error { state = .completed }
         written = [:]
         buffers = []
         textures = []

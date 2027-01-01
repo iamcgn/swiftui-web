@@ -15,13 +15,8 @@ const software = ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--us
 const channel = opt('--channel', undefined), headed = args.includes('--headed');
 const browser = await chromium.launch({ headless: !headed && !channel, channel, args: [...(real ? [] : software), ...(channel && !headed ? ['--headless=new'] : [])] });
 console.log('browser', browser.version());
-let bad = 0; const report = {};
-for (const [device, viewport, scale] of [['wide', { width: 900, height: 600 }, 1], ['phone', { width: 390, height: 844 }, 2]]) for (const scene of scenes) {
-  if (device === 'phone' && !/^(cubes|glow)$/.test(scene)) continue;
-  const name = `${device}-${scene.replace(/[&=]/g, '-')}`, log = [];
-  const page = await browser.newPage({ viewport, deviceScaleFactor: scale });
-  page.on('console', m => log.push(`${m.type()}: ${m.text().slice(0, 1500)}`)); page.on('pageerror', e => log.push('pageerror: ' + String(e.stack || e).slice(0, 1500)));
-  if (!real) await page.addInitScript(() => {
+// The stand-in for a canvas's WebGPU context on a software GPU.
+const standIn = () => {
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
       if (kind !== 'webgpu') return get.call(this, kind, ...rest);
@@ -30,7 +25,14 @@ for (const [device, viewport, scale] of [['wide', { width: 900, height: 600 }, 1
         if (!texture || texture.width !== canvas.width || texture.height !== canvas.height) texture = config.device.createTexture({ size: [canvas.width, canvas.height], format: config.format, viewFormats: config.viewFormats, usage: config.usage | GPUTextureUsage.COPY_SRC });
         return texture; }, get texture() { return texture; }, get format() { return config.format; } };
     };
-  });
+};
+let bad = 0; const report = {};
+for (const [device, viewport, scale] of [['wide', { width: 900, height: 600 }, 1], ['phone', { width: 390, height: 844 }, 2]]) for (const scene of scenes) {
+  if (device === 'phone' && !/^(cubes|glow)$/.test(scene)) continue;
+  const name = `${device}-${scene.replace(/[&=]/g, '-')}`, log = [];
+  const page = await browser.newPage({ viewport, deviceScaleFactor: scale });
+  page.on('console', m => log.push(`${m.type()}: ${m.text().slice(0, 1500)}`)); page.on('pageerror', e => log.push('pageerror: ' + String(e.stack || e).slice(0, 1500)));
+  if (!real) await page.addInitScript(standIn);
   let result;
   try {
     await page.goto(`${url}?scene=${scene}`, { waitUntil: 'commit', timeout: 120000 });
@@ -54,6 +56,57 @@ for (const [device, viewport, scale] of [['wide', { width: 900, height: 600 }, 1
   result.log = log.filter(l => !/favicon|Failed to load resource/.test(l)).slice(0, 30);
   const ok = !result.failed && !result.errors.length && !(result.colours < 8);   // a blank canvas is one colour if (!ok) bad++;
   report[name] = result; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(result));
+  await page.close();
+}
+// A command buffer is completed when the GPU says so, whether or not the app gave it a handler (issue
+// 1571): the page holds the GPU's answer back, then lets it come, or fail.
+{
+  const page = await browser.newPage(); const log = []; page.on('pageerror', e => log.push(String(e).slice(0, 400)));
+  if (!real) await page.addInitScript(standIn);
+  await page.addInitScript(() => {
+    const real = globalThis.GPUQueue?.prototype.onSubmittedWorkDone; if (!real) return;
+    GPUQueue.prototype.onSubmittedWorkDone = function () { const held = globalThis.__held; return held ? held.then(() => real.call(this)) : real.call(this); };
+    globalThis.__hold = () => { globalThis.__held = new Promise((yes, no) => { globalThis.__answer = ok => { globalThis.__held = null; ok ? yes() : no(new Error('held back, then failed')); }; }); };
+  });
+  let failed = '';
+  try {
+    await page.goto(`${url}?scene=cubes&check=completion`, { waitUntil: 'commit', timeout: 120000 });
+    await page.waitForFunction(() => globalThis.__metalCheck, null, { timeout: 120000 });
+    failed = await page.evaluate(async () => {
+      const check = globalThis.__metalCheck, wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await wait(50); return f(); };
+      const scheduled = 3, completed = 4, error = 5, wrong = [];
+      const expect = (what, is) => { if (!is) wrong.push(`${what} (status ${check.status()}, value ${check.value()}, handled ${check.handled()})`); };
+      for (const handler of [false, true]) for (const looks of [true, false]) {
+        const name = `${handler ? 'with' : 'without'} a handler, ${looks ? 'polled' : 'looked at late'}`;
+        __hold(); check.start(handler, 4, false);
+        if (looks) expect(`${name}: scheduled at once`, check.status() === scheduled);
+        await wait(300);
+        if (looks) expect(`${name}: still scheduled while the GPU works`, check.status() === scheduled);
+        expect(`${name}: nothing written yet`, check.value() === 0 && check.handled() === 0);
+        __answer(true); if (!looks) await wait(500);
+        expect(`${name}: completed`, await until(() => check.status() === completed));
+        expect(`${name}: the copy is there`, check.value() === 707 && check.handled() === (handler ? 1 : 0));
+      }
+      for (const handler of [false, true]) {
+        __hold(); check.start(handler, 4, false); await wait(100); __answer(false);
+        expect(`${handler ? 'with' : 'without'} a handler: a failed GPU is an error`, await until(() => check.status() === error) && check.handled() === (handler ? 1 : 0));
+      }
+      // What a frame's commands wrote in shared memory is there with it, however large (issue 1574).
+      for (const presents of [false, true]) for (const length of [65536, 65540, 4 << 20]) for (const handler of [true, false]) {
+        const name = `${length} bytes ${presents ? 'with a frame' : 'alone'}, ${handler ? 'handler' : 'polled'}`;
+        check.start(handler, length, presents); if (!handler) check.status();
+        expect(`${name}: completed`, await until(() => handler ? check.handled() === 1 : check.status() === completed));
+        expect(`${name}: both ends are there`, check.value() === 707);
+      }
+      for (const red of [200, 90, 30]) {
+        check.draw(red); expect(`a texture with a frame: completed`, await until(() => check.handled() === 1));
+        expect(`a texture with a frame: ${red}, not ${check.red()}`, check.red() === red);
+      }
+      return wrong.concat(wrong.length ? globalThis.__swiftuiwebMetal.errors : []).join('; ');
+    });
+  } catch (e) { failed = String(e).slice(0, 400); }
+  failed ||= log.join('; '); if (failed) bad++;
+  report.completion = { failed }; console.log(failed ? 'FAIL' : 'PASS', 'completion', failed);
   await page.close();
 }
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1)); await browser.close(); process.exit(bad ? 1 : 0);

@@ -150,6 +150,28 @@ open class UITextField: UIControl {
     open var font: UIFont? = .systemFont(ofSize: 17) { didSet { invalidateIntrinsicContentSize(); setNeedsDisplay() } }
     open var textColor: UIColor? = .label { didSet { setNeedsDisplay() } }
     open var textAlignment: NSTextAlignment = .natural { didSet { setNeedsDisplay() } }
+    /// The attributes the field's text takes: its font, colour and alignment (a paragraph style),
+    /// as UIKit gives them. Setting it sets those three from `.font`, `.foregroundColor` and
+    /// `.paragraphStyle`'s alignment (Dime reads it, adds kerning and sets it back). Other
+    /// attributes are kept, so reading gives back what was set, but aren't drawn.
+    open var defaultTextAttributes: [NSAttributedString.Key: Any] {
+        get {
+            var attributes = otherTextAttributes
+            attributes[.font] = resolvedFont
+            attributes[.foregroundColor] = textColor ?? UIColor.label
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.alignment = textAlignment
+            attributes[.paragraphStyle] = paragraph
+            return attributes
+        }
+        set {
+            if let font = newValue[.font] as? UIFont { self.font = font }
+            if let color = newValue[.foregroundColor] as? UIColor { textColor = color }
+            if let paragraph = newValue[.paragraphStyle] as? NSParagraphStyle { textAlignment = paragraph.alignment }
+            otherTextAttributes = newValue.filter { ![.font, .foregroundColor, .paragraphStyle].contains($0.key) }
+        }
+    }
+    private var otherTextAttributes: [NSAttributedString.Key: Any] = [:]
     open var borderStyle: BorderStyle = .none { didSet { invalidateIntrinsicContentSize(); setNeedsDisplay() } }
     open var isSecureTextEntry = false { didSet { setNeedsDisplay() } }
     open var clearButtonMode: ViewMode = .never { didSet { setNeedsDisplay() } }

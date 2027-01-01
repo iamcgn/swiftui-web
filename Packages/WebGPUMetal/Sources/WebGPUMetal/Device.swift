@@ -115,7 +115,7 @@ public final class _WebGPUDevice: MTLDevice, @unchecked Sendable {
     public func makeDefaultLibrary() -> (any MTLLibrary)? {
         if let defaultLibrary { return defaultLibrary }
         let sources = Self.defaultLibrarySources + bundled("metal").map(\.text)
-        let headers = Self.defaultLibraryHeaders.merging(bundled("h").map { ($0.name, $0.text) }) { given, _ in given }
+        let headers = Self.defaultLibraryHeaders.merging(["h", "hpp", "metal"].flatMap(bundled).map { ($0.name, $0.text) }) { given, _ in given }
         let library = sources.isEmpty ? nil : try? _WebGPULibrary(device: self, sources: sources, headers: headers, defines: [:])
         defaultLibrary = .some(library)
         return library
@@ -184,8 +184,10 @@ public final class _WebGPUBuffer: MTLBuffer, @unchecked Sendable {
     private var sent: UnsafeMutableRawPointer?
     private var isMade = false
     private var isShared = false
+    /// The commits whose commands write it, and how many of them the app's memory has.
+    var writes = 0, seen = 0
     /// Whether a shader or a copy wrote it since its bytes last came back.
-    var isWrittenByGPU = false
+    var isWrittenByGPU: Bool { writes > seen }
     /// The storage, rounded up to whole words.
     let capacity: Int
     private static let page = 4096
@@ -254,13 +256,13 @@ public final class _WebGPUBuffer: MTLBuffer, @unchecked Sendable {
         memcpy(sent!, storage, capacity)
     }
 
-    /// The GPU's bytes, back in the app's memory.
-    func receive(_ bytes: UnsafeRawBufferPointer) {
+    /// The GPU's bytes, back in the app's memory, as the first `written` commits left them.
+    func receive(_ bytes: UnsafeRawBufferPointer, written: Int) {
         guard let base = bytes.baseAddress else { return }
         let count = min(bytes.count, length)
         memcpy(storage, base, count)
         if let sent { memcpy(sent, base, count) }
-        isWrittenByGPU = false
+        seen = max(seen, written)
     }
 }
 
@@ -291,7 +293,14 @@ public final class _WebGPUTexture: MTLTexture, @unchecked Sendable {
     var changes: [Change] = []
     /// The first level's pixels as they last came back, for `getBytes`.
     private var readBack: [Int: [UInt8]] = [:]
-    var isWrittenByGPU = false
+    var writes = 0, seen = 0
+    var isWrittenByGPU: Bool { writes > seen }
+    /// Whether the app has read pixels, and whether any have come back. A texture that frames on
+    /// screen draw into is shared by default and mostly never read, so after the first time only
+    /// one the app does read comes back with them.
+    private var isRead = false, hasComeBack = false, isLeft = false
+    var isWantedWithFrames: Bool { isRead || !hasComeBack }
+    func leave() { isLeft = true }
 
     init(device: _WebGPUDevice, descriptor: MTLTextureDescriptor) {
         self.device = device
@@ -375,13 +384,15 @@ public final class _WebGPUTexture: MTLTexture, @unchecked Sendable {
             count = row * rows * images
         }
         changes.append(Change(level: level, slice: slice, region: region, bytesPerRow: row, bytes: bytes))
-        if level == 0, slice == 0, region.size.width == width, region.size.height == height { readBack[0] = bytes; isWrittenByGPU = false }
+        if level == 0, slice == 0, region.size.width == width, region.size.height == height { readBack[0] = bytes; seen = writes }
     }
 
     /// What the GPU drew comes back with a command buffer's completed handlers; before that this
     /// is what the app last set.
     public func getBytes(_ pixelBytes: UnsafeMutableRawPointer, bytesPerRow: Int, from region: MTLRegion, mipmapLevel level: Int) {
         let each = Self.bytes(pixelFormat), levelWidth = max(1, width >> level)
+        isRead = true
+        if isLeft { gpu.say("getBytes(_:) of a texture that frames on screen draw into, first read after its first frame: its pixels are current from the next frame on") }
         guard let pixels = readBack[level] else {
             gpu.say("getBytes(_:) before the GPU's pixels came back: read them in a command buffer's completed handler")
             return
@@ -398,9 +409,11 @@ public final class _WebGPUTexture: MTLTexture, @unchecked Sendable {
     /// Fills the texture from a picture file, once the browser has decoded it.
     public func fill(picture bytes: [UInt8], x: Int, y: Int) { _ = gpu.runtime.picture!(id, JSTypedArray<UInt8>(bytes), x, y) }
 
-    func receive(_ bytes: [UInt8]) {
+    func receive(_ bytes: [UInt8], written: Int) {
         readBack[0] = bytes
-        isWrittenByGPU = false
+        seen = max(seen, written)
+        hasComeBack = true
+        isLeft = false
     }
 
     func upload(into stream: inout _CommandStream) {
