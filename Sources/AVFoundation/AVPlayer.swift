@@ -130,6 +130,21 @@ public final class AVPlayerItem: NSObject, @unchecked Sendable {
         self.asset = asset
     }
     public var duration: CMTime { .invalid }
+    /// The size of the item's picture, zero until the movie's metadata has been read (the
+    /// first read of this property starts that read; a layer showing the item reads it).
+    public var presentationSize: CGSize {
+        if !sizeRequested {
+            sizeRequested = true
+            let asset = self.asset
+            Task { @MainActor [weak self] in
+                let size = await asset._presentationSize()
+                self?.loadedPresentationSize = size
+            }
+        }
+        return loadedPresentationSize
+    }
+    @ObservationIgnored private var sizeRequested = false
+    private var loadedPresentationSize: CGSize = .zero
     public var status: AVPlayerItem.Status { .unknown }
     public enum Status: Int, Sendable { case unknown, readyToPlay, failed }
     /// Why the item failed (it never has here: the host's element plays it or shows its own error).

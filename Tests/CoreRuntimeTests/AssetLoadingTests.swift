@@ -41,6 +41,26 @@ private final class AnswersWithBytes: NSObject, AVAssetResourceLoaderDelegate {
 @Suite(.serialized) struct AssetLoadingTests {
     let movie = URL(string: "https://example.com/clip.mp4")!
 
+    /// The item learns its picture's size from the movie's metadata, and a layer showing it
+    /// places the picture by its gravity.
+    @Test func aLayerPlacesThePictureByItsSizeAndGravity() async throws {
+        StandInMetadata.install(_AVMovieInfo(duration: 3, width: 1920, height: 1080, hasAudio: true))
+        defer { _AVFrameHost.info = nil }
+        let item = AVPlayerItem(asset: AVURLAsset(url: movie))
+        let layer = AVPlayerLayer(player: AVPlayer(playerItem: item))
+        layer.bounds = CGRect(x: 0, y: 0, width: 200, height: 200)
+        #expect(layer.videoRect == .zero && item.presentationSize == .zero && !layer.isReadyForDisplay)
+        for _ in 0..<100 where item.presentationSize == .zero { try await Task.sleep(nanoseconds: 10_000_000) }
+        #expect(item.presentationSize == CGSize(width: 1920, height: 1080) && layer.isReadyForDisplay)
+        #expect(layer.videoRect == CGRect(x: 0, y: 43.75, width: 200, height: 112.5))
+        layer.videoGravity = .resizeAspectFill
+        let filled = layer.videoRect
+        #expect(abs(filled.minX + 77.7778) < 0.001 && filled.minY == 0 && abs(filled.width - 355.5556) < 0.001 && filled.height == 200)
+        layer.videoGravity = .resize
+        #expect(layer.videoRect == layer.bounds)
+        #expect(AVMakeRect(aspectRatio: CGSize(width: 4, height: 3), insideRect: CGRect(x: 10, y: 10, width: 100, height: 100)) == CGRect(x: 10, y: 22.5, width: 100, height: 75))
+    }
+
     @Test func durationAndTracksComeFromOneRead() async throws {
         StandInMetadata.install(_AVMovieInfo(duration: 12.5, width: 640, height: 360, hasAudio: false))
         defer { _AVFrameHost.info = nil }

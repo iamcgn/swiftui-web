@@ -76,6 +76,13 @@ open class AVAsset: NSObject, @unchecked Sendable {
         try await load(.tracks).first { $0.trackID == trackID }
     }
 
+    /// The movie's picture size once its metadata is read; zero for sound alone, or when the
+    /// browser can't read it.
+    @MainActor package func _presentationSize() async -> CGSize {
+        guard let info = try? await movieInfo() else { return .zero }
+        return CGSize(width: CGFloat(max(0, info.width)), height: CGFloat(max(0, info.height)))
+    }
+
     @MainActor private func movieInfo() async throws -> _AVMovieInfo {
         if let info { return try await info.value }
         let url = playbackURL().absoluteString
