@@ -84,11 +84,13 @@ jobs:
         with: { node-version: 20 }
       - name: The SDK's WASI emulation libraries (which C targets may link)
         run: |
-          for d in $(find ~/.swiftpm/swift-sdks -type d -name 'wasm32-wasi*' -path '*sysroot*/lib/*' 2>/dev/null); do
-            echo "$d:"; ls "$d" | grep -E 'wasi-emulated|^libc\.a|pthread' || true
+          set +e +o pipefail
+          for libc in $(find /root/.swiftpm "$HOME/.swiftpm" -name libc.a -path '*wasi*' 2>/dev/null | sort -u); do
+            dir=$(dirname "$libc"); echo "$dir:"; ls "$dir" | grep -E 'wasi-emulated|pthread'
+            nm=$(command -v llvm-nm || find / -name llvm-nm -type f 2>/dev/null | head -1)
+            [ -n "$nm" ] && echo "pthread calls libc.a defines: $("$nm" --defined-only "$libc" 2>/dev/null | grep -oE ' [TW] pthread_[a-z_]+' | sort -u | tr '\n' ' ')"
           done
-          libc=$(find ~/.swiftpm/swift-sdks -name libc.a -path '*wasm32-wasi*' 2>/dev/null | head -1)
-          [ -n "$libc" ] && { echo "pthread calls libc.a defines:"; llvm-nm --defined-only "$libc" 2>/dev/null | grep -oE ' T pthread_[a-z_]+' | sort -u | tr '\n' ' '; echo; } || true
+          exit 0
       - name: Playwright
         run: cd Playwright && npm install && npx playwright install --with-deps chromium
       - name: The WASI shim from npm, and software GL as the browser jobs use
