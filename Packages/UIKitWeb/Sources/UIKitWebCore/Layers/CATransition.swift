@@ -50,6 +50,17 @@ open class CATransition: CAAnimation {
 
     public override init() { super.init() }
 
+    override func _blankCopy() -> CAAnimation { CATransition() }
+    override func _takeSettings(from other: CAAnimation) {
+        super._takeSettings(from: other)
+        guard let other = other as? CATransition else { return }
+        type = other.type
+        subtype = other.subtype
+        startProgress = other.startProgress
+        endProgress = other.endProgress
+        filter = other.filter
+    }
+
     override func entries(for layer: CALayer, window: ClosedRange<Double>) -> [UIViewAnimationGroup.Entry] {
         var entry = UIViewAnimationGroup.Entry(layer: layer, property: .transitionProgress,
                                                from: .scalar(Double(startProgress)), to: .scalar(Double(endProgress)))

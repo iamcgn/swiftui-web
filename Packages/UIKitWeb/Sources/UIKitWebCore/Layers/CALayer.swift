@@ -244,6 +244,13 @@ open class CALayer: CALayerBase {
     open var beginTime: Double = 0 {
         didSet { if beginTime != oldValue { clockDidChange(speed: speed, timeOffset: timeOffset, beginTime: oldValue) } }
     }
+    /// The rest of CAMediaTiming on a layer: kept, and the layer's clock runs without end, as
+    /// it does with these at their defaults (a duration of 0 is an endless active time).
+    open var duration: Double = 0
+    open var repeatCount: Float = 0
+    open var repeatDuration: Double = 0
+    open var autoreverses = false
+    open var fillMode: CAMediaTimingFillMode = .removed
     /// The point of `bounds`, in unit coordinates, that `position` places and transforms pivot on.
     open var anchorPoint = CGPoint(x: 0.5, y: 0.5) {
         didSet {
