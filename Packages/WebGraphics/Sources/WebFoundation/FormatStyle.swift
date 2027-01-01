@@ -55,6 +55,14 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// ("€ 1,50" in Dutch), or after them after a space ("1,50 €" in German).
     public enum CurrencyPlacement: Hashable, Sendable { case before, beforeSpaced, after }
     public var currencyPlacement = CurrencyPlacement.before
+    /// The BCP 47 locale of a language other than English (`localized(_:)`), for the host's
+    /// compact names ("1,2 Mio." in German); nil in English.
+    public var compactLocale: String?
+
+    /// The host's compact form of a decimal value in a locale (the browser's
+    /// Intl.NumberFormat with compact notation): the locale, the value as decimal text, and the
+    /// fraction digits asked for (nil: the notation's own rounding); nil when it has none.
+    nonisolated(unsafe) package static var hostCompact: ((_ locale: String, _ value: String, _ fractionDigits: ClosedRange<Int>?) -> String?)?
 
     public init(style: Style = .decimal) { self.style = style }
 
@@ -91,6 +99,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         case "de", "es", "fr": copy.percentSuffix = "\u{00A0}%"
         default: copy.percentSuffix = "%"
         }
+        copy.compactLocale = language == "en" ? nil : language + (region.map { "-" + $0 } ?? "")
         return copy
     }
 
@@ -201,7 +210,8 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// Decimal digits `0.d₁d₂… × 10^exponent` in the style's notation, worked on the digits so an
     /// integer past 2^53 keeps every one (issue 558).
     private func formatNotation(digits: [UInt8], exponent: Int, negative: Bool) -> String {
-        // The notations keep their English form in every locale.
+        if notation == .compactName, let text = compactThroughHost(digits: digits, exponent: exponent, negative: negative) { return text }
+        // The notations keep their English form in every locale, unless the host writes them.
         if decimalSeparator != "." || groupingSeparator != "," || percentSuffix != "%" || minusSign != "-"
             || secondaryGroupingSize != 3 || minimumGroupingDigits != 1 {
             var english = self
@@ -243,6 +253,17 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// billion and a trillion it reaches, with K, M, B or T after it. Without a precision, ICU
     /// keeps two significant digits but never drops a whole digit ("1.2K", "12K", "123K"); a
     /// value that rounds up to a thousand of one unit is written in the next ("1M").
+    /// A decimal value's compact form in a language other than English, from the host: with the
+    /// notation's own rounding or fraction digits, and the sign shown only when negative.
+    package func compactThroughHost(digits: [UInt8], exponent: Int, negative: Bool,
+                                    host: ((String, String, ClosedRange<Int>?) -> String?)? = hostCompact) -> String? {
+        guard let locale = compactLocale, let host, style == .decimal, signDisplay == .automatic, usesGrouping,
+              roundingIncrement == nil, minimumSignificantDigits == nil, maximumSignificantDigits == nil else { return nil }
+        let fractions: ClosedRange<Int>? = hasDefaultPrecision ? nil : minimumFractionDigits...max(minimumFractionDigits, maximumFractionDigits ?? 6)
+        let value = digits.isEmpty ? "0" : (negative ? "-" : "") + "0." + digits.map { String($0) }.joined() + "e" + String(exponent)
+        return host(locale, value, fractions)
+    }
+
     private func formatCompact(digits: [UInt8], exponent: Int, negative: Bool) -> String {
         let suffixes = ["", "K", "M", "B", "T"]
         // Whole digits: the exponent of a value at least 1 (1000 is 0.1 × 10^4).

@@ -302,6 +302,31 @@ import Foundation
     static let doubles: [Double] = [3.14159, 1.0 / 3.0, 1234.5678, 12345.6789, 0.1, 100, 2.5, 1e7, 0.000123, 123456789.123456789, -0.5, 0, 0.5, 1.5, 2.675, 1e-7]
     static let integers = [0, 7, 1234, -1234567, 1_000_000]
 
+    /// Compact numbers in a language other than English go to the host with the value's
+    /// digits and any fraction digits asked for; English, and styles the host form can't
+    /// carry, stay with the core.
+    @Test func compactNumbersInOtherLanguagesGoToTheHost() {
+        let host: (String, String, ClosedRange<Int>?) -> String? = { locale, value, fractions in
+            "\(locale) \(value) \(fractions.map { "\($0.lowerBound)-\($0.upperBound)" } ?? "default")"
+        }
+        var german = _NumberFormatting().localized(Locale(identifier: "de_DE"))
+        german.notation = .compactName
+        #expect(german.compactLocale == "de-DE")
+        #expect(german.compactThroughHost(digits: [1, 2, 3, 4], exponent: 7, negative: false, host: host) == "de-DE 0.1234e7 default")
+        #expect(german.compactThroughHost(digits: [5], exponent: 1, negative: true, host: host) == "de-DE -0.5e1 default")
+        german.maximumFractionDigits = 1
+        #expect(german.compactThroughHost(digits: [1], exponent: 4, negative: false, host: host) == "de-DE 0.1e4 0-1")
+        german.signDisplay = .always(includingZero: true)
+        #expect(german.compactThroughHost(digits: [1], exponent: 4, negative: false, host: host) == nil)
+        var english = _NumberFormatting().localized(Locale(identifier: "en_GB"))
+        english.notation = .compactName
+        #expect(english.compactLocale == nil)
+        #expect(english.compactThroughHost(digits: [1], exponent: 4, negative: false, host: host) == nil)
+        var currency = _NumberFormatting(style: .currency("EUR")).localized(Locale(identifier: "de_DE"))
+        currency.notation = .compactName
+        #expect(currency.compactThroughHost(digits: [1], exponent: 4, negative: false, host: host) == nil)
+    }
+
     /// A Decimal's own digits, past a Double's, held to Foundation's Decimal styles.
     @Test func decimalTextKeepsEveryDigit() {
         let locale = Locale(identifier: "en_US")

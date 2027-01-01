@@ -2310,6 +2310,19 @@ enum IntlBridge {
                   let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
             return format.format?(time * 1000).string
         }
+        // Compact numbers ("1,2 Mio.") in languages other than English.
+        _NumberFormatting.hostCompact = { locale, value, fractions in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  let constructor = JSObject.global.Intl.NumberFormat.function, let number = Double(value) else { return nil }
+            let options = JSObject.global.Object.function!.new()
+            options.notation = .string("compact")
+            if let fractions {
+                options.minimumFractionDigits = .number(Double(fractions.lowerBound))
+                options.maximumFractionDigits = .number(Double(fractions.upperBound))
+            }
+            guard let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
+            return format.format?(number).string
+        }
         _DatePattern.hostSkeleton = { locale, skeleton, zone, time in
             guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
                   let options = dateTimeOptions(skeleton), let constructor = JSObject.global.Intl.DateTimeFormat.function else { return nil }

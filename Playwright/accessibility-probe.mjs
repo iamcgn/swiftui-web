@@ -125,6 +125,8 @@ check(`Shift JIS text through TextDecoder (${sjis})`, sjis === 'sjis あいう')
 const ru = [...new Set(axFind(ax, n => /^ru /.test(n.name || '')).map(n => n.name))].join('|');
 const de = [...new Set(axFind(ax, n => /^de /.test(n.name || '')).map(n => n.name))].join('|');
 check(`German Date.FormatStyle from Intl (${de})`, de === 'de 1. Januar 2027|Freitag');
+const cmp = [...new Set(axFind(ax, n => /^cmp /.test(n.name || '')).map(n => n.name))].join('|');
+check(`German compact number from Intl (${cmp})`, cmp === 'cmp 1,2\u00A0Mio.');
 check(`Russian dates from Intl (${ru})`, /^ru января\|январь\|.*1 января 2027/.test(ru));
 await browser.close();
 process.exit(ok ? 0 : 1);

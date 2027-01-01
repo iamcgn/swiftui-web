@@ -103,6 +103,7 @@ public enum AccessibilityFixtures {
             Text(AccessibilityFixtures.shiftJIS([0x82, 0xA0, 0x82, 0xA2, 0x82, 0xA4]))
             Text(AccessibilityFixtures.russianDate())
             Text(AccessibilityFixtures.germanFormatStyle())
+            Text("cmp " + 1_234_567.formatted(.number.notation(.compactName).locale(Locale(identifier: "de_DE"))))
         }
         .padding()
     }
