@@ -135,6 +135,8 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
     public func _endFrame() -> String {
         guard let frame else { return "" }
         self.frame = nil
+        let clock = ContinuousClock(), started = clock.now
+        var marks: [ContinuousClock.Instant] = []
         var known = sent[frame.context] ?? [:]
         var programs: [[String: Any]] = []
         var textures: [[String: Any]] = []
@@ -147,19 +149,35 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
             textures.append(texture.upload())
             known[texture.id] = texture.revision
         }
+        marks.append(clock.now)
         for buffer in frame.buffers where known[buffer.id] != buffer.revision() {
             buffers.append(["id": buffer.id, "d": buffer.base64()])
             known[buffer.id] = buffer.revision()
         }
         sent[frame.context] = known
+        marks.append(clock.now)
         let object: [String: Any] = ["programs": programs, "textures": textures, "buffers": buffers, "draws": frame.draws]
         // Written straight from the Swift values: JSONSerialization bridged every draw through
         // Foundation's objects, most of a frame's cost on a busy map.
         var text = ""
         text.reserveCapacity(256 + frame.draws.count * 256)
         _WebGLJSON.append(object, to: &text)
+        marks.append(clock.now)
+        // Where the frame's writing went, in milliseconds: programs and textures, buffers, JSON.
+        var last = started
+        _endFrameMilliseconds = marks.map { mark in
+            let d = mark - last
+            last = mark
+            return Double(d.components.seconds) * 1000 + Double(d.components.attoseconds) / 1e15
+        }
+        _endFrameBufferBytes = frame.buffers.reduce(0) { $0 + $1.length }
         return text
     }
+
+    /// How long the last `_endFrame` took in each of its parts (programs and textures, buffers,
+    /// JSON), in milliseconds, and the bytes of the buffers its frame used.
+    public private(set) var _endFrameMilliseconds: [Double] = []
+    public private(set) var _endFrameBufferBytes = 0
 
     /// A context was made afresh (or lost): it gets everything again.
     public func _resetContext(_ context: String) { sent[context] = nil }

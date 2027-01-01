@@ -106,7 +106,8 @@ extension MLNMapView {
         // How long the layer took to draw and the frame to be written, in milliseconds, for a
         // run that times the app's answers (Playwright/corpus/oscarweather.mjs).
         func ms(_ d: Duration) -> String { String(Double(d.components.attoseconds / 1_000_000_000_000 + d.components.seconds * 1_000_000) / 1000) }
-        return String(text.dropLast()) + ",\"ms\":[" + ms(drawn - started) + "," + ms(clock.now - drawn) + "]}"
+        let parts = device._endFrameMilliseconds.map { String($0) }.joined(separator: ",")
+        return String(text.dropLast()) + ",\"ms\":[" + ms(drawn - started) + "," + ms(clock.now - drawn) + "],\"parts\":[" + parts + "],\"bufferBytes\":" + String(device._endFrameBufferBytes) + "}"
 
     }
 }
