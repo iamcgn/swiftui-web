@@ -359,7 +359,7 @@ extension CAShapeLayer {
         let strokeEnd = min(1, max(0, scalar(.strokeEnd, self.strokeEnd)))
         let lineWidth = scalar(.lineWidth, self.lineWidth)
         let dashPhase = scalar(.lineDashPhase, lineDashPhase), miterLimit = scalar(.miterLimit, self.miterLimit)
-        let modelDash = (lineDashPattern ?? []).map { Double($0) }
+        let modelDash = (lineDashPattern ?? []).map(\.doubleValue)
         let dash = (animating ? presented(.lineDashPattern, model: .numbers(modelDash)).numbers : modelDash).map { CGFloat(max(0, $0)) }
         let shift = CGAffineTransform(translationX: context.origin.x, y: context.origin.y)
         if let color = color(.fillColor, fillColor), color.alpha > 0 {
@@ -367,7 +367,7 @@ extension CAShapeLayer {
         }
         if let color = color(.strokeColor, strokeColor), color.alpha > 0, lineWidth > 0, strokeEnd > strokeStart {
             let stroked = strokeStart > 0 || strokeEnd < 1 ? path.trimmedPath(from: strokeStart, to: strokeEnd) : path
-            list.append(.strokePath(stroked.applying(shift), style: StrokeStyle(lineWidth: lineWidth, lineCap: lineCap, lineJoin: lineJoin, miterLimit: miterLimit,
+            list.append(.strokePath(stroked.applying(shift), style: StrokeStyle(lineWidth: lineWidth, lineCap: lineCap.cgLineCap, lineJoin: lineJoin.cgLineJoin, miterLimit: miterLimit,
                                                                                dash: dash, dashPhase: dashPhase), color))
         }
     }

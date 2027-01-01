@@ -45,6 +45,38 @@ import UIKit
         }
     }
 
+    /// The cap, join and dash lengths take Core Animation's own types, as iOS code writes them
+    /// (`CAShapeLayerLineCap.round`, `[NSNumber(value: 4), 2]`), and paint as the stroke's style;
+    /// a name Core Animation doesn't know draws as the default.
+    @Test func capJoinAndDashTakeCoreAnimationsTypes() throws {
+        let (scene, box) = setUp()
+        let shape = line()
+        shape.lineCap = CAShapeLayerLineCap.round
+        shape.lineJoin = .bevel
+        shape.lineDashPattern = [NSNumber(value: 4), 2]
+        shape.lineDashPhase = 1
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        box.layer.addSublayer(shape)
+        CATransaction.commit()
+        let style = try #require(scene.render(scale: 2, background: false).commands.compactMap {
+            if case .strokePath(_, let style, _) = $0 { return style }
+            return nil
+        }.first)
+        #expect(style.lineCap == .round && style.lineJoin == .bevel)
+        #expect(style.dash == [4, 2] && style.dashPhase == 1)
+        #expect(shape.lineDashPattern?.map(\.doubleValue) == [4, 2])
+        #expect(CAShapeLayerLineCap.square.rawValue == "square" && CAShapeLayerLineJoin.miter.rawValue == "miter")
+        #expect(CAShapeLayerLineCap(rawValue: "wavy").cgLineCap == .butt && CAShapeLayerLineJoin(rawValue: "wavy").cgLineJoin == .miter)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        shape.lineDashPattern = nil
+        CATransaction.commit()
+        let plain = try #require(scene.render(scale: 2, background: false).commands.compactMap {
+            if case .strokePath(_, let style, _) = $0 { return style }
+            return nil
+        }.first)
+        #expect(plain.dash.isEmpty)
+    }
+
     private func strokeEnd(_ shape: CAShapeLayer) -> Double {
         shape.presented(.strokeEnd, model: .scalar(Double(shape.strokeEnd))).scalar
     }

@@ -949,13 +949,15 @@ open class CAShapeLayer: CALayer {
     open var lineWidth: CGFloat = 1 {
         didSet { recordScalar(.lineWidth, oldValue, lineWidth); setNeedsDisplay() }
     }
-    open var lineCap: CGLineCap = .butt { didSet { setNeedsDisplay() } }
-    open var lineJoin: CGLineJoin = .miter { didSet { setNeedsDisplay() } }
-    open var lineDashPattern: [CGFloat]? {
+    /// Core Animation's own names for the cap and join (`CAShapeLayerLineCap.round`), as on iOS.
+    open var lineCap: CAShapeLayerLineCap = .butt { didSet { setNeedsDisplay() } }
+    open var lineJoin: CAShapeLayerLineJoin = .miter { didSet { setNeedsDisplay() } }
+    /// The dash lengths as numbers, as on iOS (`[4, 2]` or `[NSNumber(value: 4)]`).
+    open var lineDashPattern: [NSNumber]? {
         didSet {
-            if lineDashPattern != oldValue {
-                UIViewAnimationContext.record(self, .lineDashPattern, from: .numbers((oldValue ?? []).map { Double($0) }),
-                                              to: .numbers((lineDashPattern ?? []).map { Double($0) }))
+            let old = (oldValue ?? []).map(\.doubleValue), new = (lineDashPattern ?? []).map(\.doubleValue)
+            if old != new || (oldValue == nil) != (lineDashPattern == nil) {
+                UIViewAnimationContext.record(self, .lineDashPattern, from: .numbers(old), to: .numbers(new))
             }
             setNeedsDisplay()
         }
@@ -987,6 +989,26 @@ open class CAShapeLayer: CALayer {
         let from = old.flatMap { RGBA(cgColor: $0) }, to = new.flatMap { RGBA(cgColor: $0) }
         if from != to { UIViewAnimationContext.record(self, property, from: .color(from), to: .color(to)) }
     }
+}
+
+public struct CAShapeLayerLineCap: Hashable, Sendable, RawRepresentable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let butt = CAShapeLayerLineCap(rawValue: "butt")
+    public static let round = CAShapeLayerLineCap(rawValue: "round")
+    public static let square = CAShapeLayerLineCap(rawValue: "square")
+    /// The stroke's cap; a name Core Animation doesn't know draws as `butt`, as there.
+    var cgLineCap: CGLineCap { self == .round ? .round : self == .square ? .square : .butt }
+}
+
+public struct CAShapeLayerLineJoin: Hashable, Sendable, RawRepresentable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let miter = CAShapeLayerLineJoin(rawValue: "miter")
+    public static let round = CAShapeLayerLineJoin(rawValue: "round")
+    public static let bevel = CAShapeLayerLineJoin(rawValue: "bevel")
+    /// The stroke's join; a name Core Animation doesn't know draws as `miter`, as there.
+    var cgLineJoin: CGLineJoin { self == .round ? .round : self == .bevel ? .bevel : .miter }
 }
 
 public struct CAShapeLayerFillRule: Hashable, Sendable, RawRepresentable {

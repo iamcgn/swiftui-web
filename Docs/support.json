@@ -2095,8 +2095,8 @@
         },
         {
           "api": "CALayer (cornerRadius / cornerCurve / maskedCorners / border / shadow / opacity / mask / backgroundColor / sublayers / zPosition)",
-          "status": "partial",
-          "notes": "Painted into the display list at the layer's frame; continuous corners as SwiftUI's; masksToBounds clips; isOpaque is kept as a drawing hint (#997); layer transforms, perspective and depth are in the CATransform3D row; open: CAShapeLayer paths beyond fills and strokes.",
+          "status": "full",
+          "notes": "Painted into the display list at the layer's frame; continuous corners as SwiftUI's; masksToBounds clips; isOpaque is kept as a drawing hint (#997); layer transforms, perspective and depth are in the CATransform3D row. CAShapeLayer has all of Core Animation's shape properties with its own types: path, fill colour and fill rule, stroke colour, strokeStart and strokeEnd (trimming the stroke only), line width, CAShapeLayerLineCap and CAShapeLayerLineJoin, the miter limit, and the dash pattern as [NSNumber] with its phase, all animatable where Core Animation animates them (ShapeLayerAnimationTests, MoreAnimatableKeysTests). Its strokes go through the same stroked-path code as SwiftUI's shape strokes, held to Apple's by ShapePathParityTests.",
           "fixtures": [
             "uikit/view/layers"
           ]

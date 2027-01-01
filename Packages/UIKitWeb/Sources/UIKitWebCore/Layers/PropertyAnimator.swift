@@ -1,6 +1,11 @@
 // UIViewPropertyAnimator (Docs/elements/UIKit/Animation.md): an animation block that can be
 // started, paused, scrubbed, reversed, stopped and finished, over the same animation group
 // `UIView.animate` records into.
+#if os(WASI)
+import WebFoundation   // NSNumber (a shape layer's dash lengths)
+#else
+import Foundation
+#endif
 
 /// The timing curve a property animator plays.
 public protocol UITimingCurveProvider {
@@ -271,7 +276,7 @@ extension CALayer {
         case .startPoint: return .point((self as? CAGradientLayer)?.startPoint ?? CGPoint(x: 0.5, y: 0))
         case .endPoint: return .point((self as? CAGradientLayer)?.endPoint ?? CGPoint(x: 0.5, y: 1))
         case .lineDashPhase: return .scalar(Double((self as? CAShapeLayer)?.lineDashPhase ?? 0))
-        case .lineDashPattern: return .numbers(((self as? CAShapeLayer)?.lineDashPattern ?? []).map { Double($0) })
+        case .lineDashPattern: return .numbers(((self as? CAShapeLayer)?.lineDashPattern ?? []).map(\.doubleValue))
         case .miterLimit: return .scalar(Double((self as? CAShapeLayer)?.miterLimit ?? 10))
         case .zPosition: return .scalar(Double(zPosition))
         case .anchorPoint: return .point(anchorPoint)
@@ -309,7 +314,7 @@ extension CALayer {
         case .lineDashPhase: (self as? CAShapeLayer)?.lineDashPhase = CGFloat(value.scalar)
         case .lineDashPattern:
             let lengths = value.numbers
-            (self as? CAShapeLayer)?.lineDashPattern = lengths.isEmpty ? nil : lengths.map { CGFloat($0) }
+            (self as? CAShapeLayer)?.lineDashPattern = lengths.isEmpty ? nil : lengths.map { NSNumber(value: $0) }
         case .miterLimit: (self as? CAShapeLayer)?.miterLimit = CGFloat(value.scalar)
         case .zPosition: zPosition = CGFloat(value.scalar)
         case .anchorPoint: anchorPoint = value.point
