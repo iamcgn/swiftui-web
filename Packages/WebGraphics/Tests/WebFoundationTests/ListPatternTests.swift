@@ -29,11 +29,11 @@ import Foundation
     @Test func printFoundationsOtherLanguages() {
         for identifier in ["fi_FI", "tr_TR", "ko_KR", "ar_EG", "he_IL", "hi_IN", "cs_CZ", "el_GR", "hu_HU", "uk_UA", "vi_VN", "th_TH", "id_ID", "ro_RO"] {
             let locale = Locale(identifier: identifier)
-            for (name, type) in [("and", ListFormatStyle<StringStyle, [String]>.ListType.and), ("or", .or)] {
-                for (widthName, width) in [("standard", ListFormatStyle<StringStyle, [String]>.Width.standard), ("short", .short), ("narrow", .narrow)] {
-                    print("LISTPROBE \(identifier) \(name) \(widthName) \(["a", "b", "c"].formatted(.list(type: type, width: width).locale(locale)))")
-                }
-            }
+            let items = ["a", "b", "c"]
+            print("LISTPROBE \(identifier) and standard \(items.formatted(.list(type: .and).locale(locale)))")
+            print("LISTPROBE \(identifier) and short \(items.formatted(.list(type: .and, width: .short).locale(locale)))")
+            print("LISTPROBE \(identifier) and narrow \(items.formatted(.list(type: .and, width: .narrow).locale(locale)))")
+            print("LISTPROBE \(identifier) or standard \(items.formatted(.list(type: .or).locale(locale)))")
         }
     }
 
