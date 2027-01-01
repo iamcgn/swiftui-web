@@ -2116,7 +2116,7 @@
         {
           "api": "Traits and appearance (traitCollection, traitOverrides, overrideUserInterfaceStyle, UITraitCollection.current, dark appearance)",
           "status": "partial",
-          "notes": "The window's style, a hosted tree's overrides (style, size classes, layout direction, content size category), traitCollectionDidChange down the tree, overrideUserInterfaceStyle on views and controllers, registerForTraitChanges with handlers and target-action (TraitTests)",
+          "notes": "The window's style, a hosted tree's overrides (style, size classes, layout direction, content size category), traitCollectionDidChange down the tree, overrideUserInterfaceStyle on views and controllers, registerForTraitChanges with handlers and target-action (TraitTests); UIKit's other system traits (2027-01-01): userInterfaceLevel (a page or form sheet or popover is elevated), activeAppearance, displayGamut, forceTouchCapability, imageDynamicRange, sceneCaptureState and listEnvironment, with their single-trait initialisers, overrides and mutations, containsTraits(in:) and the traits affecting colour appearance and image lookup; the grounds resolve a step lighter when elevated in the dark (resolvedColor(with:), dynamic providers) (SystemTraitTests). Open: painting resolves colours by the appearance alone, so an elevated sheet's grounds still paint at the base level's values; listEnvironment is not set inside lists; toolbarItemPresentationSize (Mac Catalyst only) is absent.",
           "fixtures": [
             "uikit/dark/*",
             "ios/representable/traits",

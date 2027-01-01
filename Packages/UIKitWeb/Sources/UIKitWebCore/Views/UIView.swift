@@ -437,6 +437,11 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
 
     open var traitCollection: UITraitCollection {
         var traits = superview?.traitCollection ?? UIScreen.main.traitCollection
+        // A sheet or popover sits elevated over what presented it (its dark grounds lighter).
+        if let controller = owningViewController, controller.presentingViewController != nil,
+           [.automatic, .pageSheet, .formSheet, .popover].contains(controller.modalPresentationStyle) {
+            traits.userInterfaceLevel = .elevated
+        }
         // A view controller's overrides reach its view and the subtree, under the view's own.
         owningViewController?.traitOverrides.apply(to: &traits)
         traitOverrides.apply(to: &traits)
