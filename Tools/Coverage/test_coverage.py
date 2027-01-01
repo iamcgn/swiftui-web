@@ -431,5 +431,29 @@ class AppHoldingLibrary(unittest.TestCase):
             self.assertIsNone(sweep.app_holding_library(root, [lib], members))
 
 
+class UnbuiltProjectFiles(unittest.TestCase):
+    def test_files_the_project_compiles_and_no_module_builds_are_named(self):
+        members = {"iOS/App.swift", "iOS/AppConfiguration.swift", "Shared/Model.swift", "Legacy/Old.swift", "Demo/DemoApp.swift"}
+        targets = [{"module": "App", "files": ["Shared/Model.swift"]},
+                   {"module": "Skipped", "files": ["iOS/AppConfiguration.swift"], "skip": True}]
+        notes = ["left out a second @main: Demo/DemoApp.swift"]
+        self.assertEqual(sweep.unbuilt_project_files(members, targets, ["Legacy"], notes),
+                         ["iOS/App.swift", "iOS/AppConfiguration.swift"])
+
+    def test_the_report_counts_an_app_with_unbuilt_files_as_not_clean(self):
+        with tempfile.TemporaryDirectory() as folder:
+            f = Path(folder, "shard0.json")
+            f.write_text(json.dumps({"batch": 0, "deps": "ok", "ios": True, "apps": [
+                {"name": "CriticalMaps", "repo": "o/r", "sha": "0" * 40, "targets": [{"module": "A", "status": "ok", "errors": []}],
+                 "unbuilt_files": ["iOS/App.swift", "iOS/AppConfiguration.swift"]}]}))
+            md, js = Path(folder, "r.md"), Path(folder, "r.json")
+            subprocess.run([sys.executable, "-I", str(HERE / "report.py"), "--sweep", str(f), "--md", str(md), "--json", str(js)],
+                           check=True, capture_output=True)
+            text, data = md.read_text(), json.loads(js.read_text())
+        self.assertIn("2 project files not built", text)
+        self.assertIn("iOS/App.swift", text)
+        self.assertEqual(data["unbuilt_files"], {"CriticalMaps": ["iOS/App.swift", "iOS/AppConfiguration.swift"]})
+
+
 if __name__ == "__main__":
     unittest.main()

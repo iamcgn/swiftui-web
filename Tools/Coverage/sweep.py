@@ -579,6 +579,15 @@ def app_holding_library(root, local_targets, members):
     return holder
 
 
+def unbuilt_project_files(members, targets, extra, notes):
+    """The files of the Xcode app target (`members`) that no module the sweep builds compiles,
+    less those left out on purpose: by the corpus entry's `exclude`, or a second `@main`."""
+    built = {f for t in targets if not t.get("skip") and not t.get("remote") and not t.get("port") for f in t["files"]}
+    second_mains = {n.split(": ", 1)[1] for n in notes if n.startswith("left out a second @main: ")}
+    return sorted(f for f in set(members) - built
+                  if not excluded_by_entry(Path(f), extra) and f not in second_mains and not is_manifest(Path(f).name))
+
+
 def claimed_package_dirs(packages):
     """The folders the repository's own packages take from the app target. A manifest that
     declares no targets takes none: CriticalMaps keeps an empty `iOS/Package.swift` only so that
@@ -1821,7 +1830,15 @@ def describe_app(entry, root: Path, work: Path = None):
         c.read_text(errors="replace") for c in root.rglob("contents") if ".xcdatamodel" in str(c)))))
     os_conditions = sum(1 for t in targets if not t.get("remote") and not t.get("port") for f in t["files"]
                         if re.search(r"#(?:else)?if\b[^\n]*\bos\((?:iOS|macOS|watchOS|tvOS|visionOS)\)", (root / f).read_text(errors="replace")))
+    # The Swift files the Xcode app target compiles that no module of the sweep builds: an app
+    # whose project lists them reads as clean while they were never compiled (CriticalMaps' app
+    # folder held an empty manifest, so its App.swift was never built).
+    unbuilt = unbuilt_project_files(app_target[1] if app_target else set(), targets, extra, notes)
+    if unbuilt:
+        notes.append(f"app target {app_target[0]}: {len(unbuilt)} Swift files its project compiles are not built: "
+                     + ", ".join(unbuilt[:6]) + (" and more" if len(unbuilt) > 6 else ""))
     return {
+        "unbuilt_project_files": unbuilt,
         "targets": targets, "notes": notes, "missing_imports": missing,
         "asset_names": asset_names, "model_entities": model_entities, "os_condition_files": os_conditions,
         "files": sum(len(t["files"]) for t in targets if not t.get("skip") and not t.get("remote") and not t.get("port")),
@@ -2025,7 +2042,7 @@ def cmd_plan(args):
         if gpu:
             print(f"  gpu: {gpu}")
         for note in info["notes"]:
-            if note.startswith("package"):
+            if note.startswith("package") or " Swift files its project compiles are not built" in note:
                 print(f"  {note}")
     batches = make_batches(apps, args.batch_size)
     plan = {"apps": apps, "batches": [b["apps"] for b in batches]}
@@ -3365,6 +3382,7 @@ def cmd_run(args):
             "third_party": sorted({d for t in app["targets"] for d in t["third_party"]}),
             "targets": status,
             "not_built": not_built,
+            "unbuilt_files": app.get("unbuilt_project_files", []),
             "left_out": [n for n in app.get("notes", []) if " left out, " in n or n.endswith(" is not the app; not built")
                          or n.endswith("neither links nor imports; started no build")],
             "tokens": tokens_of(work / app["name"], files),
