@@ -247,6 +247,10 @@ class BridgedPorts(unittest.TestCase):
             (root / "OldOS" / "Vendored.h").write_text('#include <XBCurlView/XBCurlView.h>\n')
             (root / "OldOS" / "DALinedTextView.h").write_text("@interface DALinedTextView : UITextView\n@end\n")
             self.assertEqual(sweep.bridged_ports(root), ["XBCurlView", "iCarousel"])
+            # Scan 53040430143: OldOS's mail code found none of MailCore2's types, because its
+            # bridging header names the library by its umbrella header, MailCore/MailCore.h.
+            (root / "OldOS" / "Vendored.h").write_text('#include <XBCurlView/XBCurlView.h>\n#import <MailCore/MailCore.h>\n')
+            self.assertEqual(sweep.bridged_ports(root), ["MailCore2", "XBCurlView", "iCarousel"])
 
     def test_an_app_without_a_bridging_header_gets_none(self):
         with tempfile.TemporaryDirectory() as d:

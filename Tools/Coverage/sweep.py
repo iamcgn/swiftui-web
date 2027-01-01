@@ -2273,7 +2273,9 @@ def names_foundation_without_importing(text, ios=False):
 # iCarousel, XBCurlView, DALinedTextView): Swift sees them with no `import`, and the sweep builds
 # no Objective-C, so SwiftUIWeb has a web version of each, a module the app target imports
 # implicitly when its bridging header names the class's header.
-BRIDGED_PORTS = {"iCarousel": "iCarousel", "XBCurlView": "XBCurlView", "DALinedTextView": "DALinedTextView"}
+# header stem → our module. MailCore2's umbrella header is `<MailCore/MailCore.h>`.
+BRIDGED_PORTS = {"iCarousel": "iCarousel", "XBCurlView": "XBCurlView", "DALinedTextView": "DALinedTextView",
+                 "MailCore": "MailCore2", "MailCore2": "MailCore2"}
 OURS |= set(BRIDGED_PORTS.values())
 
 
