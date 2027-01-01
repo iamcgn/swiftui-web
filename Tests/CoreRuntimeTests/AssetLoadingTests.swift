@@ -8,6 +8,7 @@
 #if !os(WASI)
 import AVFoundation
 import AVCaptureHost
+import UIKitWebCore   // CALayer's bounds, for AVPlayerLayer
 import Foundation
 import Testing
 #if canImport(CoreGraphics)
