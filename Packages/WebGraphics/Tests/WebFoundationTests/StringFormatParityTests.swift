@@ -26,6 +26,10 @@ import Foundation
     @Test(arguments: cases.indices)
     func printsWhatFoundationPrints(_ index: Int) {
         let (format, arguments) = Self.cases[index]
+        #if os(Linux)
+        // Linux's Foundation ignores a width on %@, where Apple's pads the object's text.
+        if format.contains("@|") { return }
+        #endif
         let ours = _PrintfFormat.formatPlain(format, arguments.map { $0 as Any })
         let theirs = String(format: format, arguments: arguments)
         #expect(ours == theirs, "\(format)")
