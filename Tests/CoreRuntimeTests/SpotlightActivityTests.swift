@@ -134,9 +134,9 @@ private struct NavigationItem: Codable, Equatable {
         #expect(run("contentCreationDate == $time.absolute(0)") == ["old"])
         #expect(run("contentCreationDate < 86400") == ["old"])
         #expect(run("contentCreationDate < $time.this_year(-10)") == ["old"])
-        index.deleteAllSearchableItems()
         #expect(run("contentCreationDate > $time.iso(2001-01-01)") == ["hour", "week"])
         #expect(run("contentCreationDate > $time.today(1.5)").isEmpty)
+        index.deleteAllSearchableItems()
     }
 
     @Test func continuationsMatchApplesActivityTypesAndKeys() {

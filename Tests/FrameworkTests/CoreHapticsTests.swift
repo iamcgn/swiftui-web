@@ -7,7 +7,7 @@ import Testing
 import AVFAudioHost
 import WebFoundation
 
-@Suite struct CoreHapticsTests {
+@Suite(.serialized) struct CoreHapticsTests {
     @Test func aPatternRoundTripsThroughItsDictionary() throws {
         let tap = CHHapticEvent(eventType: .hapticTransient, parameters: [
             CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.75),
