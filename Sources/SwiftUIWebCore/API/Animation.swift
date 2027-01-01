@@ -317,9 +317,9 @@ public struct BlurReplaceTransition: Sendable {
 public struct AnyTransition: Sendable {
     package indirect enum Kind: Sendable {
         case identity
-        /// An app's own transition or modifier pair, which the runtime does not apply (decision
-        /// 0021): the view stays as it is, and leaves when the animation ends.
-        case custom
+        /// An app's own transition or modifier pair: its view for each phase, which the runtime
+        /// applies as the view is inserted and removed (`CustomTransitionNode`).
+        case custom(_CustomTransitionBox)
         case opacity
         case move(Edge)
         case offset(CGFloat, CGFloat)
@@ -413,10 +413,36 @@ public struct AnyTransition: Sendable {
         AnyTransition(kind: .symbolEffect(_SymbolTransitionStyle(effect, options: options)))
     }
 
-    /// Returns a transition defined between an active modifier and an identity modifier
-    /// (accepted: transitions paint as fades, moves and scales, decision 0021; the modifiers
-    /// are not applied, the view appears and disappears with the identity transition).
-    public static func modifier<E: ViewModifier>(active: E, identity: E) -> AnyTransition { AnyTransition(kind: .custom) }
+    /// Returns a transition defined between an active modifier and an identity modifier: the
+    /// view is inserted from `active` to `identity` and removed from `identity` to `active`,
+    /// under the transition's animation.
+    public static func modifier<E: ViewModifier>(active: E, identity: E) -> AnyTransition {
+        nonisolated(unsafe) let active = active
+        nonisolated(unsafe) let identity = identity
+        return AnyTransition(kind: .custom(_CustomTransitionBox { content, phase in
+            AnyView(content.modifier(phase.isIdentity ? identity : active))
+        }))
+    }
+
+    /// The app's own parts of this transition, each with whether it acts on insertion and on
+    /// removal (an asymmetric transition's sides act on one each).
+    package func customParts() -> [(box: _CustomTransitionBox, insertion: Bool, removal: Bool)] {
+        var parts: [(box: _CustomTransitionBox, insertion: Bool, removal: Bool)] = []
+        func walk(_ kind: Kind, insertion: Bool, removal: Bool) {
+            switch kind {
+            case .custom(let box): parts.append((box, insertion, removal))
+            case .combined(let a, let b):
+                walk(a, insertion: insertion, removal: removal)
+                walk(b, insertion: insertion, removal: removal)
+            case .asymmetric(let insertionKind, let removalKind):
+                walk(insertionKind, insertion: insertion, removal: false)
+                walk(removalKind, insertion: false, removal: removal)
+            default: break
+            }
+        }
+        walk(kind, insertion: true, removal: true)
+        return parts
+    }
 
     /// What the transition does at its "removed" end: fade, and an offset in units of the
     /// view's size plus points.
@@ -496,6 +522,12 @@ package struct _SymbolTransitionStyle: Sendable, Equatable {
 }
 
 /// `transition(_:)`: records the transition for the view it modifies (`TransitionNode`).
+/// An app's own transition, as the view it makes of the content for each phase.
+package final class _CustomTransitionBox: @unchecked Sendable {
+    package let apply: @MainActor (AnyView, TransitionPhase) -> AnyView
+    package init(_ apply: @escaping @MainActor (AnyView, TransitionPhase) -> AnyView) { self.apply = apply }
+}
+
 public struct _TransitionModifier {
     package let transition: AnyTransition
     package init(transition: AnyTransition) { self.transition = transition }
@@ -504,7 +536,8 @@ public struct _TransitionModifier {
 extension _TransitionModifier: ViewModifier {
     public typealias Body = Never
     public static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
-        TransitionNode(context)
+        if !context.view.modifier.transition.customParts().isEmpty { return CustomTransitionNode(context) }
+        return TransitionNode(context)
     }
 }
 

@@ -447,7 +447,7 @@ import WebGraphics
 
     /// A view leaves at once, `onDisappear` with it, when its transition changes nothing at the
     /// removed end, and its neighbour still moves over (measured on macOS 27.0.1 and iOS 27.2).
-    /// An app's own transition is not applied (decision 0021) and keeps the view to the end.
+    /// An app's own transition keeps the view to the end (CustomTransitionTests apply it).
     @Test func aViewWithNothingToShowLeavesAtOnce() {
         func leaves(_ transition: AnyTransition) -> (atOnce: Bool, painted: Bool, moving: Bool, atEnd: Int) {
             let model = Model(), count = Count()
