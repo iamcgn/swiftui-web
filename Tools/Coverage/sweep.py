@@ -2258,10 +2258,12 @@ def wasm_active_text(text, ios=False):
     return "\n".join(out)
 
 
-def names_foundation_without_importing(text, ios=False):
-    # Only math in a file that reaches the C library through a Glibc import: an app file that has
-    # it through `import SwiftUI` keeps what it sees.
-    math_from_glibc = bool(C_LIBRARY_ELSEWHERE.search(text))
+def names_foundation_without_importing(text, ios=False, package=False):
+    # Only math in a file that reaches the C library through a Glibc import, or in a package's
+    # file, which on Linux sees Glibc through its C modules (swift-nio-imap's FramingParser calls
+    # `floor(log10(...))` with no C library import of its own; scan 53063868951): an app file
+    # that has it through `import SwiftUI` keeps what it sees.
+    math_from_glibc = package or bool(C_LIBRARY_ELSEWHERE.search(text))
     text = wasm_active_text(text, ios)
     if IMPORTS_FOUNDATION.search(text):
         return False
@@ -2704,7 +2706,7 @@ def cmd_prepare(args):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 text = (clone_dir / f).read_text(errors="replace")
                 traits_needed |= set(app_traits.needed_in_text(text))
-                foundation_name = foundation_name or names_foundation_without_importing(text, args.ios and not wraps_c)
+                foundation_name = foundation_name or names_foundation_without_importing(text, args.ios and not wraps_c, bool(t.get("remote")))
                 core_text_name = core_text_name or names_core_text_without_importing(text, args.ios and not wraps_c)
                 package_bundle = package_bundle or "Bundle.module" in text
                 declares_module = declares_module or re.search(r"\bstatic\s+(?:var|let)\s+module\b", text) is not None

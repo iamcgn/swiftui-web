@@ -234,6 +234,13 @@ class ImplicitCLibrary(unittest.TestCase):
     def test_math_without_a_glibc_import_is_left_alone(self):
         self.assertFalse(sweep.names_foundation_without_importing("import SwiftUI\nlet r = sqrt(2.0)\n"))
 
+    def test_math_in_a_package_file_with_no_c_library_import_gets_wasilibc(self):
+        # Scan 53063868951: swift-nio-imap's FramingParser calls floor and log10 importing only NIO.
+        bare = "import NIOCore\nlet digits = Int(floor(log10(Float64(Int.max)))) + 1\n"
+        self.assertTrue(sweep.names_foundation_without_importing(bare, package=True))
+        self.assertFalse(sweep.names_foundation_without_importing(bare))
+        self.assertFalse(sweep.names_foundation_without_importing("import Foundation\n" + bare, package=True))
+
 
 class BridgedPorts(unittest.TestCase):
     """Objective-C classes an app vendors and reaches through its bridging header (OldOS)."""
