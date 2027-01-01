@@ -103,6 +103,7 @@ public enum AccessibilityFixtures {
             Text(AccessibilityFixtures.shiftJIS([0x82, 0xA0, 0x82, 0xA2, 0x82, 0xA4]))
             Text(AccessibilityFixtures.russianDate())
             Text(AccessibilityFixtures.germanFormatStyle())
+            Text(AccessibilityFixtures.germanRelative())
             Text("dur " + Duration.seconds(11_100).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(Locale(identifier: "de_DE"))))
             Text("el " + "άδεια".uppercased(with: Locale(identifier: "el_GR")))
             Text("sv " + ["ö", "z", "a"].sorted { $0.compare($1, locale: Locale(identifier: "sv_SE")) == .orderedAscending }.joined(separator: " "))
@@ -132,6 +133,15 @@ public enum AccessibilityFixtures {
         let style = Date.FormatStyle(date: .long, time: .omitted, locale: Locale(identifier: "de_DE"), timeZone: TimeZone(identifier: "UTC")!)
         let fields = Date.FormatStyle(locale: Locale(identifier: "de_DE"), timeZone: TimeZone(identifier: "UTC")!).weekday(.wide)
         return "de " + style.format(date) + "|" + fields.format(date)
+    }
+
+    /// German relative dates, numeric and named (the browser's Intl on wasm).
+    static func germanRelative() -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: "de_DE")
+        let numeric = formatter.localizedString(fromTimeInterval: -3 * 86_400)
+        formatter.dateTimeStyle = .named
+        return "rel " + numeric + "|" + formatter.localizedString(fromTimeInterval: 86_400)
     }
 
     static func list(_ items: [String], _ identifier: String) -> String {

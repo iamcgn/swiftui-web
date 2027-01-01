@@ -404,7 +404,7 @@ extension Date {
                                                           units: Set(fields.map(\._unit)))
             return _RelativeDateText.text(components, presentation: presentation == .named ? .named : .numeric,
                                           unitsStyle: _RelativeDateText.UnitsStyle(unitsStyle), smallest: fields.map(\._order).max() ?? 6,
-                                          allowed: Set(fields.map(\._order)))
+                                          allowed: Set(fields.map(\._order)), locale: _RelativeDateText.hostLocale(locale.identifier))
         }
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
     }
@@ -806,7 +806,8 @@ open class RelativeDateTimeFormatter: Formatter, @unchecked Sendable {
         let math = _CalendarMath(zone: calendar.timeZone.rule, system: calendar.system, firstWeekday: calendar.firstWeekday, minimumDaysInFirstWeek: calendar.minimumDaysInFirstWeek)
         let components = _RelativeDateText.Components(from: referenceDate.timeIntervalSince1970, to: date.timeIntervalSince1970, math: math)
         return _RelativeDateText.text(components, presentation: style.presentation == .named ? .named : .numeric,
-                                      unitsStyle: _RelativeDateText.UnitsStyle(style.unitsStyle), rounding: false)
+                                      unitsStyle: _RelativeDateText.UnitsStyle(style.unitsStyle), rounding: false,
+                                      locale: _RelativeDateText.hostLocale(locale.identifier))
     }
 
     open func localizedString(fromTimeInterval timeInterval: TimeInterval) -> String {

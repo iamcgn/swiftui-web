@@ -133,6 +133,8 @@ const el = [...new Set(axFind(ax, n => /^el /.test(n.name || '')).map(n => n.nam
 check(`Greek uppercase from the browser (${el})`, el === 'el ΑΔΕΙΑ');
 const dur = [...new Set(axFind(ax, n => /^dur /.test(n.name || '')).map(n => n.name))].join('|');
 check(`German duration units from Intl (${dur})`, dur === 'dur 3 Stunden, 5 Minuten');
+const rel = [...new Set(axFind(ax, n => /^rel /.test(n.name || '')).map(n => n.name))].join('|');
+check(`German relative dates from Intl (${rel})`, rel === 'rel vor 3 Tagen|morgen');
 check(`Russian dates from Intl (${ru})`, /^ru января\|январь\|.*1 января 2027/.test(ru));
 await browser.close();
 process.exit(ok ? 0 : 1);

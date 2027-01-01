@@ -262,6 +262,21 @@ import Foundation
     }
 }
 
+@Suite struct HostRelativeDateTests {
+    /// In a language other than English the unit, the signed count, whether named and the
+    /// width go to the host; English, a spelled-out count and no host stay with the core.
+    @Test func otherLanguagesGoToTheHost() {
+        let host: (String, String, Int, Bool, Int) -> String? = { locale, unit, count, named, width in "\(locale) \(unit) \(count) \(named) \(width)" }
+        let days = _RelativeDateText.Components(days: -3)
+        #expect(_RelativeDateText.text(days, presentation: .numeric, unitsStyle: .wide, locale: "de-DE", host: host) == "de-DE day -3 false 0")
+        #expect(_RelativeDateText.text(_RelativeDateText.Components(days: 1), presentation: .named, unitsStyle: .narrow, locale: "fr", host: host) == "fr day 1 true 2")
+        #expect(_RelativeDateText.text(_RelativeDateText.Components(), presentation: .named, unitsStyle: .abbreviated, locale: "ja", host: host) == "ja second 0 true 1")
+        #expect(_RelativeDateText.text(days, presentation: .numeric, unitsStyle: .wide, locale: nil, host: host) == "3 days ago")
+        #expect(_RelativeDateText.text(days, presentation: .numeric, unitsStyle: .spellOut, locale: "de-DE", host: host) == "three days ago")
+        #expect(_RelativeDateText.hostLocale("en_GB") == nil && _RelativeDateText.hostLocale("de_AT@calendar=gregorian") == "de-AT")
+    }
+}
+
 @Suite struct HostUnitsTests {
     /// A language other than English goes to the host with its BCP 47 tag; English stays.
     @Test func otherLanguagesGoToTheHost() {

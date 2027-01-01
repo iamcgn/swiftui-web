@@ -716,6 +716,18 @@ package enum _RelativeDateText {
     package enum Presentation: Hashable, Sendable { case numeric, named }
     package enum UnitsStyle: Hashable, Sendable { case wide, abbreviated, narrow, spellOut }
 
+    /// The host's relative text in a language other than English (the browser's
+    /// Intl.RelativeTimeFormat): a BCP 47 locale, the unit ("day"), the signed count, whether
+    /// named ("tomorrow"), and the width (0 long, 1 short, 2 narrow); nil when it has none.
+    nonisolated(unsafe) package static var host: ((_ locale: String, _ unit: String, _ count: Int, _ named: Bool, _ width: Int) -> String?)?
+
+    /// The BCP 47 tag of a locale whose language isn't English, for the host.
+    package static func hostLocale(_ identifier: String) -> String? {
+        let tag = _ListPatterns.bcp47(identifier)
+        let language = tag.prefix { $0 != "-" }.lowercased()
+        return language.isEmpty || language == "en" ? nil : tag
+    }
+
     /// The whole calendar units between the reference and the date, largest first, as
     /// `Calendar.dateComponents(from:to:)` splits them (all the same sign).
     package struct Components: Hashable, Sendable {
@@ -792,9 +804,16 @@ package enum _RelativeDateText {
     /// `allowed` holds the places (year 0 … second 6) the text may use; a count is never promoted
     /// into a unit left out ("15 days" stays days when weeks are not allowed).
     package static func text(_ components: Components, presentation: Presentation, unitsStyle: UnitsStyle, rounding: Bool = true,
-                               smallest: Int = 6, allowed: Set<Int> = Set(0...6)) -> String {
+                               smallest: Int = 6, allowed: Set<Int> = Set(0...6), locale: String? = nil,
+                               host: ((String, String, Int, Bool, Int) -> String?)? = host) -> String {
         let future = components.isFuture
-        if presentation == .named, components.isZero { return "now" }
+        // Another language's words, from the host (a spelled-out count stays English).
+        let width: Int? = switch unitsStyle { case .wide: 0; case .abbreviated: 1; case .narrow: 2; case .spellOut: nil }
+        func hosted(_ unit: String, _ count: Int) -> String? {
+            guard let locale, let width, let host else { return nil }
+            return host(locale, unit, future ? count : -count, presentation == .named, width)
+        }
+        if presentation == .named, components.isZero { return hosted("second", 0) ?? "now" }
         // (count, next smaller count, the next smaller unit's size in this unit's terms)
         var values = [abs(components.years), abs(components.months), abs(components.weeks), abs(components.days), abs(components.hours), abs(components.minutes), abs(components.seconds)]
         let names = ["year", "month", "week", "day", "hour", "minute", "second"]
@@ -819,6 +838,7 @@ package enum _RelativeDateText {
             index = place
             count = components.calendarCount
         }
+        if let text = hosted(names[index], count) { return text }
         if presentation == .named, count == 1 {
             switch names[index] {
             case "day": return future ? "tomorrow" : "yesterday"

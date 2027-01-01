@@ -2336,7 +2336,18 @@ enum IntlBridge {
                 return collator.compare?(lhs, rhs).number.map { Int($0) }
             }
         }
-        // Durations' units in languages other than English ("3 Stunden und 5 Minuten").
+        // Relative dates in languages other than English ("vor 3 Tagen", "morgen").
+        if let constructor = JSObject.global.Intl.RelativeTimeFormat.function {
+            _RelativeDateText.host = { locale, unit, count, named, width in
+                guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else { return nil }
+                let options = JSObject.global.Object.function!.new()
+                options.numeric = .string(named ? "auto" : "always")
+                options.style = .string(["long", "short", "narrow"][max(0, min(2, width))])
+                guard let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
+                return format.format?(Double(count), unit).string
+            }
+        }
+        // Durations' units in languages other than English ("3 Stunden, 5 Minuten").
         _HostUnits.host = { locale, amounts, width, integerDigits, fractionDigits in
             guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
                   let numberFormat = JSObject.global.Intl.NumberFormat.function, let listFormat = JSObject.global.Intl.ListFormat.function else { return nil }
