@@ -115,7 +115,8 @@ await page.goto(`${url}?fixture=${encodeURIComponent('probe/intl-lists')}`, { ti
 await page.waitForFunction(() => window.__swiftuiwebDebug && window.__swiftuiwebDebug.frameCount() > 0, null, { timeout: 120000 });
 await page.waitForTimeout(100);
 ax = await axTree();
-const lists = axFind(ax, n => /^a, b /.test(n.name || '')).map(n => n.name).join('|');
+// A text can show as a node and its static text child: each list counted once.
+const lists = [...new Set(axFind(ax, n => /^a, b /.test(n.name || '')).map(n => n.name))].join('|');
 check(`lists in Finnish and Turkish from Intl (${lists})`, lists === 'a, b ja c|a, b ve c');
 await browser.close();
 process.exit(ok ? 0 : 1);
