@@ -883,6 +883,12 @@ def requirement_allows(version, req):
     return False
 
 
+def override_requirement(ref):
+    """corpus.json's `pin_overrides` ref as a requirement: a 40-digit commit (a branch as the app
+    took it, before the branch moved on) is that revision, anything else a release."""
+    return ("revision", ref) if re.fullmatch(r"[0-9a-f]{40}", ref) else ("exact", ref)
+
+
 def resolve_requirements(repo, reqs, excluded=()):
     """The commit that every requirement on one package allows, as SwiftPM picks it: a branch or
     revision when one is asked for (the first, the root's before its packages'), else the newest
@@ -916,8 +922,8 @@ def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=2
             name = identity or repo.split("/")[1].lower().removesuffix(".git")
             if not source and name in (overrides or {}):
                 override = overrides[name]
-                notes.append(f"package {name}: the app's requirement {req} moved to exact {override['ref']} ({override['why']})")
-                req = ("exact", override["ref"])
+                req = override_requirement(override["ref"])
+                notes.append(f"package {name}: the app's requirement moved to {req[0]} {override['ref']} ({override['why']})")
             entry = wanted.setdefault(repo.lower(), {"identity": identity or repo.split("/")[1].lower().removesuffix(".git"),
                                                        "url": url, "repo": repo, "by": {}})
             entry["by"].setdefault(source, []).append(req)

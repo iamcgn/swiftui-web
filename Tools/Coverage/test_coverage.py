@@ -366,6 +366,12 @@ class SourceEdits(unittest.TestCase):
             self.assertTrue(notes[1].startswith("source edit to A/W.swift not made"))
             self.assertTrue(notes[2].startswith("source edit to A/Missing.swift not made"))
 
+    def test_a_pin_override_is_a_release_or_a_commit(self):
+        sha = "83e619c73f4be04d29b920f66570263b760e7bcb"
+        self.assertEqual(sweep.override_requirement("1.26.2"), ("exact", "1.26.2"))
+        self.assertEqual(sweep.override_requirement(sha), ("revision", sha))
+        self.assertEqual(sweep.resolve_requirement("x/y", sweep.override_requirement(sha)), sha)
+
     def test_the_corpus_edits_name_their_reason(self):
         corpus = json.loads((Path(__file__).parent / "corpus.json").read_text())["apps"]
         for app in corpus:
