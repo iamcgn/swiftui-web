@@ -7,7 +7,7 @@
 // The log carries what the page asked the network for (hosts and paths, no queries), so the
 // radar data can be served from here once it is known, and whether the browser refused any of
 // it. Nothing of the app is written out: no screenshots, no bundle.
-//   node corpus/oscarweather.mjs <url> [--relay-live]
+//   node corpus/oscarweather.mjs <url> [--scene mapRadar] [--layers oscar-radar-layer] [--relay-live]
 import { chromium } from 'playwright';
 import { webglLaunch } from '../webgl-launch.mjs';
 const url = process.argv[2];
@@ -25,6 +25,18 @@ const problems = [];
 const requests = new Map();
 const refused = [];
 page.on('pageerror', e => problems.push('pageerror: ' + String(e.message).slice(0, 300)));
+// The app's own map log lines (its Logger's, through print): why a layer isn't added yet.
+const mapLog = [];
+// The lines that say something once (up to 60), and the last 45 of those that repeat with each
+// restyle (what the page took), so neither crowds out the other.
+const mapLogTail = [];
+const repeats = /style revision|the page took|page: update|custom layers join/;
+page.on('console', m => {
+  if (!/sync blocked|style loaded|map view created|radar|custom layer|draw blocked|first draw|MapLibre|Metal/i.test(m.text())) return;
+  const line = m.text().slice(0, 240);
+  if (!repeats.test(line) && mapLog.length < 60) mapLog.push(line);
+  else { mapLogTail.push(line); if (mapLogTail.length > 45) mapLogTail.shift(); }
+});
 page.on('console', m => { if (m.type() === 'error' || /^Metal /.test(m.text())) problems.push(`console ${m.type()}: ${m.text().slice(0, 300)}`); });
 page.on('request', r => {
   const u = new URL(r.url());
@@ -64,8 +76,20 @@ if (relayLive) {
   });
 }
 
+// --scene <name>: the app's own App Store screenshot mode (Debug builds), started as its scheme
+// starts it, with -screenshotScene <name> (UserDefaults' argument domain). The app then answers
+// its own server's requests with its made-up data, and sets its clock and saved places for the
+// scene; the report says so, as the radar it draws is the app's own fixture, not live data.
+// --layers a,b: the custom layers the run must find drawing (#1556).
+const layersAt = process.argv.indexOf('--layers');
+const expected = layersAt > 0 ? process.argv[layersAt + 1].split(',').filter(Boolean) : [];
+const sceneAt = process.argv.indexOf('--scene');
+const scene = sceneAt > 0 ? process.argv[sceneAt + 1] : null;
+if (scene) info('the app\'s own screenshot mode', `-screenshotScene ${scene} (its made-up data, clock and places)`);
 const sep = url.includes('?') ? '&' : '?';
-await page.goto(url + sep + 'platform=ios', { waitUntil: 'commit', timeout: 180000 });
+// -MLNDebugCustomLayers YES: the map's custom layers say on the console when they're added.
+const launchArgs = (scene ? `&arg=-screenshotScene&arg=${encodeURIComponent(scene)}` : '') + '&arg=-MLNDebugCustomLayers&arg=YES';
+await page.goto(url + sep + 'platform=ios' + launchArgs, { waitUntil: 'commit', timeout: 180000 });
 const launched = await page.waitForFunction(() => window.__swiftuiwebDebug && window.__swiftuiwebDebug.frameCount() > 0, null, { timeout: 180000 })
   .then(() => true).catch(() => false);
 check('the app launches and draws a frame', launched);
@@ -94,12 +118,17 @@ if (launched) {
   if (welcome) { info('closing the welcome sheet with', welcome.label); await page.touchscreen.tap(welcome.x, welcome.y); await page.waitForTimeout(3000); }
   let state = await mapState();
   if (!state) {
-    const all = await controls();
-    const target = all.find(c => /^(Karten|Maps?|Radar)$/i.test(c.label)) || all.find(c => /map|radar|karte/i.test(c.label + ' ' + c.id));
-    info('opening the map with', target ? (target.label || target.id) : 'nothing found');
-    if (target) { await page.touchscreen.tap(target.x, target.y); await page.waitForTimeout(8000); }
-    // The map view mounts its element once MapLibre GL JS has loaded from jsDelivr.
-    for (let i = 0; i < 60 && !state; i++) { await page.waitForTimeout(500); state = await mapState(); }
+    // A slow machine (SwiftShader on Linux) can still be animating the sheet away when the first tap
+    // lands, so tap the tab again, from fresh positions, until the map mounts: three tries at most.
+    for (let attempt = 1; attempt <= 3 && !state; attempt++) {
+      const all = await controls();
+      const target = all.find(c => /^(Karten|Maps?|Radar)$/i.test(c.label)) || all.find(c => /map|radar|karte/i.test(c.label + ' ' + c.id));
+      info('opening the map with', (target ? (target.label || target.id) : 'nothing found') + (attempt > 1 ? ' (try ' + attempt + ')' : ''));
+      if (!target) break;
+      await page.touchscreen.tap(target.x, target.y);
+      // The map view mounts its element once MapLibre GL JS has loaded from jsDelivr.
+      for (let i = 0; i < 40 && !state; i++) { await page.waitForTimeout(500); state = await mapState(); }
+    }
     if (!state) {
       info('host elements', await page.evaluate(() => ({
         maplibreLoaded: typeof window.maplibregl !== 'undefined',
@@ -114,38 +143,88 @@ if (launched) {
   check('a MapLibre map is on the page', !!state, JSON.stringify(state));
   if (state) {
     await page.waitForFunction(() => { const el = [...document.querySelectorAll('div')].find(d => d.__map); return el && el.__map.loaded(); }, null, { timeout: 60000 }).catch(() => {});
-    await page.waitForTimeout(10000);
+    // The app adds its radar layer once its radar data is in: up to 40 s more for it.
+    for (let i = 0; i < 80; i++) { state = await mapState(); if (state && expected.length && expected.every(id => state.present.includes(id))) break; await page.waitForTimeout(500); }
+    await page.waitForTimeout(3000);
     state = await mapState();
     info('map', state);
-    check('the app added its custom layers to the map', state.present.length > 0, state.custom.join(', '));
+    info('map element', await page.evaluate(() => {
+      const el = [...document.querySelectorAll('div')].find(d => d.__map);
+      const lines = String(el.__state || '').split('\n');
+      const g = el.__gl || {};
+      return { stateLines: lines.length, camera: lines[0].slice(0, 160), customHave: el.__customHave || [], styleLayers: (el.__map.getStyle()?.layers || []).length,
+        // What the app's Metal frames held and what the page drew of them.
+        lastFrame: el.__metalSummary || null, drawn: g.drawn || 0, glError: g.error || 0, unbound: g.unbound || null,
+        programs: Object.values(g.programs || {}).map(p => p.failed ? 'failed' : 'ok'), textures: Object.keys(g.textures || {}).length,
+        centre: el.__metalCentre, matrix: (el.__metalMatrix || []).map(v => +v.toPrecision(4)) };
+    }));
+    // The layers the scene must add (#1556): each one is checked on its own, so a layer that is
+    // missing or draws nothing fails even when the others draw.
+    check('the run names the layers it must find', expected.length > 0, 'pass --layers');
+    for (const id of expected) check(`the app added its ${id} layer to the map`, state.present.includes(id), `present: ${state.present.join(', ') || 'none'}`);
     check('GL JS asked the app to draw them', state.frames > 0, `frames ${state.frames}, last answer ${state.answer} bytes`);
-    // Each custom layer's own pixels: the frame with it shown against the frame with it hidden.
-    for (const id of state.present) {
-      const diff = await page.evaluate((id) => new Promise((done) => {
-        const map = [...document.querySelectorAll('div')].find(d => d.__map).__map;
-        const grab = () => new Promise((got) => map.once('render', () => {
+    // Each layer's own pixels, once the map is still: two frames with the layer hidden (the
+    // control: what changes by itself), then one shown. The layer counts as drawing when the shown
+    // frame differs from the hidden one in at least 0.5% of the pixels and in ten times as many
+    // as the control changed.
+    for (const id of expected.filter(id => state.present.includes(id))) {
+      const diff = await Promise.race([page.evaluate((id) => new Promise((done) => {
+        const el = [...document.querySelectorAll('div')].find(d => d.__map), map = el.__map;
+        const grab = () => new Promise((got) => { map.once('render', () => {
           const gl = map.getCanvas().getContext('webgl2');
           const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
           gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); got(px);
-        }));
+        }); map.triggerRepaint(); });
+        // An app that restyles the map on a timer (OscarWeather pulses its location dot) keeps it
+        // from ever going idle, so settle for two seconds of drawing when no idle comes.
+        const still = () => new Promise((ok) => {
+          if (map.loaded()) return ok();
+          const t = setTimeout(() => { map.off('idle', ok); ok(); }, 2000);
+          map.once('idle', () => { clearTimeout(t); ok(); });
+        });
+        const grabOrTimeout = () => Promise.race([grab(), new Promise((no) => setTimeout(() => no(new Error('no frame drawn in 10 s')), 10000))]);
+        const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
         (async () => {
-          map.triggerRepaint(); const shown = await grab();
-          map.setLayoutProperty(id, 'visibility', 'none'); map.triggerRepaint(); const hidden = await grab();
-          map.setLayoutProperty(id, 'visibility', 'visible'); map.triggerRepaint();
-          let changed = 0;
-          for (let i = 0; i < shown.length; i += 4) if (Math.abs(shown[i] - hidden[i]) + Math.abs(shown[i + 1] - hidden[i + 1]) + Math.abs(shown[i + 2] - hidden[i + 2]) > 12) changed++;
-          done({ changed, of: shown.length / 4 });
-        })();
-      }), id).catch(e => ({ error: String(e) }));
+          await still();
+          // The layer's own draws left out, not its visibility: the page re-adds custom layers with
+          // every restyle, which an app that restyles on a timer does several times a second.
+          el.__metalSkip = id; await still();
+          const hiddenA = await grabOrTimeout(); const hiddenB = await grabOrTimeout();
+          el.__metalSkip = null; await still();
+          const shown = await grabOrTimeout();
+          // How much of the frame isn't the clear colour, and the middle pixel, to tell a frame
+          // read empty from one where the layer drew nothing.
+          let filled = 0; for (let i = 0; i < shown.length; i += 4) if (shown[i] + shown[i + 1] + shown[i + 2] + shown[i + 3] > 0) filled++;
+          const mid = 4 * ((map.getCanvas().height >> 1) * map.getCanvas().width + (map.getCanvas().width >> 1));
+          done({ changed: count(shown, hiddenB), control: count(hiddenA, hiddenB), of: shown.length / 4, filled,
+            middle: [...shown.slice(mid, mid + 4)], middleHidden: [...hiddenB.slice(mid, mid + 4)] });
+        })().catch((e) => done({ error: String(e) }));
+      }), id).catch(e => ({ error: String(e) })),
+        // A page too busy to answer at all fails the check instead of holding the job.
+        new Promise((done) => setTimeout(() => done({ error: 'the page gave no answer in 90 s' }), 90000))]);
       info(`layer ${id}`, diff);
-      check(`the ${id} layer draws its own pixels`, !!diff && diff.changed > 0, JSON.stringify(diff));
+      const ok = !!diff && !diff.error && diff.changed >= 0.005 * diff.of && diff.changed >= 10 * Math.max(diff.control, 1);
+      check(`the ${id} layer draws its own pixels`, ok, JSON.stringify(diff));
     }
   }
 }
 info('network requests (host and path)', [...requests.entries()].map(([k, n]) => `${k} x${n}`).slice(0, 60));
+info('the app\'s map log', [...new Set(mapLog)]);
+if (mapLogTail.length) info('the end of the map log', mapLogTail);
 info('refused or failed requests', [...new Set(refused)].slice(0, 30));
 if (relayLive) info('relayed answers from the app\'s server (status, type, size, JSON shape)', Object.fromEntries(relayed));
-check('no page errors', problems.length === 0, problems.slice(0, 8).join(' | '));
+// The browser refusing the app's own server (it sends no CORS header for web pages) is what a
+// page can't change, not a fault of ours: those refusals, and the failed loads that go with
+// them one for one, are reported apart.
+const corsRefusals = problems.filter(p => /blocked by CORS policy/.test(p));
+let failedLoads = corsRefusals.length;
+const otherProblems = problems.filter(p => {
+  if (/blocked by CORS policy/.test(p)) return false;
+  if (/Failed to load resource: net::ERR_FAILED/.test(p) && failedLoads > 0) { failedLoads--; return false; }
+  return true;
+});
+if (corsRefusals.length) info('requests the browser refused for want of CORS headers', [...new Set(corsRefusals.map(p => (p.match(/at '([^'?]+)/) || [])[1] || p))]);
+check('no page errors', otherProblems.length === 0, [...otherProblems.filter(p => p.startsWith('HTTP')), ...otherProblems.filter(p => !p.startsWith('HTTP'))].slice(0, 8).join(' | '));
 await browser.close();
 console.log(failures === 0 ? 'OscarWeather run: all passed' : `OscarWeather run: ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);

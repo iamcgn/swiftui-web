@@ -27,7 +27,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
     /// URLs with their scale (JSON text never holds a raw line break).
     func hostState() -> String {
         if let hostStateCache { return hostStateCache }
-        let camera: [String: Any] = [
+        var camera: [String: Any] = [
             "center": [cameraCenter.longitude, cameraCenter.latitude],
             "zoom": zoom,
             "bearing": heading,
@@ -35,6 +35,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
             "styleRevision": styleRevision,
             "repaint": customLayerRevision,
         ]
+        if _MLNDebug.enabled { camera["debug"] = true }
         var text = Self.jsonText(camera) ?? "{}"
         if drawnStyleRevision != styleRevision, let style {
             var images: [String: Any] = [:]
@@ -48,6 +49,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
                 return entry
             }
             if let json = Self.jsonText(["style": style.styleJSON(), "images": images, "custom": custom]) { text += "\n" + json }
+            _MLNDebug.log("style revision \(styleRevision) goes to the page with \(style.layers.count) layers, custom \(custom.map { $0["id"] as? String ?? "" })")
         }
         hostStateCache = text
         return text
@@ -61,6 +63,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
               let event = object["event"] as? String else { return }
         switch event {
         case "styled":
+            _MLNDebug.log("the page took style revision \(object["revision"] as? Int ?? -1) (now \(styleRevision))")
             if let revision = object["revision"] as? Int, revision == styleRevision {
                 drawnStyleRevision = revision
                 hostStateCache = nil
@@ -93,8 +96,57 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
     }
 
     private static func jsonText(_ object: Any) -> String? {
-        guard JSONSerialization.isValidJSONObject(object), let data = try? JSONSerialization.data(withJSONObject: object) else { return nil }
+        var replaced: [String] = []
+        let safe = jsonSafe(object, path: "", replaced: &replaced)
+        if !replaced.isEmpty { _MLNDebug.log("values JSON can't hold went to the page as null or text: \(replaced.prefix(8).joined(separator: ", "))") }
+        guard JSONSerialization.isValidJSONObject(safe), let data = try? JSONSerialization.data(withJSONObject: safe) else {
+            _MLNDebug.log("the page's state couldn't be written as JSON")
+            return nil
+        }
         return String(data: data, encoding: .utf8)
+    }
+
+    /// The value as only what JSON holds: an app's style can carry a number JSON has no form for
+    /// (NaN or an infinity), a Float or CGFloat, an Optional, or an object of its own, any of
+    /// which made the whole style fail to go to the page. Each becomes the nearest JSON value.
+    static func jsonSafe(_ value: Any, path: String, replaced: inout [String]) -> Any {
+        if let dictionary = value as? [String: Any] {
+            var out: [String: Any] = [:]
+            for (key, item) in dictionary { out[key] = jsonSafe(item, path: path + "." + key, replaced: &replaced) }
+            return out
+        }
+        if let array = value as? [Any] {
+            return array.enumerated().map { jsonSafe($0.element, path: path + "[\($0.offset)]", replaced: &replaced) }
+        }
+        let mirror = Mirror(reflecting: value)
+        if mirror.displayStyle == .optional {
+            guard let wrapped = mirror.children.first?.value else { return NSNull() }
+            return jsonSafe(wrapped, path: path, replaced: &replaced)
+        }
+        switch value {
+        case let text as String: return text
+        case let flag as Bool: return flag
+        case let number as Int: return number
+        case let number as Int32: return Int(number)
+        case let number as Int64: return Int(truncatingIfNeeded: number)
+        case let number as UInt: return Int(truncatingIfNeeded: number)
+        case let number as UInt32: return Int(number)
+        case let number as Double: return finite(number, path, &replaced)
+        case let number as Float: return finite(Double(number), path, &replaced)
+        case let number as CGFloat: return finite(Double(number), path, &replaced)
+        case is NSNull: return value
+        case let number as NSNumber: return finite(number.doubleValue, path, &replaced)
+        case let url as URL: return url.absoluteString
+        default:
+            replaced.append(path + " (\(type(of: value)))")
+            return String(describing: value)
+        }
+    }
+
+    private static func finite(_ number: Double, _ path: String, _ replaced: inout [String]) -> Any {
+        if number.isFinite { return number }
+        replaced.append(path + " (\(number))")
+        return NSNull()
     }
 
     /// Registers `maplibre` with the page's element registry: loads MapLibre GL JS once, makes a
@@ -131,6 +183,8 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
         img.src = entry.url;
       };
       const styled = (el, c) => el.__send(JSON.stringify({ event: 'styled', revision: c.styleRevision }));
+      // With -MLNDebugCustomLayers YES the page says what it did with each state (StyleModel.swift).
+      const debug = (el, ...words) => { const c = el.__debugCamera; if (c && c.debug) console.log('MapLibre page:', ...words); };
       const view = (c) => ({ center: c.center, zoom: c.zoom, bearing: c.bearing, pitch: c.pitch });
       // Custom layers (MetalBackend.swift): GL JS asks the app to draw each while it draws its
       // frame, with its projection in world pixels as Native's is, and replays the frame the app
@@ -197,6 +251,12 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           const fm = F[t.f]; if (!fm) continue;
           const tex = st.textures[t.id] || (st.textures[t.id] = gl.createTexture());
           gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+          if (st.debug) {
+            // For a run that asks why a layer shows nothing: how much of each texture is filled.
+            const b0 = bytes(t.levels[0] || ''); let nz = 0, mx = 0;
+            for (let i = 0; i < b0.length; i++) { if (b0[i]) nz++; if (b0[i] > mx) mx = b0[i]; }
+            (st.texStats || (st.texStats = {}))[t.id] = t.f + ' ' + t.w + 'x' + t.h + ' levels ' + t.levels.length + ' bytes ' + b0.length + ' nonzero ' + nz + ' max ' + mx;
+          }
           t.levels.forEach((d, l) => gl.texImage2D(gl.TEXTURE_2D, l, fm[0], Math.max(1, t.w >> l), Math.max(1, t.h >> l), 0, fm[1], fm[2], typed(gl, bytes(d), fm[2])));
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, t.levels.length - 1);
         }
@@ -205,6 +265,9 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           if (old && old.tex) gl.deleteTexture(old.tex);
           if (old && old.ebo) gl.deleteBuffer(old.ebo);
           st.buffers[b.id] = { bytes: bytes(b.d) };
+        }
+        if (st.query && gl.getQueryParameter(st.query, gl.QUERY_RESULT_AVAILABLE)) {
+          st.passed = gl.getQueryParameter(st.query, gl.QUERY_RESULT); gl.deleteQuery(st.query); st.query = null;
         }
         const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
         gl.bindVertexArray(st.vao || (st.vao = gl.createVertexArray()));
@@ -245,7 +308,13 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
               else gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e.ebo);
               gl.drawElementsInstanced(d.prim, d.count, d.idx.t, d.idx.o, d.inst);
             }
-          } else gl.drawArraysInstanced(d.prim, d.first, d.count, d.inst);
+          } else {
+            // For a run that asks why a layer shows nothing: whether any of its fragments passed.
+            const ask = st.debug && !st.query;
+            if (ask) { st.query = gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED, st.query); }
+            gl.drawArraysInstanced(d.prim, d.first, d.count, d.inst);
+            if (ask) gl.endQuery(gl.ANY_SAMPLES_PASSED);
+          }
           st.drawn = (st.drawn || 0) + 1; st.units = unit; st.error = gl.getError();
           for (let i = 0; i < unit; i++) gl.bindSampler(i, null);
         }
@@ -256,6 +325,9 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
         render(gl, a) {
           const map = el.__map;
           if (!map || !el.__ask) return;
+          // A run's pixel check leaves one layer's draws out to compare (the page re-adds custom
+          // layers with each restyle, so their visibility doesn't stay set).
+          if (el.__metalSkip === id) return;
           const m = (a && (a.modelViewProjectionMatrix || (a.defaultProjectionData && a.defaultProjectionData.mainMatrix))) || a;
           const ws = 512 * Math.pow(2, map.getZoom()), n = Array.from(m);
           // Native's matrix takes world pixels: GL JS's takes Mercator units (0 to 1), which the
@@ -264,8 +336,11 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           const cw = n[3] * mc.x + n[7] * mc.y + n[15], cx = (n[0] * mc.x + n[4] * mc.y + n[12]) / cw;
           el.__metalCentre = cx;
           if (Math.abs(cx) < 0.5) for (let i = 0; i < 4; i++) { n[i] /= ws; n[4 + i] /= ws; }
-          // GL's clip depth (-w to w) as Metal's (0 to w), as Native's Metal projection gives it.
-          for (let c = 0; c < 4; c++) n[c * 4 + 2] = 0.5 * n[c * 4 + 2] + 0.5 * n[c * 4 + 3];
+          // GL's clip depth (-w to w) as Metal's (0 to w), kept to the middle half (w/4 to 3w/4).
+          // GL JS puts the map's plane at its far plane: the 2D layers' points came out with a
+          // depth a few millionths of w from it, which rounding to 32-bit floats pushed past it,
+          // and the GPU clipped the whole layer (OscarWeather's radar drew nothing).
+          for (let c = 0; c < 4; c++) n[c * 4 + 2] = 0.25 * n[c * 4 + 2] + 0.5 * n[c * 4 + 3];
           const fresh = el.__context !== gl;
           if (fresh) { el.__context = gl; el.__gl = { programs: {}, textures: {}, buffers: {}, samplers: {}, scratch: [] }; }
           const c = map.getCenter(), cv = map.getCanvas();
@@ -273,15 +348,35 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
             bearing: map.getBearing(), pitch: map.getPitch(), lat: c.lat, lng: c.lng, fov: (a && a.fov) || 0.6435011087932844,
             w: cv.clientWidth, h: cv.clientHeight, pw: gl.drawingBufferWidth, ph: gl.drawingBufferHeight }));
           el.__metalFrames = (el.__metalFrames || 0) + 1; el.__metalLast = text ? text.length : 0; el.__metalMatrix = n;
-          if (text) { try { replay(gl, el.__gl, JSON.parse(text)); } catch (e) { console.warn('Metal layer:', e); } }
+          if (text) {
+            try {
+              const f = JSON.parse(text);
+              // For a run that asks why a layer shows nothing: what its last frame held.
+              if (el.__debugCamera && el.__debugCamera.debug) el.__metalSummary = { draws: f.draws.length, programs: f.programs.length,
+                textures: f.textures.map((t) => t.f + ' ' + t.w + 'x' + t.h), buffers: f.buffers.length,
+                prims: f.draws.map((d) => d.prim + ':' + d.count + 'x' + d.inst + (d.blend ? ' blend' : '') + (d.depth ? ' depth ' + d.depth.join('/') : '') + ' tex ' + d.tex.length + ' uni ' + d.uni.length),
+                draw: f.draws.slice(0, 2).map((d) => ({ mask: d.mask, blend: d.blend || null, vp: d.vp || null, sc: d.sc || null, cull: d.cull,
+                  uni: d.uni.map((u) => u.s + ' ' + u.n + ' ' + u.t + ' ' + JSON.stringify(u.v).slice(0, 120)),
+                  data: d.data.map((b) => b.s + ' ' + b.u + (b.b !== undefined ? ' buffer ' + b.b : ' bytes ' + (b.d || '').length) + ' at ' + b.off),
+                  tex: d.tex.map((t) => t.s + ' ' + t.u + ' #' + t.t + ' ' + t.p.join('/')) })),
+                passed: el.__gl && el.__gl.passed, textureStats: el.__gl && el.__gl.texStats };
+              el.__gl.debug = !!(el.__debugCamera && el.__debugCamera.debug);
+              replay(gl, el.__gl, f);
+            } catch (e) { console.warn('Metal layer:', e); }
+          }
         } });
       // Custom layers join once the style has loaded, beneath the style layer each goes under.
+      // The style's own layers are in once its JSON is applied: `isStyleLoaded()` also waits for
+      // every source's tiles and image, which never all settle on a map that changes its style
+      // several times a second (OscarWeather's pulsing location dot), so the layers never joined.
+      const applied = (map) => !!(map.style && (map.style._loaded || map.isStyleLoaded()));
       const customs = (el, map) => {
-        if (!map.isStyleLoaded()) {
+        if (!applied(map)) {
           if (!el.__customWait) { el.__customWait = true; map.once('styledata', () => { el.__customWait = false; customs(el, map); }); }
           return;
         }
         const want = el.__custom || [];
+        debug(el, 'custom layers join', JSON.stringify(want.map((w) => w.id)), 'style layers', (map.getStyle().layers || []).length);
         for (const id of el.__customHave || []) if (map.getLayer(id)) map.removeLayer(id);
         for (const w of want) {
           if (map.getLayer(w.id)) map.removeLayer(w.id);
@@ -295,12 +390,20 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           load().then(() => {
             if (!el.isConnected || el.__map) return;
             const { c, s } = parse(el.__state);
+            el.__debugCamera = c;
+            debug(el, 'mount: revision', c.styleRevision, s ? 'with its style, custom ' + JSON.stringify((s.custom || []).map((w) => w.id)) : 'without a style, asks for it');
             const map = new maplibregl.Map(Object.assign({ container: el, interactive: false,
               style: s ? s.style : { version: 8, sources: {}, layers: [] } }, view(c)));
             el.__map = map;
             el.__images = s ? s.images : {};
             el.__custom = s ? (s.custom || []) : []; el.__repaint = c.repaint;
             customs(el, map);
+            // A restyle GL JS can't apply as a diff reloads the whole style when it has loaded,
+            // later than the update that asked for it, and that drops the custom layers: they
+            // join again whenever the style has changed and one is missing.
+            map.on('styledata', () => {
+              if (applied(map) && (el.__custom || []).some((w) => !map.getLayer(w.id))) customs(el, map);
+            });
             map.on('styleimagemissing', (e) => missing(el, map, e.id));
             if (s) styled(el, c); else send('{"event":"restyle"}');
             map.on('idle', () => send('{"event":"idle"}'));
@@ -314,6 +417,8 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving, _HostEleme
           const map = el.__map;
           if (!map) return;
           const { c, s } = parse(t);
+          el.__debugCamera = c;
+          if (s) debug(el, 'update: revision', c.styleRevision, 'with its style, custom', JSON.stringify((s.custom || []).map((w) => w.id)));
           if (s) { images(el, map, s.images); map.setStyle(s.style); styled(el, c); el.__custom = s.custom || []; customs(el, map); }
           map.jumpTo(view(c));
           if (c.repaint !== el.__repaint) { el.__repaint = c.repaint; map.triggerRepaint(); }
