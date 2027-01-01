@@ -253,6 +253,55 @@ import UIKit
         #expect(view.center.x == 120 && !sprung.isRunning)
     }
 
+    /// The timing providers answer as UIKit's do (type, cubic and spring parameters, the named
+    /// curves' control points); an app's own provider drives an animator; a spring of its own plays
+    /// for its settling time, not the animator's duration; the animator is a
+    /// UIViewImplicitlyAnimating, so code that holds one as the protocol drives it.
+    @Test func timingProvidersAndAnimatorProtocols() {
+        let named = UICubicTimingParameters(animationCurve: .easeIn)
+        #expect(named.timingCurveType == .builtin && named.animationCurve == .easeIn)
+        #expect(named.controlPoint1 == CGPoint(x: 0.42, y: 0) && named.controlPoint2 == CGPoint(x: 1, y: 1))
+        #expect(named.cubicTimingParameters === named && named.springTimingParameters == nil)
+        let cubic = UICubicTimingParameters(controlPoint1: CGPoint(x: 0.1, y: 0.2), controlPoint2: CGPoint(x: 0.3, y: 0.4))
+        #expect(cubic.timingCurveType == .cubic && cubic.controlPoint2 == CGPoint(x: 0.3, y: 0.4))
+        #expect(UICubicTimingParameters().animationCurve == .easeInOut)
+        let spring = UISpringTimingParameters(dampingRatio: 0.6, initialVelocity: CGVector(dx: 0, dy: 2))
+        #expect(spring.timingCurveType == .spring && spring.initialVelocity.dy == 2 && spring.cubicTimingParameters == nil)
+        #expect(spring.settlingDuration == nil && UISpringTimingParameters(dampingRatio: 1).settlingDuration == nil)
+
+        // A spring of its own: mass 1, stiffness 100, damping 20 is critically damped and settles
+        // long before the animator's 10 seconds.
+        let (scene, root) = scene()
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        root.addSubview(view)
+        let own = UISpringTimingParameters(mass: 1, stiffness: 100, damping: 20, initialVelocity: .zero)
+        let settle = own.settlingDuration ?? 0
+        #expect(settle > 0.5 && settle < 2)
+        let animator: any UIViewImplicitlyAnimating = UIViewPropertyAnimator(duration: 10, timingParameters: own)
+        animator.addAnimations { view.center.x = 120 }
+        animator.startAnimation()
+        #expect(animator.isRunning && animator.state == .active)
+        _ = scene.advanceFrame(elapsed: settle + 0.05)
+        #expect(view.center.x == 120 && !animator.isRunning)
+        let bounced = UISpringTimingParameters(duration: 0.5, bounce: 0.3)
+        #expect((bounced.settlingDuration ?? 0) > 0.5)
+
+        // An app's own provider: its cubic parameters set the curve.
+        final class Mine: UITimingCurveProvider {
+            var timingCurveType: UITimingCurveType { .cubic }
+            var cubicTimingParameters: UICubicTimingParameters? { UICubicTimingParameters(animationCurve: .linear) }
+            var springTimingParameters: UISpringTimingParameters? { nil }
+        }
+        view.center.x = 20
+        let mine = UIViewPropertyAnimator(duration: 1, timingParameters: Mine())
+        mine.addAnimations { view.center.x = 120 }
+        mine.startAnimation()
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(abs(presentedX(view.layer) - 45) < 0.01)   // linear
+        mine.stopAnimation(false)
+        mine.finishAnimation(at: .end)
+    }
+
     private func presentedPoint(_ layer: CALayer) -> CGPoint { layer.presented(.position, model: .point(layer.position)).point }
     /// The presented rotation as its cosine and sine (the transform's a and b).
     private func presentedTurn(_ layer: CALayer) -> (cos: Double, sin: Double) {
@@ -332,12 +381,12 @@ import UIKit
         }
         _ = scene.advanceFrame(elapsed: 0.2)   // 0.85
         #expect(near(presentedPoint(layer), CGPoint(x: 20, y: 0)), "\(presentedPoint(layer))")
-        let ends = CAKeyframeAnimation.track(hop.cgPath, keyTimes: nil, paced: false, endpointsOnly: true) ?? []
+        let ends = CAKeyframeAnimation.track(hop._path, keyTimes: nil, paced: false, endpointsOnly: true) ?? []
         #expect(ends.allSatisfy { abs($0.point.y) < 0.001 } && ends.map(\.point.x) == [0, 20, 20, 100])
         layer.removeAllAnimations()
 
         // Paced values: the time spreads by distance (10 then 30), so half the time is at 20.
         #expect(CAKeyframeAnimation.pacedTimes([.scalar(0), .scalar(10), .scalar(40)]) == [0, 0.25, 1])
-        #expect(CAKeyframeAnimation.track(UIBezierPath().cgPath, keyTimes: nil, paced: false) == nil)
+        #expect(CAKeyframeAnimation.track(UIBezierPath()._path, keyTimes: nil, paced: false) == nil)
     }
 }

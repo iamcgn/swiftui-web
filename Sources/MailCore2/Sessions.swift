@@ -2,6 +2,8 @@
 // operation that would talk to the server completes, on its callback queue (main by default),
 // with MailCore's connection error, its underlying error ENETDOWN: what the app sees on a device
 // with no network. Rendering a message the app already has, and cancelling, work as in MailCore.
+// Starting an operation that talks to the server is a stub only in a page, warning once per
+// operation class; the desktop app could open real sockets later.
 import WebFoundation
 
 /// An operation a session runs: started with a completion, cancellable.
@@ -29,6 +31,8 @@ open class MCOIMAPBaseOperation: MCOOperation, @unchecked Sendable {}
 
 open class MCOIMAPOperation: MCOIMAPBaseOperation, @unchecked Sendable {
     open func start(_ completionBlock: ((Error?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown()) }
     }
 }
@@ -38,6 +42,8 @@ open class MCOIMAPCheckAccountOperation: MCOIMAPOperation, @unchecked Sendable {
 /// Waits for changes to a folder; `interruptIdle()` ends the wait.
 open class MCOIMAPIdleOperation: MCOIMAPBaseOperation, @unchecked Sendable {
     open func start(_ completionBlock: ((Error?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPIdleOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown()) }
     }
     open func interruptIdle() { cancel() }
@@ -55,6 +61,8 @@ open class MCOIMAPFolderInfo: NSObject, @unchecked Sendable {
 
 open class MCOIMAPFolderInfoOperation: MCOIMAPBaseOperation, @unchecked Sendable {
     open func start(_ completionBlock: ((Error?, MCOIMAPFolderInfo?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPFolderInfoOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown(), nil) }
     }
 }
@@ -71,6 +79,8 @@ open class MCOIMAPFolderStatus: NSObject, @unchecked Sendable {
 
 open class MCOIMAPFolderStatusOperation: MCOIMAPBaseOperation, @unchecked Sendable {
     open func start(_ completionBlock: ((Error?, MCOIMAPFolderStatus?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPFolderStatusOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown(), nil) }
     }
 }
@@ -84,6 +94,8 @@ open class MCOIMAPFolder: NSObject, @unchecked Sendable {
 
 open class MCOIMAPFetchFoldersOperation: MCOIMAPBaseOperation, @unchecked Sendable {
     open func start(_ completionBlock: ((Error?, [MCOIMAPFolder]?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPFetchFoldersOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown(), nil) }
     }
 }
@@ -93,6 +105,8 @@ open class MCOIMAPFetchMessagesOperation: MCOIMAPBaseOperation, @unchecked Senda
     /// Progress through the fetch: the messages so far (MailCore's item progress block).
     open var progress: ((UInt32) -> Void)?
     open func start(_ completionBlock: ((Error?, [MCOIMAPMessage]?, MCOIndexSet?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPFetchMessagesOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown(), nil, nil) }
     }
 }
@@ -101,6 +115,8 @@ open class MCOIMAPFetchContentOperation: MCOIMAPBaseOperation, @unchecked Sendab
     /// Progress through the transfer: bytes so far and in all.
     open var progress: ((UInt32, UInt32) -> Void)?
     open func start(_ completionBlock: ((Error?, Data?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPFetchContentOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown(), nil) }
     }
 }
@@ -109,18 +125,24 @@ open class MCOIMAPFetchParsedContentOperation: MCOIMAPBaseOperation, @unchecked 
     /// Progress through the transfer: bytes so far and in all.
     open var progress: ((UInt32, UInt32) -> Void)?
     open func start(_ completionBlock: ((Error?, MCOMessageParser?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPFetchParsedContentOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown(), nil) }
     }
 }
 
 open class MCOIMAPCopyMessagesOperation: MCOIMAPBaseOperation, @unchecked Sendable {
     open func start(_ completionBlock: ((Error?, [AnyHashable: Any]?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPCopyMessagesOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown(), nil) }
     }
 }
 
 open class MCOIMAPMoveMessagesOperation: MCOIMAPBaseOperation, @unchecked Sendable {
     open func start(_ completionBlock: ((Error?, [AnyHashable: Any]?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPMoveMessagesOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown(), nil) }
     }
 }
@@ -130,12 +152,16 @@ open class MCOIMAPAppendMessageOperation: MCOIMAPBaseOperation, @unchecked Senda
     open var progress: ((UInt32, UInt32) -> Void)?
     open var date: Date!
     open func start(_ completionBlock: ((Error?, UInt32) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPAppendMessageOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown(), 0) }
     }
 }
 
 open class MCOIMAPSearchOperation: MCOIMAPBaseOperation, @unchecked Sendable {
     open func start(_ completionBlock: ((Error?, MCOIndexSet?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPSearchOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(_MCONetworkDown(), nil) }
     }
 }
@@ -175,6 +201,8 @@ public struct MCOIMAPSearchKind: OptionSet, Sendable {
 /// ends with the connection error; a parsed message renders with `MCOMessageParser`.
 open class MCOIMAPMessageRenderingOperation: MCOIMAPBaseOperation, @unchecked Sendable {
     open func start(_ completionBlock: ((String?, Error?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an IMAP server.
+        _WebStub.pageOnly("MCOIMAPMessageRenderingOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN)")
         complete { completionBlock?(nil, _MCONetworkDown()) }
     }
 }
@@ -318,6 +346,8 @@ open class MCOIMAPSession: NSObject, @unchecked Sendable {
 
 open class MCOSMTPOperation: MCOOperation, @unchecked Sendable {
     open func start(_ completionBlock: ((Error?) -> Void)?) {
+        // Stub only (SwiftUI Web): a page can't open a socket to an SMTP server.
+        _WebStub.pageOnly("MCOSMTPOperation.start(_:)", "the completion gets MailCore's connection error (ENETDOWN) and nothing is sent")
         complete { completionBlock?(_MCONetworkDown()) }
     }
 }

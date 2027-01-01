@@ -14,4 +14,11 @@ import Testing
         #expect(_WebStub.warning(for: "WebStubTests.second") == "SwiftUI Web: WebStubTests.second is a stub only, with no route in a browser or the desktop app: no one is signed in.")
         #expect(!_WebStub.hasWarned("WebStubTests.never"))
     }
+
+    /// What only a page can't do says so, once.
+    @Test func aPageOnlyStubSaysTheDesktopAppCouldDoIt() {
+        _WebStub.pageOnly("WebStubTests.socket", "it never connects")
+        _WebStub.pageOnly("WebStubTests.socket", "it is said twice")
+        #expect(_WebStub.warning(for: "WebStubTests.socket") == "SwiftUI Web: WebStubTests.socket is a stub only in a browser and, for now, the desktop app: it never connects.")
+    }
 }

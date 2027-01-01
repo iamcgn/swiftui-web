@@ -5,6 +5,12 @@
 // (`UIKitScene.shareHandler`, `fileOpenHandler`, `fileSaveHandler`). Presenting one of these
 // controllers shows nothing of its own: it asks the host and completes when the host answers
 // (or at once, dismissed, where the host has nothing to offer).
+//
+// Stubs only in a page (a desktop app could do them later): the share sheet is the host's, so an
+// app's own activities and excluded types go unused and the completion never learns which
+// activity was chosen; the document picker can't open at a folder or pick one; and the image
+// picker opens the host's file chooser, not the photo library's albums. Each warns once in the
+// console (`_WebStub.pageOnly`).
 #if !os(WASI)
 import Foundation
 #endif
@@ -104,8 +110,20 @@ open class UIActivityViewController: UIViewController {
         let request = shareRequest
         lastRequest = request
         let shared = UIKitScene.shared.shareHandler != nil
+        if applicationActivities?.isEmpty == false {
+            // Stub only (SwiftUI Web): the host's share sheet (Web Share) lists only its own activities, not the app's
+            _WebStub.pageOnly("UIActivityViewController(activityItems:applicationActivities:)", "the app's own activities are not offered")
+        }
+        if excludedActivityTypes?.isEmpty == false {
+            // Stub only (SwiftUI Web): the host's share sheet takes no list of activities to leave out
+            _WebStub.pageOnly("UIActivityViewController.excludedActivityTypes", "the host's sheet still offers every activity it has")
+        }
         UIKitScene.shared.shareHandler?(request)
         let completion = completionWithItemsHandler
+        if completion != nil {
+            // Stub only (SwiftUI Web): Web Share doesn't say which activity the person chose, or whether they finished
+            _WebStub.pageOnly("UIActivityViewController.completionWithItemsHandler", "it gets a nil activity type, and completed only says the host was asked to share")
+        }
         dismiss(animated: false) { completion?(nil, shared, nil, nil) }
     }
 }
@@ -155,6 +173,8 @@ open class UIDocumentPickerViewController: UIViewController {
     open var shouldShowFileExtensions = false
     open var directoryURL: URL?
     public private(set) var pickedURLs: [URL] = []
+    /// Whether the types asked for folders, which the host's chooser can't pick.
+    private let _wantsFolders: Bool
 
     /// Opens documents of the types (the host's chooser filters by their extensions, where
     /// the types are known here; `public.image` and the image types ask for images).
@@ -165,6 +185,7 @@ open class UIDocumentPickerViewController: UIViewController {
                                          "public.image": ["png", "jpg", "jpeg", "gif", "heic"]]
         extensions = contentTypes.flatMap { known[$0.identifier] ?? [] }
         imagesOnly = !contentTypes.isEmpty && contentTypes.allSatisfy { ["public.image", "public.png", "public.jpeg"].contains($0.identifier) }
+        _wantsFolders = contentTypes.contains { ["public.folder", "public.directory"].contains($0.identifier) }
         exportedFiles = []
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .formSheet
@@ -175,6 +196,7 @@ open class UIDocumentPickerViewController: UIViewController {
         mode = .export
         extensions = []
         imagesOnly = false
+        _wantsFolders = false
         exportedFiles = urls.compactMap { url in
             guard let data = try? Data(contentsOf: url) else { return nil }
             return HostFile(data: data, name: url.lastPathComponent, mimeType: Self.mimeType(for: url.pathExtension), url: url)
@@ -200,8 +222,16 @@ open class UIDocumentPickerViewController: UIViewController {
     open override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         let scene = UIKitScene.shared
+        if directoryURL != nil {
+            // Stub only (SwiftUI Web): a page can't tell the host's file chooser which folder to open at
+            _WebStub.pageOnly("UIDocumentPickerViewController.directoryURL", "the host's chooser opens where it chooses")
+        }
         switch mode {
         case .open:
+            if _wantsFolders {
+                // Stub only (SwiftUI Web): the host's file chooser picks files, and a page can't pick a folder
+                _WebStub.pageOnly("UIDocumentPickerViewController(forOpeningContentTypes:asCopy:)", "folders can't be picked, so the chooser offers files")
+            }
             guard let open = scene.fileOpenHandler else {
                 dismiss(animated: false) { [weak self] in if let self { self.delegate?.documentPickerWasCancelled(self) } }
                 return
@@ -304,6 +334,8 @@ open class UIImagePickerController: UIViewController {
             dismiss(animated: false) { [weak self] in if let self { self.delegate?.imagePickerControllerDidCancel(self) } }
             return
         }
+        // Stub only (SwiftUI Web): a page can't browse the person's photo library; it gets the host's file chooser
+        _WebStub.pageOnly("UIImagePickerController.sourceType", "the host's file chooser opens in place of the photo library, with no albums to browse")
         open(HostFileOpenRequest(extensions: [], allowsMultiple: false, imagesOnly: true)) { [weak self] files in
             guard let self else { return }
             guard let file = files.first, let image = UIImage(data: file.data) else {

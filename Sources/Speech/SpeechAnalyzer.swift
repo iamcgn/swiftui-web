@@ -10,6 +10,9 @@
 // the session heard, and its text carries that range as its `audioTimeRange`: word timings and
 // confidences are not reported. The modules' work runs on the main actor, where the host's
 // callbacks arrive, so the order of the audio and of the results is the order they came in.
+// Word timings, alternatives and confidences, and custom language models, are stubs only in a
+// page: the browser's recogniser reports one transcript per stretch and takes no custom model,
+// though a desktop app could later. Asking for them warns once (`_WebStub.pageOnly`).
 
 // MARK: - Modules
 
@@ -618,6 +621,18 @@ public final class SpeechTranscriber: LocaleDependentSpeechModule, _SpeechModule
             let text = _transcriptText(transcript, range: range, timeRange: timeRange)
             return Result(range: range, resultsFinalizationTime: finalization, text: text, alternatives: [text])
         }
+        if timeRange {
+            // Stub only (SwiftUI Web): the browser's recogniser gives no word timings, only the stretch it heard.
+            _WebStub.pageOnly("SpeechTranscriber.ResultAttributeOption.audioTimeRange", "a result's text carries one time range for the whole stretch, not one per word")
+        }
+        if attributeOptions.contains(.transcriptionConfidence) {
+            // Stub only (SwiftUI Web): the browser's recogniser reports no confidence a result could carry.
+            _WebStub.pageOnly("SpeechTranscriber.ResultAttributeOption.transcriptionConfidence", "results carry no confidence attribute")
+        }
+        if reportingOptions.contains(.alternativeTranscriptions) {
+            // Stub only (SwiftUI Web): the browser's recogniser gives one transcript, no alternatives.
+            _WebStub.pageOnly("SpeechTranscriber.ReportingOption.alternativeTranscriptions", "each result's alternatives hold only its text")
+        }
     }
 
     public convenience init(locale: Locale, preset: Preset) {
@@ -708,6 +723,22 @@ public final class DictationTranscriber: LocaleDependentSpeechModule, _SpeechMod
         _analysis = _Transcription(locale: locale, volatile: reportingOptions.contains(.volatileResults), continuation: continuation) { transcript, range, finalization in
             let text = _transcriptText(transcript, range: range, timeRange: timeRange)
             return Result(range: range, resultsFinalizationTime: finalization, text: text, alternatives: [text])
+        }
+        if timeRange {
+            // Stub only (SwiftUI Web): the browser's recogniser gives no word timings, only the stretch it heard.
+            _WebStub.pageOnly("DictationTranscriber.ResultAttributeOption.audioTimeRange", "a result's text carries one time range for the whole stretch, not one per word")
+        }
+        if attributeOptions.contains(.transcriptionConfidence) {
+            // Stub only (SwiftUI Web): the browser's recogniser reports no confidence a result could carry.
+            _WebStub.pageOnly("DictationTranscriber.ResultAttributeOption.transcriptionConfidence", "results carry no confidence attribute")
+        }
+        if reportingOptions.contains(.alternativeTranscriptions) {
+            // Stub only (SwiftUI Web): the browser's recogniser gives one transcript, no alternatives.
+            _WebStub.pageOnly("DictationTranscriber.ReportingOption.alternativeTranscriptions", "each result's alternatives hold only its text")
+        }
+        if contentHints.contains(where: { if case .customizedLanguage = $0 { true } else { false } }) {
+            // Stub only (SwiftUI Web): the browser's recogniser takes no custom language model.
+            _WebStub.pageOnly("DictationTranscriber.ContentHint.customizedLanguage(modelConfiguration:)", "recognition goes on with the recogniser's own model")
         }
     }
 
@@ -1007,16 +1038,27 @@ public final class SFSpeechLanguageModel {
     /// Prepares the custom model in `asset` for recognition. The browser's recogniser takes no
     /// custom model, so there is nothing to build: this succeeds, and recognition goes on with
     /// the recogniser's own model.
-    public static func prepareCustomLanguageModel(for asset: URL, configuration: Configuration) async throws {}
+    public static func prepareCustomLanguageModel(for asset: URL, configuration: Configuration) async throws {
+        warnCustomModel()
+    }
 
-    public static func prepareCustomLanguageModel(for asset: URL, configuration: Configuration, ignoresCache: Bool) async throws {}
+    public static func prepareCustomLanguageModel(for asset: URL, configuration: Configuration, ignoresCache: Bool) async throws {
+        warnCustomModel()
+    }
 
     public static func prepareCustomLanguageModel(for asset: URL, configuration: Configuration, completion: @escaping (Error?) -> Void) {
+        warnCustomModel()
         completion(nil)
     }
 
     public static func prepareCustomLanguageModel(for asset: URL, configuration: Configuration, ignoresCache: Bool, completion: @escaping (Error?) -> Void) {
+        warnCustomModel()
         completion(nil)
+    }
+
+    private static func warnCustomModel() {
+        // Stub only (SwiftUI Web): the browser's recogniser takes no custom language model.
+        _WebStub.pageOnly("SFSpeechLanguageModel.prepareCustomLanguageModel(for:configuration:)", "it succeeds and recognition goes on with the recogniser's own model")
     }
 }
 

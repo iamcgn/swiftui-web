@@ -24,8 +24,9 @@ open class NSCoder {
     open func encode(_ value: Float, forKey key: String) {}
     open func encode(_ value: Int32, forKey key: String) {}
     open func encode(_ value: Int64, forKey key: String) {}
-    /// Records `object` under `key` if it is archived elsewhere too: as an ordinary object here.
-    public func encodeConditionalObject(_ object: Any?, forKey key: String) { encode(object, forKey: key) }
+    /// Records `object` under `key` if it is archived elsewhere too (a keyed archiver checks;
+    /// this base class records it as an ordinary object).
+    open func encodeConditionalObject(_ object: Any?, forKey key: String) { encode(object, forKey: key) }
 
     /// The object stored under `key`, or nil.
     open func decodeObject(forKey key: String) -> Any? { nil }

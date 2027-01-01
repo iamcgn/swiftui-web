@@ -8,6 +8,9 @@
 // iOS 16's rights and iOS 18's environment and domain state say the same: a right never
 // authorizes (its key and secret fail as an unauthorized right's do), the environment has no
 // biometry or companion and no usable passcode, and the domain state has no biometry to hash.
+// Evaluating a policy or an access control and authorizing a right are stubs only in a page: a
+// browser can't reach the device's Face ID, Touch ID or passcode, though a desktop app could later.
+// Each warns once (`_WebStub.pageOnly`); creating a context or a right, and the properties, stay silent.
 #if os(WASI)
 @_exported import Foundation
 import WebFoundation
@@ -142,6 +145,8 @@ open class LAContext: NSObject, @unchecked Sendable {
     /// Whether `policy` can be evaluated: never in a browser.
     open func canEvaluatePolicy(_ policy: LAPolicy, error: UnsafeMutablePointer<NSError?>?) -> Bool {
         let failure = failure(for: policy)
+        // Stub only (SwiftUI Web): a page can't reach Face ID, Touch ID or the device passcode.
+        _WebStub.pageOnly("LAContext.canEvaluatePolicy(_:error:)", "it answers false with the policy's error, as on a device without biometry")
         error?.pointee = NSError(domain: LAErrorDomain, code: failure.errorCode, userInfo: failure.errorUserInfo)
         return false
     }
@@ -150,20 +155,28 @@ open class LAContext: NSObject, @unchecked Sendable {
     open func evaluatePolicy(_ policy: LAPolicy, localizedReason: String,
                              reply: @escaping @Sendable (Bool, (any Error)?) -> Void) {
         let failure = failure(for: policy)
+        // Stub only (SwiftUI Web): a page can't ask for Face ID, Touch ID or the device passcode.
+        _WebStub.pageOnly("LAContext.evaluatePolicy(_:localizedReason:reply:)", "it replies false with the policy's error and nobody is asked")
         DispatchQueue.main.async { reply(false, failure) }
     }
 
     open func evaluatePolicy(_ policy: LAPolicy, localizedReason: String) async throws -> Bool {
+        // Stub only (SwiftUI Web): a page can't ask for Face ID, Touch ID or the device passcode.
+        _WebStub.pageOnly("LAContext.evaluatePolicy(_:localizedReason:)", "it throws the policy's error and nobody is asked")
         throw failure(for: policy)
     }
 
     open func evaluateAccessControl(_ accessControl: Any, operation: LAAccessControlOperation, localizedReason: String,
                                     reply: @escaping @Sendable (Bool, (any Error)?) -> Void) {
         let failure = invalidated ? LAError(.invalidContext) : LAError(.biometryNotAvailable)
+        // Stub only (SwiftUI Web): a page can't ask for Face ID, Touch ID or the device passcode.
+        _WebStub.pageOnly("LAContext.evaluateAccessControl(_:operation:localizedReason:reply:)", "it replies false with .biometryNotAvailable and nobody is asked")
         DispatchQueue.main.async { reply(false, failure) }
     }
 
     open func evaluateAccessControl(_ accessControl: Any, operation: LAAccessControlOperation, localizedReason: String) async throws -> Bool {
+        // Stub only (SwiftUI Web): a page can't ask for Face ID, Touch ID or the device passcode.
+        _WebStub.pageOnly("LAContext.evaluateAccessControl(_:operation:localizedReason:)", "it throws .biometryNotAvailable and nobody is asked")
         throw invalidated ? LAError(.invalidContext) : LAError(.biometryNotAvailable)
     }
 
@@ -345,12 +358,16 @@ open class LARight: NSObject, @unchecked Sendable {
 
     open func authorize(localizedReason: String) async throws {
         state = .notAuthorized
+        // Stub only (SwiftUI Web): a page can't ask for Face ID, Touch ID or the device passcode.
+        _WebStub.pageOnly("LARight.authorize(localizedReason:)", "the right is never authorized and it throws")
         throw failure
     }
 
     open func authorize(localizedReason: String, completion: @escaping @Sendable ((any Error)?) -> Void) {
         state = .notAuthorized
         let failure = failure
+        // Stub only (SwiftUI Web): a page can't ask for Face ID, Touch ID or the device passcode.
+        _WebStub.pageOnly("LARight.authorize(localizedReason:completion:)", "the right is never authorized and the completion gets an error")
         DispatchQueue.main.async { completion(failure) }
     }
 

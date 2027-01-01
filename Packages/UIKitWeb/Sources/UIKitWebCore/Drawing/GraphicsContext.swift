@@ -360,8 +360,8 @@ public final class UIGraphicsRecordingContext {
         StrokeStyle(lineWidth: state.lineWidth, lineCap: state.lineCap, lineJoin: state.lineJoin, miterLimit: state.miterLimit, dash: state.dash, dashPhase: state.dashPhase)
     }
 
-    func fill(_ bezier: UIBezierPath, alpha: CGFloat) { paintFill(bezier.cgPath, evenOdd: bezier.usesEvenOddFillRule, alpha: alpha) }
-    func stroke(_ bezier: UIBezierPath, alpha: CGFloat) { paintStroke(bezier.cgPath, style: bezier.strokeStyle, alpha: alpha) }
+    func fill(_ bezier: UIBezierPath, alpha: CGFloat) { paintFill(bezier._path, evenOdd: bezier.usesEvenOddFillRule, alpha: alpha) }
+    func stroke(_ bezier: UIBezierPath, alpha: CGFloat) { paintStroke(bezier._path, style: bezier.strokeStyle, alpha: alpha) }
 
     private func withShadow(_ body: () -> Void) {
         if let shadow = state.shadow {

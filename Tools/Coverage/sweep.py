@@ -1229,6 +1229,7 @@ def describe_remote_packages(work: Path, keys, notes, local_dumps=()):
             if not t.get("skip") and any(d in missing or d not in {x["module"] for x in targets} for d in t["deps"]):
                 t["skip"] = True; missing.add(t["module"]); changed = True
                 gone = [d for d in t["deps"] if d in missing or d not in {x["module"] for x in targets}]
+                t["skip_why"] = f"depends on {', '.join(gone[:3])}, which isn't built"
                 notes.append(f"package target {t['module']} depends on {', '.join(gone[:3])}, not built; not built either")
     built = [t for t in targets if not t.get("skip")]
     modules = {t["module"] for t in built}
@@ -1763,6 +1764,7 @@ def describe_app(entry, root: Path, work: Path = None):
     for t in targets:
         if t["executable"] and not t.get("app"):
             t["skip"] = True
+            t["not_the_app"] = True  # left out on purpose: a tool beside the app, not part of it
             notes.append(f"executable target {t['module']} is not the app; not built")
     # Imports, per target, of modules that are neither ours, the SDK's nor local (a target named
     # with a hyphen is imported with an underscore).
@@ -3311,6 +3313,14 @@ def cmd_run(args):
                     for line in status[-1]["tail"].splitlines():
                         print(f"    | {line}")
         files = [f for t in app["targets"] if not t.get("skip") and not t.get("remote") and not t.get("port") for f in t["files"]]
+        # A module the app reaches that the sweep could not build (a package target on one that
+        # isn't built) has no errors to count, so it is reported on its own: an app with none of
+        # these and no errors built everything it uses. A tool beside the app is left out on purpose.
+        not_built = [{"module": t["module"], "why": t.get("skip_why", "not built"),
+                      **({"package": t["remote"]} if t.get("remote") else {})}
+                     for t in app["targets"] if t.get("skip") and not t.get("not_the_app")]
+        for n in not_built:
+            print(f"{app['name']} {n['module']}: not built ({n['why']})")
         results["apps"].append({
             **{k: app.get(k) for k in ("name", "repo", "sha", "control", "missing_imports", "asset_names",
                                        "model_entities", "os_condition_files", "files", "notes")},
@@ -3319,6 +3329,9 @@ def cmd_run(args):
             "packages": app.get("packages", []),
             "third_party": sorted({d for t in app["targets"] for d in t["third_party"]}),
             "targets": status,
+            "not_built": not_built,
+            "left_out": [n for n in app.get("notes", []) if " left out, " in n or n.endswith(" is not the app; not built")
+                         or n.endswith("neither links nor imports; started no build")],
             "tokens": tokens_of(work / app["name"], files),
         })
     Path(args.out).write_text(json.dumps(results, indent=1))

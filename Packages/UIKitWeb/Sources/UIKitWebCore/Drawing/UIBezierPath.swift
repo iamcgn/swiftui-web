@@ -8,8 +8,14 @@
 /// delegate, `selectionViewPath() -> ((CGRect) -> UIBezierPath)`).
 @preconcurrency @MainActor
 public final class UIBezierPath: UIResponderBase {
-    /// The path itself (`cgPath` in UIKit; the substrate's `Path` stands in for CGPath).
-    public var cgPath: Path
+    /// The path itself, as the substrate's `Path` (sibling modules draw it directly).
+    public var _path: Path
+    /// The path as CoreGraphics names it, as in UIKit: a layer's `path` or `shadowPath` takes it,
+    /// and setting it replaces the path.
+    public var cgPath: CGPath {
+        get { _path.cgPath }
+        set { _path = Path(newValue) }
+    }
     public var lineWidth: CGFloat = 1
     public var lineCapStyle: CGLineCap = .butt
     public var lineJoinStyle: CGLineJoin = .miter
@@ -19,44 +25,45 @@ public final class UIBezierPath: UIResponderBase {
     private var dash: [CGFloat] = []
     private var dashPhase: CGFloat = 0
 
-    public override init() { cgPath = Path(); super.init() }
-    public init(cgPath: Path) { self.cgPath = cgPath; super.init() }
-    public init(rect: CGRect) { cgPath = Path(rect); super.init() }
-    public init(ovalIn rect: CGRect) { cgPath = Path(ellipseIn: rect); super.init() }
-    public init(roundedRect rect: CGRect, cornerRadius: CGFloat) { cgPath = Path(roundedRect: rect, cornerRadius: cornerRadius, style: .circular); super.init() }
+    public override init() { _path = Path(); super.init() }
+    public init(cgPath: Path) { _path = cgPath; super.init() }
+    public init(rect: CGRect) { _path = Path(rect); super.init() }
+    public init(ovalIn rect: CGRect) { _path = Path(ellipseIn: rect); super.init() }
+    public init(roundedRect rect: CGRect, cornerRadius: CGFloat) { _path = Path(roundedRect: rect, cornerRadius: cornerRadius, style: .circular); super.init() }
     public init(roundedRect rect: CGRect, byRoundingCorners corners: UIRectCorner, cornerRadii: CGSize) {
         let r = cornerRadii.width
-        cgPath = Path(roundedRect: rect, cornerRadii: RectangleCornerRadii(
+        _path = Path(roundedRect: rect, cornerRadii: RectangleCornerRadii(
             topLeading: corners.contains(.topLeft) ? r : 0, bottomLeading: corners.contains(.bottomLeft) ? r : 0,
             bottomTrailing: corners.contains(.bottomRight) ? r : 0, topTrailing: corners.contains(.topRight) ? r : 0), style: .circular)
         super.init()
     }
     public init(arcCenter center: CGPoint, radius: CGFloat, startAngle: CGFloat, endAngle: CGFloat, clockwise: Bool) {
-        cgPath = Path()
+        _path = Path()
         super.init()
         addArc(withCenter: center, radius: radius, startAngle: startAngle, endAngle: endAngle, clockwise: clockwise)
     }
 
     // MARK: Building
 
-    public var currentPoint: CGPoint { cgPath.currentPoint ?? .zero }
-    public var isEmpty: Bool { cgPath.isEmpty }
-    public var bounds: CGRect { cgPath.boundingRect }
+    public var currentPoint: CGPoint { _path.currentPoint ?? .zero }
+    public var isEmpty: Bool { _path.isEmpty }
+    public var bounds: CGRect { _path.boundingRect }
 
-    public func move(to point: CGPoint) { cgPath.move(to: point) }
-    public func addLine(to point: CGPoint) { cgPath.addLine(to: point) }
-    public func addCurve(to endPoint: CGPoint, controlPoint1: CGPoint, controlPoint2: CGPoint) { cgPath.addCurve(to: endPoint, control1: controlPoint1, control2: controlPoint2) }
-    public func addQuadCurve(to endPoint: CGPoint, controlPoint: CGPoint) { cgPath.addQuadCurve(to: endPoint, control: controlPoint) }
+    public func move(to point: CGPoint) { _path.move(to: point) }
+    public func addLine(to point: CGPoint) { _path.addLine(to: point) }
+    public func addCurve(to endPoint: CGPoint, controlPoint1: CGPoint, controlPoint2: CGPoint) { _path.addCurve(to: endPoint, control1: controlPoint1, control2: controlPoint2) }
+    public func addQuadCurve(to endPoint: CGPoint, controlPoint: CGPoint) { _path.addQuadCurve(to: endPoint, control: controlPoint) }
     /// UIKit's angles run clockwise on screen (y down): its `clockwise` is the substrate's.
     public func addArc(withCenter center: CGPoint, radius: CGFloat, startAngle: CGFloat, endAngle: CGFloat, clockwise: Bool) {
-        cgPath.addArc(center: center, radius: radius, startAngle: Angle(radians: Double(startAngle)), endAngle: Angle(radians: Double(endAngle)), clockwise: !clockwise)
+        _path.addArc(center: center, radius: radius, startAngle: Angle(radians: Double(startAngle)), endAngle: Angle(radians: Double(endAngle)), clockwise: !clockwise)
     }
-    public func close() { cgPath.closeSubpath() }
-    public func removeAllPoints() { cgPath = Path() }
-    public func append(_ bezierPath: UIBezierPath) { cgPath.addPath(bezierPath.cgPath) }
-    public func apply(_ transform: CGAffineTransform) { cgPath = cgPath.applying(transform) }
-    public func reversing() -> UIBezierPath { UIBezierPath(cgPath: cgPath) }
-    public func contains(_ point: CGPoint) -> Bool { cgPath.boundingRect.contains(point) }
+    public func close() { _path.closeSubpath() }
+    public func removeAllPoints() { _path = Path() }
+    public func append(_ bezierPath: UIBezierPath) { _path.addPath(bezierPath._path) }
+    public func apply(_ transform: CGAffineTransform) { _path = _path.applying(transform) }
+    public func reversing() -> UIBezierPath { UIBezierPath(cgPath: _path) }
+    /// Whether the point is inside the path, by its fill rule, as UIKit's is.
+    public func contains(_ point: CGPoint) -> Bool { _path.contains(point, eoFill: usesEvenOddFillRule) }
 
     public func setLineDash(_ pattern: [CGFloat]?, count: Int, phase: CGFloat) {
         dash = Array((pattern ?? []).prefix(count))
@@ -85,7 +92,7 @@ public final class UIBezierPath: UIResponderBase {
         guard let context = UIGraphicsGetCurrentContext() else { return }
         context.withBlendMode(blendMode) { context.stroke(self, alpha: alpha) }
     }
-    public func addClip() { UIGraphicsGetCurrentContext()?.clip(to: cgPath, evenOdd: usesEvenOddFillRule) }
+    public func addClip() { UIGraphicsGetCurrentContext()?.clip(to: _path, evenOdd: usesEvenOddFillRule) }
 }
 
 #if !canImport(CoreGraphics) || os(WASI)

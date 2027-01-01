@@ -4,6 +4,8 @@
 // operation that would talk to one reports `kDNSServiceErr_ServiceNotRunning`, as Apple's does
 // when mDNSResponder is not running, and leaves its reference empty. Building and reading TXT
 // records and constructing full names need no daemon, and work as they do on Apple's platforms.
+// The operations are stubs only in a page, each warning once; the desktop app could reach the
+// system's DNS-SD daemon later.
 #if os(WASI)
 import WASILibc
 import WebFoundation
@@ -69,7 +71,9 @@ private func notRunning(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>?) -> DNSSe
 public func DNSServiceBrowse(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ flags: DNSServiceFlags,
                              _ interfaceIndex: UInt32, _ regtype: UnsafePointer<CChar>!, _ domain: UnsafePointer<CChar>!,
                              _ callBack: DNSServiceBrowseReply!, _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
-    notRunning(sdRef)
+    // Stub only (SwiftUI Web): a page has no DNS-SD daemon to browse Bonjour services with.
+    _WebStub.pageOnly("DNSServiceBrowse(_:_:_:_:_:_:_:)", "it returns kDNSServiceErr_ServiceNotRunning and no service is found")
+    return notRunning(sdRef)
 }
 
 /// Resolves a service instance to its host, port and TXT record.
@@ -77,7 +81,9 @@ public func DNSServiceResolve(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ 
                               _ interfaceIndex: UInt32, _ name: UnsafePointer<CChar>!, _ regtype: UnsafePointer<CChar>!,
                               _ domain: UnsafePointer<CChar>!, _ callBack: DNSServiceResolveReply!,
                               _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
-    notRunning(sdRef)
+    // Stub only (SwiftUI Web): a page has no DNS-SD daemon to resolve a service with.
+    _WebStub.pageOnly("DNSServiceResolve(_:_:_:_:_:_:_:_:)", "it returns kDNSServiceErr_ServiceNotRunning and the reply never runs")
+    return notRunning(sdRef)
 }
 
 /// Advertises a service.
@@ -86,7 +92,9 @@ public func DNSServiceRegister(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _
                                _ domain: UnsafePointer<CChar>!, _ host: UnsafePointer<CChar>!, _ port: UInt16,
                                _ txtLen: UInt16, _ txtRecord: UnsafeRawPointer!, _ callBack: DNSServiceRegisterReply!,
                                _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
-    notRunning(sdRef)
+    // Stub only (SwiftUI Web): a page has no DNS-SD daemon to advertise a service with.
+    _WebStub.pageOnly("DNSServiceRegister(_:_:_:_:_:_:_:_:_:_:_:_:)", "it returns kDNSServiceErr_ServiceNotRunning and nothing is advertised")
+    return notRunning(sdRef)
 }
 
 /// Queries for records of a type and class under a name (SRV, MX, TXT and the rest).
@@ -94,19 +102,25 @@ public func DNSServiceQueryRecord(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!
                                   _ interfaceIndex: UInt32, _ fullname: UnsafePointer<CChar>!, _ rrtype: UInt16,
                                   _ rrclass: UInt16, _ callBack: DNSServiceQueryRecordReply!,
                                   _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
-    notRunning(sdRef)
+    // Stub only (SwiftUI Web): a page can't send a DNS query and has no DNS-SD daemon.
+    _WebStub.pageOnly("DNSServiceQueryRecord(_:_:_:_:_:_:_:_:)", "it returns kDNSServiceErr_ServiceNotRunning and no record is found")
+    return notRunning(sdRef)
 }
 
 /// Looks up a host's addresses.
 public func DNSServiceGetAddrInfo(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ flags: DNSServiceFlags,
                                   _ interfaceIndex: UInt32, _ protocol: DNSServiceProtocol, _ hostname: UnsafePointer<CChar>!,
                                   _ callBack: DNSServiceGetAddrInfoReply!, _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
-    notRunning(sdRef)
+    // Stub only (SwiftUI Web): a page can't send a DNS query and has no DNS-SD daemon.
+    _WebStub.pageOnly("DNSServiceGetAddrInfo(_:_:_:_:_:_:_:)", "it returns kDNSServiceErr_ServiceNotRunning and no address is found")
+    return notRunning(sdRef)
 }
 
 /// Opens a connection that several operations can share.
 public func DNSServiceCreateConnection(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!) -> DNSServiceErrorType {
-    notRunning(sdRef)
+    // Stub only (SwiftUI Web): a page has no DNS-SD daemon to connect to.
+    _WebStub.pageOnly("DNSServiceCreateConnection(_:)", "it returns kDNSServiceErr_ServiceNotRunning and the reference stays empty")
+    return notRunning(sdRef)
 }
 
 /// Reads a property of the daemon.

@@ -2,8 +2,10 @@
 // editor and calendar chooser as UIKit controllers built from UIKitWeb's views, with the delegate
 // calls Apple's make. A page's event store reaches no calendars (Sources/EventKit), so the
 // chooser lists none, and the editor's Add asks the store to save, which refuses: the editor says
-// so and stays open, as one for an app without access does. Apple's framework re-exports EventKit
-// and UIKit, so a file importing only it names `EKEvent` and `UIViewController`.
+// so and stays open, as one for an app without access does. Saving from the editor is a stub only
+// in a page (a desktop app could save to the calendars later): the refused save warns once in the
+// console (`_WebStub.pageOnly`). Apple's framework re-exports EventKit and UIKit, so a file
+// importing only it names `EKEvent` and `UIViewController`.
 @_exported import EventKit
 @_exported import UIKit
 
@@ -146,6 +148,8 @@ open class EKEventEditViewController: UINavigationController {
             _finish(.saved)
         } catch {
             before.restore(into: target)
+            // Stub only (SwiftUI Web): a page can't save to the person's calendars
+            _WebStub.pageOnly("EKEventEditViewController.eventStore", "Add shows a Can't Save Event alert and the editor stays open")
             let alert = UIAlertController(title: "Can't Save Event", message: "This page can't reach your calendars.", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .cancel))
             present(alert, animated: true)
