@@ -2,7 +2,7 @@
 // filter comes back premultiplied, grey and 16-bit channels scale to 8 bits, a 2-bit palette
 // with its transparency reads, and what this can't read is nil.
 import Testing
-@testable import WebFoundationFormats
+@testable import WebPNG
 
 @Suite struct PNGPixelsTests {
     @Test func rgbaReadsBackPremultipliedThroughEveryFilter() throws {

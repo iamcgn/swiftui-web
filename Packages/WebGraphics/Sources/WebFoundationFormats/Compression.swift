@@ -12,6 +12,8 @@
 //   Apple writes, throw.
 // Not limited to wasm, so the host tests check these bytes against Apple's own coders on macOS.
 
+import WebPNG
+
 /// Why bytes could not be decompressed.
 struct _CompressionError: Error {}
 

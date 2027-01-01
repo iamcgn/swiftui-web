@@ -140,7 +140,6 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
         var known = sent[frame.context] ?? [:]
         var programs: [[String: Any]] = []
         var textures: [[String: Any]] = []
-        var buffers: [[String: Any]] = []
         for pipeline in frame.pipelines where known[pipeline.id] == nil {
             programs.append(["id": pipeline.id, "vs": pipeline.vertex.glsl, "fs": pipeline.fragment.glsl])
             known[pipeline.id] = 0
@@ -150,18 +149,36 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
             known[texture.id] = texture.revision
         }
         marks.append(clock.now)
-        for buffer in frame.buffers where known[buffer.id] != buffer.revision() {
-            buffers.append(["id": buffer.id, "d": buffer.base64()])
-            known[buffer.id] = buffer.revision()
+        // A buffer goes again only when its bytes changed, written straight into the text as
+        // base64: a particle layer rewrites a large buffer every frame (OscarWeather's wind).
+        var buffers = ""
+        for buffer in frame.buffers {
+            let revision = buffer.revision()
+            guard known[buffer.id] != revision else { continue }
+            known[buffer.id] = revision
+            if !buffers.isEmpty { buffers += "," }
+            buffers += "{\"id\":" + String(buffer.id) + ",\"d\":\""
+            buffers += _WebGLBase64.encode(buffer.bytes)
+            buffers += "\"}"
         }
         sent[frame.context] = known
         marks.append(clock.now)
-        let object: [String: Any] = ["programs": programs, "textures": textures, "buffers": buffers, "draws": frame.draws]
         // Written straight from the Swift values: JSONSerialization bridged every draw through
-        // Foundation's objects, most of a frame's cost on a busy map.
+        // Foundation's objects, most of a frame's cost on a busy map. The draws are already text.
         var text = ""
-        text.reserveCapacity(256 + frame.draws.count * 256)
-        _WebGLJSON.append(object, to: &text)
+        text.reserveCapacity(256 + buffers.utf8.count + frame.draws.reduce(0) { $0 + $1.utf8.count + 1 })
+        text += "{\"programs\":"
+        _WebGLJSON.append(programs, to: &text)
+        text += ",\"textures\":"
+        _WebGLJSON.append(textures, to: &text)
+        text += ",\"buffers\":["
+        text += buffers
+        text += "],\"draws\":["
+        for (i, draw) in frame.draws.enumerated() {
+            if i > 0 { text += "," }
+            text += draw
+        }
+        text += "]}"
         marks.append(clock.now)
         // Where the frame's writing went, in milliseconds: programs and textures, buffers, JSON.
         var last = started
@@ -188,7 +205,8 @@ final class _WebGLFrame {
     let context: String
     let width: Int
     let height: Int
-    var draws: [[String: Any]] = []
+    /// Each draw as JSON text, written as it was encoded (`_WebGLDrawWriter`).
+    var draws: [String] = []
     var pipelines: [_WebGLRenderPipelineState] = []
     var textures: [_WebGLTexture] = []
     var buffers: [_WebGLBuffer] = []
@@ -234,16 +252,24 @@ public final class _WebGLBuffer: MTLBuffer, @unchecked Sendable {
 
     var bytes: UnsafeRawBufferPointer { UnsafeRawBufferPointer(start: storage, count: length) }
 
-    /// The revision of the contents: it moves when they differ from what was last sent.
+    /// The revision of the contents: it moves when they differ from what was last sent. The
+    /// bytes are compared and kept eight at a time: a byte-by-byte sequence comparison took most
+    /// of a frame for a buffer a layer rewrites every frame.
     func revision() -> Int {
-        if !bytes.elementsEqual(sentBytes) {
+        if sentBytes.count != length {
             sentBytes = Array(bytes)
+            sentRevision += 1
+            return sentRevision
+        }
+        let same = sentBytes.withUnsafeBytes { kept in _WebGLBase64.equal(kept, bytes) }
+        if !same {
+            sentBytes.withUnsafeMutableBytes { kept in kept.copyMemory(from: bytes) }
             sentRevision += 1
         }
         return sentRevision
     }
 
-    func base64() -> String { Data(bytes).base64EncodedString() }
+    func base64() -> String { _WebGLBase64.encode(bytes) }
 }
 
 public final class _WebGLTexture: MTLTexture, @unchecked Sendable {
@@ -616,34 +642,41 @@ public final class _WebGLRenderCommandEncoder: MTLRenderCommandEncoder {
                       indices: (_WebGLBuffer, Int, MTLIndexType)?) {
         guard let frame = webDevice.frame, let pipeline, count > 0, instances > 0 else { return }
         frame.use(pipeline)
-        var data: [[String: Any]] = []
-        var uniforms: [[String: Any]] = []
-        var textures: [[String: Any]] = []
-        var sizes: [[String: Any]] = []
+        // Written as JSON text at once, with no dictionaries: a dictionary per part of every draw
+        // and the casts to write it out were most of a frame's cost (1,000 draws took 94 ms).
+        var data = _WebGLDrawWriter(), uniforms = _WebGLDrawWriter(), textures = _WebGLDrawWriter(), sizes = _WebGLDrawWriter()
         for (stage, function, buffers, stageTextures) in [("v", pipeline.vertex, vertexBuffers, vertexTextures),
                                                           ("f", pipeline.fragment, fragmentBuffers, fragmentTextures)] {
             for binding in function.bindings {
                 switch binding {
                 case .bufferData(let index, let texture, let offset):
-                    var entry: [String: Any] = ["s": stage, "u": texture, "o": offset]
+                    data.open()
+                    data.key("s"); data.string(stage)
+                    data.key("u"); data.string(texture)
+                    data.key("o"); data.string(offset)
                     switch buffers[index] {
                     case .buffer(let buffer, let byteOffset)?:
                         frame.use(buffer)
-                        entry["b"] = buffer.id
-                        entry["off"] = byteOffset / 4
+                        data.key("b"); data.int(buffer.id)
+                        data.key("off"); data.int(byteOffset / 4)
                     case .bytes(let bytes)?:
-                        entry["d"] = Data(bytes).base64EncodedString()
-                        entry["off"] = 0
+                        data.key("d"); data.string(Data(bytes).base64EncodedString())
+                        data.key("off"); data.int(0)
                     case nil:
-                        entry["d"] = ""
-                        entry["off"] = 0
+                        data.key("d"); data.string("")
+                        data.key("off"); data.int(0)
                     }
-                    data.append(entry)
+                    data.close()
                 case .bufferUniform(let index, _, let fields):
                     guard let source = buffers[index] else { continue }
                     source.withBytes { bytes in
                         for field in fields {
-                            uniforms.append(["s": stage, "n": field.name, "t": field.type, "v": _WebGLConstants.values(field, in: bytes)])
+                            uniforms.open()
+                            uniforms.key("s"); uniforms.string(stage)
+                            uniforms.key("n"); uniforms.string(field.name)
+                            uniforms.key("t"); uniforms.string(field.type)
+                            uniforms.key("v"); uniforms.numbers(_WebGLConstants.values(field, in: bytes))
+                            uniforms.close()
                         }
                     }
                 case .texture(let index, let uniform, let sampler):
@@ -656,30 +689,149 @@ public final class _WebGLRenderCommandEncoder: MTLRenderCommandEncoder {
                     case .argument(let samplerIndex):
                         parameters = (stage == "f" ? fragmentSamplers[samplerIndex]?.parameters : nil) ?? _WebGLConstants.sampler(MetalSamplerDescription())
                     }
-                    textures.append(["s": stage, "u": uniform, "t": texture.id, "p": parameters])
+                    textures.open()
+                    textures.key("s"); textures.string(stage)
+                    textures.key("u"); textures.string(uniform)
+                    textures.key("t"); textures.int(texture.id)
+                    textures.key("p"); textures.ints(parameters)
+                    textures.close()
                 case .textureSize(let index, let uniform):
                     let texture = stageTextures[index]
-                    sizes.append(["s": stage, "u": uniform, "v": [texture?.width ?? 0, texture?.height ?? 0]])
+                    sizes.open()
+                    sizes.key("s"); sizes.string(stage)
+                    sizes.key("u"); sizes.string(uniform)
+                    sizes.key("v"); sizes.ints([texture?.width ?? 0, texture?.height ?? 0])
+                    sizes.close()
                 }
             }
         }
-        var draw: [String: Any] = [
-            "p": pipeline.id, "prim": _WebGLConstants.primitive(primitive), "first": start, "count": count, "inst": instances,
-            "data": data, "uni": uniforms, "tex": textures, "size": sizes, "mask": pipeline.writeMask,
-            "cull": cull == .none ? 0 : (cull == .front ? 0x0404 : 0x0405), "front": winding == .clockwise ? 0x0900 : 0x0901,
-        ]
-        if let blend = pipeline.blend { draw["blend"] = blend }
+        var draw = _WebGLDrawWriter()
+        draw.open()
+        draw.key("p"); draw.int(pipeline.id)
+        draw.key("prim"); draw.int(_WebGLConstants.primitive(primitive))
+        draw.key("first"); draw.int(start)
+        draw.key("count"); draw.int(count)
+        draw.key("inst"); draw.int(instances)
+        draw.key("data"); draw.list(data)
+        draw.key("uni"); draw.list(uniforms)
+        draw.key("tex"); draw.list(textures)
+        draw.key("size"); draw.list(sizes)
+        draw.key("mask"); draw.bools(pipeline.writeMask)
+        draw.key("cull"); draw.int(cull == .none ? 0 : (cull == .front ? 0x0404 : 0x0405))
+        draw.key("front"); draw.int(winding == .clockwise ? 0x0900 : 0x0901)
+        if let blend = pipeline.blend { draw.key("blend"); draw.ints(blend) }
         if let depthState, depthState.compare != .always || depthState.writes {
-            draw["depth"] = [0x0200 + Int(depthState.compare.rawValue), depthState.writes ? 1 : 0]
+            draw.key("depth"); draw.ints([0x0200 + Int(depthState.compare.rawValue), depthState.writes ? 1 : 0])
         }
-        if let viewport { draw["vp"] = [viewport.originX, viewport.originY, viewport.width, viewport.height] }
-        if let scissor { draw["sc"] = [scissor.x, scissor.y, scissor.width, scissor.height] }
+        if let viewport { draw.key("vp"); draw.numbers([viewport.originX, viewport.originY, viewport.width, viewport.height]) }
+        if let scissor { draw.key("sc"); draw.ints([scissor.x, scissor.y, scissor.width, scissor.height]) }
         if case let (buffer, offset, type)? = indices {
             frame.use(buffer)
-            draw["idx"] = ["b": buffer.id, "o": offset, "t": type == .uint16 ? 0x1403 : 0x1405]
+            draw.key("idx")
+            var index = _WebGLDrawWriter()
+            index.open()
+            index.key("b"); index.int(buffer.id)
+            index.key("o"); index.int(offset)
+            index.key("t"); index.int(type == .uint16 ? 0x1403 : 0x1405)
+            index.close()
+            draw.raw(index.text)
         }
-        frame.draws.append(draw)
+        draw.close()
+        frame.draws.append(draw.text)
     }
+}
+
+/// Base64 for the bytes a frame sends, written through pointers into the string's own storage,
+/// and a comparison of two byte ranges eight bytes at a time.
+public enum _WebGLBase64 {
+    private static let alphabet: [UInt8] = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".utf8)
+
+    public static func encode(_ bytes: UnsafeRawBufferPointer) -> String {
+        let count = bytes.count
+        guard count > 0 else { return "" }
+        let length = (count + 2) / 3 * 4
+        return alphabet.withUnsafeBufferPointer { table in
+            String(unsafeUninitializedCapacity: length) { out in
+                let input = bytes
+                var i = 0, o = 0
+                while i + 3 <= count {
+                    let chunk = UInt32(input[i]) << 16 | UInt32(input[i + 1]) << 8 | UInt32(input[i + 2])
+                    out[o] = table[Int(chunk >> 18)]
+                    out[o + 1] = table[Int(chunk >> 12 & 63)]
+                    out[o + 2] = table[Int(chunk >> 6 & 63)]
+                    out[o + 3] = table[Int(chunk & 63)]
+                    i += 3
+                    o += 4
+                }
+                let rest = count - i
+                if rest > 0 {
+                    let chunk = UInt32(input[i]) << 16 | (rest == 2 ? UInt32(input[i + 1]) << 8 : 0)
+                    out[o] = table[Int(chunk >> 18)]
+                    out[o + 1] = table[Int(chunk >> 12 & 63)]
+                    out[o + 2] = rest == 2 ? table[Int(chunk >> 6 & 63)] : UInt8(ascii: "=")
+                    out[o + 3] = UInt8(ascii: "=")
+                    o += 4
+                }
+                return o
+            }
+        }
+    }
+
+    public static func equal(_ a: UnsafeRawBufferPointer, _ b: UnsafeRawBufferPointer) -> Bool {
+        guard a.count == b.count else { return false }
+        let count = a.count
+        var i = 0
+        while i + 8 <= count {
+            if a.loadUnaligned(fromByteOffset: i, as: UInt64.self) != b.loadUnaligned(fromByteOffset: i, as: UInt64.self) { return false }
+            i += 8
+        }
+        while i < count {
+            if a[i] != b[i] { return false }
+            i += 1
+        }
+        return true
+    }
+}
+
+/// A draw's JSON, or a list of its parts, written as it is recorded: `open` and `close` an
+/// object (each `open` after the first starts a new list item), `key` names the next value.
+struct _WebGLDrawWriter {
+    private(set) var text = ""
+    private var needsComma = false
+    private var items = 0
+
+    mutating func open() {
+        if items > 0 { text += "," }
+        items += 1
+        text += "{"
+        needsComma = false
+    }
+    mutating func close() { text += "}" }
+    mutating func key(_ key: String) {
+        if needsComma { text += "," }
+        needsComma = true
+        text += "\""; text += key; text += "\":"
+    }
+    mutating func string(_ value: String) { _WebGLJSON.appendString(value, to: &text) }
+    mutating func int(_ value: Int) { text += String(value) }
+    mutating func raw(_ json: String) { text += json }
+    mutating func ints(_ values: [Int]) {
+        text += "["
+        for (i, v) in values.enumerated() { if i > 0 { text += "," }; text += String(v) }
+        text += "]"
+    }
+    mutating func bools(_ values: [Bool]) {
+        text += "["
+        for (i, v) in values.enumerated() { if i > 0 { text += "," }; text += v ? "true" : "false" }
+        text += "]"
+    }
+    mutating func numbers(_ values: [Double]) {
+        text += "["
+        for (i, v) in values.enumerated() { if i > 0 { text += "," }; _WebGLJSON.appendNumber(v, to: &text) }
+        text += "]"
+    }
+    /// The items another writer wrote, as a JSON list.
+    mutating func list(_ other: _WebGLDrawWriter) { text += "["; text += other.text; text += "]" }
 }
 
 /// JSON text for the frames the page reads, written from the dictionaries, arrays, strings and
