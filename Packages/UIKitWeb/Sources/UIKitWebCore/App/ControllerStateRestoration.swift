@@ -153,7 +153,8 @@ extension UIKitScene {
                 Self.encodeViews(in: view, into: &views)
                 if !views.isEmpty { entry["views"] = views }
             }
-            if let restorationClass = controller.restorationClass { entry["class"] = String(reflecting: restorationClass) }
+            // The class by its mangled name, which the runtime finds again after a reload.
+            if let restorationClass = controller.restorationClass, let name = _mangledTypeName(restorationClass) { entry["class"] = name }
             entries.append(entry)
         }
         let record: [String: Any] = ["app": appCoder.values, "controllers": entries]
