@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -742,10 +743,12 @@ _FAILED_CLONES = set()
 # An app that keeps no Package.resolved (Thunderbird's local package asks for swift-nio's `main`;
 # Gem's and OnlineStoreTCA's Xcode projects leave theirs out of git) still names its packages and
 # the versions it takes: in each local Package.swift and in the project's package references.
-# Those it names with no pin are resolved the way Xcode would resolve them that day (a branch's
-# head, the newest release tag in range), and so are the packages those name in turn, so the
-# sweep builds them from source instead of counting every use as an error. The plan job resolves
-# them once, so every shard of a sweep builds the same revisions.
+# Those it names with no pin are resolved the way Xcode would resolve them that day (the newest
+# release tag in range; for a branch, its last commit on or before the app's own commit, since a
+# branch head moves on without the app: swift-nio-imap's `main` dropped the ByteBuffer API that
+# Thunderbird's IMAP target calls), and so are the packages those name in turn, so the sweep
+# builds them from source instead of counting every use as an error. The plan job resolves them
+# once, so every shard of a sweep builds the same revisions.
 
 SEMVER = re.compile(r"^v?(\d+)\.(\d+)(?:\.(\d+))?$")
 _REFS = {}
@@ -778,14 +781,36 @@ def remote_refs(repo):
     return _REFS[repo]
 
 
-def resolve_requirement(repo, req):
+_BRANCH_AT = {}
+
+
+def branch_commit_before(repo, branch, before):
+    """The last commit on `branch` of a public GitHub repository committed on or before `before`
+    (an ISO 8601 date), or None. It fetches the branch's commits only, with no trees or files."""
+    key = (repo.lower(), branch, before)
+    if key not in _BRANCH_AT:
+        sha = None
+        with tempfile.TemporaryDirectory() as tmp:
+            sh(["git", "init", "-q", "--bare", tmp])
+            r = sh(["git", "-C", tmp, "fetch", "-q", "--filter=tree:0", f"https://github.com/{repo}.git",
+                    f"refs/heads/{branch}"], check=False, timeout=300)
+            if r.returncode == 0:
+                r = sh(["git", "-C", tmp, "rev-list", "-1", f"--before={before}", "FETCH_HEAD"], check=False)
+                sha = r.stdout.strip() or None if r.returncode == 0 else None
+        _BRANCH_AT[key] = sha
+    return _BRANCH_AT[key]
+
+
+def resolve_requirement(repo, req, before=None):
     """The commit a requirement picks: ("branch", name), ("revision", sha), ("exact", version) or
-    ("range", lower, upper) with `upper` excluded; None when nothing matches."""
+    ("range", lower, upper) with `upper` excluded; None when nothing matches. With `before` (the
+    app's commit date), a branch picks its last commit by then, or its head if that can't be read."""
     if req[0] == "revision":
         return req[1] if re.fullmatch(r"[0-9a-f]{40}", req[1] or "") else None
     refs = remote_refs(repo)
     if req[0] == "branch":
-        return refs["heads"].get(req[1])
+        head = refs["heads"].get(req[1])
+        return (branch_commit_before(repo, req[1], before) if head and before else None) or head
     if req[0] == "exact":
         return refs["tags"].get(version_tuple(req[1]))
     lower, upper = version_tuple(req[1]), version_tuple(req[2]) if req[2] else None
@@ -889,14 +914,22 @@ def override_requirement(ref):
     return ("revision", ref) if re.fullmatch(r"[0-9a-f]{40}", ref) else ("exact", ref)
 
 
-def resolve_requirements(repo, reqs, excluded=()):
+def app_commit_date(root):
+    """The committer date of the app checkout's HEAD (ISO 8601), or None."""
+    if not root or not (Path(root) / ".git").exists():
+        return None
+    r = sh(["git", "-C", str(root), "log", "-1", "--format=%cI", "HEAD"], check=False)
+    return r.stdout.strip() or None if r.returncode == 0 else None
+
+
+def resolve_requirements(repo, reqs, excluded=(), before=None):
     """The commit that every requirement on one package allows, as SwiftPM picks it: a branch or
     revision when one is asked for (the first, the root's before its packages'), else the newest
     release, other than the `excluded` commits, that every version requirement allows; None when
     nothing does."""
     fixed = [r for r in reqs if r[0] in ("branch", "revision")]
     if fixed:
-        return resolve_requirement(repo, fixed[0])
+        return resolve_requirement(repo, fixed[0], before)
     tags = remote_refs(repo)["tags"]
     allowed = [v for v in tags if tags[v] not in excluded and all(requirement_allows(v, r) for r in reqs)]
     return tags[max(allowed)] if allowed else None
@@ -911,6 +944,7 @@ def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=2
     leaving out one picked package's requirements would, that package goes back to an older
     release (at most `backtracks` times), as SwiftPM would try before giving up."""
     pins = dict(pins)
+    before = app_commit_date(root)
     resolved_repos = {p["repo"].lower() for p in pins.values()}
     wanted = {}  # repo (lower) -> {"identity", "url", "repo", "by": {source: [requirement]}}
 
@@ -974,7 +1008,7 @@ def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=2
                     for other in wanted.values():
                         other["by"].pop(key, None)
                 continue
-            revision = resolve_requirements(entry["repo"], reqs, excluded.get(key, ()))
+            revision = resolve_requirements(entry["repo"], reqs, excluded.get(key, ()), before)
             if not revision and backtracks and blame(entry):
                 backtracks -= 1
                 moved = True
@@ -1004,7 +1038,8 @@ def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=2
             pins.pop(entry["identity"], None)  # left over when the passes ran out
             continue
         if revision:
-            notes.append(f"package {entry['identity']}: no Package.resolved pin; {reqs} resolve to {revision[:12]}")
+            on = f" as of the app's commit ({before[:10]})" if before and any(r[0] == "branch" for r in reqs) else ""
+            notes.append(f"package {entry['identity']}: no Package.resolved pin; {reqs} resolve{on} to {revision[:12]}")
         else:
             notes.append(f"package {entry['identity']}: nothing in {entry['repo']} satisfies all of {reqs}, not built")
     return pins
