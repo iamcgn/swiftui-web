@@ -7,6 +7,26 @@
 // ICU has them) when the page's host has it, and is written as English otherwise. Held to
 // Foundation's output on macOS by WebFoundationTests.
 
+/// Amounts of units as text in a language other than English, from the host (the browser's
+/// Intl.NumberFormat unit style, joined by Intl.ListFormat's unit lists, as ICU's measure
+/// format writes them): `Duration.UnitsFormatStyle` in the locale's language.
+package enum _HostUnits {
+    /// A BCP 47 locale; each amount's CLDR unit ("hour", "minute") and value; the width (0 wide,
+    /// 1 abbreviated, 2 condensed abbreviated, 3 narrow); the fewest integer digits; and the
+    /// fraction digits. Nil when it has none.
+    nonisolated(unsafe) package static var host: ((_ locale: String, _ amounts: [(unit: String, value: Double)], _ width: Int,
+                                                   _ integerDigits: Int, _ fractionDigits: Int) -> String?)?
+
+    /// The text through the host, for a language other than English.
+    package static func text(localeIdentifier: String, amounts: [(unit: String, value: Double)], width: Int, integerDigits: Int, fractionDigits: Int,
+                             host: ((String, [(unit: String, value: Double)], Int, Int, Int) -> String?)? = host) -> String? {
+        let tag = _ListPatterns.bcp47(localeIdentifier)
+        let language = tag.prefix { $0 != "-" }.lowercased()
+        guard let host, !language.isEmpty, language != "en", !amounts.isEmpty else { return nil }
+        return host(tag, amounts, width, integerDigits, fractionDigits)
+    }
+}
+
 package enum _ListPatterns {
     /// The host's list formatter for a language the table doesn't carry: a BCP 47 locale, the
     /// items, "or" rather than "and", and the width (0 standard, 1 short, 2 narrow).
@@ -16,7 +36,7 @@ package enum _ListPatterns {
     private static let carried: Set<String> = ["en", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "no", "nn", "ru", "pl", "zh", "ja"]
 
     /// A locale identifier as BCP 47 ("fr_CA@calendar=…" is "fr-CA").
-    static func bcp47(_ identifier: String) -> String {
+    package static func bcp47(_ identifier: String) -> String {
         String(identifier.prefix { $0 != "@" }).replacingOccurrences(of: "_", with: "-")
     }
 

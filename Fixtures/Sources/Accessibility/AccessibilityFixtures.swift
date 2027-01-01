@@ -103,6 +103,7 @@ public enum AccessibilityFixtures {
             Text(AccessibilityFixtures.shiftJIS([0x82, 0xA0, 0x82, 0xA2, 0x82, 0xA4]))
             Text(AccessibilityFixtures.russianDate())
             Text(AccessibilityFixtures.germanFormatStyle())
+            Text("dur " + Duration.seconds(11_100).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(Locale(identifier: "de_DE"))))
             Text("el " + "άδεια".uppercased(with: Locale(identifier: "el_GR")))
             Text("sv " + ["ö", "z", "a"].sorted { $0.compare($1, locale: Locale(identifier: "sv_SE")) == .orderedAscending }.joined(separator: " "))
             Text("cmp " + 1_234_567.formatted(.number.notation(.compactName).locale(Locale(identifier: "de_DE"))))

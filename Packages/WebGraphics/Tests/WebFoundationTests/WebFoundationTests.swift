@@ -262,6 +262,20 @@ import Foundation
     }
 }
 
+@Suite struct HostUnitsTests {
+    /// A language other than English goes to the host with its BCP 47 tag; English stays.
+    @Test func otherLanguagesGoToTheHost() {
+        let host: (String, [(unit: String, value: Double)], Int, Int, Int) -> String? = { locale, amounts, width, integers, fractions in
+            "\(locale) " + amounts.map { "\($0.value) \($0.unit)" }.joined(separator: "+") + " \(width) \(integers) \(fractions)"
+        }
+        let amounts: [(unit: String, value: Double)] = [("hour", 3), ("minute", 5)]
+        #expect(_HostUnits.text(localeIdentifier: "de_DE", amounts: amounts, width: 0, integerDigits: 1, fractionDigits: 0, host: host)
+            == "de-DE 3.0 hour+5.0 minute 0 1 0")
+        #expect(_HostUnits.text(localeIdentifier: "en_GB", amounts: amounts, width: 0, integerDigits: 1, fractionDigits: 0, host: host) == nil)
+        #expect(_HostUnits.text(localeIdentifier: "de_DE", amounts: [], width: 0, integerDigits: 1, fractionDigits: 0, host: host) == nil)
+    }
+}
+
 @Suite struct HostDateStyleTests {
     /// A language the tables don't carry goes to the host with a BCP 47 tag, the styles and
     /// an IANA zone; the carried ones, a fixed offset and no style at all stay with the tables.

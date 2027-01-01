@@ -2336,6 +2336,34 @@ enum IntlBridge {
                 return collator.compare?(lhs, rhs).number.map { Int($0) }
             }
         }
+        // Durations' units in languages other than English ("3 Stunden und 5 Minuten").
+        _HostUnits.host = { locale, amounts, width, integerDigits, fractionDigits in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  let numberFormat = JSObject.global.Intl.NumberFormat.function, let listFormat = JSObject.global.Intl.ListFormat.function else { return nil }
+            let displays = ["long", "short", "short", "narrow"]
+            let listStyles = ["long", "short", "narrow", "narrow"]
+            let index = max(0, min(3, width))
+            var texts: [String] = []
+            for amount in amounts {
+                let options = JSObject.global.Object.function!.new()
+                options.style = .string("unit")
+                options.unit = .string(amount.unit)
+                options.unitDisplay = .string(displays[index])
+                options.minimumIntegerDigits = .number(Double(max(1, min(21, integerDigits))))
+                options.minimumFractionDigits = .number(Double(fractionDigits))
+                options.maximumFractionDigits = .number(Double(fractionDigits))
+                guard let format = try? JSThrowingFunction(numberFormat).new(locale, options),
+                      let text = format.format?(amount.value).string else { return nil }
+                texts.append(text)
+            }
+            let listOptions = JSObject.global.Object.function!.new()
+            listOptions.type = .string("unit")
+            listOptions.style = .string(listStyles[index])
+            guard let list = try? JSThrowingFunction(listFormat).new(locale, listOptions) else { return nil }
+            let array = JSObject.global.Array.function!.new()
+            for text in texts { _ = array.push!(text) }
+            return list.format?(array).string
+        }
         // Compact numbers ("1,2 Mio.") in languages other than English.
         _NumberFormatting.hostCompact = { locale, value, fractions in
             guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
