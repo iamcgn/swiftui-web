@@ -88,6 +88,15 @@ public final class Auth: NSObject, @unchecked Sendable {
     /// Sends Auth's messages in the page's language.
     public func useAppLanguage() { languageCode = Locale.preferredLanguages.first }
 
+    /// The keychain access group the session is kept in. On Apple platforms it shares the
+    /// signed-in user between apps and extensions of one team; a page has one storage for all of
+    /// the site's code, so the group is kept and the session stays where it was.
+    public var userAccessGroup: String? { lock.withLock { _userAccessGroup } }
+    private var _userAccessGroup: String?
+    public func useUserAccessGroup(_ accessGroup: String?) throws {
+        lock.withLock { _userAccessGroup = accessGroup }
+    }
+
     /// Sends requests to the Auth emulator at `host` and `port`.
     public func useEmulator(withHost host: String, port: Int) {
         lock.withLock { emulator = "http://\(host):\(port)" }
