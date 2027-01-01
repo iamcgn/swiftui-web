@@ -201,6 +201,18 @@ private final class Finished: @unchecked Sendable { var value: Bool? }
         #expect(clears.isEmpty, "\(clears)")
     }
 
+    /// An offset view's element moves with it: the page places it where the view is drawn.
+    @Test @MainActor func anOffsetViewsElementMovesWithIt() {
+        let runtime = render(ZStack(alignment: .topLeading) {
+            Color.red
+            HostedOverlaidView(view: OverlaidScriptView()).frame(width: 100, height: 100).offset(x: 250, y: 50)
+        })
+        runtime.layout(in: CGSize(width: 400, height: 300))
+        _ = runtime.render(scale: 2)
+        let elements = runtime.hostElements()
+        #expect(elements.first?.frame.origin == CGPoint(x: 250, y: 50), "\(String(describing: elements.first?.frame))")
+    }
+
     /// A controller that dismisses itself, as `SFSafariViewController`'s Done does.
     final class Closer: UIViewController {
         func close() { dismiss(animated: false) }
