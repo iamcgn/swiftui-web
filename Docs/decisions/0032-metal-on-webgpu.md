@@ -64,7 +64,7 @@ and `Examples/MetalDemo` in Chromium, which ci.yml draws on a software GPU. The 
 | SIMD-group functions | WebGPU has them only as an extra some browsers offer |
 | Struct templates, constructors and default member values, unions | ordinary compiler work, not done |
 | MetalFX, Metal Performance Shaders, MetalKit meshes | whole libraries of their own |
-| What the app itself paints behind a view that isn't opaque | the canvas is cleared under every page element; a camera's or a video's picture does show |
+| What the app paints in front of a view that isn't opaque | the view's canvas is above the app's, so what overlaps it in front is hidden; what the app paints behind it does show |
 | Drawing inside MapLibre | a WebGL canvas (decision 0031) |
 
 ## Speed
