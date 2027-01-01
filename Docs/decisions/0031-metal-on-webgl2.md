@@ -44,7 +44,8 @@ into a WebGL context.
     `clamp_to_zero` is done in the shader, which WebGL2 has no border colour for.
   - `makeLibrary(source:)` translates at run time. `makeDefaultLibrary()` translates the app's
     `.metal` files, which the web build copies beside the assets (`metal/`), read the way a
-    bundle resource is.
+    bundle resource is. Their own headers (`#include "Common.h"`, copied there too) are read in
+    where the line stands, once per library; Metal's own (`<metal_stdlib>`) are dropped.
 - **MapLibre:** the page adds each custom layer to MapLibre GL JS beneath the style layer that
   follows it. GL JS's `render(gl, …)` asks Swift synchronously (a host element's new `ask`, which
   returns an answer within the page's task), with the frame's matrix converted to MapLibre

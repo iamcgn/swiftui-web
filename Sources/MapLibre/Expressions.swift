@@ -122,6 +122,16 @@ extension NSExpression {
             return "rgba(\(Int((r * 255).rounded())), \(Int((g * 255).rounded())), \(Int((b * 255).rounded())), \(Double(a)))"
         case let expression as NSExpression: return expression.mgl_jsonExpressionObject
         case let value as CGVector: return literal ? ["literal", [Double(value.dx), Double(value.dy)]] : [Double(value.dx), Double(value.dy)]
+        // An offset boxed as on iOS (`NSValue(cgVector:)` for icon-offset, text-offset and the
+        // translates; a point for some apps): the pair MapLibre's style JSON takes.
+        #if os(WASI)
+        case let boxed as NSValue:
+            switch boxed._webGeometry {
+            case let vector as CGVector: return json(constant: vector, literal: literal)
+            case let point as CGPoint: return json(constant: CGVector(dx: point.x, dy: point.y), literal: literal)
+            default: return boxed
+            }
+        #endif
         case let array as [Any]: return literal ? ["literal", array.map { json(constant: $0, literal: false) }] : array.map { json(constant: $0, literal: false) }
         case let number as CGFloat: return Double(number)
         case let value?: return value
