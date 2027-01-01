@@ -111,3 +111,6 @@ jobs:
           python3 -m http.server 8790 --bind 127.0.0.1 --directory "$SERVE" >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/index.html >/dev/null && break; sleep 1; done
           cd Playwright && node corpus/smoke.mjs http://127.0.0.1:8790/index.html --app "${{ matrix.app }}"
+      - name: Functions too wide for a browser (over 1,000 parameters)
+        if: always() && env.SERVE != ''
+        run: for w in "$SERVE"/.build/wasm/plugins/PackageToJS/outputs/Package/*.wasm; do python3 scripts/wasm-wide-functions.py "$w"; done
