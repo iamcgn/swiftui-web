@@ -33,8 +33,8 @@
       "entries": [
         {
           "api": "View / ViewBuilder (if/else, optional, switch, #available, any child count)",
-          "status": "partial",
-          "notes": "The runtime's node tree with structural identity: if/else, optional, switch and #available branches keep state per branch, any child count through TupleView; every fixture exercises it",
+          "status": "full",
+          "notes": "The runtime's node tree with structural identity: if/else, optional, switch and #available branches keep state per branch, any child count through TupleView; every fixture exercises it Audited Jan 1, 2027 against Apple's ViewBuilder: buildBlock (empty, single, variadic), buildExpression, buildIf/buildOptional, both buildEither and buildLimitedAvailability are all here and used.",
           "fixtures": [
             "layout/nested-stacks",
             "foreach/empty",
@@ -130,8 +130,8 @@
         },
         {
           "api": "DynamicProperty (custom, nested)",
-          "status": "partial",
-          "notes": "update() and nested installation; Tier B (Chromium) within tolerance",
+          "status": "full",
+          "notes": "update() and nested installation; Tier B (Chromium) within tolerance Audited Jan 1, 2027: update() runs after installation on every body evaluation, nested properties install, and the default update() is Apple's.",
           "fixtures": [
             "observable/object",
             "focus/basic"
@@ -1236,8 +1236,8 @@
         },
         {
           "api": "@Environment",
-          "status": "partial",
-          "notes": "Key-path and Observable-object forms (`Environment(Model.self)`, optional variant); `.environment(object)`; Tier B (Chromium) within tolerance",
+          "status": "full",
+          "notes": "Key-path and Observable-object forms (`Environment(Model.self)`, optional variant); `.environment(object)`; Tier B (Chromium) within tolerance Audited Jan 1, 2027: the key-path, Observable and optional Observable forms, EnvironmentKey and both EnvironmentValues subscripts, and environment/transformEnvironment on views and scenes are all here.",
           "fixtures": [
             "dark/text",
             "form/styles",
@@ -1377,8 +1377,8 @@
         },
         {
           "api": "onTapGesture",
-          "status": "partial",
-          "notes": "Single tap via the pointer arena; count: taps within 0.35 s and 10 pt of the first count toward it (double tap, GestureTests); Tier B (Chromium) within tolerance. The location-taking forms, onTapGesture(count:coordinateSpace:perform:) with a CoordinateSpace or a CoordinateSpaceProtocol and a (CGPoint) -> Void action, run a SpatialTapGesture of that count (pf-everyday 2026-11-28, IceCubes' zoomable media).",
+          "status": "full",
+          "notes": "Single tap via the pointer arena; count: taps within 0.35 s and 10 pt of the first count toward it (double tap, GestureTests); Tier B (Chromium) within tolerance. The location-taking forms, onTapGesture(count:coordinateSpace:perform:) with a CoordinateSpace or a CoordinateSpaceProtocol and a (CGPoint) -> Void action, run a SpatialTapGesture of that count (pf-everyday 2026-11-28, IceCubes' zoomable media). Audited Jan 1, 2027: count:perform: and both count:coordinateSpace:perform: forms (CoordinateSpace and CoordinateSpaceProtocol) are here and run.",
           "fixtures": [
             "gesture/basic"
           ]
@@ -1415,8 +1415,8 @@
         },
         {
           "api": "onChange(of:initial:_:) (two- and zero-argument actions), deprecated onChange(of:perform:)",
-          "status": "partial",
-          "notes": "Actions run from the scheduler's action queue after the update that changed the value; sibling onChange order is inner first",
+          "status": "full",
+          "notes": "Actions run from the scheduler's action queue after the update that changed the value; sibling onChange order is inner first Audited Jan 1, 2027: the two- and zero-argument actions with initial:, and the deprecated perform:, run after the update that changed the value, initial on creation.",
           "fixtures": [
             "scroll/scroll-to"
           ]
@@ -1469,8 +1469,8 @@
         },
         {
           "api": "onSubmit(_:) / onSubmit(of:_:) / SubmitTriggers / submitScope(_:)",
-          "status": "partial",
-          "notes": "Return in a text field runs the action; submitScope keeps a field's submit from the actions above it while blocking (2026-11-18). Every onSubmit up the hierarchy runs, innermost first, for its triggers: .text from text fields, .search from a searchable's field, whose Return runs the onSubmit(of: .search) around the searchable (2026-12-23, Mlem)",
+          "status": "full",
+          "notes": "Return in a text field runs the action; submitScope keeps a field's submit from the actions above it while blocking (2026-11-18). Every onSubmit up the hierarchy runs, innermost first, for its triggers: .text from text fields, .search from a searchable's field, whose Return runs the onSubmit(of: .search) around the searchable (2026-12-23, Mlem) Audited Jan 1, 2027: SubmitTriggers (.text, .search, as an OptionSet), onSubmit(_:) and onSubmit(of:_:) innermost first, submitScope and all nine submit labels (as enterkeyhint) are here.",
           "fixtures": [
             "textfield/steps"
           ]
