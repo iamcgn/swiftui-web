@@ -168,6 +168,11 @@ public final class CanvasSceneHost {
         // The app's languages reach `Bundle.main` (EnvironmentOverrides lists them, decision 0021).
         Bundle._hostLocalizations = (languages: scene.assetCatalog.localizations, source: scene.assetCatalog.sourceLanguage)
         Self.installResources(manifest: window.__swiftuiwebAssets)
+        // The app's Info.plist as its build recorded it (the manifest's `info`), for `Bundle.main`.
+        if let info = Self.plistValue(window.__swiftuiwebAssets.object?.info ?? .undefined) as? [String: Any] {
+            Bundle._info = info
+            Bundle._identifier = info["CFBundleIdentifier"] as? String
+        }
         loadFonts(scene.assetCatalog, base: window.__swiftuiwebAssets.object?.base.string ?? "")
         scene.onNeedsFrame = { [weak self] in self?.scheduleFrame() }
         // An image the painter had to fetch has arrived: paint the frame again (and let the
@@ -376,6 +381,24 @@ public final class CanvasSceneHost {
                   let array = toBytes(request.responseText).object else { return nil }
             return JSTypedArray<UInt8>(unsafelyWrapping: array).withUnsafeBytes { Array($0) }
         }
+    }
+
+    /// A property-list value from JSON the build wrote: strings, numbers, Booleans, arrays and
+    /// dictionaries; nil for anything else.
+    static func plistValue(_ value: JSValue) -> Any? {
+        if let string = value.string { return string }
+        if let bool = value.boolean { return bool }
+        if let number = value.number { return number == number.rounded() && abs(number) < 1e15 ? Int(number) as Any : number as Any }
+        guard let object = value.object else { return nil }
+        if JSObject.global.Array.function!.isArray!(value).boolean == true {
+            return (0..<Int(object.length.number ?? 0)).compactMap { plistValue(object[$0]) }
+        }
+        guard let keys = JSObject.global.Object.function!.keys!(value).object else { return nil }
+        var out: [String: Any] = [:]
+        for index in 0..<Int(keys.length.number ?? 0) {
+            if let key = keys[index].string, let item = plistValue(object[dynamicMember: key]) { out[key] = item }
+        }
+        return out
     }
 
     static func assetCatalog(from manifest: JSValue) -> AssetCatalog {

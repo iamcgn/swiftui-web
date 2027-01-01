@@ -19,6 +19,8 @@ on:
     paths:
       - '.github/workflows/corpus-smoke.yml'
       - 'Playwright/corpus/smoke.mjs'
+      - 'scripts/run-corpus-app.sh'
+      - 'Tools/Coverage/fixtures/**'
 concurrency:
   group: corpus-smoke-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true

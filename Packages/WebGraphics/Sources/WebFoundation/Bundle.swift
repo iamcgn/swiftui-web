@@ -18,8 +18,12 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
     public var resourceURL: URL? { bundleURL }
     /// The App Store receipt: none on the web, where nothing was bought from the App Store.
     public var appStoreReceiptURL: URL? { nil }
-    public var bundleIdentifier: String? { Bundle._identifier }
-    public var infoDictionary: [String: Any]? { Bundle._info }
+    public var bundleIdentifier: String? { Bundle._identifier ?? infoDictionary?["CFBundleIdentifier"] as? String }
+    /// The app's Info.plist, as Xcode writes it into an app: what the build recorded from the
+    /// app's project (scripts/build-wasm.sh, the manifest's `info`, installed by the browser
+    /// host), over the keys every app's bundle has, so code that force-unwraps the version or
+    /// the identifier (GoCycling, Harbour) gets one.
+    public var infoDictionary: [String: Any]? { Bundle._standardInfo.merging(Bundle._info ?? [:]) { _, recorded in recorded } }
     /// The app's languages, from its string catalogs and `.lproj` folders as the bundle's build
     /// recorded them (`scripts/assets.py`, the manifest; the browser host installs them).
     nonisolated(unsafe) public static var _hostLocalizations: (languages: [String], source: String?)?
@@ -50,6 +54,13 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
     /// The identifier and Info dictionary the host installs (`CFBundleName` and friends).
     nonisolated(unsafe) public static var _identifier: String?
     nonisolated(unsafe) public static var _info: [String: Any]?
+    /// The keys Xcode writes into every app's Info.plist, with its defaults for a new project,
+    /// for an app whose build recorded none of its own.
+    static var _standardInfo: [String: Any] {
+        ["CFBundleIdentifier": _identifier ?? "app.swiftuiweb", "CFBundleName": "App", "CFBundleDisplayName": "App",
+         "CFBundleExecutable": "App", "CFBundleShortVersionString": "1.0", "CFBundleVersion": "1",
+         "CFBundleDevelopmentRegion": "en", "CFBundleInfoDictionaryVersion": "6.0", "CFBundlePackageType": "APPL"]
+    }
     /// Where a resource of the app lives relative to the page (the host's assets directory).
     nonisolated(unsafe) public static var _resourceBase = "assets/"
 

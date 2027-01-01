@@ -851,6 +851,14 @@ import WebCombine
         #expect(match.date == nil && match.duration == 0)
         let first = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
         #expect(first > 0 && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= first)
+        // Every app's bundle has Xcode's standard keys, so force-unwrapping them holds (GoCycling's
+        // version, Harbour's identifier); a build's recorded Info.plist wins over them.
+        #expect(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == "1.0")
+        #expect(Bundle.main.bundleIdentifier != nil)
+        Bundle._info = ["CFBundleShortVersionString": "1.8.1", "CFBundleIdentifier": "ca.example.cycling", "UIAppFonts": ["A.ttf"]]
+        #expect(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == "1.8.1")
+        #expect(Bundle.main.bundleIdentifier == "ca.example.cycling" && Bundle.main.infoDictionary?["CFBundleVersion"] as? String == "1")
+        Bundle._info = nil
         // A page can't read CPU time, so the CPU clocks read the elapsed time (Dime's log filter).
         let cpu = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         #expect(cpu >= first && clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID) >= cpu)

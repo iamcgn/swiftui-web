@@ -75,8 +75,11 @@ NO_MODHASH=(-Xswiftc -Xfrontend -Xswiftc -disable-incremental-llvm-codegen)
 # "module '_stddef' requires feature ...", "the package access level used on '_runs' requires
 # a package name"); the stock SDK builds with Swift Build.
 BUILD_SYSTEM=(); [[ "$SDK" != "$STOCK_SDK" ]] && BUILD_SYSTEM=(--build-system native)
+# A corpus app's C packages (scripts/run-corpus-app.sh) find the scan's stand-ins for the POSIX
+# headers WASI lacks (c-ares' netdb.h, Thunderbird), after the SDK's own, as the scan builds them.
+INCLUDE_AFTER=(); [[ -n "${SWIFTUIWEB_C_INCLUDE_AFTER:-}" ]] && INCLUDE_AFTER=(-Xcc -idirafter -Xcc "$SWIFTUIWEB_C_INCLUDE_AFTER")
 if [[ $DEBUG == 1 ]]; then
-  wasm_build swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --swift-sdk "$SDK" --scratch-path "$SCRATCH" "${NO_MODHASH[@]}" js $PRODUCT_FLAG --use-cdn --debug-info-format dwarf
+  wasm_build swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --swift-sdk "$SDK" --scratch-path "$SCRATCH" "${NO_MODHASH[@]}" ${INCLUDE_AFTER[@]+"${INCLUDE_AFTER[@]}"} js $PRODUCT_FLAG --use-cdn --debug-info-format dwarf
 else
   # `-internalize-at-link`: without it the compiler marks every public declaration as used, so
   # the linker keeps each library's whole public surface whether or not the app calls it (an
@@ -84,7 +87,7 @@ else
   # that `--gc-sections` drops when nothing references them. An executable is the end of the
   # line, so nothing outside the bundle can need them (decision 0006: Counter 3,145,362 →
   # 3,050,901 bytes brotli).
-  wasm_build swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --swift-sdk "$SDK" --scratch-path "$SCRATCH" -c release -Xswiftc -Osize "${NO_MODHASH[@]}" \
+  wasm_build swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --swift-sdk "$SDK" --scratch-path "$SCRATCH" -c release -Xswiftc -Osize "${NO_MODHASH[@]}" ${INCLUDE_AFTER[@]+"${INCLUDE_AFTER[@]}"} \
     -Xswiftc -Xfrontend -Xswiftc -internalize-at-link js $PRODUCT_FLAG --use-cdn
 fi
 # Asset catalogs (decision 0011): every *.xcassets of the package becomes assets/manifest.js plus
@@ -108,8 +111,20 @@ case "$PRODUCT" in
   Scrumdinger) ASSETS="upstream/Scrumdinger";;
   Ember) ASSETS="upstream/ember-hackernews";;
 esac
+# A corpus app (scripts/run-corpus-app.sh) takes the catalogs of its own project's folder.
+ASSETS="${SWIFTUIWEB_ASSETS:-$ASSETS}"
 rm -rf "$BUNDLE/assets"
 python3 "$ROOT/scripts/assets.py" "$ASSETS" --js "$BUNDLE/assets/manifest.js" --out "$BUNDLE/assets"
+# The app's Info.plist as Xcode writes it, which the browser host gives `Bundle.main`.
+if [[ -n "${SWIFTUIWEB_APP_INFO:-}" && -f "$SWIFTUIWEB_APP_INFO" ]]; then
+  python3 -I - "$SWIFTUIWEB_APP_INFO" "$BUNDLE/assets/manifest.js" <<'PY'
+import json, sys
+info = json.load(open(sys.argv[1], encoding="utf-8"))
+with open(sys.argv[2], "a", encoding="utf-8") as script:
+    script.write("(function(){var m=window.__swiftuiwebAssets;if(m)m.info=" + json.dumps(info, separators=(",", ":")) + ";})();\n")
+PY
+  echo "app info: $(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$SWIFTUIWEB_APP_INFO") key(s)"
+fi
 # A package target's processed resources (`resources: [.process("Resources")]`, SwiftPM lays
 # them out as `<Package>_<Target>.resources`) join the assets, where `Bundle.url(forResource:)`
 # looks (decision 0021); catalogs and string catalogs are the manifest's. Swift Build (the
@@ -144,6 +159,12 @@ for RES in ${RESOURCE_DIRS[@]+"${RESOURCE_DIRS[@]}"}; do
     mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"; done)
   echo "package resources: ${RES##*/}: $(find "$RES" -type f | sed "s|^$RES/||" | head -20 | tr '\n' ' ')"
 done
+# The app's own bundle resources, as its Xcode project copies them (scripts/run-corpus-app.sh).
+if [[ -n "${SWIFTUIWEB_APP_RESOURCES:-}" && -d "$SWIFTUIWEB_APP_RESOURCES" ]]; then
+  (cd "$SWIFTUIWEB_APP_RESOURCES" && find . -type f | while read -r f; do
+    mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"; done)
+  echo "app resources: $(find "$SWIFTUIWEB_APP_RESOURCES" -type f | wc -l | tr -d ' ') file(s)"
+fi
 # The package's Metal source files, and the headers they include, join the resources under `metal/`,
 # where a device's `makeDefaultLibrary()` (WebGL2's or WebGPU's) finds them.
 python3 -I "$ROOT/scripts/metal-sources.py" "$BUNDLE/assets/metal" "$RESOURCE_LIST"
