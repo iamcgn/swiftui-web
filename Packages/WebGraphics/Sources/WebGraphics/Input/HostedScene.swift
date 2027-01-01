@@ -121,6 +121,8 @@ public protocol HostedScene: AnyObject {
     func setValue(semanticsIdentifier: Int, value: Double)
     /// A custom action of an element (`SemanticsNode.customActions`) performed by assistive technology.
     func performAccessibilityAction(semanticsIdentifier: Int, name: String)
+    /// Assistive technology chose one of an element's choices (`SemanticsNode.choices`), by index.
+    func selectChoice(semanticsIdentifier: Int, index: Int)
     /// What the scene asks of the host's assistive layer since the last frame (announcements,
     /// focus moves posted by the app); the host takes them after syncing its overlay.
     func takeAccessibilityEvents() -> [AccessibilityEvent]
@@ -346,6 +348,8 @@ public struct ColorPanelRequest: Equatable, Sendable {
 }
 
 extension HostedScene {
+    /// Scenes without choice groups ignore it.
+    public func selectChoice(semanticsIdentifier: Int, index: Int) {}
     public func hostElements() -> [HostElement] { [] }
     public func hostElement(_ identifier: Int, sent message: String) {}
     public func hostElement(_ identifier: Int, asked message: String) -> String { "" }

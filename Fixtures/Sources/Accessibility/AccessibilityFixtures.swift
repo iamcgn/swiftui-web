@@ -42,7 +42,67 @@ public enum AccessibilityFixtures {
         AccessibilityActionsDemo()
     }
 
-    public static let all: [Fixture] = [basic, actions]
+    /// Browser-only (`probe/`, no golden): every picker style that shows its choices, the
+    /// segmented one with its label hidden as MetalDemo's scene picker has it (#1606);
+    /// Playwright/accessibility-probe.mjs reads the choices from the browser's accessible tree.
+    public static let pickers = Fixture(
+        "probe/accessibility-pickers", size: CGSize(width: 420, height: 320),
+        model: { PickerAccessibilityModel() }, steps: []
+    ) { model in
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Scene", selection: Binding(get: { model.scene }, set: { model.scene = $0 })) {
+                Text("Cubes").tag(0); Text("Particles").tag(1); Text("Fractal").tag(2); Text("Glow").tag(3); Text("Swarm").tag(4)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            #if !os(iOS)   // macOS-only API (true on macOS, wasm and Linux); the iOS builds render only ios/ fixtures
+            Picker("Size", selection: Binding(get: { model.size }, set: { model.size = $0 })) {
+                Text("Small").tag(0); Text("Medium").tag(1); Text("Large").tag(2)
+            }
+            .pickerStyle(.radioGroup)
+            #endif
+            Picker("Speed", selection: Binding(get: { model.speed }, set: { model.speed = $0 })) {
+                Text("Slow").tag(0); Text("Fast").tag(1)
+            }
+            .pickerStyle(.inline)
+            Picker("Tool", selection: Binding(get: { model.tool }, set: { model.tool = $0 })) {
+                Text("Pen").tag(0); Text("Brush").tag(1)
+            }
+            .pickerStyle(.palette)
+            Text("Scene \(model.scene) size \(model.size) speed \(model.speed) tool \(model.tool)")
+        }
+    }
+
+    /// The iOS styles (`probe/`, no golden): a segmented picker outside a row, which iOS draws
+    /// without its label, and an inline picker's rows in a form.
+    public static let iOSPickers = Fixture(
+        "probe/ios-accessibility-pickers", size: CGSize(width: 390, height: 420),
+        model: { PickerAccessibilityModel() }, steps: []
+    ) { model in
+        VStack(spacing: 12) {
+            Picker("Scene", selection: Binding(get: { model.scene }, set: { model.scene = $0 })) {
+                Text("Cubes").tag(0); Text("Particles").tag(1); Text("Fractal").tag(2)
+            }
+            .pickerStyle(.segmented)
+            Form {
+                Picker("Speed", selection: Binding(get: { model.speed }, set: { model.speed = $0 })) {
+                    Text("Slow").tag(0); Text("Fast").tag(1)
+                }
+                .pickerStyle(.inline)
+            }
+        }
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [basic, actions, pickers, iOSPickers]
+}
+
+@Observable
+public final class PickerAccessibilityModel {
+    public var scene = 4
+    public var size = 1
+    public var speed = 0
+    public var tool = 1
+    public init() {}
 }
 
 struct AccessibilityActionsDemo: View {

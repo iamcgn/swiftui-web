@@ -1673,6 +1673,9 @@ public final class CanvasSceneHost {
             if previous?.customActions != node.customActions || previous?.rotors != node.rotors {
                 syncActionsAndRotors(of: node, in: element)
             }
+            if previous?.choices != node.choices {
+                syncChoices(of: node, in: element)
+            }
             overlayState[node.identifier] = node
             // Programmatic focus (`FocusState`, a click on a focusable view) moves the host's focus.
             if scene.focusedIdentifier == node.identifier, !(document.activeElement.object === element) {
@@ -1742,7 +1745,8 @@ public final class CanvasSceneHost {
         switch node.role {
         case .slider: return "input"
         case .heading: return "h\(min(max(node.headingLevel ?? 2, 1), 6))"
-        case .text, .image, .group, .list: return "div"
+        // A button's content is presentational: a radio group is a `div` with its radios inside.
+        case .text, .image, .group, .list, .segmented, .radioGroup: return "div"
         default: return "button"
         }
     }
@@ -1795,6 +1799,48 @@ public final class CanvasSceneHost {
         }
     }
 
+    /// A segmented control's or radio group's choices become radios inside its radiogroup, each
+    /// over its segment or button, checked when selected; clicking one (as assistive technology
+    /// does) chooses it. Focus stays on the group, which points at the checked radio
+    /// (`aria-activedescendant`), and the arrow keys move the selection as they do in the scene.
+    private func syncChoices(of node: SemanticsNode, in element: JSObject) {
+        let stale = element.querySelectorAll!("[data-swiftuiweb-choice]").object!
+        var index = 0
+        while let child = stale[index].object {
+            _ = child.remove!()
+            index += 1
+        }
+        let id = node.identifier
+        var active: String?
+        for (offset, choice) in node.choices.enumerated() {
+            let radio = document.createElement!("div").object!
+            let radioID = "swiftuiweb-choice-\(id)-\(offset)"
+            _ = radio.setAttribute!("data-swiftuiweb-choice", "\(offset)")
+            _ = radio.setAttribute!("id", radioID)
+            _ = radio.setAttribute!("role", "radio")
+            _ = radio.setAttribute!("aria-label", choice.label)
+            _ = radio.setAttribute!("aria-checked", choice.isSelected ? "true" : "false")
+            _ = radio.setAttribute!("aria-posinset", "\(offset + 1)")
+            _ = radio.setAttribute!("aria-setsize", "\(node.choices.count)")
+            if !choice.isEnabled { _ = radio.setAttribute!("aria-disabled", "true") }
+            radio.textContent = .string(choice.label)
+            Self.hide(radio)
+            let style = radio.style.object!
+            style.left = .string("\(choice.frame.minX)px")
+            style.top = .string("\(choice.frame.minY)px")
+            style.width = .string("\(choice.frame.width)px")
+            style.height = .string("\(choice.frame.height)px")
+            on(radio, "click") { [weak self] e in
+                _ = e.stopPropagation?()
+                self?.scene.selectChoice(semanticsIdentifier: id, index: offset)
+                self?.scheduleFrame()
+            }
+            _ = element.appendChild!(radio)
+            if choice.isSelected { active = radioID }
+        }
+        if let active { _ = element.setAttribute!("aria-activedescendant", active) } else { _ = element.removeAttribute!("aria-activedescendant") }
+    }
+
     private static func hide(_ element: JSObject) {
         let style = element.style.object!
         style.position = .string("absolute")
@@ -1837,6 +1883,7 @@ public final class CanvasSceneHost {
             _ = element.setAttribute!("aria-haspopup", "listbox")
         case .segmented, .radioGroup:
             _ = element.setAttribute!("role", "radiogroup")
+            _ = element.setAttribute!("tabindex", "0")
         case .image:
             _ = element.setAttribute!("role", "img")
         case .group:
@@ -1855,6 +1902,9 @@ public final class CanvasSceneHost {
         if let description = node.description { _ = element.setAttribute!("title", description) } else { _ = element.removeAttribute!("title") }
         if node.isLive { _ = element.setAttribute!("aria-live", "polite") } else { _ = element.removeAttribute!("aria-live") }
         if let selected = node.isSelected { _ = element.setAttribute!("aria-selected", selected ? "true" : "false") } else { _ = element.removeAttribute!("aria-selected") }
+        // A button with the selected trait (an iOS inline picker's checked row) reads as pressed:
+        // `aria-selected` means nothing on a button.
+        if node.role == .button, node.isSelected == true { _ = element.setAttribute!("aria-pressed", "true") } else { _ = element.removeAttribute!("aria-pressed") }
         if node.isEnabled { _ = element.removeAttribute!("aria-disabled") } else { _ = element.setAttribute!("aria-disabled", "true") }
     }
 
