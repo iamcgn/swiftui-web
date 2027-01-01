@@ -451,6 +451,15 @@ v.step(now);
 };
 v.request = requestAnimationFrame(tick);
 };
+const place = (el) => {
+const v = el.__metal, wrapper = el.parentElement, page = v.home?.parentElement; if (!wrapper || !page) return;
+const above = v.state.view && !v.state.opaque;
+if (above === (wrapper.parentElement !== v.home)) return;
+if (!above) return v.home.append(wrapper);
+let over = page.querySelector(':scope > [data-metal-over]');
+if (!over) { over = document.createElement('div'); over.dataset.metalOver = ''; over.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden'; page.append(over); }
+over.append(wrapper);
+};
 globalThis.__swiftuiwebElements.modules.metal = {
 mount(el, text, send, ask) {
 const state = JSON.parse(text), canvas = document.createElement('canvas');
@@ -464,21 +473,14 @@ if (gl && replay) { const st = { programs: {}, textures: {}, buffers: {}, sample
 } else {
 v.texture = M.canvas(state.id, canvas, state.format, state.opaque, state.readable); M.views.add(v);
 }
-if (state.view && !state.opaque) {
-const wrapper = el.parentElement, page = wrapper?.parentElement?.parentElement;
-if (page) {
-let over = page.querySelector(':scope > [data-metal-over]');
-if (!over) { over = document.createElement('div'); over.dataset.metalOver = ''; over.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden'; page.append(over); }
-over.append(wrapper);
-}
-}
+v.home = el.parentElement?.parentElement; place(el);
 v.send = send; start(el); send(`ready ${v.fit().join(' ')}`);
 },
 update(el, text) {
 const v = el.__metal; if (!v) return;
 const before = v.state; v.state = JSON.parse(text);
 if (M && v.texture && (before.format !== v.state.format || before.opaque !== v.state.opaque || before.readable !== v.state.readable)) v.texture = M.canvas(v.state.id, v.canvas, v.state.format, v.state.opaque, v.state.readable);
-if (!v.state.view) v.fit();
+place(el); if (!v.state.view) v.fit();
 },
 unmount(el) { const v = el.__metal; if (!v) return; v.stopped = true; cancelAnimationFrame(v.request); if (M) { M.views.delete(v); if (v.texture) M.release(1, v.state.id); } el.__metal = null; v.send('gone'); }
 };
