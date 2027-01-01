@@ -8,7 +8,8 @@ import JavaScriptKit
 
 @main
 struct MetalDemoApp: App {
-    var body: some Scene { WindowGroup { ContentView() } }
+    // Light only: the controls sit on a white panel over every scene.
+    var body: some Scene { WindowGroup { ContentView().preferredColorScheme(.light) } }
 }
 
 enum Options {
@@ -88,6 +89,7 @@ struct MetalView: UIViewRepresentable {
             }
         } catch {
             print("Metal demo: \(demo) didn't start: \(error)")
+            JSObject.global.__metalDemoTrouble = .string("\(demo.title) didn't start: \(error)")   // index.html shows it
             return Renderer(device)
         }
     }

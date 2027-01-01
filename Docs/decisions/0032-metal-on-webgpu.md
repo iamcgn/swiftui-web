@@ -41,7 +41,8 @@ Metal's by other names. It can't draw into MapLibre's WebGL context, so 0031 kee
 ## What works
 
 Checked by `Packages/MSLCompiler/Tests` (each module also goes to Chromium's own WGSL compiler)
-and `Examples/MetalDemo` in Chromium, which ci.yml draws on a software GPU.
+and `Examples/MetalDemo` in Chromium, which ci.yml draws on a software GPU. The site has it at
+`/metal/` (`scripts/build-landing.sh`), where the page says what stops it if it can't draw.
 
 | Metal | |
 | --- | --- |
