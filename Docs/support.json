@@ -2857,7 +2857,7 @@
         {
           "api": "Calendar.minimumRange(of:) / maximumRange(of:) / NSDateComponentUndefined / NumberFormatter.Style.ordinal / Locale.collatorIdentifier / NSString.substring(to:)",
           "status": "partial",
-          "notes": "On wasm: the Gregorian ranges of each unit, as Foundation gives them, for every calendar; ordinals with English suffixes ('1st', '11th', '1,000th'); the collator identifier is the locale's own. Formatter is an NSObject, as Apple's is, so a struct holding one stays Hashable (2026-11-08).",
+          "notes": "On wasm: the Gregorian ranges of each unit, as Foundation gives them, for every calendar; ordinals with English suffixes ('1st', '11th', '1,000th'), and in German, French, Spanish, Italian, Portuguese and Dutch ('1.', '1er', '1.º', '1º', '1e'; 2027-01-01, held to Foundation by SwiftDateGapsTests); the collator identifier is the locale's own. Formatter is an NSObject, as Apple's is, so a struct holding one stays Hashable (2026-11-08).",
           "noFixture": "Foundation API with nothing on screen; SwiftDateGapsTests holds the answers to Foundation on macOS and Linux."
         },
         {

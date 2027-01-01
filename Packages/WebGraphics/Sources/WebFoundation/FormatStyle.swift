@@ -1166,6 +1166,16 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
     private func styled<I: BinaryInteger>(_ value: I) -> String {
         if numberStyle == .spellOut { return _NumberWords.spell(value) }
         guard numberStyle == .ordinal else { return core.format(value) }
+        // The carried languages' digit ordinals, as ICU writes them: "1." in German, "1er" and
+        // "2e" in French, "1.º" in Spanish, "1º" in Italian and Portuguese, "1e" in Dutch.
+        switch locale.languageCode?.lowercased() {
+        case "de": return core.format(value) + "."
+        case "fr": return core.format(value) + (value == 1 ? "er" : "e")
+        case "es": return core.format(value) + ".º"
+        case "it", "pt": return core.format(value) + "º"
+        case "nl": return core.format(value) + "e"
+        default: break
+        }
         // English suffixes: 1st, 2nd, 3rd, then th, with 11th to 13th in every hundred.
         let lastTwo = Int(value.magnitude % 100)
         let suffix: String
