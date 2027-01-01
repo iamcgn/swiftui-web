@@ -52,7 +52,7 @@ html,body{margin:0;height:100%;background:#fff;overflow:hidden;overscroll-behavi
   // The line over the scene: frames the GPU has finished, by the second, or what went wrong.
   const watch = () => {
     if (query.has("bare") || query.get("gpu") === "webgl") return;
-    let started = performance.now(), before = 0, at = started, looks = 0, seen = false;
+    let started = performance.now(), before = 0, at = started, looked, seen = false, blank = 0;
     says.hidden = false; says.textContent = "Starting the scene…";
     const tell = (text, wrong) => { says.textContent = text; says.classList.toggle("wrong", !!wrong); };
     setInterval(() => {
@@ -64,17 +64,21 @@ html,body{margin:0;height:100%;background:#fff;overflow:hidden;overscroll-behavi
       if (trouble || globalThis.__metalDemoTrouble) return tell(trouble || globalThis.__metalDemoTrouble, true);
       if (metal?.errors.length) return tell("WebGPU says: " + metal.errors[0].slice(0, 300), true);
       if (!frames) return waited > 8000 ? tell("The GPU has drawn nothing after " + Math.round(waited / 1000) + " seconds.", true) : undefined;
-      // A browser can count frames and still show an empty canvas: look at a few.
-      if (!seen && looks < 12) requestAnimationFrame(() => { looks++; seen = pictured(); });
-      if (!seen && looks >= 12) return tell("The GPU finishes " + rate + " frames a second, but the picture looks empty.", true);
-      tell("Drawn with WebGPU, " + rate + " frames a second");
+      // A browser can count frames and still show an empty canvas: look at the scene's canvas each
+      // second, afresh for each scene. Several empty looks in a row say so, and a picture takes it back.
+      requestAnimationFrame(() => {
+        const view = [...metal.views][0]; if (!view) return;
+        if (view !== looked) { looked = view; seen = false; blank = 0; }
+        if (pictured(view)) { seen = true; blank = 0; } else blank++;
+      });
+      if (blank >= 5) return tell("The GPU finishes " + rate + " frames a second, but the picture looks empty.", true);
+      tell(seen ? "Drawn with WebGPU, " + rate + " frames a second" : "Starting the scene…");
     }, 1000);
   };
   const small = Object.assign(document.createElement("canvas"), { width: 24, height: 24 });
-  const pictured = () => {
-    const view = [...(globalThis.__swiftuiwebMetal?.views ?? [])][0]; if (!view) return false;
+  const pictured = (view) => {
     try {
-      const two = small.getContext("2d", { willReadFrequently: true });
+      const two = small.getContext("2d");
       two.clearRect(0, 0, 24, 24); two.drawImage(view.canvas, 0, 0, 24, 24);
       return new Set(new Uint32Array(two.getImageData(0, 0, 24, 24).data.buffer)).size > 1;
     } catch { return true; }   // it can't be read, which says nothing of what it shows
