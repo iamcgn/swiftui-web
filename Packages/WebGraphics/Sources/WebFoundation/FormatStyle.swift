@@ -432,8 +432,10 @@ public struct _NumberFormatting: Hashable, Sendable {
 
     /// The shortest decimal digits of a finite, non-negative value, as `0.d₁d₂… × 10^exponent`
     /// (from Swift's shortest round-trip description; no leading or trailing zeros).
-    static func decimalDigits(_ value: Double) -> (digits: [UInt8], exponent: Int) {
-        let description = "\(value)"
+    static func decimalDigits(_ value: Double) -> (digits: [UInt8], exponent: Int) { decimalDigits(text: "\(value)") }
+
+    /// A decimal text's digits `0.d₁d₂… × 10^exponent` ("1234.5", "1.5e-7"; a sign is skipped).
+    static func decimalDigits(text description: String) -> (digits: [UInt8], exponent: Int) {
         var mantissa = Substring(description)
         var exponent10 = 0
         if let e = description.firstIndex(where: { $0 == "e" || $0 == "E" }) {
@@ -450,6 +452,25 @@ public struct _NumberFormatting: Hashable, Sendable {
         while let last = digits.last, last == 0 { digits.removeLast() }
         if digits.isEmpty { return ([], 0) }
         return (digits, exponent)
+    }
+
+    /// A number given as its exact decimal text ("-12345678901234567890.25"), formatted digit
+    /// for digit, where a Double would keep only its 15 to 17 (Decimal's styles). A rounding
+    /// increment still goes through the Double.
+    public func format(decimalText text: String) -> String {
+        guard let value = Double(text), value.isFinite else { return format(Double(text) ?? .nan) }
+        guard roundingIncrement == nil else { return format(value) }
+        let negative = text.hasPrefix("-")
+        var (digits, exponent) = Self.decimalDigits(text: text)
+        if notation != .automatic {
+            if case .percent = style, !digits.isEmpty { exponent += 2 }
+            return formatNotation(digits: digits, exponent: exponent, negative: negative)
+        }
+        if case .percent = style { exponent += 2 }
+        if let minimum = minimumSignificantDigits {
+            return formatSignificant(digits: digits, exponent: exponent, negative: negative, minimum: minimum, maximum: maximumSignificantDigits)
+        }
+        return formatFraction(digits: digits, exponent: exponent, negative: negative)
     }
 
     public func format<I: BinaryInteger>(_ value: I) -> String {

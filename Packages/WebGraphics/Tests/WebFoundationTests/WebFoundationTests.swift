@@ -266,6 +266,21 @@ import Foundation
     static let doubles: [Double] = [3.14159, 1.0 / 3.0, 1234.5678, 12345.6789, 0.1, 100, 2.5, 1e7, 0.000123, 123456789.123456789, -0.5, 0, 0.5, 1.5, 2.675, 1e-7]
     static let integers = [0, 7, 1234, -1234567, 1_000_000]
 
+    /// A Decimal's own digits, past a Double's, held to Foundation's Decimal styles.
+    @Test func decimalTextKeepsEveryDigit() {
+        let locale = Locale(identifier: "en_US")
+        for text in ["12345678901234567890.12", "-98765432109876543.21", "0.1234567890123456789", "1", "0", "1234.5", "99999999999999999.995"] {
+            let value = Decimal(string: text)!
+            #expect(_NumberFormatting().format(decimalText: value.description) == value.formatted(.number.locale(locale)), "\(text)")
+            #expect(_NumberFormatting(style: .percent).format(decimalText: value.description) == value.formatted(.percent.locale(locale)), "\(text) percent")
+            var two = _NumberFormatting(); two.minimumFractionDigits = 2; two.maximumFractionDigits = 2
+            #expect(two.format(decimalText: value.description) == value.formatted(.number.precision(.fractionLength(2)).locale(locale)), "\(text) frac2")
+            var significant = _NumberFormatting(); significant.minimumSignificantDigits = 1; significant.maximumSignificantDigits = 20
+            #expect(significant.format(decimalText: value.description) == value.formatted(.number.precision(.significantDigits(1...20)).locale(locale)), "\(text) sig20")
+        }
+        #expect(_NumberFormatting().format(decimalText: "12345678901234567890.12") == "12,345,678,901,234,567,890.12")
+    }
+
     @Test func decimalPercentAndCurrencyMatchFoundation() {
         // The stand-in implements en_US, independently of the machine's current locale.
         let locale = Locale(identifier: "en_US")
