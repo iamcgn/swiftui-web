@@ -105,9 +105,14 @@ public enum AccessibilityFixtures {
     }
 
     static func list(_ items: [String], _ identifier: String) -> String {
+        #if os(Linux)
+        // Linux's Foundation has no ListFormatter; the probe reads the wasm build.
+        return items.joined(separator: ", ")
+        #else
         let formatter = ListFormatter()
         formatter.locale = Locale(identifier: identifier)
         return formatter.string(from: items) ?? ""
+        #endif
     }
 
     public static let all: [Fixture] = [basic, actions, pickers, iOSPickers, intlLists]
