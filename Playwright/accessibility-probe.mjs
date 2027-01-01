@@ -107,7 +107,7 @@ await page.waitForTimeout(100);
 const iosScene = await untilRadios('Scene', 'Cubes,Particles,Fractal');
 check(`iOS: the unlabelled segmented picker is a radiogroup named Scene (${iosScene})`, iosScene === 'Cubes,Particles,Fractal');
 ax = await axTree();
-const rows = axFind(ax, n => n.role === 'button' && /^(Slow|Fast)/.test(n.name || '')).map(n => `${n.name.split(',')[0]}${n.pressed === true ? '*' : ''}`).join(',');
+const rows = axFind(ax, n => n.role === 'button' && /^(Slow|Fast)/.test(n.name || '')).map(n => `${n.name}${n.pressed === true ? '*' : ''}`).join(',');
 check(`iOS: the inline picker's rows are buttons, the checked one pressed (${rows})`, rows === 'Slow*,Fast');
 await browser.close();
 process.exit(ok ? 0 : 1);

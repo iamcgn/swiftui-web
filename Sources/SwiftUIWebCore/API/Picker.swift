@@ -156,8 +156,10 @@ package struct _IOSInlinePickerRows: View {
                     option
                     Spacer(minLength: 0)
                     if let tag, tag == selected {
+                        // The row's selected trait says it; the symbol isn't read as a word of its title.
                         Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
                             .padding(.trailing, PlatformMetrics.pickerInlineCheckmarkInset)
+                            .accessibilityHidden(true)
                     }
                 }
             }

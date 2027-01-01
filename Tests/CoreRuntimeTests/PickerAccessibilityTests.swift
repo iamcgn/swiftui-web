@@ -104,6 +104,8 @@ import SwiftUIWebHeadless
         let large = try #require(tree.first { $0.role == .button && $0.label.hasPrefix("Large") })
         #expect(small.isSelected != true)
         #expect(large.isSelected == true)
+        // The checkmark is not part of the checked row's title.
+        #expect(large.label == "Large")
     }
 }
 #endif
