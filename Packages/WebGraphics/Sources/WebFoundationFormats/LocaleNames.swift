@@ -130,9 +130,9 @@ extension Locale.Region {
 }
 
 extension Locale.Currency {
-    /// The currencies of the regions the locale table knows.
+    /// ISO 4217's currencies, by code.
     public static var isoCurrencies: [Locale.Currency] {
-        Set(Locale._currencies.values).sorted().map { Locale.Currency($0) }
+        Locale.Currency._isoCodes.sorted().map { Locale.Currency($0) }
     }
 }
 

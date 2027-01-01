@@ -23,7 +23,8 @@ extension Date {
         return _DateFormatInput(time: date.timeIntervalSince1970, math: math) { style in
             switch style {
             case "identifier": return timeZone.identifier
-            case "long": return timeZone.localizedName(for: .standard, locale: nil) ?? timeZone.identifier
+            // The name of the time in force at the date: standard or summer.
+            case "long": return timeZone.localizedName(for: timeZone.isDaylightSavingTime(for: date) ? .daylightSaving : .standard, locale: nil) ?? timeZone.identifier
             case "shortGeneric": return timeZone.localizedName(for: .shortGeneric, locale: nil) ?? timeZone.identifier
             case "longGeneric": return timeZone.localizedName(for: .generic, locale: nil) ?? timeZone.identifier
             default: return timeZone.abbreviation(for: date) ?? "GMT"

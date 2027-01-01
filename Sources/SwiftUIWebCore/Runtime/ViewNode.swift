@@ -78,6 +78,12 @@ open class ViewNode {
     package func invalidate() {
         guard isMounted else { return }
         if let transaction = Transaction._current {
+            // The whole transaction, for the `transaction` closures and representable contexts
+            // of the update that applies the change (its completions are claimed below, not
+            // handed on with it).
+            var recorded = transaction
+            recorded._completions = []
+            runtime.pendingTransaction = recorded
             if !transaction.disablesAnimations, let animation = transaction.animation {
                 runtime.pendingAnimation = animation
                 if animation.repeatCount == 0 { runtime.pendingRepeatingScopes.append(WeakNode(node: self)) }

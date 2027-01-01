@@ -4,6 +4,7 @@
 // on macOS and Linux too, so the wasm forms answer as Apple's do.
 import Testing
 import WebFoundation
+import WebFoundationFormats
 
 @Suite struct NSStringMethodsTests {
     private func ns(_ string: String) -> NSString { NSString(string: string) }
@@ -126,4 +127,104 @@ import WebFoundation
         #expect(lines("x\ny\nz", upTo: 2) == ["x", "y"])
         #expect(lines("a tail\nend".dropFirst(2)) == ["tail", "end"])
     }
+
+    /// `.literal` compares code units, so a precomposed "é" no longer finds "e" with a combining
+    /// accent, which the default search takes as the same character.
+    @Test func literalSearchesCompareCodeUnits() {
+        let precomposed = "caf\u{E9}"
+        #expect(precomposed.range(of: "cafe\u{301}") != nil)
+        #expect(precomposed.range(of: "cafe\u{301}", options: .literal) == nil)
+        #expect(ns(precomposed).range(of: "\u{E9}", options: .literal) == NSRange(location: 3, length: 1))
+        #expect(ns("ABC abc").range(of: "abc", options: [.literal, .caseInsensitive]) == NSRange(location: 0, length: 3))
+        #expect(ns("abc abc").range(of: "abc", options: [.literal, .backwards]) == NSRange(location: 4, length: 3))
+    }
+
+    /// `.regularExpression` reads the search string as a pattern, in the range and case the
+    /// other options give, and a replacement as a template.
+    @Test func regularExpressionSearches() throws {
+        #if os(WASI)
+        // The wasm build matches on the host's engine, which a test host may lack.
+        guard (try? NSRegularExpression(pattern: "a")) != nil else { return }
+        #endif
+        let text = "order 66, aisle 7"
+        let digits = try #require(text.range(of: "[0-9]+", options: .regularExpression))
+        #expect(text[digits] == "66")
+        #expect(ns(text).range(of: "[0-9]+", options: .regularExpression, range: NSRange(location: 9, length: 8)) == NSRange(location: 16, length: 1))
+        #expect(text.range(of: "AISLE", options: [.regularExpression, .caseInsensitive]) != nil)
+        #expect(text.range(of: "[0-9]+", options: [.regularExpression, .anchored]) == nil)
+        #expect(text.replacingOccurrences(of: "([a-z]+) ([0-9]+)", with: "$2-$1", options: .regularExpression) == "66-order, 7-aisle")
+    }
+
+    /// String's line and paragraph bounds, in its own indices, and its padding.
+    @Test func stringLineStartsAndPadding() {
+        let text = "ab\r\ncd\u{2028}ef"
+        func offset(_ index: String.Index) -> Int { text.utf16.distance(from: text.startIndex, to: index) }
+        func at(_ offset: Int) -> String.Index { text.utf16.index(text.startIndex, offsetBy: offset) }
+        var start = text.startIndex, end = text.startIndex, contentsEnd = text.startIndex
+        text.getLineStart(&start, end: &end, contentsEnd: &contentsEnd, for: at(1)..<at(1))
+        #expect([offset(start), offset(end), offset(contentsEnd)] == [0, 4, 2])
+        text.getLineStart(&start, end: &end, contentsEnd: &contentsEnd, for: at(5)..<at(5))
+        #expect([offset(start), offset(end), offset(contentsEnd)] == [4, 7, 6])
+        text.getParagraphStart(&start, end: &end, contentsEnd: &contentsEnd, for: at(5)..<at(5))
+        #expect([offset(start), offset(end), offset(contentsEnd)] == [4, 9, 9])
+        #if !os(WASI)
+        let line = text.lineRange(for: at(1)..<at(1))
+        #expect(offset(line.lowerBound) == 0 && offset(line.upperBound) == 4)
+        let paragraph = text.paragraphRange(for: at(5)..<at(5))
+        #expect(offset(paragraph.lowerBound) == 4 && offset(paragraph.upperBound) == 9)
+        #endif
+
+        #expect("abc".padding(toLength: 6, withPad: "xy", startingAt: 1) == "abcyxy")
+        #expect("abcdef".padding(toLength: 2, withPad: " ", startingAt: 0) == "ab")
+    }
+
+    @Test func fileSystemRepresentations() {
+        let path = ns("/tmp/notes.txt")
+        #expect(String(cString: path.fileSystemRepresentation) == "/tmp/notes.txt")
+        var buffer = [CChar](repeating: 1, count: 32)
+        let fits = path.getFileSystemRepresentation(&buffer, maxLength: buffer.count)
+        #expect(fits)
+        let written = buffer.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+        #expect(written == "/tmp/notes.txt")
+        var small = [CChar](repeating: 0, count: 4)
+        let fitsSmall = path.getFileSystemRepresentation(&small, maxLength: small.count)
+        #expect(!fitsSmall)
+    }
+
+    #if os(WASI)
+    /// A Turkish locale folds "I" to dotless "ı", so the search finds what the root locale's
+    /// folding doesn't.
+    @Test func searchesFoldCaseAsTheLocaleDoes() {
+        let city = ns("IĞDIR")
+        let whole = NSRange(location: 0, length: city.length)
+        #expect(city.range(of: "ığdır", options: .caseInsensitive, range: whole, locale: Locale(identifier: "tr_TR")) == whole)
+        #expect(city.range(of: "ığdır", options: .caseInsensitive, range: whole, locale: nil).location == NSNotFound)
+    }
+
+    /// Completion over the page's file system: the entries of the typed directory that start
+    /// with the typed name, the longest path they share, and the extensions filtered.
+    @Test func completingPaths() throws {
+        let directory = NSTemporaryDirectory() + "completion-\(UUID().uuidString)/"
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        for name in ["alpha.txt", "alphabet.md", "beta.txt"] {
+            FileManager.default.createFile(atPath: directory + name, contents: Data("x".utf8))
+        }
+        var name: NSString?
+        var matches: NSArray?
+        let count = ns(directory + "alp").completePath(into: &name, caseSensitive: true, matchesInto: &matches, filterTypes: nil)
+        let shared = name.map { String($0) }
+        let found = Set(matches?.compactMap { $0 as? String } ?? [])
+        #expect(count == 2)
+        #expect(shared == directory + "alpha")
+        #expect(found == [directory + "alpha.txt", directory + "alphabet.md"])
+
+        let typed = ns(directory + "ALP").completePath(into: &name, caseSensitive: false, matchesInto: &matches, filterTypes: ["txt"])
+        let only = name.map { String($0) }
+        #expect(typed == 1)
+        #expect(only == directory + "alpha.txt")
+        let none = ns(directory + "gamma").completePath(into: &name, caseSensitive: true, matchesInto: nil, filterTypes: nil)
+        #expect(none == 0)
+    }
+    #endif
 }

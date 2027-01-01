@@ -168,6 +168,43 @@ import WebGraphics
         #expect(commands(r).contains("fillRect(210, 80, 40, 40) \(Self.blue)"))
     }
 
+    struct MarkKey: TransactionKey { static let defaultValue = "none" }
+    final class Seen { var entries: [String] = [] }
+
+    struct ReadTransaction: View {
+        let model: Model
+        let seen: Seen
+        var body: some View {
+            Color.red.frame(width: 40, height: 40).padding(.leading, model.inset)
+                .transaction { t in
+                    seen.entries.append("\(t[MarkKey.self]) \(t.disablesAnimations) \(t.isContinuous) \(t.scrollTargetAnchor == .top)")
+                }
+        }
+    }
+
+    /// A `transaction` closure gets the whole transaction of the change: the custom keys and the
+    /// flags set with `withTransaction`, not a fresh one holding the animation alone.
+    @Test func aTransactionClosureSeesTheChangesKeysAndFlags() {
+        let model = Model()
+        let seen = Seen()
+        let r = runtime(ReadTransaction(model: model, seen: seen))
+        var transaction = Transaction()
+        transaction[MarkKey.self] = "mark"
+        transaction.disablesAnimations = true
+        transaction.isContinuous = true
+        transaction.scrollTargetAnchor = .top
+        withTransaction(transaction) { model.inset = 10 }
+        relayout(r)
+        #expect(seen.entries.last == "mark true true true")
+        #expect(!r.isAnimating)
+        withTransaction(\.isContinuous, true) { model.inset = 20 }
+        relayout(r)
+        #expect(seen.entries.last == "none false true false")
+        model.inset = 30
+        relayout(r)
+        #expect(seen.entries.last == "none false false false")
+    }
+
     struct Fading: View {
         let model: Model
         var body: some View {

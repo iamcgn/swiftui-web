@@ -1137,9 +1137,34 @@ extension Locale {
     /// The locale's region.
     public var region: Region? { regionCode.map { Region($0) } }
 
-    /// The currency of the locale's region, as an ISO 4217 code ("USD" for en_US, "EUR" for
-    /// de_DE); nil when the locale names no region, or one not in the table below.
-    public var currencyCode: String? { regionCode.flatMap { Locale._currencies[$0.uppercased()] } }
+    /// The locale's currency as an ISO 4217 code: the one its identifier names, with an ICU
+    /// keyword ("en_US@currency=EUR") or a BCP 47 one ("en-US-u-cu-eur"), as Foundation reads
+    /// them, else its region's ("USD" for en_US, "EUR" for de_DE); nil when the locale names
+    /// neither, or a region not in the table below.
+    public var currencyCode: String? { _currencyKeyword ?? regionCode.flatMap { Locale._currencies[$0.uppercased()] } }
+
+    /// The currency an identifier's keywords name, uppercased.
+    var _currencyKeyword: String? {
+        let parts = identifier.split(separator: "@", maxSplits: 1)
+        if parts.count == 2 {
+            for keyword in parts[1].split(separator: ";") {
+                let pair = keyword.split(separator: "=", maxSplits: 1)
+                if pair.count == 2, pair[0].lowercased() == "currency", !pair[1].isEmpty { return pair[1].uppercased() }
+            }
+        }
+        // A BCP 47 extension: after the "u" singleton, keys of two characters each followed by
+        // their values, up to the next singleton.
+        let subtags = parts[0].split { $0 == "-" || $0 == "_" }.map { $0.lowercased() }
+        guard var index = subtags.firstIndex(of: "u") else { return nil }
+        index += 1
+        while index < subtags.count, subtags[index].count > 1 {
+            if subtags[index] == "cu", index + 1 < subtags.count, (3...8).contains(subtags[index + 1].count) {
+                return subtags[index + 1].uppercased()
+            }
+            index += 1
+        }
+        return nil
+    }
 
     /// The symbol the locale writes its own currency with ("$" for en_US, "€" for de_DE), else
     /// the currency's code.

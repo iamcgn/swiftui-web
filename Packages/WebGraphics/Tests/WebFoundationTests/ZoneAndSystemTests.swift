@@ -52,6 +52,27 @@ private func withFoundationZones<R>(_ body: () throws -> R) rethrows -> R {
         }
     }
 
+    /// The instant a zone's standard or daylight-saving name is asked of the host at
+    /// (`TimeZone.localizedName(for:locale:)`): one in that time, from a winter or a summer date,
+    /// in either hemisphere; a zone that saves no daylight, and a fixed one, keep the date.
+    @Test func nameInstantsFallInTheTimeNamed() {
+        withFoundationZones {
+            let winter = 1_767_225_600.0, summer = 1_782_000_000.0   // 2026-01-01, 2026-06-21
+            for name in ["America/New_York", "Europe/Berlin", "Pacific/Auckland"] {
+                let zone = TimeZone(identifier: name)!
+                let rule = _ZoneRule.named(name)
+                for start in [winter, summer] {
+                    let standard = Date(timeIntervalSince1970: rule.nameInstant(daylight: false, near: start))
+                    let daylight = Date(timeIntervalSince1970: rule.nameInstant(daylight: true, near: start))
+                    #expect(!zone.isDaylightSavingTime(for: standard), "standard \(name) \(start)")
+                    #expect(zone.isDaylightSavingTime(for: daylight), "daylight \(name) \(start)")
+                }
+            }
+            #expect(_ZoneRule.named("Asia/Kolkata").nameInstant(daylight: true, near: winter) == winter)
+            #expect(_ZoneRule.fixed(3600).nameInstant(daylight: false, near: summer) == summer)
+        }
+    }
+
     @Test func calendarFieldsAndCompositionAcrossDaylightSaving() {
         withFoundationZones {
             for name in Self.zones {

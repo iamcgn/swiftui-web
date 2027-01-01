@@ -26,18 +26,25 @@ import SwiftUIWebHeadless
 
     struct Hero: View {
         let model: Model
+        var properties: MatchedGeometryProperties = .frame
         @Namespace private var space
         var body: some View {
             VStack(spacing: 0) {
                 if model.top {
-                    Color.red.frame(width: 40, height: 40).matchedGeometryEffect(id: "box", in: space)._probe("top")
+                    Color.red.frame(width: 40, height: 40).matchedGeometryEffect(id: "box", in: space, properties: properties)._probe("top")
                 }
                 Color.clear.frame(width: 200, height: 100)
                 if !model.top {
-                    Color.red.frame(width: 80, height: 40).matchedGeometryEffect(id: "box", in: space)._probe("bottom")
+                    Color.red.frame(width: 80, height: 40).matchedGeometryEffect(id: "box", in: space, properties: properties)._probe("bottom")
                 }
             }
         }
+    }
+
+    /// A namespace is Sendable, as Apple's is.
+    @Test func namespacesAreSendable() {
+        func requireSendable<T: Sendable>(_: T.Type) -> Bool { true }
+        #expect(requireSendable(Namespace.self))
     }
 
     @Test func namespacesAreDistinctAndStable() {
@@ -100,6 +107,39 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["follower"] == CGRect(x: 60, y: 50, width: 200, height: 100))
         let blue = commands(r).filter { $0.hasPrefix("fillRect(") && $0.hasSuffix("#0088FF") }
         #expect(blue == ["fillRect(160, 80, 40, 40) #0088FF"])
+    }
+
+    /// With `.position` only, the arriving box keeps its own size and glides from the old box's
+    /// centre; the ghost keeps its size too and glides to the new centre. Nothing scales.
+    @Test func arrivalGlidesOnlyThePositionWhenOnlyThePositionIsMatched() {
+        let model = Model()
+        let r = runtime(Hero(model: model, properties: .position))
+        withAnimation(.linear(duration: 1)) { model.top = false }
+        relayout(r)
+        #expect(r.probeFrames["bottom"] == CGRect(x: 120, y: 130, width: 80, height: 40))
+        r.advanceAnimations(elapsed: 0.5)
+        let mid = commands(r)
+        let reds = Set(mid.filter { $0.hasPrefix("fillRect(") && $0.hasSuffix(Self.red) })
+        // From (120, 30) to (120, 130) at 80x40; the ghost from (140, 30) to (140, 130) at 40x40.
+        #expect(reds == ["fillRect(120, 80, 80, 40) \(Self.red)", "fillRect(140, 80, 40, 40) \(Self.red)"])
+        let concats = mid.filter { $0.hasPrefix("concat(") }
+        #expect(concats.isEmpty)
+    }
+
+    /// With `.size` only, the arriving box stays where it is and grows from the old box's size;
+    /// the ghost stays where it was and grows to the new size.
+    @Test func arrivalGlidesOnlyTheSizeWhenOnlyTheSizeIsMatched() {
+        let model = Model()
+        let r = runtime(Hero(model: model, properties: .size))
+        withAnimation(.linear(duration: 1)) { model.top = false }
+        relayout(r)
+        r.advanceAnimations(elapsed: 0.5)
+        let mid = commands(r)
+        let reds = Set(mid.filter { $0.hasPrefix("fillRect(") && $0.hasSuffix(Self.red) })
+        // Origins stay put (120, 130 and 140, 30); the widths scale through concat ops (40 → 60, 40 → 60).
+        #expect(reds == ["fillRect(120, 130, 80, 40) \(Self.red)", "fillRect(140, 30, 40, 40) \(Self.red)"])
+        let concats = mid.filter { $0.hasPrefix("concat(") }
+        #expect(concats.count == 2)
     }
 }
 #endif

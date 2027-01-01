@@ -129,6 +129,30 @@ extension Locale: CurrencyNaming {}
         #expect(Decimal(string: "2.5")!.formatted(.number.rounded(rule: .down).precision(.fractionLength(0)).locale(english)) == "2")
     }
 
+    // An amount's sign on a Decimal style too, and the accounting form as the locale writes it:
+    // in parentheses in English, with its minus in German (CLDR's German accounting pattern).
+    @Test func decimalAmountsTakeASignStrategy() {
+        let dollars = Decimal.FormatStyle.Currency(code: "USD").locale(english)
+        #expect(Decimal(string: "-3")!.formatted(dollars.sign(strategy: .accounting)) == "($3.00)")
+        #expect(Decimal(string: "3")!.formatted(dollars.sign(strategy: .always())) == "+$3.00")
+        #expect(Decimal(string: "-3")!.formatted(dollars.sign(strategy: .never)) == "$3.00")
+        let german = Locale(identifier: "de_DE")
+        let euros = Decimal.FormatStyle.Currency(code: "EUR").locale(german).sign(strategy: .accounting)
+        #expect(Decimal(string: "-1234.5")!.formatted(euros) == "-1.234,50\u{00A0}€")
+        #expect((-1234.5).formatted(.currency(code: "EUR").sign(strategy: .accounting).locale(german)) == "-1.234,50\u{00A0}€")
+    }
+
+    // Whole digits at an integer length: zeros before a short value, the highest digits of a
+    // long one dropped, as ICU's integer width writes them.
+    @Test func integerLengths() {
+        #expect(5.formatted(.number.precision(.integerLength(2)).locale(english)) == "05")
+        #expect(12345.formatted(.number.precision(.integerLength(1...3)).locale(english)) == "345")
+        #expect(1234.5.formatted(.number.precision(.integerLength(2)).locale(english)) == "34.5")
+        #expect(7.5.formatted(.number.precision(.integerAndFractionLength(integer: 3, fraction: 2)).locale(english)) == "007.50")
+        #expect(12.0.formatted(.number.precision(.integerAndFractionLength(integerLimits: 1..., fractionLimits: 1...2)).locale(english)) == "12.0")
+        #expect(Decimal(string: "3.25")!.formatted(.number.precision(.integerLength(3...)).locale(english)) == "003.25")
+    }
+
     // FoodTruck's sales charts: significant digits round whole digits and pad to the minimum.
     @Test func significantDigits() {
         #expect(12345.0.formatted(.number.precision(.significantDigits(3)).locale(english)) == "12,300")

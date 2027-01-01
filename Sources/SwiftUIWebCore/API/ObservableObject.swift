@@ -18,7 +18,7 @@ package final class _ObjectSubscription {
         guard id != objectID else { return }
         cancellable?.cancel()
         objectID = id
-        cancellable = object.objectWillChange.subscribe { [weak node] in node?.invalidate() }
+        cancellable = object._subscribeToObjectWillChange { [weak node] in node?.invalidate() }
     }
 }
 

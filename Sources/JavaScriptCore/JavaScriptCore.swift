@@ -146,7 +146,13 @@ open class JSContext: @unchecked Sendable {
         case let value as Character: return _JSEngine.string(String(value))
         case let value as Bool: return .boolean(value)
         case let value as NSNumber:
-            return value.objCType.pointee == CChar(UInt8(ascii: "c")) ? .boolean(value.boolValue) : .number(value.doubleValue)
+            // A boolean by what it holds on wasm, where "c" is an Int8's objCType too.
+            #if os(WASI)
+            let boolean = value._webIsBoolean
+            #else
+            let boolean = value.objCType.pointee == CChar(UInt8(ascii: "c"))
+            #endif
+            return boolean ? .boolean(value.boolValue) : .number(value.doubleValue)
         case let value as Date: return _JSEngine.date(value.timeIntervalSince1970 * 1000, in: global)
         case let value as any BinaryInteger: return .number(Double(value))
         case let value as any BinaryFloatingPoint: return .number(Double(value))

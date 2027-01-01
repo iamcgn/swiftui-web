@@ -27,6 +27,10 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// at least the minimum, at most the maximum (nil: no limit). Nil: fraction digits apply.
     public var minimumSignificantDigits: Int?
     public var maximumSignificantDigits: Int?
+    /// The whole digits shown (`precision(.integerLength(_:))`): at least the minimum, padded
+    /// with zeros, and at most the maximum, the highest dropped (nil: no limit).
+    public var minimumIntegerDigits = 1
+    public var maximumIntegerDigits: Int?
     /// A negative value that an increment rounded to zero keeps its sign ("-0"), as ICU writes it.
     private var showsNegativeZero = false
     /// When a sign is shown (`sign(strategy:)`): a minus only (automatic), none, or a plus too,
@@ -55,6 +59,10 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// ("€ 1,50" in Dutch), or after them after a space ("1,50 €" in German).
     public enum CurrencyPlacement: Hashable, Sendable { case before, beforeSpaced, after }
     public var currencyPlacement = CurrencyPlacement.before
+    /// Whether the accounting form puts a negative amount in parentheses, as most locales'
+    /// does ("($1.50)", "(1,50 €)" in French); German, Spanish, Italian and Russian write it
+    /// with the minus, as their standard form (CLDR's accounting patterns).
+    public var accountingUsesParentheses = true
     /// The BCP 47 locale of a language other than English (`localized(_:)`), for the host's
     /// compact names ("1,2 Mio." in German); nil in English.
     public var compactLocale: String?
@@ -99,6 +107,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         case "de", "es", "fr": copy.percentSuffix = "\u{00A0}%"
         default: copy.percentSuffix = "%"
         }
+        copy.accountingUsesParentheses = !["de", "es", "it", "ru"].contains(language)
         copy.compactLocale = language == "en" ? nil : language + (region.map { "-" + $0 } ?? "")
         return copy
     }
@@ -208,7 +217,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         while fraction.count > range.lowerBound, fraction.last == 0 { fraction.removeLast() }
         while fraction.count < range.lowerBound { fraction.append(0) }
         while integer.count > 1, integer.first == 0 { integer.removeFirst() }
-        var integerPart = integer.isEmpty ? "0" : integer.map { String($0) }.joined()
+        var integerPart = integerLength(integer.isEmpty ? "0" : integer.map { String($0) }.joined(), beforeFraction: !fraction.isEmpty)
         if usesGrouping { integerPart = grouped(integerPart) }
         let negative = isNegative && (showsNegativeZero || integer.contains { $0 != 0 } || fraction.contains { $0 != 0 })
         return assemble(integer: integerPart, fraction: fraction.map { String($0) }.joined(), negative: negative)
@@ -392,7 +401,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         // Zero shows one significant digit, its "0".
         var shown = digits.isEmpty ? 1 : (exponent > 0 ? integer.count + fraction.count : fraction.count + exponent)
         while shown < minimum { fraction.append(0); shown += 1 }
-        var integerPart = integer.isEmpty ? "0" : integer.map { String($0) }.joined()
+        var integerPart = integerLength(integer.isEmpty ? "0" : integer.map { String($0) }.joined(), beforeFraction: !fraction.isEmpty)
         if usesGrouping { integerPart = grouped(integerPart) }
         return assemble(integer: integerPart, fraction: fraction.map { String($0) }.joined(), negative: negative && !digits.isEmpty)
     }
@@ -535,11 +544,27 @@ public struct _NumberFormatting: Hashable, Sendable {
             return plain.format(shown)
         }
         let magnitude = value.magnitude
-        var integerPart = String(magnitude)
-        if usesGrouping { integerPart = grouped(integerPart) }
         let range = fractionRange
         let fraction = String(repeating: "0", count: range.lowerBound)
+        var integerPart = integerLength(String(magnitude), beforeFraction: !fraction.isEmpty)
+        if usesGrouping { integerPart = grouped(integerPart) }
         return assemble(integer: integerPart, fraction: fraction, negative: value < 0)
+    }
+
+    /// The whole digits (no leading zeros but a lone "0") at the integer length asked for, as
+    /// ICU's integer width writes them: past the maximum the highest digits are dropped ("1234"
+    /// at two is "34"), short of the minimum zeros come first ("5" at two is "05"), and with a
+    /// minimum of zero a lone zero before a fraction is left out ("0.5" is ".5").
+    private func integerLength(_ digits: String, beforeFraction: Bool) -> String {
+        guard minimumIntegerDigits != 1 || maximumIntegerDigits != nil else { return digits }
+        var digits = Substring(digits)
+        if let maximum = maximumIntegerDigits, digits.count > maximum { digits = digits.suffix(max(0, maximum)) }
+        while digits.count > max(1, minimumIntegerDigits), digits.first == "0" { digits = digits.dropFirst() }
+        var text = String(repeating: "0", count: max(0, minimumIntegerDigits - digits.count)) + digits
+        if minimumIntegerDigits == 0, text == "0", beforeFraction { text = "" }
+        // Nothing left and no fraction to show: the zero stays.
+        if text.isEmpty, !beforeFraction { text = "0" }
+        return text
     }
 
     private func assemble(integer: String, fraction: String, negative: Bool) -> String {
@@ -555,7 +580,13 @@ public struct _NumberFormatting: Hashable, Sendable {
         case .always(let includingZero):
             sign = negative ? minusSign : (zero && !includingZero ? "" : "+")
         case .accounting(let always, let includingZero):
-            if negative, case .currency(let code) = style { return "(" + localSymbol(code) + body + ")" }
+            // A negative amount in parentheses where the locale's accounting form has them, the
+            // symbol inside where the locale puts it ("($1.50)", "(1,50 €)"); else with its minus.
+            if negative, case .currency = style, accountingUsesParentheses {
+                var positive = self
+                positive.signDisplay = .automatic
+                return "(" + positive.assemble(integer: integer, fraction: fraction, negative: false) + ")"
+            }
             sign = negative ? minusSign : (always && !(zero && !includingZero) ? "+" : "")
         }
         switch style {
@@ -722,8 +753,37 @@ public enum NumberFormatStyleConfiguration {
         /// Significant digits instead of fraction digits (nil: fraction digits).
         package var minimumSignificant: Int? = nil
         package var maximumSignificant: Int? = nil
+        /// Whole digits: at least the minimum (nil: one), at most the maximum (nil: no limit).
+        package var minimumInteger: Int? = nil
+        package var maximumInteger: Int? = nil
 
         public static func fractionLength(_ length: Int) -> Precision { Precision(minimum: length, maximum: length) }
+        /// Exactly `length` whole digits: zeros before a shorter value ("05"), the highest digits of
+        /// a longer one dropped ("1234" at two is "34"); the fraction as the style's default.
+        public static func integerLength(_ length: Int) -> Precision {
+            Precision(minimum: 0, maximum: nil, minimumInteger: length, maximumInteger: length)
+        }
+        /// Between the range's bounds of whole digits (an open upper bound: no limit).
+        public static func integerLength<R: RangeExpression>(_ limits: R) -> Precision where R.Bound == Int {
+            let range = Precision.integerBounds(limits)
+            return Precision(minimum: 0, maximum: nil, minimumInteger: range.minimum, maximumInteger: range.maximum)
+        }
+        /// Exactly `integer` whole digits and `fraction` fraction digits.
+        public static func integerAndFractionLength(integer: Int, fraction: Int) -> Precision {
+            Precision(minimum: fraction, maximum: fraction, minimumInteger: integer, maximumInteger: integer)
+        }
+        /// Whole and fraction digits each between their range's bounds.
+        public static func integerAndFractionLength<R1: RangeExpression, R2: RangeExpression>(integerLimits: R1, fractionLimits: R2) -> Precision
+            where R1.Bound == Int, R2.Bound == Int {
+            let whole = Precision.integerBounds(integerLimits)
+            let fraction = fractionLimits.relative(to: 0..<100)
+            return Precision(minimum: fraction.lowerBound, maximum: fraction.upperBound - 1, minimumInteger: whole.minimum, maximumInteger: whole.maximum)
+        }
+        /// A range of whole digits as its minimum and maximum (nil for an open upper bound).
+        private static func integerBounds<R: RangeExpression>(_ limits: R) -> (minimum: Int, maximum: Int?) where R.Bound == Int {
+            let range = limits.relative(to: 0..<1000)
+            return (range.lowerBound, range.upperBound >= 1000 ? nil : range.upperBound - 1)
+        }
         public static func fractionLength<R: RangeExpression>(_ limits: R) -> Precision where R.Bound == Int {
             let range = limits.relative(to: 0..<100)
             return Precision(minimum: range.lowerBound, maximum: range.upperBound - 1)
@@ -779,6 +839,8 @@ extension _NumberFormatting {
         copy.maximumFractionDigits = precision.maximum
         copy.minimumSignificantDigits = precision.minimumSignificant
         copy.maximumSignificantDigits = precision.maximumSignificant
+        copy.minimumIntegerDigits = precision.minimumInteger ?? 1
+        copy.maximumIntegerDigits = precision.maximumInteger
         return copy
     }
 

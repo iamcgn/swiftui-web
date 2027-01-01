@@ -16,20 +16,22 @@ open class NSNumber: _WebObjectBase, Comparable, @unchecked Sendable,
                      ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral, ExpressibleByBooleanLiteral {
     fileprivate enum Storage: Sendable { case int(Int64), uint(UInt64), double(Double), bool(Bool) }
     fileprivate let storage: Storage
+    /// The type the number was made with, for `objCType` alone (the value is `storage`'s).
+    fileprivate let _objCCode: _ObjCNumberCode
 
-    public init(value: Int) { storage = .int(Int64(value)) }
-    public init(value: Int8) { storage = .int(Int64(value)) }
-    public init(value: Int16) { storage = .int(Int64(value)) }
-    public init(value: Int32) { storage = .int(Int64(value)) }
-    public required init(value: Int64) { storage = .int(value) }
-    public init(value: UInt) { storage = .uint(UInt64(value)) }
-    public init(value: UInt8) { storage = .uint(UInt64(value)) }
-    public init(value: UInt16) { storage = .uint(UInt64(value)) }
-    public init(value: UInt32) { storage = .uint(UInt64(value)) }
-    public init(value: UInt64) { storage = .uint(value) }
-    public required init(value: Double) { storage = .double(value) }
-    public init(value: Float) { storage = .double(Double(value)) }
-    public init(value: Bool) { storage = .bool(value) }
+    public init(value: Int) { storage = .int(Int64(value)); _objCCode = .longLong }
+    public init(value: Int8) { storage = .int(Int64(value)); _objCCode = .char }
+    public init(value: Int16) { storage = .int(Int64(value)); _objCCode = .short }
+    public init(value: Int32) { storage = .int(Int64(value)); _objCCode = .int }
+    public required init(value: Int64) { storage = .int(value); _objCCode = .longLong }
+    public init(value: UInt) { storage = .uint(UInt64(value)); _objCCode = .unsigned(UInt64(value)) }
+    public init(value: UInt8) { storage = .uint(UInt64(value)); _objCCode = .short }
+    public init(value: UInt16) { storage = .uint(UInt64(value)); _objCCode = .int }
+    public init(value: UInt32) { storage = .uint(UInt64(value)); _objCCode = .longLong }
+    public init(value: UInt64) { storage = .uint(value); _objCCode = .unsigned(value) }
+    public required init(value: Double) { storage = .double(value); _objCCode = .double }
+    public init(value: Float) { storage = .double(Double(value)); _objCCode = .float }
+    public init(value: Bool) { storage = .bool(value); _objCCode = .char }
 
     public required convenience init(integerLiteral value: Int) { self.init(value: value) }
     public required convenience init(floatLiteral value: Double) { self.init(value: value) }
@@ -40,7 +42,10 @@ open class NSNumber: _WebObjectBase, Comparable, @unchecked Sendable,
         guard let number = coder.decodeObject(forKey: "NS.number").flatMap(NSNumber._archived) else { return nil }
         self.init(_storage: number.storage)
     }
-    fileprivate init(_storage: Storage) { storage = _storage }
+    fileprivate init(_storage: Storage) {
+        storage = _storage
+        _objCCode = _ObjCNumberCode(_storage)
+    }
 
     // An `NSObject` (ObjectBase.swift), so `@objc` members take `NSNumber` and `NSDecimalNumber`
     // (RevenueCat's `pricePerDay`) and `Decimal`, which bridges to it, is representable too.
@@ -58,20 +63,22 @@ public final class NSNumber: _WebObjectBase, Comparable, @unchecked Sendable,
                      ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral, ExpressibleByBooleanLiteral {
     fileprivate enum Storage: Sendable { case int(Int64), uint(UInt64), double(Double), bool(Bool) }
     fileprivate let storage: Storage
+    /// The type the number was made with, for `objCType` alone (the value is `storage`'s).
+    fileprivate let _objCCode: _ObjCNumberCode
 
-    public init(value: Int) { storage = .int(Int64(value)) }
-    public init(value: Int8) { storage = .int(Int64(value)) }
-    public init(value: Int16) { storage = .int(Int64(value)) }
-    public init(value: Int32) { storage = .int(Int64(value)) }
-    public init(value: Int64) { storage = .int(value) }
-    public init(value: UInt) { storage = .uint(UInt64(value)) }
-    public init(value: UInt8) { storage = .uint(UInt64(value)) }
-    public init(value: UInt16) { storage = .uint(UInt64(value)) }
-    public init(value: UInt32) { storage = .uint(UInt64(value)) }
-    public init(value: UInt64) { storage = .uint(value) }
-    public init(value: Double) { storage = .double(value) }
-    public init(value: Float) { storage = .double(Double(value)) }
-    public init(value: Bool) { storage = .bool(value) }
+    public init(value: Int) { storage = .int(Int64(value)); _objCCode = .longLong }
+    public init(value: Int8) { storage = .int(Int64(value)); _objCCode = .char }
+    public init(value: Int16) { storage = .int(Int64(value)); _objCCode = .short }
+    public init(value: Int32) { storage = .int(Int64(value)); _objCCode = .int }
+    public init(value: Int64) { storage = .int(value); _objCCode = .longLong }
+    public init(value: UInt) { storage = .uint(UInt64(value)); _objCCode = .unsigned(UInt64(value)) }
+    public init(value: UInt8) { storage = .uint(UInt64(value)); _objCCode = .short }
+    public init(value: UInt16) { storage = .uint(UInt64(value)); _objCCode = .int }
+    public init(value: UInt32) { storage = .uint(UInt64(value)); _objCCode = .longLong }
+    public init(value: UInt64) { storage = .uint(value); _objCCode = .unsigned(value) }
+    public init(value: Double) { storage = .double(value); _objCCode = .double }
+    public init(value: Float) { storage = .double(Double(value)); _objCCode = .float }
+    public init(value: Bool) { storage = .bool(value); _objCCode = .char }
 
     public convenience init(integerLiteral value: Int) { self.init(value: value) }
     public convenience init(floatLiteral value: Double) { self.init(value: value) }
@@ -82,7 +89,10 @@ public final class NSNumber: _WebObjectBase, Comparable, @unchecked Sendable,
         guard let number = coder.decodeObject(forKey: "NS.number").flatMap(NSNumber._archived) else { return nil }
         self.init(_storage: number.storage)
     }
-    fileprivate init(_storage: Storage) { storage = _storage }
+    fileprivate init(_storage: Storage) {
+        storage = _storage
+        _objCCode = _ObjCNumberCode(_storage)
+    }
 
     public var description: String { _description }
 }
@@ -117,6 +127,24 @@ extension NSNumber: NSSecureCoding {
     }
 }
 
+/// The C types `objCType` names.
+fileprivate enum _ObjCNumberCode: Sendable {
+    case char, short, int, longLong, unsignedLongLong, float, double
+
+    /// `Int64`'s for an unsigned value it holds, else `UInt64`'s.
+    static func unsigned(_ value: UInt64) -> _ObjCNumberCode { value > UInt64(Int64.max) ? .unsignedLongLong : .longLong }
+
+    /// The type of a number read back from an archive, which keeps only the value.
+    init(_ storage: NSNumber.Storage) {
+        switch storage {
+        case .int: self = .longLong
+        case .uint(let value): self = .unsigned(value)
+        case .double: self = .double
+        case .bool: self = .char
+        }
+    }
+}
+
 extension NSNumber {
     fileprivate var _doubleValue: Double {
         switch storage {
@@ -140,17 +168,29 @@ extension NSNumber {
         default: return UInt64(truncatingIfNeeded: int64Value)
         }
     }
-    /// The Objective-C type code of the stored value: "q" for a signed integer, "Q" for an
-    /// unsigned one, "d" for a floating-point number and "c" for a boolean.
+    /// The Objective-C type code of the type the number was made with, as Apple's reads: "c" for
+    /// an `Int8` or a boolean, "s" for an `Int16`, "i" for an `Int32`, "q" for an `Int64` or `Int`,
+    /// "f" for a `Float` and "d" for a `Double`. Core Foundation has no unsigned types, so an
+    /// unsigned integer reads as the next wider signed one ("s" for a `UInt8`, "i" for a `UInt16`,
+    /// "q" for a `UInt32`, a `UInt64` or a `UInt`), and "Q" only for a value past `Int64.max`.
     public var objCType: UnsafePointer<CChar> {
-        let code: StaticString
-        switch storage {
-        case .int: code = "q"
-        case .uint: code = "Q"
-        case .double: code = "d"
-        case .bool: code = "c"
+        let text: StaticString
+        switch _objCCode {
+        case .char: text = "c"
+        case .short: text = "s"
+        case .int: text = "i"
+        case .longLong: text = "q"
+        case .unsignedLongLong: text = "Q"
+        case .float: text = "f"
+        case .double: text = "d"
         }
-        return UnsafeRawPointer(code.utf8Start).assumingMemoryBound(to: CChar.self)
+        return UnsafeRawPointer(text.utf8Start).assumingMemoryBound(to: CChar.self)
+    }
+    /// Whether the number holds a boolean (`NSNumber(value: true)`, `kCFBooleanTrue`), which
+    /// Apple's Core Foundation tells apart as a `CFBoolean`: its `objCType` "c" is an `Int8`'s too.
+    public var _webIsBoolean: Bool {
+        if case .bool = storage { return true }
+        return false
     }
     public var int8Value: Int8 { Int8(truncatingIfNeeded: int64Value) }
     public var int16Value: Int16 { Int16(truncatingIfNeeded: int64Value) }

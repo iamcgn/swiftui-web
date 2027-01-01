@@ -36,10 +36,44 @@ extension String {
     public static func localizedStringWithFormat(_ format: String, _ arguments: Any...) -> String {
         _PrintfFormat.format(format, arguments, locale: Locale.current)
     }
+}
 
-    /// The string with `%` conversions filled from `arguments`, as `String(format:)`.
-    public func appendingFormat(_ format: String, _ arguments: Any...) -> String {
-        self + _PrintfFormat.format(format, arguments)
+extension StringProtocol {
+    /// The string with a format appended, its `%` conversions filled from `arguments` as
+    /// `String(format:)` fills them; on a substring too, and with a format of any string type,
+    /// as Foundation's `StringProtocol` member takes them.
+    public func appendingFormat<T: StringProtocol>(_ format: T, _ arguments: Any...) -> String {
+        String(self) + _PrintfFormat.format(String(format), arguments)
+    }
+}
+
+// The string object's format members, as Foundation's Swift overlay gives `NSString` and
+// `NSMutableString` them: the arguments fill the format as `String(format:)`'s do.
+extension _WebNSString {
+    public convenience init(format: String, locale: Locale?, _ arguments: Any...) {
+        self.init(string: _PrintfFormat.format(format, arguments, locale: locale))
+    }
+    /// The arguments as an array, where Foundation's takes a `va_list`.
+    public convenience init(format: String, arguments: [Any]) {
+        self.init(string: _PrintfFormat.format(format, arguments))
+    }
+    public convenience init(format: String, locale: Locale?, arguments: [Any]) {
+        self.init(string: _PrintfFormat.format(format, arguments, locale: locale))
+    }
+    /// A string of the receiving class formatted in the current locale's conventions.
+    public class func localizedStringWithFormat(_ format: NSString, _ arguments: Any...) -> Self {
+        self.init(string: _PrintfFormat.format(format.string, arguments, locale: Locale.current))
+    }
+    /// A new string: this one with the format appended.
+    public func appendingFormat(_ format: NSString, _ arguments: Any...) -> NSString {
+        NSString(string: string + _PrintfFormat.format(format.string, arguments))
+    }
+}
+
+extension NSMutableString {
+    /// Appends the format, its conversions filled from `arguments`.
+    public func appendFormat(_ format: NSString, _ arguments: Any...) {
+        append(_PrintfFormat.format(format.string, arguments))
     }
 }
 #endif

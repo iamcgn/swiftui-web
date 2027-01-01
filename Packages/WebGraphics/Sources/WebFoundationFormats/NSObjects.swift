@@ -610,6 +610,10 @@ public final class NSTimeZone: NSObject, _WebValueObject, @unchecked Sendable {
     public class var system: TimeZone { TimeZone.current }
     public override func isEqual(_ object: Any?) -> Bool { (object as? NSTimeZone)?._webValue == _webValue }
     public override var hash: Int { _webValue.hashValue }
+    /// The styles of a zone's name. Apple declares the type here and `TimeZone.NameStyle` as its
+    /// other name; here `TimeZone`, in the module below, declares it, and this is the other name.
+    public typealias NameStyle = TimeZone.NameStyle
+    public func localizedName(_ style: NSTimeZone.NameStyle, locale: Locale?) -> String? { _webValue.localizedName(for: style, locale: locale) }
 }
 extension TimeZone: _WebObjectBridged { public typealias _ObjectiveCType = NSTimeZone }
 

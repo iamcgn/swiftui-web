@@ -190,6 +190,37 @@ extension Runtime {
     }
 }
 
+extension Runtime {
+    /// The transaction of the update applied now at `node`, as a `transaction` closure and a
+    /// representable's context see it: the one whose state change is being applied (its
+    /// custom keys and flags, `withTransaction`), as the nearest enclosing `transaction` scope
+    /// changed it in this pass, with `animation` (the animation that reaches the node).
+    package func transactionOfUpdate(at node: ViewNode?, animation: Animation?) -> Transaction {
+        var transaction = updateTransaction ?? Transaction()
+        if activeAnimationScopes > 0 {
+            let target = upcomingLayoutPass
+            var current = node
+            while let candidate = current {
+                if let scope = candidate as? any _TransactionScoping, scope.scopeGeneration == target, let scoped = scope.scopeTransaction {
+                    transaction = scoped
+                    break
+                }
+                current = candidate.parent
+            }
+        }
+        transaction.animation = animation
+        return transaction
+    }
+}
+
+/// A `transaction` scope: the transaction its closure made in its last update, which the
+/// subtree's updates of that pass see.
+@MainActor
+package protocol _TransactionScoping: AnyObject {
+    var scopeTransaction: Transaction? { get }
+    var scopeGeneration: UInt64 { get }
+}
+
 /// A node that supplies an animation to the subtree changes that follow one of its updates.
 @MainActor
 package protocol _AnimationScoping: AnyObject {
@@ -232,9 +263,10 @@ package final class AnimationScopeNode<Content: View, Value: Equatable>: TypedNo
 }
 
 @MainActor
-package final class TransactionScopeNode<Content: View>: TypedNode<ModifiedContent<Content, _TransactionModifier>>, _AnimationScoping {
+package final class TransactionScopeNode<Content: View>: TypedNode<ModifiedContent<Content, _TransactionModifier>>, _AnimationScoping, _TransactionScoping {
     package private(set) var child: TypedNode<Content>!
     package private(set) var scopeAnimation: Animation?
+    package private(set) var scopeTransaction: Transaction?
     package private(set) var scopeGeneration: UInt64 = 0
 
     init(_ context: _NodeContext<ModifiedContent<Content, _TransactionModifier>>) {
@@ -250,10 +282,12 @@ package final class TransactionScopeNode<Content: View>: TypedNode<ModifiedConte
         self.environment = environment
         clearNeedsUpdate()
         if !unchanged {
-            var transaction = Transaction()
-            transaction.animation = runtime.updateAnimation
+            // The closure gets the update's whole transaction (custom keys, `disablesAnimations`,
+            // `isContinuous`, the scroll anchor), as an enclosing scope left it.
+            var transaction = runtime.transactionOfUpdate(at: parent, animation: runtime.updateAnimation)
             view.modifier.transform(&transaction)
             scopeAnimation = transaction.disablesAnimations ? nil : transaction.animation
+            scopeTransaction = transaction
             scopeGeneration = runtime.upcomingLayoutPass
         }
         child.update(view: view.content, environment: environment, force: force)

@@ -105,11 +105,39 @@ extension NSError.UserInfoKey {
         #endif
         #expect(String(cString: NSNumber(value: 1.5).objCType) == "d")
         #expect(String(cString: NSNumber(value: true).objCType) == "c")
+        #if os(WASI) || canImport(Darwin)
+        // The width each was made with; Core Foundation has no unsigned types, so an unsigned
+        // integer reads as the next wider signed one, and "Q" only past Int64.max.
+        let signed = [NSNumber(value: Int8(1)), NSNumber(value: Int16(1)), NSNumber(value: Int32(1)), NSNumber(value: Int64(1)), NSNumber(value: Float(1))]
+        let signedCodes = signed.map { String(cString: $0.objCType) }
+        #expect(signedCodes == ["c", "s", "i", "q", "f"])
+        let unsigned = [NSNumber(value: UInt8(1)), NSNumber(value: UInt16(1)), NSNumber(value: UInt32(1)), NSNumber(value: UInt64(1)), NSNumber(value: UInt64.max)]
+        let unsignedCodes = unsigned.map { String(cString: $0.objCType) }
+        #expect(unsignedCodes == ["s", "i", "q", "q", "Q"])
+        #endif
     }
 
     @Test func currency() {
         #expect(Locale(identifier: "en_US").currency?.identifier == "USD")
         #expect(Locale(identifier: "de_DE").currency?.identifier == "EUR")
         #expect(Locale.Currency("JPY").identifier == "JPY")
+        #if os(WASI) || canImport(Darwin)
+        // A currency keyword outranks the region's; ISO 4217's codes, and the unknown one.
+        #expect(Locale(identifier: "en_US@currency=EUR").currency?.identifier == "EUR")
+        #expect(Locale.Currency("EUR").isISOCurrency && Locale.Currency("RUB").isISOCurrency && !Locale.Currency("ABC").isISOCurrency)
+        #expect(Locale.Currency.isoCurrencies.contains(Locale.Currency("RUB")) && Locale.Currency.unknown.identifier.lowercased() == "xxx")
+        #endif
+        #if os(WASI)
+        #expect(Locale(identifier: "en-US-u-cu-jpy").currency?.identifier == "JPY" && Locale(identifier: "de_DE@calendar=gregorian;currency=usd").currencyCode == "USD")
+        #expect(Locale(identifier: "en_US@currency=EUR").currencySymbol == "€")
+        #endif
     }
+
+    #if os(WASI) || canImport(Darwin)
+    // Apple declares the style on NSTimeZone and names it on TimeZone too.
+    @Test func zoneNameStylesAreOneType() {
+        let style: NSTimeZone.NameStyle = TimeZone.NameStyle.daylightSaving
+        #expect(style.rawValue == 2 && NSTimeZone.NameStyle.shortGeneric.rawValue == 5)
+    }
+    #endif
 }

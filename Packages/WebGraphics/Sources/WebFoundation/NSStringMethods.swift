@@ -4,7 +4,8 @@
 // attributed string with `rangeOfCharacter(from:options: .backwards)`, apps append file names
 // with `appendingPathComponent`). Each answers as Apple's Foundation does for the same string;
 // the shared cases run against Foundation on macOS and Linux too
-// (Tests/FrameworkTests/NSStringMethodsTests.swift). The locale is not consulted.
+// (Tests/FrameworkTests/NSStringMethodsTests.swift). A search takes `.regularExpression` and
+// `.literal` as String's does (NSString.swift), and its locale for Turkish case folding.
 #if os(WASI)
 extension _WebNSString {
     public typealias CompareOptions = String.CompareOptions
@@ -30,7 +31,7 @@ extension _WebNSString {
 
     public func range(of searchString: String, options mask: CompareOptions = [], range rangeOfReceiverToSearch: NSRange,
                       locale: Locale?) -> NSRange {
-        range(of: searchString, options: mask, range: rangeOfReceiverToSearch)
+        nsRange(string.range(of: searchString, options: mask, range: bounds(rangeOfReceiverToSearch), locale: locale))
     }
 
     public func rangeOfCharacter(from searchSet: CharacterSet) -> NSRange {
@@ -236,6 +237,26 @@ extension _WebNSString {
     }
 
     public var resolvingSymlinksInPath: String { standardizingPath }
+
+    /// The path as the file system spells it: its UTF-8 bytes and a terminating zero (the page's
+    /// file system, as Linux's, takes the characters as they are). The buffer is made for the
+    /// call and kept for the life of the program, as Foundation's lasts for the autorelease pool
+    /// the app can't see the end of.
+    public var fileSystemRepresentation: UnsafePointer<CChar> {
+        let bytes = Array(string.utf8CString)
+        let buffer = UnsafeMutablePointer<CChar>.allocate(capacity: bytes.count)
+        buffer.initialize(from: bytes, count: bytes.count)
+        return UnsafePointer(buffer)
+    }
+
+    /// Writes the file-system form of the path into `cname`, with its terminating zero; false,
+    /// writing nothing, when that doesn't fit in `max` bytes.
+    public func getFileSystemRepresentation(_ cname: UnsafeMutablePointer<CChar>, maxLength max: Int) -> Bool {
+        let bytes = Array(string.utf8CString)
+        guard bytes.count <= max else { return false }
+        cname.update(from: bytes, count: bytes.count)
+        return true
+    }
 }
 
 /// The user's home directory ("/" on the web, which has no user folders).

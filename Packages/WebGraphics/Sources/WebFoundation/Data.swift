@@ -25,6 +25,10 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
         self.startIndex = startIndex
     }
     public init<S: Sequence>(_ elements: S) where S.Element == UInt8 { bytes = Array(elements) }
+    /// The older spelling of `init(_:)` (`Data(bytes: [0x89, 0x50])`), which Foundation keeps,
+    /// deprecated from Swift 5 as Foundation's is.
+    @available(swift, deprecated: 5, message: "use `init(_:)` instead")
+    public init<S: Sequence>(bytes elements: S) where S.Element == UInt8 { bytes = Array(elements) }
     public init(repeating value: UInt8, count: Int) { bytes = Array(repeating: value, count: count) }
     public init(capacity: Int) { bytes = []; bytes.reserveCapacity(capacity) }
     /// `count` zero bytes.
@@ -117,6 +121,11 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
 
     public func withUnsafeBytes<R>(_ body: (UnsafeRawBufferPointer) throws -> R) rethrows -> R {
         try bytes.withUnsafeBytes(body)
+    }
+    /// The bytes as one buffer: `Data` is contiguous, so this never answers nil, as Foundation's
+    /// doesn't (the collection default would, and generic code would copy the bytes instead).
+    public func withContiguousStorageIfAvailable<ResultType>(_ body: (UnsafeBufferPointer<UInt8>) throws -> ResultType) rethrows -> ResultType? {
+        try bytes.withUnsafeBufferPointer(body)
     }
     public mutating func withUnsafeMutableBytes<R>(_ body: (UnsafeMutableRawBufferPointer) throws -> R) rethrows -> R {
         try bytes.withUnsafeMutableBytes(body)
@@ -417,6 +426,11 @@ extension Data {
         public static let mappedIfSafe = ReadingOptions(rawValue: 1 << 0)
         public static let uncached = ReadingOptions(rawValue: 1 << 1)
         public static let alwaysMapped = ReadingOptions(rawValue: 1 << 3)
+        /// The Objective-C era's names, which Apple's SDK still imports (to be deprecated, so
+        /// they compile without a warning): `mappedIfSafe` and `uncached` by other names.
+        public static let dataReadingMapped = ReadingOptions.mappedIfSafe
+        public static let mappedRead = ReadingOptions.mappedIfSafe
+        public static let uncachedRead = ReadingOptions.uncached
     }
 
     /// Writes the bytes to an in-memory file (`memory:` and `file:` URLs); any other URL throws.
@@ -434,6 +448,8 @@ extension Data {
         public init(rawValue: UInt) { self.rawValue = rawValue }
         public static let atomic = WritingOptions(rawValue: 1)
         public static let withoutOverwriting = WritingOptions(rawValue: 2)
+        /// `atomic` by its Objective-C era name, which Apple's SDK still imports.
+        public static let atomicWrite = WritingOptions.atomic
         /// File protection classes: accepted, as the host's store has no device lock to follow.
         public static let noFileProtection = WritingOptions(rawValue: 0x10000000)
         public static let completeFileProtection = WritingOptions(rawValue: 0x20000000)
@@ -448,6 +464,19 @@ extension Data {
 /// Foundation's byte protocols: `Data` is one contiguous region.
 extension Data: DataProtocol, MutableDataProtocol, ContiguousBytes {
     public var regions: CollectionOfOne<Data> { CollectionOfOne(self) }
+}
+
+/// What `dump(_:)` and a debugger show, as Foundation's mirror has it: the count, where the
+/// bytes are, and the bytes themselves while there are fewer than 64 of them.
+extension Data: CustomReflectable {
+    public var customMirror: Mirror {
+        var children: [(label: String?, value: Any)] = [(label: "count", value: count)]
+        bytes.withUnsafeBytes { buffer in
+            if let base = buffer.baseAddress { children.append((label: "pointer", value: base)) }
+        }
+        if count < 64 { children.append((label: "bytes", value: bytes)) }
+        return Mirror(self, children: children, displayStyle: .struct)
+    }
 }
 
 /// `Data` here is one array, so it copies the bytes in; the caller's buffer is released as

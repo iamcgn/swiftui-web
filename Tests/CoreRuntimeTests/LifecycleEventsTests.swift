@@ -24,6 +24,32 @@ private struct PhaseApp: App {
     }
 }
 
+private final class SceneModel: ObservableObject {
+    @Published var count = 0
+}
+
+/// Scene `onChange` over an app-level value: both action forms, with and without `initial`.
+private struct CountingApp: App {
+    @MainActor static let log = Log()
+    @StateObject var model = SceneModel()
+    var body: some Scene {
+        WindowGroup { Text("Hi") }
+            .onChange(of: model.count, initial: true) { old, new in Self.log.entries.append("\(old)->\(new)") }
+            .onChange(of: model.count) { Self.log.entries.append("changed") }
+            .onChange(of: model.count > 1) { _, big in Self.log.entries.append("big \(big)") }
+    }
+}
+
+/// Scene `onChange` over a value derived from the app's phase.
+private struct HiddenApp: App {
+    @MainActor static let log = Log()
+    @Environment(\.scenePhase) var scenePhase
+    var body: some Scene {
+        WindowGroup { Text("Hi") }
+            .onChange(of: scenePhase == .background) { _, hidden in Self.log.entries.append("hidden \(hidden)") }
+    }
+}
+
 @Suite @MainActor struct LifecycleEventsTests {
     private static let body = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: nil)
 
@@ -149,6 +175,40 @@ private struct PhaseApp: App {
         runtime.hostIsVisible = true
         runtime.hostIsFocused = false
         #expect(PhaseApp.log.entries == ["background", "active", "inactive"])
+        runtime.hostIsFocused = true
+    }
+
+    /// A scene's `onChange` runs when its value differs between readings of the app's body
+    /// (an app-level state change re-reads it), and on the first reading with `initial`.
+    @Test func aScenesOnChangeRunsAsItsValueChangesBetweenReads() {
+        CountingApp._resetInstance()
+        CountingApp.log.entries = []
+        _ = CountingApp._windows()
+        #expect(CountingApp.log.entries == ["0->0"])
+        _ = CountingApp._windows()
+        #expect(CountingApp.log.entries == ["0->0"])
+        CountingApp._instance.model.count = 1
+        _ = CountingApp._windows()
+        #expect(CountingApp.log.entries == ["0->0", "0->1", "changed"])
+        CountingApp._instance.model.count = 3
+        _ = CountingApp._windows()
+        #expect(CountingApp.log.entries == ["0->0", "0->1", "changed", "1->3", "changed", "big true"])
+        CountingApp._resetInstance()
+    }
+
+    /// The app's `scenePhase` follows the page, so an `onChange` of a value made from it runs
+    /// with that value as the page is hidden and shown.
+    @Test func aScenesOnChangeSeesTheAppsPhase() {
+        HiddenApp.log.entries = []
+        _ = HiddenApp._windows()
+        let runtime = Runtime()
+        runtime.hostIsFocused = false
+        runtime.hostIsFocused = true
+        HiddenApp.log.entries = []
+        runtime.hostIsVisible = false
+        runtime.hostIsVisible = true
+        runtime.hostIsFocused = false
+        #expect(HiddenApp.log.entries == ["hidden true", "hidden false"])
         runtime.hostIsFocused = true
     }
 

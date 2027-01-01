@@ -189,11 +189,11 @@ package final class _PlatformViewHostNode<V: View>: LeafNode<V>, _Interactive, _
 
     /// Runs the representable's update with observation tracking, as a body evaluation: the
     /// `@Observable` properties it reads invalidate the node when they change. The context's
-    /// transaction carries the animation of the state change being flushed (`withAnimation`,
-    /// an `animation(_:value:)` scope).
+    /// transaction is the state change's being flushed (`withTransaction`'s keys and flags, as
+    /// an enclosing `transaction` scope changed them), with the animation that reaches the
+    /// view (`withAnimation`, an `animation(_:value:)` scope).
     private func pushContent() {
-        var transaction = Transaction()
-        transaction.animation = runtime.effectiveUpdateAnimation(for: self)
+        let transaction = runtime.transactionOfUpdate(at: self, animation: runtime.effectiveUpdateAnimation(for: self))
         tree.applyTraits(environment: environment)
         _trackingObservation(for: self) { updateContent(view, environment, transaction) }
         updatedGeneration = environment.generation

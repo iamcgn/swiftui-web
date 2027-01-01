@@ -5,7 +5,7 @@
 #if os(WASI)
 import FoundationEssentials
 
-public struct TimeZone: Hashable, Sendable, Codable, CustomStringConvertible {
+public struct TimeZone: Hashable, Sendable, Codable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let identifier: String
     package let rule: _ZoneRule
 
@@ -37,9 +37,18 @@ public struct TimeZone: Hashable, Sendable, Codable, CustomStringConvertible {
         self.init(identifier: identifier, rule: .named(identifier))
     }
 
-    /// Abbreviations are the fixed forms ("GMT", "UTC+2"); the host's zone names are not
-    /// reversible.
-    public init?(abbreviation: String) { self.init(identifier: abbreviation) }
+    /// The zone `abbreviationDictionary` names for the abbreviation ("PST" is
+    /// America/Los_Angeles, "CET" Europe/Paris), else a fixed form ("GMT", "GMT+0:00", "UTC+2");
+    /// nil for anything else, a tz name included, as Foundation answers.
+    public init?(abbreviation: String) {
+        if let identifier = Self._abbreviations[abbreviation] {
+            self.init(identifier: identifier)
+            return
+        }
+        let upper = abbreviation.uppercased()
+        guard upper.hasPrefix("GMT") || upper.hasPrefix("UTC") else { return nil }
+        self.init(identifier: abbreviation)
+    }
 
     /// A fixed offset, named the way Foundation names it ("GMT+0530", "GMT" for zero).
     public init?(secondsFromGMT seconds: Int) {
@@ -71,6 +80,11 @@ public struct TimeZone: Hashable, Sendable, Codable, CustomStringConvertible {
     /// The host's name for a tz zone at an instant, in one of `Intl`'s `timeZoneName` styles
     /// ("short", "long", "shortGeneric", "longGeneric").
     nonisolated(unsafe) public static var _hostName: (@Sendable (String, Double, String) -> String?)?
+    /// The same in a language: the zone, the instant, the style and the locale as BCP 47
+    /// ("de-DE"); the canvas host answers from `Intl.DateTimeFormat` in that locale.
+    nonisolated(unsafe) public static var _hostLocalizedName: (@Sendable (_ identifier: String, _ time: Double, _ style: String, _ locale: String) -> String?)?
+    /// The version of the tz database the host's zones come from, when it reports one.
+    nonisolated(unsafe) public static var _hostDataVersion: String?
     /// The host's list of tz names (`Intl.supportedValuesOf("timeZone")`).
     nonisolated(unsafe) public static var _hostKnownIdentifiers: (@Sendable () -> [String])?
 
@@ -97,34 +111,100 @@ public struct TimeZone: Hashable, Sendable, Codable, CustomStringConvertible {
         rule.nextTransition(after: date.timeIntervalSince1970).map { Date(timeIntervalSince1970: $0) }
     }
     public var nextDaylightSavingTimeTransition: Date? { nextDaylightSavingTimeTransition(after: Date()) }
-    /// The host's localized name for a named zone (`Intl`'s long, short and generic names);
-    /// the identifier for a fixed one.
+    /// The host's localized name for a named zone (`Intl`'s long, short and generic names) in
+    /// `locale`'s language (English when it is nil); the identifier for a fixed one. The standard
+    /// styles name the zone's standard time and the daylight-saving ones its summer time, whatever
+    /// the date, as Foundation names them ("Central European Summer Time" in January too): the
+    /// host is asked about an instant in that time (`_ZoneRule.nameInstant`). A zone that saves no
+    /// daylight gives its standard name for both.
     public func localizedName(for style: NameStyle, locale: Locale?) -> String? {
         guard case .named = rule else { return identifier }
         let now = Date().timeIntervalSince1970
-        let intl: String
-        switch style {
-        case .standard, .daylightSaving: intl = "long"
-        case .shortStandard, .shortDaylightSaving: intl = "short"
-        case .generic: intl = "longGeneric"
-        case .shortGeneric: intl = "shortGeneric"
+        let (intl, time): (String, Double) = switch style {
+        case .standard: ("long", rule.nameInstant(daylight: false, near: now))
+        case .shortStandard: ("short", rule.nameInstant(daylight: false, near: now))
+        case .daylightSaving: ("long", rule.nameInstant(daylight: true, near: now))
+        case .shortDaylightSaving: ("short", rule.nameInstant(daylight: true, near: now))
+        case .generic: ("longGeneric", now)
+        case .shortGeneric: ("shortGeneric", now)
         }
-        return Self._hostName?(identifier, now, intl) ?? identifier
+        if let locale, let host = Self._hostLocalizedName, let name = host(identifier, time, intl, _ListPatterns.bcp47(locale.identifier)) {
+            return name
+        }
+        return Self._hostName?(identifier, time, intl) ?? identifier
     }
     public static var knownTimeZoneIdentifiers: [String] { _hostKnownIdentifiers?() ?? ["GMT"] }
-    public static var abbreviationDictionary: [String: String] { ["GMT": "GMT", "UTC": "GMT"] }
+    /// Abbreviations and the zones they stand for, which `init?(abbreviation:)` reads: Foundation's
+    /// table until the app sets its own, which replaces it.
+    public static var abbreviationDictionary: [String: String] {
+        get { _abbreviations }
+        set { _abbreviations = newValue }
+    }
+    nonisolated(unsafe) private static var _abbreviations: [String: String] = _defaultAbbreviations
+    /// Foundation's default abbreviations: a zone for each, in the region that uses it most.
+    static let _defaultAbbreviations: [String: String] = [
+        "ADT": "America/Halifax", "AKDT": "America/Juneau", "AKST": "America/Juneau", "ART": "America/Argentina/Buenos_Aires",
+        "AST": "America/Halifax", "BDT": "Asia/Dhaka", "BRST": "America/Sao_Paulo", "BRT": "America/Sao_Paulo",
+        "BST": "Europe/London", "CAT": "Africa/Harare", "CDT": "America/Chicago", "CEST": "Europe/Paris",
+        "CET": "Europe/Paris", "CLST": "America/Santiago", "CLT": "America/Santiago", "COT": "America/Bogota",
+        "CST": "America/Chicago", "EAT": "Africa/Addis_Ababa", "EDT": "America/New_York", "EEST": "Europe/Athens",
+        "EET": "Europe/Athens", "EST": "America/New_York", "GMT": "GMT", "GST": "Asia/Dubai",
+        "HKT": "Asia/Hong_Kong", "HST": "Pacific/Honolulu", "ICT": "Asia/Bangkok", "IRST": "Asia/Tehran",
+        "IST": "Asia/Calcutta", "JST": "Asia/Tokyo", "KST": "Asia/Seoul", "MDT": "America/Denver",
+        "MSD": "Europe/Moscow", "MSK": "Europe/Moscow", "MST": "America/Phoenix", "NZDT": "Pacific/Auckland",
+        "NZST": "Pacific/Auckland", "PDT": "America/Los_Angeles", "PET": "America/Lima", "PHT": "Asia/Manila",
+        "PKT": "Asia/Karachi", "PST": "America/Los_Angeles", "SGT": "Asia/Singapore", "TRT": "Europe/Istanbul",
+        "UTC": "UTC", "WAT": "Africa/Lagos", "WEST": "Europe/Lisbon", "WET": "Europe/Lisbon", "WIT": "Asia/Jakarta",
+    ]
+    /// The version of the tz database the zones come from ("2025b"): the host's when it reports
+    /// one; the browser's `Intl` doesn't say, so otherwise the release current browsers carry.
+    public static var timeZoneDataVersion: String { _hostDataVersion ?? "2025b" }
     public var description: String { identifier }
+    /// The identifier and whether the zone is the current one, as Foundation's reads
+    /// ("Europe/Berlin (current)", "GMT (fixed)").
+    public var debugDescription: String { identifier + (self == TimeZone.current ? " (current)" : " (fixed)") }
+    public var customMirror: Mirror {
+        let children: [(label: String?, value: Any)] = [
+            (label: "identifier", value: identifier),
+            (label: "kind", value: self == TimeZone.current ? "current" : "fixed"),
+            (label: "abbreviation", value: abbreviation() as Any),
+            (label: "secondsFromGMT", value: secondsFromGMT()),
+            (label: "isDaylightSavingTime", value: isDaylightSavingTime()),
+        ]
+        return Mirror(self, children: children, displayStyle: .struct)
+    }
 
-    public enum NameStyle: Sendable { case standard, shortStandard, daylightSaving, shortDaylightSaving, generic, shortGeneric }
+    /// The styles of a zone's name (`localizedName(for:locale:)`), with Foundation's raw values;
+    /// `NSTimeZone.NameStyle` names the same type.
+    public enum NameStyle: Int, Sendable { case standard, shortStandard, daylightSaving, shortDaylightSaving, generic, shortGeneric }
 
-    // Foundation encodes a zone as its identifier.
+    // Foundation encodes a zone keyed, `{"identifier": "Europe/Berlin"}`, and refuses an
+    // identifier it doesn't know; `autoupdating` marks the autoupdating current zone, which
+    // decodes as the current one. A bare identifier, as this Foundation wrote a zone before,
+    // still reads.
+    private enum CodingKeys: Int, CodingKey { case identifier, autoupdating }
     public init(from decoder: Decoder) throws {
-        let identifier = try decoder.singleValueContainer().decode(String.self)
-        self = TimeZone(identifier: identifier) ?? .gmt
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
+            let identifier = try decoder.singleValueContainer().decode(String.self)
+            guard let zone = TimeZone(identifier: identifier) else {
+                throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Invalid TimeZone identifier."))
+            }
+            self = zone
+            return
+        }
+        if try container.decodeIfPresent(Bool.self, forKey: .autoupdating) == true {
+            self = .autoupdatingCurrent
+            return
+        }
+        let identifier = try container.decode(String.self, forKey: .identifier)
+        guard let zone = TimeZone(identifier: identifier) else {
+            throw DecodingError.dataCorruptedError(forKey: .identifier, in: container, debugDescription: "Invalid TimeZone identifier.")
+        }
+        self = zone
     }
     public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(identifier)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(identifier, forKey: .identifier)
     }
     public static func == (lhs: TimeZone, rhs: TimeZone) -> Bool { lhs.identifier == rhs.identifier }
     public func hash(into hasher: inout Hasher) { hasher.combine(identifier) }

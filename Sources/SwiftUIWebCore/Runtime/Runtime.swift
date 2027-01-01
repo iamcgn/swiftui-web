@@ -287,6 +287,11 @@ public final class Runtime {
     package var repeatingAnimationScopes: [WeakNode] = []
     /// The animation in effect while nodes update (transitions, opacity and colour changes).
     package var updateAnimation: Animation?
+    /// The transaction of the state change, recorded as `pendingAnimation` is and in effect
+    /// while nodes update as `updateAnimation` is: its custom keys and flags reach the
+    /// `transaction` closures and representable contexts (`transactionOfUpdate`).
+    package var pendingTransaction: Transaction?
+    package var updateTransaction: Transaction?
     /// The animation in effect while nodes are placed (frame changes).
     package var layoutAnimation: Animation?
     package var isLayingOut = false
@@ -637,6 +642,7 @@ public final class Runtime {
     /// the root view is proposed the full size and centred.
     public func layout(in size: CGSize) {
         updateAnimation = pendingAnimation
+        updateTransaction = pendingTransaction
         if !pendingAnimationCompletions.isEmpty {
             // The animation of these completions starts now; without one they complete at once.
             for entry in pendingAnimationCompletions { activeAnimationCompletions.append((entry, pendingAnimation, animationClock)) }
@@ -660,6 +666,7 @@ public final class Runtime {
             scrolledNodes.removeAll()
             layoutRequested = false
             updateAnimation = nil
+            updateTransaction = nil; pendingTransaction = nil
             lastLayoutReason = "moved"; lastLayoutMeasures = 0; lastLayoutComputes = 0
             return
         }
@@ -668,6 +675,7 @@ public final class Runtime {
             repaintOnly = false
             layoutRequested = false
             updateAnimation = nil
+            updateTransaction = nil; pendingTransaction = nil
             lastLayoutReason = "repaint"; lastLayoutMeasures = 0; lastLayoutComputes = 0
             return
         }
@@ -717,6 +725,7 @@ public final class Runtime {
         layoutAnimation = pendingAnimation
         repeatingAnimationScopes = pendingAnimation?.repeatCount == 0 ? pendingRepeatingScopes : []
         pendingAnimation = nil
+        pendingTransaction = nil
         layoutScrollTargetAnchor = pendingScrollTargetAnchor
         pendingScrollTargetAnchor = nil
         pendingRepeatingScopes.removeAll()
@@ -762,6 +771,7 @@ public final class Runtime {
         inLayoutPass = false
         layoutAnimation = nil
         updateAnimation = nil
+        updateTransaction = nil
         repeatingAnimationScopes.removeAll()
         deliverPreferences()
         syncNativeViews()

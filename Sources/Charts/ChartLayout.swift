@@ -82,6 +82,10 @@ package struct _Scale {
     /// third of the domain, from the domain's start or (a vertical axis) its end; scrolled, from
     /// the start it was scrolled to, kept inside the domain.
     package var window: (length: Double?, fromEnd: Bool, start: Double?)?
+    /// A scrollable axis of categories shows `count` of them from the one at `start` (an index,
+    /// fractional while dragged): the bands are as wide as `count` of them fill the axis, and
+    /// the others lie outside it.
+    package var categoryWindow: (start: Double, count: Double)?
     /// The whole domain of a windowed scale, kept from its first finishing.
     package var wholeDomain: ClosedRange<Double>?
     package var unit: Calendar.Component?
@@ -143,7 +147,7 @@ package struct _Scale {
         switch kind {
         case .nominal:
             guard let category = value.category ?? value.continuous.map({ _formatNumber($0) }), let i = categories.firstIndex(of: category) else { return nil }
-            let f = (CGFloat(i) + 0.5) / CGFloat(max(categories.count, 1))
+            let f = (CGFloat(i) - shownCategories.start + 0.5) / shownCategories.count
             return placed(reversed ? 1 - f : f)
         case .quantitative, .temporal:
             guard let v = value.continuous else { return nil }
@@ -157,11 +161,19 @@ package struct _Scale {
     /// A band's extent in fractions.
     package func band(of value: _PlotValue) -> ClosedRange<CGFloat>? {
         guard isNominal, let category = value.category, let i = categories.firstIndex(of: category) else { return nil }
-        let n = CGFloat(max(categories.count, 1))
-        return reversed ? placed(1 - CGFloat(i + 1) / n)...placed(1 - CGFloat(i) / n) : placed(CGFloat(i) / n)...placed(CGFloat(i + 1) / n)
+        let (start, n) = shownCategories
+        let lower = (CGFloat(i) - start) / n, upper = (CGFloat(i + 1) - start) / n
+        return reversed ? placed(1 - upper)...placed(1 - lower) : placed(lower)...placed(upper)
     }
 
-    package var bandFraction: CGFloat { isNominal ? (placed(1) - placed(0)) / CGFloat(max(categories.count, 1)) : 0 }
+    package var bandFraction: CGFloat { isNominal ? (placed(1) - placed(0)) / shownCategories.count : 0 }
+
+    /// The first category along the axis (an index) and how many fill it: all of them, or a
+    /// scrollable axis's window of them.
+    private var shownCategories: (start: CGFloat, count: CGFloat) {
+        if let window = categoryWindow, window.count > 0 { return (CGFloat(window.start), CGFloat(window.count)) }
+        return (0, CGFloat(max(categories.count, 1)))
+    }
 
     /// The value at a fraction of a continuous scale's range.
     private func continuous(at fraction: CGFloat) -> Double {
@@ -176,7 +188,7 @@ package struct _Scale {
         case .nominal:
             guard !categories.isEmpty else { return nil }
             let f = reversed ? 1 - fraction : fraction
-            let i = min(max(Int(f * CGFloat(categories.count)), 0), categories.count - 1)
+            let i = min(max(Int((f * shownCategories.count + shownCategories.start).rounded(.down)), 0), categories.count - 1)
             return .category(categories[i])
         case .quantitative:
             return .number(continuous(at: fraction))
@@ -245,8 +257,23 @@ package struct _ChartModel {
         x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero ?? (_ScaleTransform(configuration.xScaleType) == .log ? false : nil), modify: configuration.xModifyInferred, marks: configuration.xAxis.marks, calendar: calendar)
         y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero ?? (_ScaleTransform(configuration.yScaleType) == .log ? false : nil), modify: configuration.yModifyInferred, marks: configuration.yAxis.marks, calendar: calendar)
         x.calendar = calendar; y.calendar = calendar
-        if configuration.scrollableAxes.contains(.horizontal), x.kind != .nominal { x.window = (configuration.xVisibleLength, false, configuration.xScrollStart) }
-        if configuration.scrollableAxes.contains(.vertical), y.kind == .quantitative { y.window = (configuration.yVisibleLength, true, configuration.yScrollStart) }
+        if configuration.scrollableAxes.contains(.horizontal) {
+            if x.kind == .nominal {
+                x.categoryWindow = Self.categoryWindow(x, length: configuration.xVisibleLength, start: configuration.xScrollStart, category: configuration.xScrollCategory)
+            } else {
+                x.window = (configuration.xVisibleLength, false, configuration.xScrollStart)
+            }
+        }
+        if configuration.scrollableAxes.contains(.vertical) {
+            switch y.kind {
+            case .nominal: y.categoryWindow = Self.categoryWindow(y, length: configuration.yVisibleLength, start: configuration.yScrollStart, category: configuration.yScrollCategory)
+            case .quantitative: y.window = (configuration.yVisibleLength, true, configuration.yScrollStart)
+            // Dates run down a vertical axis (below), so at rest it shows its earliest, at the top.
+            // Without a visible length it shows its whole domain.
+            case .temporal:
+                if configuration.yVisibleLength != nil { y.window = (configuration.yVisibleLength, false, configuration.yScrollStart) }
+            }
+        }
         y.reversed = y.isNominal
         x.transform = _ScaleTransform(configuration.xScaleType); y.transform = _ScaleTransform(configuration.yScaleType)
         x.flipped = configuration.xReversed ?? false
@@ -257,6 +284,17 @@ package struct _ChartModel {
         if let range = configuration.yRange { y.startPadding = range.startPadding; y.endPadding = range.endPadding }
         x.points = configuration.xPoints
         y.points = configuration.yPoints; y.pointsFromEnd = true
+    }
+
+    /// The window of a scrollable axis of categories: the visible domain's length of them, from
+    /// the named category, or from a drag's start, kept inside the axis. Nil, so that every
+    /// category shows, without a visible length.
+    static func categoryWindow(_ scale: _Scale, length: Double?, start: Double?, category: String?) -> (start: Double, count: Double)? {
+        let total = Double(scale.categories.count)
+        guard total > 0, let length, length > 0 else { return nil }
+        let shown = min(length, total)
+        let from = category.flatMap { scale.categories.firstIndex(of: $0) }.map(Double.init) ?? start ?? 0
+        return (min(max(from, 0), total - shown), shown)
     }
 
     /// Replaces each function plot's record with its samples: over the plot's own domain, else
@@ -706,6 +744,8 @@ package struct _ChartModel {
                 let band = scale.band(of: .category(c)) ?? 0...1
                 return _Tick(value: .category(c), label: c, fraction: scale.fraction(of: .category(c)) ?? 0, bandStart: band.lowerBound, bandEnd: band.upperBound)
             }
+            // A window of the categories marks only those whose band's centre is in it.
+            if scale.categoryWindow != nil { scale.ticks.removeAll { $0.fraction < -1e-6 || $0.fraction > 1 + 1e-6 } }
         case .quantitative:
             var lo = scale.domain.lowerBound, hi = scale.domain.upperBound
             var step: Double

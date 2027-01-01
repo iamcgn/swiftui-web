@@ -230,10 +230,19 @@ public struct AnyLayout: Layout {
     private let placeBox: (CGRect, ProposedViewSize, LayoutSubviews, inout Any) -> Void
     private let horizontalGuideBox: (HorizontalAlignment, CGRect, ProposedViewSize, LayoutSubviews, inout Any) -> CGFloat?
     private let verticalGuideBox: (VerticalAlignment, CGRect, ProposedViewSize, LayoutSubviews, inout Any) -> CGFloat?
+    /// The erased layout's animatable data, and the erasure of the layout with data set.
+    private let animatableBox: (get: () -> _AnyAnimatableData, set: (_AnyAnimatableData) -> AnyLayout)
 
     /// Creates an instance that type-erases `layout`.
     public init<L: Layout>(_ layout: L) {
         base = layout
+        animatableBox = (get: { _AnyAnimatableData(layout.animatableData) }, set: { data in
+            // Data of another layout type (a swap of the erased layout) leaves this one as it is.
+            guard let typed = data._base(as: L.AnimatableData.self) else { return AnyLayout(layout) }
+            var changed = layout
+            changed.animatableData = typed
+            return AnyLayout(changed)
+        })
         makeCacheBox = { layout.makeCache(subviews: $0) }
         updateCacheBox = { cache, subviews in
             var typed = cache as! L.Cache
@@ -319,5 +328,75 @@ public struct AnyLayout: Layout {
         withFreshCache(&cache, subviews: subviews) { verticalGuideBox(guide, bounds, proposal, subviews, &$0) }
     }
 
-    public typealias AnimatableData = EmptyAnimatableData
+    /// The erased layout's animatable data, type-erased, as SwiftUI's: an animation of the
+    /// wrapped layout's parameters tweens through the `AnyLayout` too.
+    public typealias AnimatableData = _AnyAnimatableData
+
+    public var animatableData: _AnyAnimatableData {
+        get { animatableBox.get() }
+        set { self = animatableBox.set(newValue) }
+    }
+}
+
+/// Type-erased animatable data (`AnyLayout`'s): a value of any `VectorArithmetic` type, with
+/// the arithmetic of that type. `zero` holds no value and acts as every type's zero; values
+/// of two different types don't combine (their difference is zero, so nothing tweens between
+/// them, and a sum keeps the right-hand value).
+public struct _AnyAnimatableData: VectorArithmetic {
+    package var base: (any VectorArithmetic)?
+
+    package init(base: (any VectorArithmetic)?) { self.base = base }
+
+    public init<V: VectorArithmetic>(_ value: V) { base = value }
+
+    /// The value as `V`: the zero of `V` for `zero`, nil for a value of another type.
+    package func _base<V: VectorArithmetic>(as type: V.Type) -> V? {
+        guard let base else { return V.zero }
+        return base as? V
+    }
+
+    public static var zero: _AnyAnimatableData { _AnyAnimatableData(base: nil) }
+
+    public static func + (lhs: _AnyAnimatableData, rhs: _AnyAnimatableData) -> _AnyAnimatableData {
+        guard let left = lhs.base else { return rhs }
+        guard let right = rhs.base else { return lhs }
+        func add<V: VectorArithmetic>(_ left: V) -> _AnyAnimatableData {
+            guard let right = right as? V else { return rhs }
+            return _AnyAnimatableData(left + right)
+        }
+        return add(left)
+    }
+
+    public static func - (lhs: _AnyAnimatableData, rhs: _AnyAnimatableData) -> _AnyAnimatableData {
+        guard let right = rhs.base else { return lhs }
+        func subtract<V: VectorArithmetic>(_ right: V) -> _AnyAnimatableData {
+            guard let left = lhs._base(as: V.self) else { return .zero }
+            return _AnyAnimatableData(left - right)
+        }
+        return subtract(right)
+    }
+
+    public static func += (lhs: inout _AnyAnimatableData, rhs: _AnyAnimatableData) { lhs = lhs + rhs }
+    public static func -= (lhs: inout _AnyAnimatableData, rhs: _AnyAnimatableData) { lhs = lhs - rhs }
+
+    public mutating func scale(by rhs: Double) {
+        guard let value = base else { return }
+        func scaled<V: VectorArithmetic>(_ value: V) -> any VectorArithmetic { value.scaled(by: rhs) }
+        base = scaled(value)
+    }
+
+    public var magnitudeSquared: Double { base?.magnitudeSquared ?? 0 }
+
+    public static func == (lhs: _AnyAnimatableData, rhs: _AnyAnimatableData) -> Bool {
+        guard let left = lhs.base else { return rhs.base.map { $0.isZeroOfItsType } ?? true }
+        func equal<V: VectorArithmetic>(_ left: V) -> Bool {
+            guard let right = rhs._base(as: V.self) else { return false }
+            return left == right
+        }
+        return equal(left)
+    }
+}
+
+extension VectorArithmetic {
+    fileprivate var isZeroOfItsType: Bool { self == .zero }
 }

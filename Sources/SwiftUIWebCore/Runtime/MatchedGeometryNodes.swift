@@ -57,13 +57,17 @@ package final class MatchedGeometryNode<Content: View>: UnaryLayoutModifierNode<
         if !hasRecorded {
             hasRecorded = true
             // Arriving where another view of the group was: glide from its frame, and send a
-            // retiring source along to this one.
+            // retiring source along to this one. Only the matched properties glide, as a
+            // follower takes only those: `.position` moves the view from the other's anchor
+            // point at its own size, `.size` grows it from the other's size where it stands.
             if let previous, previous.node !== self, let animation = runtime.effectiveLayoutAnimation(for: self) {
-                beginFrameTween(from: local(previous.frame), animation: animation)
+                beginFrameTween(from: local(matched(mine, to: previous.frame, anchoredAt: previous.anchor)), animation: animation)
                 if let ghost = previous.node, ghost.isExiting {
-                    let parentOrigin = CGPoint(x: ghost.frameInRoot.minX - ghost.frame.minX, y: ghost.frameInRoot.minY - ghost.frame.minY)
+                    let ghostRoot = ghost.frameInRoot
+                    let parentOrigin = CGPoint(x: ghostRoot.minX - ghost.frame.minX, y: ghostRoot.minY - ghost.frame.minY)
                     let from = ghost.presentedFrame
-                    ghost.frame = CGRect(x: mine.minX - parentOrigin.x, y: mine.minY - parentOrigin.y, width: mine.width, height: mine.height)
+                    let to = matched(ghostRoot, to: mine, anchoredAt: modifier.anchor)
+                    ghost.frame = CGRect(x: to.minX - parentOrigin.x, y: to.minY - parentOrigin.y, width: to.width, height: to.height)
                     ghost.beginFrameTween(from: from, animation: animation)
                 }
             }
@@ -71,6 +75,19 @@ package final class MatchedGeometryNode<Content: View>: UnaryLayoutModifierNode<
         if modifier.isSource || previous == nil || previous?.node == nil {
             runtime.matchedGeometry[key] = MatchedGeometryRecord(node: self, frame: mine, anchor: modifier.anchor, generation: runtime.layoutGeneration)
         }
+    }
+
+    /// `own` with the parts of `other` the effect matches: its size (`.size`), and its position
+    /// (`.position`: `own`'s anchor point on `other`'s, as a follower's content is placed);
+    /// all of `other` with `.frame`.
+    private func matched(_ own: CGRect, to other: CGRect, anchoredAt otherAnchor: UnitPoint) -> CGRect {
+        let properties = modifier.properties
+        if properties.contains(.position) && properties.contains(.size) { return other }
+        let size = properties.contains(.size) ? other.size : own.size
+        guard properties.contains(.position) else { return CGRect(origin: own.origin, size: size) }
+        let a = modifier.anchor
+        let point = CGPoint(x: other.minX + other.width * otherAnchor.x, y: other.minY + other.height * otherAnchor.y)
+        return CGRect(x: point.x - size.width * a.x, y: point.y - size.height * a.y, width: size.width, height: size.height)
     }
 
     /// A root frame in this node's parent's coordinates.

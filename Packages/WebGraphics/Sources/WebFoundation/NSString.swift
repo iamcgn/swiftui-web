@@ -100,6 +100,14 @@ extension StringProtocol {
     public func replacingOccurrences<Target: StringProtocol, Replacement: StringProtocol>(of target: Target, with replacement: Replacement, options: String.CompareOptions) -> String {
         let needle = String(target)
         guard !needle.isEmpty else { return String(self) }
+        // A pattern, as Foundation reads the target with `.regularExpression`: every match
+        // replaced by the template, whose "$1" stands for the first group's text. A pattern the
+        // engine rejects replaces nothing.
+        if options.contains(.regularExpression) {
+            let text = String(self)
+            guard let expression = try? NSRegularExpression(pattern: needle, options: options.contains(.caseInsensitive) ? .caseInsensitive : []) else { return text }
+            return expression.stringByReplacingMatches(in: text, options: options.contains(.anchored) ? .anchored : [], range: NSRange(location: 0, length: text.utf16.count), withTemplate: String(replacement))
+        }
         let insensitive = options.contains(.caseInsensitive)
         let haystack = insensitive ? String(self).lowercased() : String(self)
         let pattern = insensitive ? needle.lowercased() : needle
@@ -160,7 +168,10 @@ extension StringProtocol {
     /// only at the start (the end, backwards) with `.anchored`, ignoring case with
     /// `.caseInsensitive`, and diacritics and width with `.diacriticInsensitive` and
     /// `.widthInsensitive`. The range is in this string's own indices, so a substring's range
-    /// indexes its base string, as Foundation's does. The locale is not consulted.
+    /// indexes its base string, as Foundation's does. With `.regularExpression` the string is a
+    /// pattern (only `.caseInsensitive` and `.anchored` apply, as Foundation documents); with
+    /// `.literal` characters match code unit for code unit, so "é" doesn't find "e\u{301}". A
+    /// Turkish or Azeri locale folds case its own way ("I" matches "ı", "İ" matches "i").
     ///
     /// Shorter overloads come first: a module that sees Foundation's as well (a test target on
     /// wasm, which XCTest links it into) picks the overload with fewer defaulted arguments, ours,
@@ -176,31 +187,47 @@ extension StringProtocol {
 
     public func range<T: StringProtocol>(of aString: T, options mask: String.CompareOptions = [],
                                          range searchRange: Range<Index>? = nil, locale: Locale?) -> Range<Index>? {
-        _range(of: aString, options: mask, range: searchRange)
+        _range(of: aString, options: mask, range: searchRange, locale: locale)
     }
 
     func _range<T: StringProtocol>(of aString: T, options mask: String.CompareOptions,
-                                   range searchRange: Range<Index>?) -> Range<Index>? {
+                                   range searchRange: Range<Index>?, locale: Locale? = nil) -> Range<Index>? {
+        let bounds = searchRange ?? startIndex..<endIndex
+        if mask.contains(.regularExpression) { return _patternRange(of: String(aString), options: mask, range: bounds) }
         let insensitive = mask.contains(.caseInsensitive)
         let needle = insensitive ? String(aString).lowercased() : String(aString)
         guard !needle.isEmpty else { return nil }
-        let bounds = searchRange ?? startIndex..<endIndex
         // Diacritic- and width-insensitive searches compare the scalars each character folds to,
-        // as `compare(_:options:)` does: "é" matches "e" and "ｶ" matches "カ".
-        let folding = mask.intersection([.diacriticInsensitive, .widthInsensitive, .caseInsensitive])
-        let folds = mask.contains(.diacriticInsensitive) || mask.contains(.widthInsensitive)
-        let needleKeys = folds ? _StringCompare.keys(String(aString), options: folding) : []
+        // as `compare(_:options:)` does: "é" matches "e" and "ｶ" matches "カ". So do literal
+        // searches, a scalar at a time, and case-insensitive ones in a Turkish or Azeri locale,
+        // whose dotless and dotted i fold apart from the others' (`folding(options:locale:)`).
+        let literal = mask.contains(.literal)
+        let language = locale?.identifier.split(whereSeparator: { $0 == "_" || $0 == "-" || $0 == "@" }).first
+        let turkic = insensitive && (language == "tr" || language == "az")
+        let folding = mask.intersection([.diacriticInsensitive, .widthInsensitive, .caseInsensitive, .literal])
+        let folds = literal || turkic || mask.contains(.diacriticInsensitive) || mask.contains(.widthInsensitive)
+        /// The scalars a piece compares as; a literal search folds each scalar on its own, so
+        /// that folding never composes a letter with the mark after it.
+        func keys(_ piece: String) -> [Unicode.Scalar] {
+            guard literal else { return _StringCompare.keys(piece, options: folding, turkic: turkic) }
+            return piece.unicodeScalars.flatMap { _StringCompare.keys(String($0), options: folding, turkic: turkic) }
+        }
+        let needleKeys = folds ? keys(String(aString)) : []
         if folds && needleKeys.isEmpty { return nil }
-        /// Where a match starting at `start` ends, comparing a character's folded scalars at a time.
+        /// The next place a match may start: the next scalar in a literal search, else the next character.
+        func step(_ position: Index) -> Index { literal ? unicodeScalars.index(after: position) : index(after: position) }
+        func stepBack(_ position: Index) -> Index { literal ? unicodeScalars.index(before: position) : index(before: position) }
+        /// Where a match starting at `start` ends, comparing a character's (a scalar's, literally) folded scalars at a time.
         func foldedEnd(ofMatchAt start: Index) -> Index? {
             var position = start
             var rest = needleKeys[...]
             while !rest.isEmpty {
                 guard position < bounds.upperBound else { return nil }
-                let keys = _StringCompare.keys(String(self[position]), options: folding)
-                guard rest.starts(with: keys) else { return nil }
-                rest = rest.dropFirst(keys.count)
-                position = index(after: position)
+                let next = step(position)
+                let pieceKeys = keys(literal ? String(unicodeScalars[position]) : String(self[position]))
+                guard rest.starts(with: pieceKeys) else { return nil }
+                rest = rest.dropFirst(pieceKeys.count)
+                position = next
             }
             return position
         }
@@ -221,7 +248,7 @@ extension StringProtocol {
         if mask.contains(.backwards) {
             var start = bounds.upperBound
             while start > bounds.lowerBound {
-                start = index(before: start)
+                start = stepBack(start)
                 if let upper = end(ofMatchAt: start), !mask.contains(.anchored) || upper == bounds.upperBound {
                     return start..<upper
                 }
@@ -232,9 +259,24 @@ extension StringProtocol {
         while start < bounds.upperBound {
             if let upper = end(ofMatchAt: start) { return start..<upper }
             if mask.contains(.anchored) { return nil }
-            start = index(after: start)
+            start = step(start)
         }
         return nil
+    }
+
+    /// The first match of `pattern` within `bounds` (only at their start with `.anchored`), run
+    /// on NSRegularExpression's engine over the UTF-16 units; nil when there is none or the
+    /// engine rejects the pattern, as Foundation answers for both.
+    private func _patternRange(of pattern: String, options mask: String.CompareOptions, range bounds: Range<Index>) -> Range<Index>? {
+        guard let expression = try? NSRegularExpression(pattern: pattern, options: mask.contains(.caseInsensitive) ? .caseInsensitive : []) else { return nil }
+        let units = utf16
+        let location = units.distance(from: startIndex, to: bounds.lowerBound)
+        let length = units.distance(from: bounds.lowerBound, to: bounds.upperBound)
+        let found = expression.rangeOfFirstMatch(in: String(self), options: mask.contains(.anchored) ? .anchored : [],
+                                                 range: NSRange(location: location, length: length))
+        guard found.location != NSNotFound else { return nil }
+        let lower = units.index(startIndex, offsetBy: found.location)
+        return lower..<units.index(lower, offsetBy: found.length)
     }
 }
 
@@ -339,6 +381,63 @@ extension StringProtocol {
             }
         }
         if pending { body(String(line), &stop) }
+    }
+
+    /// The string cut or padded to `newLength` UTF-16 units, the padding taken from `padString`
+    /// from `padIndex` on, as NSString's `padding(toLength:withPad:startingAt:)` pads it.
+    public func padding<T: StringProtocol>(toLength newLength: Int, withPad padString: T, startingAt padIndex: Int) -> String {
+        NSString(string: String(self)).padding(toLength: newLength, withPad: String(padString), startingAt: padIndex)
+    }
+
+    /// The start of the first line `range` touches, the end of the last past its terminator,
+    /// and where that line's text ends before its terminator (Foundation's String form of
+    /// NSString's method: a line ends at a line feed, a carriage return or the pair, NEL, or
+    /// the line or paragraph separator).
+    public func getLineStart<R: RangeExpression>(_ start: UnsafeMutablePointer<Index>, end: UnsafeMutablePointer<Index>,
+                                                 contentsEnd: UnsafeMutablePointer<Index>, for range: R) where R.Bound == Index {
+        let bounds = _blockBounds(around: range, paragraphs: false)
+        start.pointee = bounds.start
+        end.pointee = bounds.end
+        contentsEnd.pointee = bounds.contentsEnd
+    }
+
+    /// As `getLineStart(_:end:contentsEnd:for:)`, by paragraphs: NEL and the line separator
+    /// don't end one.
+    public func getParagraphStart<R: RangeExpression>(_ start: UnsafeMutablePointer<Index>, end: UnsafeMutablePointer<Index>,
+                                                      contentsEnd: UnsafeMutablePointer<Index>, for range: R) where R.Bound == Index {
+        let bounds = _blockBounds(around: range, paragraphs: true)
+        start.pointee = bounds.start
+        end.pointee = bounds.end
+        contentsEnd.pointee = bounds.contentsEnd
+    }
+
+    /// The lines (paragraphs) around `range`, a scalar at a time, as NSString's `lineRange(for:)`
+    /// finds them in UTF-16 units (NSStringMethods.swift).
+    private func _blockBounds<R: RangeExpression>(around range: R, paragraphs: Bool) -> (start: Index, end: Index, contentsEnd: Index) where R.Bound == Index {
+        let scalars = unicodeScalars
+        let bounds = range.relative(to: scalars)
+        func ends(_ scalar: Unicode.Scalar) -> Bool {
+            switch scalar.value {
+            case 0x0A, 0x0D, 0x2029: return true
+            case 0x85, 0x2028: return !paragraphs
+            default: return false
+            }
+        }
+        func isPairedFeed(_ index: Index) -> Bool {
+            index > scalars.startIndex && index < scalars.endIndex && scalars[index] == "\n" && scalars[scalars.index(before: index)] == "\r"
+        }
+        var start = bounds.lowerBound
+        // A location on the line feed of a CR LF is inside that terminator.
+        if isPairedFeed(start) { start = scalars.index(before: start) }
+        while start > scalars.startIndex, !ends(scalars[scalars.index(before: start)]) { start = scalars.index(before: start) }
+        var index = bounds.isEmpty ? bounds.lowerBound : scalars.index(before: bounds.upperBound)
+        if index < start { index = start }
+        while index < scalars.endIndex, !ends(scalars[index]) { index = scalars.index(after: index) }
+        guard index < scalars.endIndex else { return (start, index, index) }
+        if isPairedFeed(index) && index > start { return (start, scalars.index(after: index), scalars.index(before: index)) }
+        var end = scalars.index(after: index)
+        if scalars[index] == "\r", end < scalars.endIndex, scalars[end] == "\n" { end = scalars.index(after: end) }
+        return (start, end, index)
     }
 }
 #endif

@@ -2275,6 +2275,7 @@ enum IntlBridge {
             return parseOffset(parts)
         }
         TimeZone._hostName = { identifier, time, style in formatParts(identifier, style: style, time: time) }
+        TimeZone._hostLocalizedName = { identifier, time, style, locale in formatParts(identifier, style: style, time: time, locale: locale) }
         TimeZone._hostKnownIdentifiers = {
             guard let values = JSObject.global.Intl.supportedValuesOf.function?("timeZone").object else { return ["GMT"] }
             let count = Int(values.length.number ?? 0)
@@ -2482,9 +2483,10 @@ enum IntlBridge {
         }
     }
 
-    /// The `timeZoneName` part of a format in the given style, nil for a zone `Intl` rejects.
-    private static func formatParts(_ identifier: String, style: String, time: Double) -> String? {
-        let key = identifier + "|" + style
+    /// The `timeZoneName` part of a format in the given style and locale, nil for a zone or a
+    /// locale `Intl` rejects.
+    private static func formatParts(_ identifier: String, style: String, time: Double, locale: String = "en-US") -> String? {
+        let key = identifier + "|" + style + "|" + locale
         let formatter: JSObject
         if let known = formatters[key] {
             formatter = known
@@ -2493,7 +2495,7 @@ enum IntlBridge {
             let options = JSObject.global.Object.function!.new()
             options.timeZone = .string(identifier)
             options.timeZoneName = .string(style)
-            guard let made = try? JSThrowingFunction(constructor).new("en-US", options) else { return nil }
+            guard let made = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
             formatters[key] = made
             formatter = made
         }

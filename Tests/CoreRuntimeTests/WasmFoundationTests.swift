@@ -888,6 +888,103 @@ import WebCombine
         let first = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
         #expect(first > 0 && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= first)
     }
+
+    // Data's older byte initialiser (deprecated in Swift 5, as Foundation's: this deprecated
+    // context keeps the warning, an error here, away), its one buffer, its mirror and the
+    // Objective-C era option names.
+    @available(*, deprecated)
+    @Test func dataTakesItsOlderFormsAndShowsItsBytes() {
+        let data = Data(bytes: [0x89, 0x50, 0x4E])
+        #expect(data == Data([0x89, 0x50, 0x4E]) && Data(bytes: [UInt8]()).isEmpty && Data(bytes: data.prefix(2)) == Data([0x89, 0x50]))
+        let sum = data.withContiguousStorageIfAvailable { buffer in buffer.reduce(0) { $0 + Int($1) } }
+        #expect(sum == 0x89 + 0x50 + 0x4E)
+        let mirror = Mirror(reflecting: data)
+        let labels = mirror.children.map { $0.label ?? "" }
+        #expect(labels == ["count", "pointer", "bytes"] && mirror.displayStyle == .struct)
+        #expect(mirror.children.first?.value as? Int == 3 && mirror.children.last?.value as? [UInt8] == [0x89, 0x50, 0x4E])
+        let large = Mirror(reflecting: Data(count: 64)).children.map { $0.label ?? "" }
+        #expect(large == ["count", "pointer"])
+        #expect(Data.ReadingOptions.mappedRead == .mappedIfSafe && Data.ReadingOptions.dataReadingMapped == .mappedIfSafe)
+        #expect(Data.ReadingOptions.uncachedRead == .uncached && Data.WritingOptions.atomicWrite == .atomic)
+    }
+
+    /// Zones by Foundation's abbreviations, their names in a language and in either time
+    /// whatever the date, their coding as Foundation's keyed form, and how they print.
+    @Test func zonesByAbbreviationNamedAndCoded() throws {
+        let savedNames = TimeZone._hostLocalizedName
+        defer { TimeZone._hostLocalizedName = savedNames }
+        TimeZone._hostLocalizedName = { identifier, time, style, locale in
+            guard identifier == "Europe/Berlin", locale == "de-DE" else { return nil }
+            let summer = TimeZone._hostOffset?(identifier, time) == 7200
+            return style == "long" ? (summer ? "Mitteleuropäische Sommerzeit" : "Mitteleuropäische Normalzeit") : (summer ? "MESZ" : "MEZ")
+        }
+        try withBerlin {
+            #expect(TimeZone.abbreviationDictionary["PST"] == "America/Los_Angeles" && TimeZone.abbreviationDictionary["CET"] == "Europe/Paris")
+            #expect(TimeZone(abbreviation: "UTC")?.identifier == "GMT" && TimeZone(abbreviation: "GMT+0:00")?.secondsFromGMT() == 0)
+            #expect(TimeZone(abbreviation: "UTC+2")?.secondsFromGMT() == 7200 && TimeZone(abbreviation: "GMT-0530")?.secondsFromGMT() == -19_800)
+            #expect(TimeZone(abbreviation: "Europe/Berlin") == nil && TimeZone(abbreviation: "XYZ") == nil)
+            // The app's own table replaces Foundation's.
+            let table = TimeZone.abbreviationDictionary
+            TimeZone.abbreviationDictionary = ["MEZ": "Europe/Berlin"]
+            #expect(TimeZone(abbreviation: "MEZ")?.identifier == "Europe/Berlin" && TimeZone(abbreviation: "PST") == nil)
+            TimeZone.abbreviationDictionary = table
+            #expect(TimeZone.abbreviationDictionary == table && !TimeZone.timeZoneDataVersion.isEmpty)
+
+            let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
+            #expect(berlin.localizedName(for: .standard, locale: nil) == "Central European Standard Time")
+            #expect(berlin.localizedName(for: .daylightSaving, locale: nil) == "Central European Summer Time")
+            #expect(berlin.localizedName(for: .shortStandard, locale: nil) == "GMT+1" && berlin.localizedName(for: .shortDaylightSaving, locale: nil) == "GMT+2")
+            #expect(berlin.localizedName(for: .generic, locale: nil) == "Central European Time")
+            let german = Locale(identifier: "de_DE")
+            #expect(berlin.localizedName(for: .daylightSaving, locale: german) == "Mitteleuropäische Sommerzeit")
+            #expect(berlin.localizedName(for: .standard, locale: german) == "Mitteleuropäische Normalzeit" && berlin.localizedName(for: .shortStandard, locale: german) == "MEZ")
+            // A language the host has no names in reads in English.
+            #expect(berlin.localizedName(for: .daylightSaving, locale: Locale(identifier: "fr_FR")) == "Central European Summer Time")
+            #expect(TimeZone.NameStyle.standard.rawValue == 0 && TimeZone.NameStyle(rawValue: 5) == .shortGeneric)
+
+            let encoded = try JSONEncoder().encode(TimeZone.gmt)
+            #expect(String(decoding: encoded, as: UTF8.self) == #"{"identifier":"GMT"}"#)
+            let decoded = try JSONDecoder().decode(TimeZone.self, from: Data(#"{"identifier":"Europe/Berlin"}"#.utf8))
+            #expect(decoded == berlin)
+            #expect(throws: (any Error).self) { try JSONDecoder().decode(TimeZone.self, from: Data(#"{"identifier":"Mars/Olympus"}"#.utf8)) }
+            // What this Foundation wrote before, a bare identifier, still reads.
+            let legacy = try JSONDecoder().decode([TimeZone].self, from: Data(#"["Europe/Berlin"]"#.utf8))
+            #expect(legacy == [berlin])
+
+            #expect(berlin.debugDescription == "Europe/Berlin (current)" && TimeZone.gmt.debugDescription == "GMT (fixed)")
+            let labels = Mirror(reflecting: berlin).children.map { $0.label ?? "" }
+            #expect(labels == ["identifier", "kind", "abbreviation", "secondsFromGMT", "isDaylightSavingTime"])
+        }
+    }
+
+    /// The string object's format members and the one every string type has, filled as
+    /// `String(format:)` fills a format.
+    @Test func stringObjectsAndSubstringsFormat() {
+        let german = Locale(identifier: "de_DE")
+        #expect(NSString(format: "%d-%@", locale: nil, 7, "x").string == "7-x")
+        #expect(NSString(format: "%.2f", arguments: [1.5]).string == "1.50")
+        #expect(NSString(format: "%.1f", locale: german, arguments: [1.5]).string == String(format: "%.1f", locale: german, arguments: [1.5]))
+        #expect(NSString(string: "x").appendingFormat("%03d", 7).string == "x007")
+        let mutable = NSMutableString(string: "a")
+        mutable.appendFormat("%d%@", 1, "b")
+        #expect(mutable.string == "a1b")
+        let localized: NSMutableString = NSMutableString.localizedStringWithFormat("%d items", 5)
+        #expect(localized.string == "5 items")
+        let value = "key=value".split(separator: "=")[1]
+        #expect(value.appendingFormat("=%d", 2) == "value=2" && "n".appendingFormat(Substring(": %@"), "ok") == "n: ok")
+    }
+
+    /// A number's objCType is the width it was made with; Core Foundation still tells a boolean
+    /// from an `Int8`, whose code is "c" too, by what it holds.
+    @Test func numbersKnowTheirWidthAndBooleans() {
+        let small = NSNumber(value: Int8(1))
+        #expect(String(cString: small.objCType) == "c" && CFGetTypeID(small) == CFNumberGetTypeID() && CFGetTypeID(NSNumber(value: true)) == CFBooleanGetTypeID())
+        #expect(CFNumberGetType(small) == .sInt8Type && CFNumberGetType(NSNumber(value: Int16(2))) == .sInt16Type && CFNumberGetType(NSNumber(value: Int32(2))) == .sInt32Type)
+        #expect(CFNumberGetType(NSNumber(value: Float(0.5))) == .float32Type && CFNumberIsFloatType(NSNumber(value: Float(0.5))))
+        #expect(CFNumberGetType(NSNumber(value: true)) == .charType && small.int8Value == 1 && NSNumber(value: Float(0.5)).doubleValue == 0.5)
+        // Values and comparisons stay as they were.
+        #expect(NSNumber(value: UInt8(200)) == NSNumber(value: 200) && NSNumber(value: Int16(-3)).int64Value == -3)
+    }
 }
 
 /// The GMT instants of a year's last-Sunday-of-March and last-Sunday-of-October 01:00, as a

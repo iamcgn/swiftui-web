@@ -457,6 +457,44 @@ import Foundation
         }
     }
 
+    /// Whole digits at an integer length (the fields `precision(.integerLength(_:))` and
+    /// `integerAndFractionLength` set; the styles' methods are wasm-only): zeros before a short
+    /// value, the highest digits of a long one dropped, as ICU's integer width writes them.
+    @Test func integerLengthsMatchFoundation() {
+        let locale = Locale(identifier: "en_US")
+        func digits(_ minimum: Int, _ maximum: Int?, fraction: Int? = nil) -> _NumberFormatting {
+            var style = _NumberFormatting()
+            style.minimumIntegerDigits = minimum
+            style.maximumIntegerDigits = maximum
+            if let fraction { style.minimumFractionDigits = fraction; style.maximumFractionDigits = fraction }
+            return style
+        }
+        for value in [5.0, 1234.5, 0.5, 12.25, -7.5, 100.0, 98765.0] {
+            #expect(digits(2, 2).format(value) == value.formatted(.number.precision(.integerLength(2)).locale(locale)), "\(value) two")
+            #expect(digits(1, 3).format(value) == value.formatted(.number.precision(.integerLength(1...3)).locale(locale)), "\(value) one to three")
+            #expect(digits(4, nil).format(value) == value.formatted(.number.precision(.integerLength(4...)).locale(locale)), "\(value) four on")
+            #expect(digits(3, 3, fraction: 1).format(value)
+                == value.formatted(.number.precision(.integerAndFractionLength(integer: 3, fraction: 1)).locale(locale)), "\(value) three and one")
+        }
+        for value in [7, 1234, -42, 0] {
+            #expect(digits(2, 2).format(value) == value.formatted(.number.precision(.integerLength(2)).locale(locale)), "\(value) two")
+            #expect(digits(5, nil).format(value) == value.formatted(.number.precision(.integerLength(5...)).locale(locale)), "\(value) five on")
+        }
+    }
+
+    /// A negative amount in accounting form: in parentheses in English, with its minus in
+    /// German, whose accounting pattern is its standard one.
+    @Test func accountingFollowsTheLocale() {
+        for identifier in ["en_US", "de_DE"] {
+            let locale = Locale(identifier: identifier)
+            var euros = _NumberFormatting(style: .currency("EUR")).localized(locale)
+            euros.signDisplay = .accounting(always: false, includingZero: false)
+            for value in [-1234.5, 12.0] {
+                #expect(euros.format(value) == value.formatted(.currency(code: "EUR").sign(strategy: .accounting).locale(locale)), "\(identifier) \(value)")
+            }
+        }
+    }
+
     // Issue 162: an increment finer than the default six fraction digits shows all of its own.
     @Test func incrementsFinerThanSixDigits() {
         let locale = Locale(identifier: "en_US")

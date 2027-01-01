@@ -561,21 +561,22 @@ extension Scene {
     /// Sets the default storage of `AppStorage` in every window.
     public func defaultAppStorage(_ store: UserDefaults) -> some Scene { environment(\.defaultAppStorage, store) }
 
-    /// Adds an action to perform when the given value changes. A scene's value that changes is
-    /// its phase (an app's `@Environment(\.scenePhase)`): the action runs as the page's phase
-    /// changes, with the old and new phases. Other values are read once, as scenes are.
+    /// Adds an action to perform when the given value changes. The app's body is read again
+    /// when its state changes (an app-level `@State` or `@StateObject`, its
+    /// `@Environment(\.scenePhase)` as the page is hidden, shown or focused); the action runs
+    /// after a read whose value differs from the read before, and after the first read when
+    /// `initial` is true, as SwiftUI's does.
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some Scene {
-        _onScenePhase(V.self) { _, _ in action() }
+        _sceneOnChange(of: value, initial: initial) { _, _ in action() }
+        return self
     }
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> some Scene {
-        _onScenePhase(V.self) { action($0 as! V, $1 as! V) }
+        _sceneOnChange(of: value, initial: initial, action)
+        return self
     }
     @available(*, deprecated, message: "Use `onChange` with a two or zero parameter action closure instead.")
     public func onChange<V: Equatable>(of value: V, perform action: @escaping (_ newValue: V) -> Void) -> some Scene {
-        _onScenePhase(V.self) { action($1 as! V) }
-    }
-    private func _onScenePhase<V>(_: V.Type, _ action: @escaping (ScenePhase, ScenePhase) -> Void) -> Self {
-        if V.self == ScenePhase.self { _addScenePhaseAction(action) }
+        _sceneOnChange(of: value, initial: false) { action($1) }
         return self
     }
 
@@ -630,7 +631,7 @@ public protocol App {
 /// `App` value. The properties install into a node of their own; when one changes, the host
 /// reads the app's body again and updates the main window's root in place (`_appRemount`;
 /// the other windows keep their descriptors from launch).
-@MainActor private var appInstances: [ObjectIdentifier: (app: Any, storage: AnyObject?)] = [:]
+@MainActor private var appInstances: [ObjectIdentifier: (app: Any, storage: AnyObject?, made: Any)] = [:]
 @MainActor private let appPropertyRuntime = Runtime()
 @MainActor private let appPropertyNode = _AppPropertyNode(parent: nil, runtime: appPropertyRuntime, environment: EnvironmentValues())
 
@@ -647,22 +648,41 @@ public protocol App {
 /// it (decision 0021). Read when the windows are described.
 @MainActor public var _appEnvironmentObjects: [any WebCombine.ObservableObject] = []
 
-/// How many times the app's body was read, and the scene `onChange(of: scenePhase)` actions of
-/// the last read with the phase they last saw; one host lifecycle observer runs them. (Only an
-/// app with such an action reaches the code that keeps them.)
-@MainActor private var _appBodyReads = 0
-@MainActor private var _scenePhaseActions: (read: Int, actions: [(ScenePhase, ScenePhase) -> Void]) = (0, [])
-@MainActor private var _scenePhaseSeen: ScenePhase?
-@MainActor private func _addScenePhaseAction(_ action: @escaping (ScenePhase, ScenePhase) -> Void) {
-    if _scenePhaseActions.read != _appBodyReads { _scenePhaseActions = (_appBodyReads, []) }
-    _scenePhaseActions.actions.append(action)
-    guard _scenePhaseSeen == nil else { return }
-    _scenePhaseSeen = .active
+/// The scene `onChange(of:)` modifiers of each app's body, told apart by the order a read meets
+/// them (a scene body's structure is fixed apart from its conditionals): the values the last
+/// read saw, the values of the read in progress, and the actions that read owes, run once it
+/// ends, as SwiftUI runs them after the update and not while the body is being read.
+@MainActor private var _sceneChangeValues: [ObjectIdentifier: [Any]] = [:]
+@MainActor private var _sceneChangeReading: (app: ObjectIdentifier, values: [Any], actions: [() -> Void])?
+@MainActor private func _sceneOnChange<V: Equatable>(of value: V, initial: Bool, _ action: @escaping (V, V) -> Void) {
+    guard var reading = _sceneChangeReading else { return }   // a scene built outside an app's body
+    let index = reading.values.count
+    reading.values.append(value)
+    let last = _sceneChangeValues[reading.app] ?? []
+    if index < last.count, let old = last[index] as? V {
+        if old != value { reading.actions.append { action(old, value) } }
+    } else if initial {
+        reading.actions.append { action(value, value) }
+    }
+    _sceneChangeReading = reading
+}
+
+/// The apps whose body reads `@Environment(\.scenePhase)`, with how to read it again; one host
+/// lifecycle observer keeps the app properties' phase and re-reads them as it changes, so an
+/// `onChange(of: scenePhase)` sees the phase through the same path as any other value.
+@MainActor private var _scenePhaseReaders: [ObjectIdentifier: @MainActor () -> Void] = [:]
+@MainActor private var _observesScenePhase = false
+@MainActor private func _observeScenePhase() {
+    guard !_observesScenePhase else { return }
+    _observesScenePhase = true
     Runtime._hostLifecycleObservers.append { visible, focused in
         let phase: ScenePhase = !visible ? .background : (focused ? .active : .inactive)
-        guard let old = _scenePhaseSeen, old != phase else { return }
-        _scenePhaseSeen = phase
-        for action in _scenePhaseActions.actions { action(old, phase) }
+        guard appPropertyNode.environment.scenePhase != phase else { return }
+        appPropertyNode.environment.scenePhase = phase
+        // Each app resolves its environment again and, without a host (tests), reads its body
+        // now; a host re-reads its app's body on its scheduler, as for a state change.
+        for reread in _scenePhaseReaders.values { reread() }
+        if _appRemount != nil { appPropertyNode.invalidate() }
     }
 }
 
@@ -686,23 +706,54 @@ extension App {
     public static var _instance: Self {
         let key = ObjectIdentifier(Self.self)
         if let existing = appInstances[key]?.app as? Self { return existing }
-        var app = Self()
+        let made = Self()
+        var app = made
         var storage: AnyObject?
         _DynamicPropertyFields<Self>.installAll(into: &app, node: appPropertyNode, slot: &storage)
-        appInstances[key] = (app, storage)
+        appInstances[key] = (app, storage, made)
+        if _DynamicPropertyFields<Self>.shared.fields.contains(where: { $0.propertyType == Environment<ScenePhase>.self }) {
+            _observeScenePhase()
+            _scenePhaseReaders[key] = { Self._reresolveInstance(); if _appRemount == nil { _ = Self._windows() } }
+        }
         return app
+    }
+
+    /// Installs the app's properties again into the value `init` made, keeping their storage
+    /// (its state and state objects), as a view's are each update: its `@Environment`
+    /// properties read the app properties' environment as it is now.
+    @MainActor
+    private static func _reresolveInstance() {
+        let key = ObjectIdentifier(Self.self)
+        guard let entry = appInstances[key], var app = entry.made as? Self else { return }
+        var storage = entry.storage
+        _DynamicPropertyFields<Self>.installAll(into: &app, node: appPropertyNode, slot: &storage)
+        appInstances[key] = (app, storage, entry.made)
     }
 
     /// Tests: forgets the instance so the next `_instance` makes a new one.
     @MainActor
-    public static func _resetInstance() { appInstances[ObjectIdentifier(Self.self)] = nil }
+    public static func _resetInstance() {
+        let key = ObjectIdentifier(Self.self)
+        appInstances[key] = nil
+        _sceneChangeValues[key] = nil
+        _scenePhaseReaders[key] = nil
+    }
 
     /// The app's window scenes, in declaration order; the app-level environment objects wrap
     /// every root.
     @MainActor
     public static func _windows() -> [_WindowDescriptor] {
-        _appBodyReads += 1
+        // The scene `onChange` modifiers the body meets compare with the last read's values;
+        // their actions run once the read is done.
+        let outer = _sceneChangeReading
+        _sceneChangeReading = (ObjectIdentifier(Self.self), [], [])
         let windows = Body._windows(of: _instance.body)   // the instance first: its adaptor may register an object
+        let reading = _sceneChangeReading
+        _sceneChangeReading = outer
+        if let reading {
+            _sceneChangeValues[reading.app] = reading.values
+            for action in reading.actions { action() }
+        }
         let objects = _appEnvironmentObjects
         guard !objects.isEmpty else { return windows }
         return windows.map { descriptor in

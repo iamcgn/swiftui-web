@@ -63,6 +63,9 @@ extension Decimal {
             public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
             public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; copy.core = core.localized(locale); return copy }
             public func rounded(rule: FloatingPointRoundingRule = .toNearestOrEven, increment: Int? = nil) -> Self { var copy = self; copy.core = core.rounded(rule: rule, increment: increment.map(Double.init)); return copy }
+            /// When the amount's sign is shown: a minus only, none, a plus too, or the accounting
+            /// form, which puts a negative amount in parentheses where the locale does ("($3.00)").
+            public func sign(strategy: CurrencyFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core.signDisplay = strategy.display; return copy }
             public var parseStrategy: Decimal.ParseStrategy<Self> { Decimal.ParseStrategy(core: core) }
         }
     }

@@ -159,7 +159,8 @@ public struct ValueAlignedChartScrollTargetBehavior: ChartScrollTargetBehavior {
                                      spacing: x, major: xMajor, swipe: abs(scroll.velocity.dx) > 500, limit: limitBehavior, calendar: proxy.model.x.calendar)
             target.rect.origin.x = axis.offset(ofStart: aligned)
         }
-        if scroll.axes.contains(.vertical), let axis = _ChartScrollAxis(proxy.model.y, points: plot.height, fromEnd: true) {
+        // Dates run down a vertical axis, so its content starts at their low end.
+        if scroll.axes.contains(.vertical), let axis = _ChartScrollAxis(proxy.model.y, points: plot.height, fromEnd: proxy.model.y.kind == .quantitative) {
             let aligned = Self.align(axis.start(atOffset: target.rect.minY), from: axis.start(atOffset: scroll.startOffset.y), axis: axis,
                                      spacing: y, major: yMajor, swipe: abs(scroll.velocity.dy) > 500, limit: limitBehavior, calendar: proxy.model.y.calendar)
             target.rect.origin.y = axis.offset(ofStart: aligned)
