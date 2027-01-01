@@ -53,14 +53,31 @@ function content(list) {
 }
 
 const started = Date.now();
-await page.goto(url);
+// A page whose main thread never yields (a loop in the app's start) answers no evaluate: the
+// run reports it as hanging, with what the console said, instead of waiting out the job.
+let answered = 0;
+const report = (verdict, detail) => {
+  console.log(`SMOKE ${app}: ${verdict} (${detail})`);
+  for (const p of problems) console.log(`  problem: ${p}`);
+  if (refused.size) console.log(`  network refused (hosts): ${[...refused].map(([h, n]) => `${h} x${n}`).join(', ')}`);
+};
+setTimeout(() => {
+  report('HANGS', `the page stopped answering ${((Date.now() - answered) / 1000).toFixed(0)} s before the ${((Date.now() - started) / 1000).toFixed(0)} s limit`);
+  process.exit(1);
+}, timeout + 60000).unref?.();
+await page.goto(url, { waitUntil: 'commit' });
+answered = Date.now();
 let frames = 0, ops = [];
-const read = () => page.evaluate(() => {
-  const d = window.__swiftuiwebDebug;
-  if (!d) return { frames: 0, ops: [] };
-  return { frames: d.frameCount(), ops: d.displayList() };
-}).catch(() => ({ frames: 0, ops: [] }));
-while (Date.now() - started < timeout && !crashed) {
+const read = () => Promise.race([
+  page.evaluate(() => {
+    const d = window.__swiftuiwebDebug;
+    if (!d) return { frames: 0, ops: [] };
+    return { frames: d.frameCount(), ops: d.displayList() };
+  }).then(r => { answered = Date.now(); return r; }),
+  new Promise(resolve => setTimeout(() => resolve({ frames, ops }), 10000)),
+]).catch(() => ({ frames: 0, ops: [] }));
+const hanging = () => Date.now() - answered > 60000;
+while (Date.now() - started < timeout && !crashed && !hanging()) {
   ({ frames, ops } = await read());
   if (frames > 0 && content(ops).length > 0) break;
   await page.waitForTimeout(500);
@@ -69,12 +86,12 @@ while (Date.now() - started < timeout && !crashed) {
 if (!crashed) { await page.waitForTimeout(5000); ({ frames, ops } = await read()); }
 const drawn = content(ops);
 const texts = ops.filter(op => op.startsWith('drawText')).map(op => (op.match(/"([^"]*)"/) || [])[1]).filter(Boolean);
-const verdict = crashed ? 'CRASH' : frames === 0 ? 'NO FRAME' : drawn.length === 0 ? 'BLANK' : 'STARTS';
+const verdict = crashed ? 'CRASH' : hanging() ? 'HANGS' : frames === 0 ? 'NO FRAME' : drawn.length === 0 ? 'BLANK' : 'STARTS';
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
 console.log(`SMOKE ${app}: ${verdict} (${frames} frames, ${drawn.length} draw operations, ${seconds} s)`);
 if (texts.length) console.log(`  first texts: ${texts.slice(0, 6).map(t => JSON.stringify(t.slice(0, 40))).join(', ')}`);
 if (crashed) console.log(`  crash: ${crashed}`);
 for (const p of problems) console.log(`  problem: ${p}`);
 if (refused.size) console.log(`  network refused (hosts): ${[...refused].map(([h, n]) => `${h} x${n}`).join(', ')}`);
-await browser.close();
+if (verdict !== 'HANGS') await browser.close();
 process.exit(verdict === 'STARTS' ? 0 : 1);
