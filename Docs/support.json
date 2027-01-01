@@ -2096,7 +2096,7 @@
         {
           "api": "CALayer (cornerRadius / cornerCurve / maskedCorners / border / shadow / opacity / mask / backgroundColor / sublayers / zPosition)",
           "status": "partial",
-          "notes": "Painted into the display list at the layer's frame; continuous corners as SwiftUI's; masksToBounds clips; isOpaque is kept as a drawing hint (#997); layer transforms, perspective and depth are in the CATransform3D row; open: CAShapeLayer paths beyond fills and strokes.",
+          "notes": "Painted into the display list at the layer's frame; continuous corners as SwiftUI's; masksToBounds clips; isOpaque is kept as a drawing hint (#997); layer transforms, perspective and depth are in the CATransform3D row; CAShapeLayer fills with its fill rule and strokes with its cap, join, miter limit, dash and phase, trimmed by strokeStart and strokeEnd, each as presented while animating (ShapeLayerAnimationTests, LayerLookTests; the earlier note that paths stopped at plain fills and strokes was out of date, 2027-01-01). Left for full: the layer looks held to iOS goldens.",
           "fixtures": [
             "uikit/view/layers"
           ]
