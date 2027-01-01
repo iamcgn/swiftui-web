@@ -340,6 +340,27 @@ import Foundation
         #expect(_DatePattern.styleSkeleton(date: 1, time: 0) == "yMd")
         #expect(_DatePattern.styleSkeleton(date: 0, time: 3) == "jmmssz")
     }
+
+    /// A range in a language other than English goes to the host's `formatRange` with its
+    /// skeleton and both ends; English, a fixed offset and ends out of order stay here.
+    @Test func rangesOtherThanEnglishGoToTheHost() {
+        let host: (String, String, String, Double, Double) -> String? = { locale, skeleton, zone, start, end in
+            "\(locale) \(skeleton) \(zone) \(Int(start))-\(Int(end))"
+        }
+        func text(_ identifier: String, _ language: String?, _ skeleton: String, _ zone: String = "UTC", _ start: Double = 0, _ end: Double = 86_400) -> String? {
+            _DatePattern.rangeThroughHost(localeIdentifier: identifier, language: language, skeleton: skeleton, zone: zone, start: start, end: end, host: host)
+        }
+        #expect(text("de_DE", "de", "yMMMd") == "de-DE yMMMd UTC 0-86400")
+        #expect(text("ja_JP@calendar=gregorian", "ja", _DatePattern.formatterStyleSkeleton(date: 2, time: 1), "Asia/Tokyo") == "ja-JP yMMMdjmm Asia/Tokyo 0-86400")
+        #expect(text("en_US", "en", "yMMMd") == nil)
+        #expect(text("de_DE", "de", "yMMMd", "GMT+0100") == nil)
+        #expect(text("de_DE", "de", "yMMMd", "UTC", 86_400, 0) == nil)
+        #expect(_DatePattern.rangeThroughHost(localeIdentifier: "de_DE", language: "de", skeleton: "yMMMd", zone: "UTC", start: 0, end: 1, host: nil) == nil)
+        // DateFormatter's styles as skeletons: the short date with a two-digit year.
+        #expect(_DatePattern.formatterStyleSkeleton(date: 1, time: 1) == "yyMdjmm")
+        #expect(_DatePattern.formatterStyleSkeleton(date: 4, time: 4) == "yMMMMEEEEdjmmsszzzz")
+        #expect(_DatePattern.formatterStyleSkeleton(date: 0, time: 0) == "")
+    }
 }
 
 @Suite struct NumberFormattingTests {

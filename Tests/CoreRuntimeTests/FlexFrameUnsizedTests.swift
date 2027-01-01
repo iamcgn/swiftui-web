@@ -49,6 +49,19 @@ import SwiftUIWebHeadless
         #expect(inner.maxX == frame.maxX && inner.maxY == frame.maxY)
     }
 
+    /// The two differences `layout/fixed-size-forms` saw, together under one `fixedSize()`: a
+    /// flexible frame in a fixed row is its minimum wide and takes the row's height from a
+    /// taller sibling, and its colour fills it (layout/fixed-stack-cross, flex-frame-unsized).
+    @Test func aFlexibleFrameInAFixedRow() throws {
+        let f = frames(HStack(spacing: 0) {
+            Color.green._probe("in").frame(minWidth: 50)._probe("frame")
+            Color.red.frame(width: 10, height: 30)
+        }.fixedSize()._probe("row"))
+        #expect(try #require(f["row"]).size == CGSize(width: 60, height: 30))
+        #expect(try #require(f["frame"]).size == CGSize(width: 50, height: 30))
+        #expect(try #require(f["in"]).size == CGSize(width: 50, height: 30))
+    }
+
     @Test func inAScrollView() throws {
         let f = frames(ScrollView {
             HStack(spacing: 12) {

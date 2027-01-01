@@ -3,6 +3,7 @@
 // carry a fixed layout and `PreviewModifier`s; a PreviewProvider conformance compiles too.
 import Testing
 import SwiftUI
+import SwiftUIWebCore
 import SwiftUIWebHeadless
 
 #if !os(WASI)   // the wasm test build has no MonospaceTextEngine (TextSelectionTests) and no conformance scan
@@ -71,6 +72,69 @@ struct Greeting: PreviewModifier {
         #expect(_PreviewRegistry.all.filter { $0.file.hasSuffix("PreviewTests.swift") }.count == 1)
         #endif
         _PreviewRegistry.registered = []
+    }
+}
+
+/// A context a preview runs in.
+struct SampleContext: PreviewContext {}
+
+/// The older API with every `preview*` modifier: each view listed at the top is a preview.
+struct ProviderPreviews: PreviewProvider {
+    static var previews: some View {
+        Group {
+            Group {
+                Text("One").previewContext(SampleContext()).previewLayout(.fixed(width: 100, height: 50)).previewDisplayName("First")
+                Text("Two").previewDevice("iPhone 15 Pro").previewInterfaceOrientation(.landscapeLeft).padding()
+            }
+            ForEach(["A", "B"], id: \.self) { Text($0).previewLayout(.sizeThatFits).previewDisplayName("Item \($0)") }
+        }
+    }
+    static var platform: PreviewPlatform? { .macOS }
+}
+
+@Suite @MainActor struct PreviewProviderTests {
+    @Test func providerPreviewsCarryTheirModifiers() {
+        let previews = _PreviewRegistry.previews(of: ProviderPreviews.self)
+        #expect(previews.map(\.name) == ["First", nil, "Item A", "Item B"])
+        guard previews.count == 4 else { return }
+        #expect(previews[0].fixedSize == CGSize(width: 100, height: 50) && previews[0].contexts.count == 1)
+        // Read through the padding around them, as Apple's preview traits pass through modifiers.
+        #expect(previews[1].device == "iPhone 15 Pro" && previews[1].orientation == "landscapeLeft" && previews[1].fixedSize == nil)
+        #expect(previews[2].sizeThatFits && previews[3].sizeThatFits && !previews[0].sizeThatFits)
+        // The provider's platform, over the one its device is for.
+        let platforms = previews.map(\.platform)
+        #expect(platforms == [.macOS, .macOS, .macOS, .macOS] && previews[1].platformHint == .macOS)
+        #expect(previews.map(\.line) == [1, 2, 3, 4] && previews[0].file.hasSuffix("ProviderPreviews"))
+        // Each renders its own view.
+        let r = Runtime()
+        r.textEngine = MonospaceTextEngine()
+        r.mount(previews[3].makeView())
+        r.layout(in: CGSize(width: 200, height: 100))
+        let texts = r.render(scale: 1).commands.map(\.description).filter { $0.hasPrefix("drawText") }
+        let drawsB = texts.contains { $0.hasPrefix("drawText(\"B\"") }, drawsA = texts.contains { $0.hasPrefix("drawText(\"A\"") }
+        #expect(drawsB && !drawsA, "\(texts)")
+        #if canImport(MachO)
+        // Found in the conformance records, as `#Preview`s are.
+        let found = _PreviewRegistry.all.filter { $0.file.hasSuffix("ProviderPreviews") }
+        #expect(found.count == 4)
+        #endif
+    }
+
+    /// A device alone says the platform; the modifiers draw their content unchanged.
+    @Test func aDeviceNamesThePlatform() {
+        let iPhone = _Preview(name: nil, traits: _PreviewAttributes(of: Text("x").previewDevice("iPhone SE (3rd generation)")).traits, file: "x", line: 1) { Text("x") }
+        #expect(iPhone.platformHint == .iOS && iPhone.platform == nil)
+        let mac = _Preview(name: nil, traits: _PreviewAttributes(of: Text("x").previewDevice("Mac")).traits, file: "x", line: 2) { Text("x") }
+        #expect(mac.platformHint == .macOS)
+        let r = Runtime()
+        r.textEngine = MonospaceTextEngine()
+        r.mount(Text("Shown").previewDisplayName("Name").previewLayout(.sizeThatFits)._probe("t"))
+        r.layout(in: CGSize(width: 200, height: 100))
+        let plain = Runtime()
+        plain.textEngine = MonospaceTextEngine()
+        plain.mount(Text("Shown")._probe("t"))
+        plain.layout(in: CGSize(width: 200, height: 100))
+        #expect(r.probeFrames["t"] == plain.probeFrames["t"])
     }
 }
 

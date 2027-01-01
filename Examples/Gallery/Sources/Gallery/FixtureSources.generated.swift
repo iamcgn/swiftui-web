@@ -38,8 +38,8 @@ struct FixtureSource {
     }
 }
 
-/// The fixtures' `#Preview` blocks (sw-previews): the wasm build reads no conformance records,
-/// so the gallery registers these with `_PreviewRegistry`.
+/// The fixtures' `#Preview` blocks and `PreviewProvider`s (sw-previews): the wasm build reads no
+/// conformance records, so the gallery registers these with `_PreviewRegistry`.
 enum GeneratedPreviews {
     @MainActor static let all: [_Preview] = [
         _Preview(name: "Card", traits: [], file: "Fixtures/Sources/Demo/DemoFixtures.swift", line: 44) {
@@ -49,4 +49,5 @@ enum GeneratedPreviews {
             PreviewCard(title: "Fixed 240 × 120")
         },
     ]
+        + _PreviewRegistry.previews(of: PreviewCardPreviews.self)
 }

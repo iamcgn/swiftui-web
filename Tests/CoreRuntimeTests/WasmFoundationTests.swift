@@ -880,6 +880,15 @@ import WebCombine
         let ten = week.addingTimeInterval(10 * 3600)
         #expect(formatter.string(from: ten, to: ten.addingTimeInterval(3600)) == "Jan 3, 2026, 10:00\u{2009}–\u{2009}11:00\u{202F}AM")
         #expect(formatter.string(from: ten, to: ten.addingTimeInterval(3 * 3600)) == "Jan 3, 2026, 10:00\u{202F}AM\u{2009}–\u{2009}1:00\u{202F}PM")
+        // Ends on different days with times are each written whole, as the single date is
+        // (Foundation's text on macOS, FoundationFormatTests' AppleDateRangeTests).
+        #expect(formatter.string(from: ten, to: ten.addingTimeInterval(86_400 + 3600)) == "Jan 3, 2026 at 10:00\u{202F}AM\u{2009}–\u{2009}Jan 4, 2026 at 11:00\u{202F}AM")
+        #expect(formatter.string(from: ten, to: ten.addingTimeInterval(400 * 86_400)) == "Jan 3, 2026 at 10:00\u{202F}AM\u{2009}–\u{2009}Feb 7, 2027 at 10:00\u{202F}AM")
+        formatter.dateStyle = .short
+        #expect(formatter.string(from: ten, to: ten.addingTimeInterval(40 * 86_400)) == "1/3/26, 10:00\u{202F}AM\u{2009}–\u{2009}2/12/26, 10:00\u{202F}AM")
+        var dated = Date.IntervalFormatStyle(calendar: calendar, timeZone: gmt).day().month(.abbreviated).year().hour().minute()
+        dated.locale = Locale(identifier: "en_US")
+        #expect((ten..<ten.addingTimeInterval(86_400 + 5 * 3600)).formatted(dated) == "Jan 3, 2026 at 10:00\u{202F}AM\u{2009}–\u{2009}Jan 4, 2026 at 3:00\u{202F}PM")
         formatter.dateStyle = .none
         #expect(formatter.string(from: ten, to: ten.addingTimeInterval(1800)) == "10:00\u{2009}–\u{2009}10:30\u{202F}AM")
         let detector = try NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)

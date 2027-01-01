@@ -3,7 +3,11 @@
 // with the same pattern and the two are joined by an en dash, collapsed as Foundation's `en`
 // output is: a year both ends share at the end of their text is written once ("Jan 3 – Feb 9,
 // 2026"), a month too ("Jan 3 – 9, 2026"), and on one day the date once before the two times
-// ("Jan 3, 2026, 10:00 – 11:00 AM"). Ends that read the same are written once.
+// ("Jan 3, 2026, 10:00 – 11:00 AM"). Ends that read the same are written once, and ends on
+// different days with times are each written whole, as the single date is ("Jan 3, 2026 at
+// 10:00 AM – Jan 4, 2026 at 11:00 AM"), as ICU's interval formats fall back to. Other languages
+// go to the host's ranges (the browser's Intl.DateTimeFormat `formatRange`), since the
+// collapsing here is English's.
 #if os(WASI)
 
 /// The text of a range: `first` and `last` joined by an en dash, written as Foundation's `en`
@@ -99,6 +103,14 @@ open class DateIntervalFormatter: Formatter, @unchecked Sendable {
 
     /// The range from `fromDate` to `toDate` as text.
     open func string(from fromDate: Date, to toDate: Date) -> String {
+        if calendar.identifier == .gregorian {
+            let skeleton = dateTemplate.flatMap { $0.isEmpty ? nil : $0 }
+                ?? _DatePattern.formatterStyleSkeleton(date: Int(dateStyle.rawValue), time: Int(timeStyle.rawValue))
+            if let text = _DatePattern.rangeThroughHost(localeIdentifier: locale.identifier, language: locale.languageCode, skeleton: skeleton,
+                                                        zone: timeZone.identifier, start: fromDate.timeIntervalSince1970, end: toDate.timeIntervalSince1970) {
+                return text
+            }
+        }
         let formatter = formatter
         let shared = _shared(fromDate, toDate, calendar: calendar, zone: timeZone)
         return _intervalText(formatter.string(from: fromDate), formatter.string(from: toDate), year: shared.year,
@@ -136,6 +148,16 @@ extension Date {
         }
 
         public func format(_ range: Range<Date>) -> String {
+            if calendar.identifier == .gregorian {
+                let skeleton = base.skeleton.isEmpty
+                    ? _DatePattern.styleSkeleton(date: base.dateStyle?.rawValue ?? (base.timeStyle == nil ? 1 : 0),
+                                                 time: base.timeStyle?.rawValue ?? (base.dateStyle == nil ? 1 : 0))
+                    : base.skeleton
+                if let text = _DatePattern.rangeThroughHost(localeIdentifier: locale.identifier, language: locale.languageCode, skeleton: skeleton, zone: timeZone.identifier,
+                                                            start: range.lowerBound.timeIntervalSince1970, end: range.upperBound.timeIntervalSince1970) {
+                    return text
+                }
+            }
             let shared = _shared(range.lowerBound, range.upperBound, calendar: calendar, zone: timeZone)
             return _intervalText(base.format(range.lowerBound), base.format(range.upperBound), year: shared.year,
                                  sameMonth: shared.month, sameDay: shared.day)

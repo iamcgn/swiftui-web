@@ -54,16 +54,20 @@ struct UIKitFixtureHost: UIViewControllerRepresentable {
     }.platform(.iOS).colorScheme(uikit.style == .dark ? .dark : .light)
 }
 
-/// The fixtures' `#Preview` blocks as gallery fixtures (`preview/<name>`): the generated index
-/// registers them (the wasm build reads no conformance records), each shown at its fixed
-/// layout or a card-sized default (sw-previews).
+/// The fixtures' `#Preview` blocks and `PreviewProvider`s as gallery fixtures
+/// (`preview/<name>`): the generated index registers them (the wasm build reads no conformance
+/// records), each shown at its fixed layout or a card-sized default, turned upright for a
+/// portrait orientation, on the iOS profile when its platform or device is iOS (sw-previews).
 @MainActor func previewFixtures() -> [Fixture] {
     _PreviewRegistry.registered = GeneratedPreviews.all
     return _PreviewRegistry.all.map { preview in
         let slug = preview.displayName.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }.reduce(into: "") { result, c in
             if c != "-" || !result.hasSuffix("-") { result.append(c) }
         }
-        return Fixture("preview/\(slug)", size: preview.fixedSize ?? CGSize(width: 360, height: 200)) { preview.makeView() }
+        let upright = preview.orientation == "portrait" || preview.orientation == "portraitUpsideDown"
+        let size = preview.fixedSize ?? (upright ? CGSize(width: 200, height: 360) : CGSize(width: 360, height: 200))
+        let fixture = Fixture("preview/\(slug)", size: size) { preview.makeView() }
+        return preview.platformHint == .iOS ? fixture.platform(.iOS) : fixture
     }
 }
 

@@ -85,6 +85,17 @@ public final class Runtime {
             requestFullLayout()
         }
     }
+    /// Whether the display shows Display P3, set by hosts (`(color-gamut: p3)` in a page; tests
+    /// set it themselves): asset colours then take their display-P3 entries over their sRGB ones.
+    public var hostSupportsDisplayP3 = false {
+        didSet {
+            guard hostSupportsDisplayP3 != oldValue else { return }
+            rootEnvironment._displaySupportsP3 = hostSupportsDisplayP3
+            root.environment = rootEnvironment
+            root.reapply?(rootEnvironment)
+            requestFullLayout()
+        }
+    }
     /// The system's reduce-motion setting, set by hosts (`prefers-reduced-motion`); the root
     /// environment's `accessibilityReduceMotion` follows it.
     public var hostReducesMotion = false {

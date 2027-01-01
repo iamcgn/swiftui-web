@@ -35,6 +35,9 @@ public protocol HostedScene: AnyObject {
     /// `inverted-colors`), set by hosts.
     var hostReducesTransparency: Bool { get set }
     var hostInvertsColors: Bool { get set }
+    /// Whether the display shows the Display P3 gamut (`(color-gamut: p3)`), set by hosts: an
+    /// asset colour set with an entry for each gamut gives its display-P3 one.
+    var hostSupportsDisplayP3: Bool { get set }
     /// The user's text size as a content size category short name ("XS" … "AXXXXL"), nil when
     /// the host has none (sw-dynamic-type: iOS Safari exposes it through `-apple-system-body`).
     var hostDynamicTypeSize: String? { get set }
@@ -414,6 +417,10 @@ extension HostedScene {
         set {}
     }
     public var hostInvertsColors: Bool {
+        get { false }
+        set {}
+    }
+    public var hostSupportsDisplayP3: Bool {
         get { false }
         set {}
     }

@@ -41,12 +41,17 @@ open class NSError: NSObject, Error, @unchecked Sendable {
     /// An error with no domain, as `NSError()` makes on Apple platforms.
     public override convenience init() { self.init(domain: "", code: 0) }
 
-    open var localizedDescription: String {
-        if let text = userInfo[NSLocalizedDescriptionKey] as? String { return text }
-        return "The operation couldn’t be completed. (\(domain) error \(code).)"
+    /// The Swift error this one bridges (`error as NSError`), which answers what the user info
+    /// leaves out; nil for an error made with a domain and code.
+    public internal(set) var _bridgedError: (any Error)?
+
+    open var localizedDescription: String { _describe() }
+    open var localizedFailureReason: String? {
+        userInfo[NSLocalizedFailureReasonErrorKey] as? String ?? (_bridgedError as? any LocalizedError)?.failureReason
     }
-    open var localizedFailureReason: String? { userInfo[NSLocalizedFailureReasonErrorKey] as? String }
-    open var localizedRecoverySuggestion: String? { userInfo[NSLocalizedRecoverySuggestionErrorKey] as? String }
+    open var localizedRecoverySuggestion: String? {
+        userInfo[NSLocalizedRecoverySuggestionErrorKey] as? String ?? (_bridgedError as? any LocalizedError)?.recoverySuggestion
+    }
     open override var description: String { localizedDescription }
     /// Equal to an error with the same domain, code and user info keys, as without the runtime.
     open override func isEqual(_ object: Any?) -> Bool {
@@ -72,12 +77,17 @@ open class NSError: Error, CustomStringConvertible, Hashable, @unchecked Sendabl
     /// throw one).
     public convenience init() { self.init(domain: "", code: 0) }
 
-    open var localizedDescription: String {
-        if let text = userInfo[NSLocalizedDescriptionKey] as? String { return text }
-        return "The operation couldn’t be completed. (\(domain) error \(code).)"
+    /// The Swift error this one bridges (`error as NSError`), which answers what the user info
+    /// leaves out; nil for an error made with a domain and code.
+    public internal(set) var _bridgedError: (any Error)?
+
+    open var localizedDescription: String { _describe() }
+    open var localizedFailureReason: String? {
+        userInfo[NSLocalizedFailureReasonErrorKey] as? String ?? (_bridgedError as? any LocalizedError)?.failureReason
     }
-    open var localizedFailureReason: String? { userInfo[NSLocalizedFailureReasonErrorKey] as? String }
-    open var localizedRecoverySuggestion: String? { userInfo[NSLocalizedRecoverySuggestionErrorKey] as? String }
+    open var localizedRecoverySuggestion: String? {
+        userInfo[NSLocalizedRecoverySuggestionErrorKey] as? String ?? (_bridgedError as? any LocalizedError)?.recoverySuggestion
+    }
     public var description: String { localizedDescription }
     /// Equal to an error with the same domain, code and user info keys (OAuth2Error's `==` asks
     /// two wrapped errors `lhe.isEqual(rhe)`). Foundation also compares the user info values,
@@ -124,12 +134,42 @@ extension RecoverableError {
 }
 
 extension NSError {
-    /// The titles of the error's recovery options, from its user info.
-    public var localizedRecoveryOptions: [String]? { userInfo[NSLocalizedRecoveryOptionsErrorKey] as? [String] }
-    /// The object that attempts recovery for the error, from its user info.
-    public var recoveryAttempter: Any? { userInfo[NSRecoveryAttempterErrorKey] }
-    /// The help anchor for the error, from its user info.
-    public var helpAnchor: String? { userInfo[NSHelpAnchorErrorKey] as? String }
+    /// The titles of the error's recovery options, from its user info or a bridged
+    /// `RecoverableError`.
+    public var localizedRecoveryOptions: [String]? {
+        userInfo[NSLocalizedRecoveryOptionsErrorKey] as? [String] ?? (_bridgedError as? any RecoverableError)?.recoveryOptions
+    }
+    /// The object that attempts recovery for the error, from its user info; a bridged
+    /// `RecoverableError` attempts its own.
+    public var recoveryAttempter: Any? {
+        userInfo[NSRecoveryAttempterErrorKey] ?? (_bridgedError as? any RecoverableError).map { $0 as Any }
+    }
+    /// The help anchor for the error, from its user info or a bridged `LocalizedError`.
+    public var helpAnchor: String? { userInfo[NSHelpAnchorErrorKey] as? String ?? (_bridgedError as? any LocalizedError)?.helpAnchor }
+
+    /// Foundation's description, as CFError builds it: the user info's description (or a
+    /// bridged `LocalizedError`'s), else the operation sentence with the failure reason, else
+    /// with the domain and code.
+    func _describe() -> String {
+        if let text = userInfo[NSLocalizedDescriptionKey] as? String { return text }
+        if let text = (_bridgedError as? any LocalizedError)?.errorDescription { return text }
+        if let reason = localizedFailureReason { return "The operation couldn’t be completed. \(reason)" }
+        return "The operation couldn’t be completed. (\(domain) error \(code).)"
+    }
+
+    /// `error as NSError`, as Foundation bridges it (the shadow Foundation's
+    /// `_convertErrorToNSError` calls this): an `NSError` is itself; any other error becomes one
+    /// in its `_domain` with its `_code`, a `CustomNSError`'s user info or none, and keeps the
+    /// Swift error, whose `LocalizedError` and `RecoverableError` answer the description, failure
+    /// reason, recovery suggestion, help anchor and recovery options, as Foundation's user info
+    /// value provider answers them without writing them into the user info.
+    public static func _bridged(from error: any Error) -> NSError {
+        // Through `Any` the cast is a plain one, never the bridge being defined.
+        if let nsError = (error as Any) as? NSError { return nsError }
+        let bridged = NSError(domain: error._domain, code: error._code, userInfo: (error as? any CustomNSError)?.errorUserInfo)
+        bridged._bridgedError = error
+        return bridged
+    }
 
     /// Attempts a recovery option for `error`, as Foundation's error recovery attempter does:
     /// the error's own `RecoverableError` conformance, or that of the error's recovery
@@ -251,19 +291,27 @@ public func NSLocalizedString(_ key: String, tableName: String? = nil, bundle: B
 }
 
 extension Error {
-    /// Foundation's code for a Swift error: an `NSError`'s, else the case's position in its enum (1-based when it has none).
+    /// Foundation's code for a Swift error: an `NSError`'s, a `CustomNSError`'s `errorCode`, an
+    /// integer raw value, else the Swift runtime's (the case's index, from 0, in an enum; 1 for
+    /// any other type), as Swift's own `_code` and Foundation's bridging give it.
     public var _code: Int {
-        if let error = self as? NSError { return error.code }
-        if let raw = (self as? any RawRepresentable)?.rawValue as? Int { return raw }
-        return 1
+        if let error = (self as Any) as? NSError { return error.code }
+        if let error = self as? any CustomNSError { return error.errorCode }
+        if let raw = (self as? any RawRepresentable)?.rawValue as? any FixedWidthInteger { return Int(truncatingIfNeeded: raw) }
+        return _getDefaultErrorCode(self)
     }
-    public var _domain: String { (self as? NSError)?.domain ?? String(reflecting: type(of: self)) }
+    /// An `NSError`'s domain, a `CustomNSError`'s `errorDomain`, else the type's full name.
+    public var _domain: String {
+        if let error = (self as Any) as? NSError { return error.domain }
+        if let error = self as? any CustomNSError { return type(of: error).errorDomain }
+        return String(reflecting: type(of: self))
+    }
 
-    /// What Foundation's `localizedDescription` says for this error.
+    /// What Foundation's `localizedDescription` says for this error: the description of the
+    /// error bridged to `NSError`.
     public var localizedDescription: String {
-        if let error = self as? NSError { return error.localizedDescription }
-        if let error = self as? any LocalizedError, let text = error.errorDescription { return text }
-        return "The operation couldn’t be completed. (\(String(reflecting: type(of: self))) error \(_code).)"
+        if let error = (self as Any) as? NSError { return error.localizedDescription }
+        return NSError._bridged(from: self).localizedDescription
     }
 }
 

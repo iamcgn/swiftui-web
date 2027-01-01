@@ -247,8 +247,15 @@ public protocol CustomNSError: Error {
 
 extension CustomNSError {
     public static var errorDomain: String { String(reflecting: self) }
-    public var errorCode: Int { 1 }
+    /// The Swift runtime's code, as Foundation's default: the case's index, from 0, in an enum,
+    /// 1 for any other type.
+    public var errorCode: Int { _getDefaultErrorCode(self) }
     public var errorUserInfo: [String: Any] { [:] }
+}
+
+extension CustomNSError where Self: RawRepresentable, Self.RawValue: FixedWidthInteger {
+    /// An integer raw value is the code, as Foundation's default is.
+    public var errorCode: Int { Int(truncatingIfNeeded: rawValue) }
 }
 
 // MARK: - os_unfair_lock

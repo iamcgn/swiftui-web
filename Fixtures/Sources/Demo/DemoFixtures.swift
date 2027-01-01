@@ -48,3 +48,18 @@ public struct PreviewCard: View {
 #Preview("Card, fixed", traits: .fixedLayout(width: 240, height: 120)) {
     PreviewCard(title: "Fixed 240 × 120")
 }
+
+/// The older API: each view a `PreviewProvider` lists is a preview of its own, named and laid out
+/// by its `preview*` modifiers (`preview/provider-card`, `preview/provider-card-fixed`), listed
+/// by the same generated index natively found in the binary's conformance records.
+public struct PreviewCardPreviews: PreviewProvider {
+    public static var previews: some View {
+        Group {
+            PreviewCard(title: "Provider card")
+                .previewDisplayName("Provider card")
+            PreviewCard(title: "Fixed 240 × 120")
+                .previewLayout(.fixed(width: 240, height: 120))
+                .previewDisplayName("Provider card, fixed")
+        }
+    }
+}

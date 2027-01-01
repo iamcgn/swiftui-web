@@ -435,7 +435,10 @@ Two differences were seen while measuring and are not in the fixture, both outsi
 code: flexible children of a stack that is offered no size do not take the stack's cross size
 (stack layout), and the content of a flexible frame offered no size is not placed at the
 frame's resolved size (`frame(minWidth: 50).fixedSize()` around a colour: the frame is 50, the
-colour stays 10 where SwiftUI's fills it).
+colour stays 10 where SwiftUI's fills it). Both were measured on their own and fixed the same
+day (the sections "A stack offered nothing across its axis" and "A flexible frame offered
+nothing" above); `FlexFrameUnsizedTests.aFlexibleFrameInAFixedRow` checks the two together
+(2027-01-01).
 
 ## containerRelativeFrame (macOS 27.0.1, `layout/container-relative-frame`, 2026-12-26)
 

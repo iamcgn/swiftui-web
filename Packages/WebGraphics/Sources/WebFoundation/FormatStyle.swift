@@ -609,9 +609,10 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// sign, a currency symbol before the digits, digits with grouping commas between them, a
     /// fraction, an exponent (`1e3`, `1.2E3`), and a percent sign after. Anything else, before,
     /// inside or after the number, makes it nil, so `USD12`, `12 / 34` and `12.5 kg x 2` are not
-    /// numbers (#1058). Foundation's strategies reject `abc` and accept `12.7`.
-    public func parse(_ text: String) -> Double? {
-        guard let numeral = parseNumeral(text), var value = Double(numeral.digits), value.isFinite else { return nil }
+    /// numbers (#1058). Foundation's strategies reject `abc` and accept `12.7`. `strict` reads
+    /// as a strategy that isn't lenient does (`parseNumeral(_:strict:)`).
+    public func parse(_ text: String, strict: Bool = false) -> Double? {
+        guard let numeral = parseNumeral(text, strict: strict), var value = Double(numeral.digits), value.isFinite else { return nil }
         if numeral.negative { value = -value }
         return numeral.inPercent ? value / 100 : value
     }
@@ -620,7 +621,15 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// and exponent but no grouping, whether it is negative, and whether it is in percent (a
     /// percent style, or a percent sign after it). Integer and decimal parsing build their value
     /// from the digits, so no digit is lost to a `Double` on the way.
-    package func parseNumeral(_ text: String) -> (digits: String, negative: Bool, inPercent: Bool)? {
+    ///
+    /// `strict` reads as Foundation's strategies with `lenient: false` do (ICU's strict
+    /// parsing): the style's own symbols are required (a percentage's percent sign, an amount's
+    /// currency symbol or code, where the locale writes it) and no other is taken, grouping
+    /// separators stand only between whole groups ("1,234,567"; "1,23,4" and "12,34" are not
+    /// numbers, nor is "1,234" without grouping), and no space is skipped inside the number
+    /// except where the style writes one (after a currency code, around a spaced symbol or
+    /// percent sign). Spaces around the whole text are trimmed either way.
+    package func parseNumeral(_ text: String, strict: Bool = false) -> (digits: String, negative: Bool, inPercent: Bool)? {
         let spaces: Set<Character> = [" ", "\u{00A0}", "\u{202F}", "\t"]
         var rest = Substring(text)
         // A locale's separators read as the English ones: a space between groups in any of its
@@ -643,19 +652,34 @@ public struct _NumberFormatting: Hashable, Sendable {
         func isDigit(_ character: Character?) -> Bool { character.map { $0.isASCII && $0.isNumber } ?? false }
         skipSpaces()
         var negative = false
-        if let first = rest.first, first == "-" || first == "+" || first == "\u{2212}" { negative = first != "+"; rest = rest.dropFirst(); skipSpaces() }
-        if case .currency(let code) = style {
-            for symbol in [localSymbol(code), code.uppercased(), "$"] where !symbol.isEmpty && rest.hasPrefix(symbol) {
+        if let first = rest.first, first == "-" || first == "+" || first == "\u{2212}" {
+            negative = first != "+"
+            rest = rest.dropFirst()
+            if !strict { skipSpaces() }
+        }
+        var sawSymbol = false
+        if case .currency(let code) = style, !(strict && currencyPlacement == .after) {
+            for symbol in strict ? [localSymbol(code), code.uppercased()] : [localSymbol(code), code.uppercased(), "$"] where !symbol.isEmpty && rest.hasPrefix(symbol) {
                 rest = rest.dropFirst(symbol.count)
-                skipSpaces()
+                sawSymbol = true
+                // Strictly, a space only where the style writes one: after a code, or the
+                // locale's space after its symbol.
+                if !strict || currencyPlacement == .beforeSpaced || symbol.last?.isLetter == true { skipSpaces() }
                 break
             }
             if !negative, rest.first == "-" { negative = true; rest = rest.dropFirst() }
         }
         var digits = ""
+        // The digits of each group of the whole part, between its grouping separators.
+        var groups = [0]
         while isDigit(rest.first) || (rest.first == "," && !digits.isEmpty && isDigit(rest.dropFirst().first)) {
-            if rest.first != "," { digits.append(rest.first!) }
+            if rest.first == "," { groups.append(0) } else { digits.append(rest.first!); groups[groups.count - 1] += 1 }
             rest = rest.dropFirst()
+        }
+        if strict, groups.count > 1 {
+            // Whole groups only: three digits last, the secondary size between, at most that first.
+            guard usesGrouping, groups.last == 3, (1...secondaryGroupingSize).contains(groups[0]),
+                  groups.dropFirst().dropLast().allSatisfy({ $0 == secondaryGroupingSize }) else { return nil }
         }
         if rest.first == "." {
             rest = rest.dropFirst()
@@ -674,20 +698,31 @@ public struct _NumberFormatting: Hashable, Sendable {
             digits += exponent + exponentDigits
             rest = after.dropFirst(exponentDigits.count)
         }
-        skipSpaces()
+        // Strictly, a space after the number only before a symbol the style writes after a space.
+        var spacedSuffix = false
+        if case .currency = style { spacedSuffix = currencyPlacement == .after }
+        if case .percent = style { spacedSuffix = percentSuffix.first.map { spaces.contains($0) } ?? false }
+        if !strict || spacedSuffix || rest.allSatisfy({ spaces.contains($0) }) { skipSpaces() }
         // A symbol after the amount, where the locale writes it there ("1.234,50 €").
-        if case .currency(let code) = style {
+        if case .currency(let code) = style, !(strict && currencyPlacement != .after) {
             var symbol = localSymbol(code)
             while symbol.last == "\u{00A0}" || symbol.last == " " { symbol.removeLast() }
             for candidate in [symbol, code.uppercased()] where !candidate.isEmpty && rest.hasPrefix(candidate) {
                 rest = rest.dropFirst(candidate.count)
+                sawSymbol = true
                 skipSpaces()
                 break
             }
         }
         var sawPercent = false
-        if rest.first == "%" { sawPercent = true; rest = rest.dropFirst(); skipSpaces() }
+        // Strictly, a percent sign only in a percent style.
+        if !strict || style == .percent, rest.first == "%" { sawPercent = true; rest = rest.dropFirst(); skipSpaces() }
         guard rest.isEmpty else { return nil }
+        if strict {
+            // The style's own symbol, as strict parsing requires its affixes.
+            if case .percent = style, !sawPercent { return nil }
+            if case .currency = style, !sawSymbol { return nil }
+        }
         if case .percent = style { sawPercent = true }
         return (digits, negative, sawPercent)
     }
@@ -984,8 +1019,11 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
 /// Parses the text of an integer format style (a fraction is truncated, as Foundation does).
 public struct IntegerParseStrategy<Format: FormatStyle>: ParseStrategy where Format.FormatInput: BinaryInteger {
     package let core: _NumberFormatting
+    /// Whether the text may leave out the style's symbols and group its digits freely; false
+    /// reads strictly, as Foundation's strategy does (`_NumberFormatting.parseNumeral`).
+    public var lenient = true
     public func parse(_ value: String) throws -> Format.FormatInput {
-        guard let numeral = core.parseNumeral(value) else { throw FormatParseError(text: value) }
+        guard let numeral = core.parseNumeral(value, strict: !lenient) else { throw FormatParseError(text: value) }
         let digits = numeral.digits
         // Whole digits are read exactly, before any Double could round them (#1449): every
         // 64-bit value, Int64.min and UInt64.max included; past the type's range throws.
@@ -1019,8 +1057,11 @@ public struct IntegerParseStrategy<Format: FormatStyle>: ParseStrategy where For
 /// Parses the text of a floating-point format style.
 public struct FloatingPointParseStrategy<Format: FormatStyle>: ParseStrategy where Format.FormatInput: BinaryFloatingPoint {
     package let core: _NumberFormatting
+    /// Whether the text may leave out the style's symbols and group its digits freely; false
+    /// reads strictly, as Foundation's strategy does (`_NumberFormatting.parseNumeral`).
+    public var lenient = true
     public func parse(_ value: String) throws -> Format.FormatInput {
-        guard let number = core.parse(value) else { throw FormatParseError(text: value) }
+        guard let number = core.parse(value, strict: !lenient) else { throw FormatParseError(text: value) }
         return Format.FormatInput(number)
     }
 }

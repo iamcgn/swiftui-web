@@ -82,10 +82,14 @@ public struct ColorVariant: Hashable, Sendable {
     /// A system colour the entry names in place of components (`"reference": "systemBlueColor"`
     /// in its Contents.json), which follows the platform and appearance as the system colour does.
     public var reference: String?
+    /// The display gamut the entry is for (`"display-gamut"`: `sRGB` or `display-P3`, when the
+    /// set's Gamut is "sRGB and Display P3"); nil for an entry for any display.
+    public var gamut: String?
 
     public init(idiom: String = "universal", appearance: String = "any", colorSpace: String = "srgb",
-                red: Double, green: Double, blue: Double, alpha: Double = 1, reference: String? = nil) {
+                red: Double, green: Double, blue: Double, alpha: Double = 1, reference: String? = nil, gamut: String? = nil) {
         self.reference = reference
+        self.gamut = gamut
         self.idiom = idiom
         self.appearance = appearance
         self.colorSpace = colorSpace
@@ -97,6 +101,16 @@ public struct ColorVariant: Hashable, Sendable {
 
     /// The colour in sRGB: Display P3 and linear components are converted (ColorSpaces.swift).
     public var rgba: RGBA { RGBA(catalogColorSpace: colorSpace, red: red, green: green, blue: blue, alpha: alpha) }
+
+    /// The colour in extended sRGB: converted as `rgba` is, but not cut to 0...1, so a Display P3
+    /// or extended colour outside sRGB's gamut keeps components past it, as SwiftUI's
+    /// `Color.Resolved` of an asset colour does.
+    public var extendedRGBA: RGBA { RGBA(extendedCatalogColorSpace: colorSpace, red: red, green: green, blue: blue, alpha: alpha) }
+
+    /// Whether the entry is for a display of the given gamut: the Display P3 one, or sRGB.
+    public func isFor(displayP3: Bool) -> Bool {
+        gamut?.lowercased() == (displayP3 ? "display-p3" : "srgb")
+    }
 }
 
 /// A font file the app bundles (`Font.custom`): its names, where its file sits under the asset
@@ -185,22 +199,33 @@ public struct AssetCatalog: Sendable, Equatable {
     }
 
     /// The colour set's value for a colour scheme, with the same idiom and appearance rules as
-    /// images; `nil` when the name is unknown.
-    public func color(named name: String, scheme: ColorScheme, idiom: String = "mac") -> RGBA? {
-        colorVariant(named: name, scheme: scheme, idiom: idiom)?.rgba
+    /// images; `nil` when the name is unknown. On a Display P3 display (`displayP3`) a set with
+    /// an entry for each gamut gives its display-P3 one, elsewhere its sRGB one.
+    public func color(named name: String, scheme: ColorScheme, idiom: String = "mac", displayP3: Bool = false) -> RGBA? {
+        colorVariant(named: name, scheme: scheme, idiom: idiom, displayP3: displayP3)?.rgba
+    }
+
+    /// The same entry in extended sRGB, not cut to 0...1 (`Color.Resolved`).
+    public func extendedColor(named name: String, scheme: ColorScheme, idiom: String = "mac", displayP3: Bool = false) -> RGBA? {
+        colorVariant(named: name, scheme: scheme, idiom: idiom, displayP3: displayP3)?.extendedRGBA
     }
 
     /// The system colour the colour set's entry for the scheme names, if it names one (#1063).
-    public func colorReference(named name: String, scheme: ColorScheme, idiom: String = "mac") -> String? {
-        colorVariant(named: name, scheme: scheme, idiom: idiom)?.reference
+    public func colorReference(named name: String, scheme: ColorScheme, idiom: String = "mac", displayP3: Bool = false) -> String? {
+        colorVariant(named: name, scheme: scheme, idiom: idiom, displayP3: displayP3)?.reference
     }
 
-    private func colorVariant(named name: String, scheme: ColorScheme, idiom: String) -> ColorVariant? {
+    /// The entry for the idiom (its own before `universal`), then the appearance (the scheme's
+    /// before `any`), then the display's gamut (its own before an entry for any display).
+    private func colorVariant(named name: String, scheme: ColorScheme, idiom: String, displayP3: Bool) -> ColorVariant? {
         guard let variants = colors[name] else { return nil }
         let native = variants.filter { $0.idiom == idiom }
         let byIdiom = native.isEmpty ? variants.filter { $0.idiom == "universal" } : native
         let wanted = scheme == .dark ? "dark" : "light"
-        return byIdiom.first { $0.appearance == wanted } ?? byIdiom.first { $0.appearance == "any" } ?? byIdiom.first
+        var pool = byIdiom.filter { $0.appearance == wanted }
+        if pool.isEmpty { pool = byIdiom.filter { $0.appearance == "any" } }
+        if pool.isEmpty { pool = byIdiom }
+        return pool.first { $0.isFor(displayP3: displayP3) } ?? pool.first { $0.gamut == nil } ?? pool.first
     }
 }
 

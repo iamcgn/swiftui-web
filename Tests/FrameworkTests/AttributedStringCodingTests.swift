@@ -95,5 +95,23 @@ private struct ProbeNote: Codable {
         #expect(runs.first?.0 == "Hello" && runs.first?.1 == .stronglyEmphasized)
         #expect(runs.contains { $0.0 == "Ada" && $0.1 == .emphasized })
     }
+
+    /// Asked to, a localized string marks each value's characters with its replacement index,
+    /// its place among the values from 0, as Foundation does; not asked, nothing is marked.
+    @Test func localizedValuesCarryTheirReplacementIndex() {
+        let name = "Ada"
+        var options = AttributedString.LocalizationOptions()
+        options.applyReplacementIndexAttribute = true
+        let text = AttributedString(localized: "Hello **\(name)**, you have \(3) notes", options: options)
+        #expect(String(text.characters) == "Hello Ada, you have 3 notes")
+        let marked = text.runs.compactMap { run in run.replacementIndex.map { (String(text.characters[run.range]), $0) } }
+        #expect(marked.count == 2)
+        #expect(marked.first?.0 == "Ada" && marked.first?.1 == 0 && marked.last?.0 == "3" && marked.last?.1 == 1)
+        let bold = text.runs.first { $0.replacementIndex == 0 }
+        #expect(bold?.inlinePresentationIntent == .stronglyEmphasized)
+        let plain = AttributedString(localized: "Hello \(name), you have \(3) notes")
+        let unmarked = plain.runs.filter { $0.replacementIndex != nil }
+        #expect(unmarked.isEmpty)
+    }
 }
 #endif

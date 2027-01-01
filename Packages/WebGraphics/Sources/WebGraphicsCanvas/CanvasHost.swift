@@ -300,6 +300,8 @@ public final class CanvasSceneHost {
         let watched: [(String, @MainActor (Bool) -> Void)] = [
             ("(prefers-reduced-transparency: reduce)", { [weak self] on in self?.scene.hostReducesTransparency = on }),
             ("(inverted-colors: inverted)", { [weak self] on in self?.scene.hostInvertsColors = on }),
+            // A wide-gamut display: asset colours take their display-P3 entries.
+            ("(color-gamut: p3)", { [weak self] on in self?.scene.hostSupportsDisplayP3 = on }),
         ]
         for (query, apply) in watched {
             guard let media = window.matchMedia?(query).object else { continue }
@@ -449,7 +451,7 @@ public final class CanvasSceneHost {
                         idiom: variant.idiom.string ?? "universal", appearance: variant.appearance.string ?? "any",
                         colorSpace: variant.colorSpace.string ?? "srgb",
                         red: variant.red.number ?? 0, green: variant.green.number ?? 0, blue: variant.blue.number ?? 0,
-                        alpha: variant.alpha.number ?? 1, reference: variant.reference.string))
+                        alpha: variant.alpha.number ?? 1, reference: variant.reference.string, gamut: variant.gamut.string))
                 }
                 colors[name] = entries
             }
@@ -2437,6 +2439,14 @@ enum IntlBridge {
             options.timeZone = .string(zone)
             guard let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
             return format.format?(time * 1000).string
+        }
+        // Date ranges in other languages, as the browser's ICU collapses them (ends in order).
+        _DatePattern.hostRange = { locale, skeleton, zone, start, end in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }), start <= end,
+                  let options = dateTimeOptions(skeleton), let constructor = JSObject.global.Intl.DateTimeFormat.function else { return nil }
+            options.timeZone = .string(zone)
+            guard let format = try? JSThrowingFunction(constructor).new(locale, options), format.formatRange.function != nil else { return nil }
+            return format.formatRange?(start * 1000, end * 1000).string
         }
         if JSObject.global.TextDecoder.function != nil {
             // Text in the East Asian legacy encodings, through the browser's WHATWG tables; a
