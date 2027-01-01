@@ -3,7 +3,7 @@
 // scene delegate connects with its window; UIWindow(windowScene:) joins the scene; feedback
 // generators do nothing.
 import Testing
-import UIKitWebCore
+@testable import UIKitWebCore
 #if os(WASI)
 import WebFoundation
 #else
@@ -37,8 +37,69 @@ final class TestSceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidEnterBackground(_ scene: UIScene) { LifecycleLog.current.events.append("background") }
 }
 
+/// A delegate that saves what it shows when the scene goes to the background and restores it.
+final class RestoringSceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+    static var showing = "inbox"
+    static var saves = true
+    static var heard: [String] = []
+    override init() { super.init() }
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        Self.heard.append("connect \(session.stateRestorationActivity?.userInfo?["screen"] as? String ?? "none")")
+    }
+    func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
+        guard Self.saves else { return nil }
+        let activity = NSUserActivity(activityType: "com.example.browsing")
+        activity.title = "Browsing"
+        // A view isn't a property list value, so it isn't kept.
+        activity.addUserInfoEntries(from: ["screen": Self.showing, "row": 3, "view": UIView()])
+        return activity
+    }
+    func scene(_ scene: UIScene, restoreInteractionStateWith stateRestorationActivity: NSUserActivity) {
+        let info = stateRestorationActivity.userInfo ?? [:]
+        Self.heard.append("restore \(stateRestorationActivity.activityType) \(stateRestorationActivity.title ?? "") "
+            + "\(info["screen"] as? String ?? "") \(info["row"] as? Int ?? -1) \(info["view"] == nil ? "no view" : "view")")
+    }
+}
+
 // Serialized: every test drives the one shared `UIKitScene`, and the async test yields mid-way.
 @Suite(.serialized) @MainActor struct SceneLifecycleTests {
+    @Test func aSceneSavesWhatItShowsAndGetsItBackAfterAReload() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.hostIsVisible = true; scene.hostIsFocused = true
+        let session = scene.windowScene.session
+        let key = UIKitScene.restorationKey(for: session)
+        UserDefaults.standard.removeObject(forKey: key)
+        session.stateRestorationActivity = nil
+        defer { UserDefaults.standard.removeObject(forKey: key); session.stateRestorationActivity = nil }
+        RestoringSceneDelegate.heard = []
+        RestoringSceneDelegate.showing = "inbox"
+        RestoringSceneDelegate.saves = true
+        scene.sceneDelegateType = RestoringSceneDelegate.self
+        defer { scene.sceneDelegateType = nil; scene.disconnectWindowScene() }
+        // A first launch has nothing to restore.
+        scene.connectWindowScene()
+        #expect(RestoringSceneDelegate.heard == ["connect none"])
+        // Hiding the page asks for the activity and keeps it.
+        RestoringSceneDelegate.showing = "message 42"
+        scene.hostIsVisible = false
+        #expect(UserDefaults.standard.dictionary(forKey: key)?["activityType"] as? String == "com.example.browsing")
+        #expect(session.stateRestorationActivity?.activityType == "com.example.browsing")
+        scene.hostIsVisible = true
+        // A reload: the scene connects again and finds the kept activity.
+        scene.disconnectWindowScene()
+        session.stateRestorationActivity = nil
+        scene.connectWindowScene()
+        #expect(RestoringSceneDelegate.heard == ["connect none", "connect message 42",
+                                                  "restore com.example.browsing Browsing message 42 3 no view"])
+        // A delegate that answers nil clears what was kept.
+        RestoringSceneDelegate.saves = false
+        scene.hostIsVisible = false
+        scene.hostIsVisible = true
+        #expect(UserDefaults.standard.dictionary(forKey: key) == nil && session.stateRestorationActivity == nil)
+    }
+
     @Test func visibilityAndFocusDriveTheStates() {
         let scene = UIKitScene.shared
         scene.removeAllWindows()
