@@ -395,7 +395,7 @@ extension CALayer {
         case .lineWidth: return .scalar(Double((self as? CAShapeLayer)?.lineWidth ?? 1))
         case .fillColor: return .color((self as? CAShapeLayer)?.fillColor.flatMap { RGBA(cgColor: $0) })
         case .strokeColor: return .color((self as? CAShapeLayer)?.strokeColor.flatMap { RGBA(cgColor: $0) })
-        case .path: return .path((self as? CAShapeLayer)?.path)
+        case .path: return .path((self as? CAShapeLayer)?._path)
         case .shadowRadius: return .scalar(Double(shadowRadius))
         case .shadowOffset: return .point(CGPoint(x: shadowOffset.width, y: shadowOffset.height))
         case .shadowColor: return .color(shadowColor.flatMap { RGBA(cgColor: $0) })
@@ -409,7 +409,7 @@ extension CALayer {
         case .zPosition: return .scalar(Double(zPosition))
         case .anchorPoint: return .point(anchorPoint)
         case .contentsRect: return .rect(contentsRect)
-        case .shadowPath: return .path(shadowPath)
+        case .shadowPath: return .path(_shadowPath)
         case .transitionProgress: return .scalar(1)
         }
     }
@@ -431,7 +431,7 @@ extension CALayer {
         case .lineWidth: (self as? CAShapeLayer)?.lineWidth = CGFloat(value.scalar)
         case .fillColor: (self as? CAShapeLayer)?.fillColor = value.color.map { $0.cgColor }
         case .strokeColor: (self as? CAShapeLayer)?.strokeColor = value.color.map { $0.cgColor }
-        case .path: (self as? CAShapeLayer)?.path = value.pathValue
+        case .path: (self as? CAShapeLayer)?._path = value.pathValue
         case .shadowRadius: shadowRadius = CGFloat(value.scalar)
         case .shadowOffset: shadowOffset = CGSize(width: value.point.x, height: value.point.y)
         case .shadowColor: shadowColor = value.color.map { $0.cgColor }
@@ -447,7 +447,7 @@ extension CALayer {
         case .zPosition: zPosition = CGFloat(value.scalar)
         case .anchorPoint: anchorPoint = value.point
         case .contentsRect: contentsRect = value.rect
-        case .shadowPath: shadowPath = value.pathValue
+        case .shadowPath: _shadowPath = value.pathValue
         case .transitionProgress: break
         }
     }

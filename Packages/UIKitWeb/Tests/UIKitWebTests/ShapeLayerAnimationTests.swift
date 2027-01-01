@@ -77,6 +77,33 @@ import UIKit
         #expect(plain.dash.isEmpty)
     }
 
+    /// A shape layer and a shadow take CoreGraphics paths, as on iOS: a CGMutablePath built in
+    /// code, CGPath(rect:), or a bezier path's cgPath; reading one back gives the same shape.
+    @Test func pathsAreCoreGraphicsPaths() throws {
+        let (scene, box) = setUp()
+        let mutable = CGMutablePath()
+        mutable.move(to: CGPoint(x: 0, y: 0))
+        mutable.addLine(to: CGPoint(x: 60, y: 0))
+        mutable.addLine(to: CGPoint(x: 60, y: 30))
+        mutable.closeSubpath()
+        let shape = CAShapeLayer()
+        shape.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+        shape.fillColor = UIColor.red.cgColor
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        shape.path = mutable
+        box.layer.addSublayer(shape)
+        box.layer.shadowPath = CGPath(rect: CGRect(x: 0, y: 0, width: 50, height: 20), transform: nil)
+        CATransaction.commit()
+        #expect(shape.path?.boundingBox == CGRect(x: 0, y: 0, width: 60, height: 30))
+        #expect(box.layer.shadowPath?.boundingBox == CGRect(x: 0, y: 0, width: 50, height: 20))
+        let filled = fills(scene)
+        #expect(filled.contains { abs($0.width - 60) < 0.01 && abs($0.height - 30) < 0.01 }, "\(filled)")
+        shape.path = UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 10, height: 10)).cgPath
+        #expect(shape.path?.boundingBox.width == 10)
+        shape.path = nil
+        #expect(shape.path == nil)
+    }
+
     private func strokeEnd(_ shape: CAShapeLayer) -> Double {
         shape.presented(.strokeEnd, model: .scalar(Double(shape.strokeEnd))).scalar
     }

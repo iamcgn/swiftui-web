@@ -161,7 +161,7 @@ extension CALayer {
         let shadowOffset = CGSize(width: offsetPoint.x, height: offsetPoint.y)
         if shadowOpacity > 0, let color = shownShadowColor {
             let shadow = color.multiplyingAlpha(by: Double(shadowOpacity))
-            if let shadowPath = shadowAnimating ? presented(.shadowPath, model: .path(self.shadowPath)).pathValue : self.shadowPath {
+            if let shadowPath = shadowAnimating ? presented(.shadowPath, model: .path(self._shadowPath)).pathValue : self._shadowPath {
                 // The shadow path casts the shadow on its own, under what the layer paints,
                 // whatever the layer's content: an opaque layer's path is filled in its background
                 // colour under its shadow (`uikit/view/looks`, measured), and a layer that isn't
@@ -347,7 +347,7 @@ extension CAShapeLayer {
     func paintShape(into list: inout DisplayList, context: PaintContext) {
         let animating = !animatingGroups.isEmpty
         // A running animation's path, else the model's.
-        guard let path = animating ? presented(.path, model: .path(self.path)).pathValue : self.path else { return }
+        guard let path = animating ? presented(.path, model: .path(self._path)).pathValue : self._path else { return }
         func scalar(_ property: AnimatableProperty, _ model: CGFloat) -> CGFloat {
             animating ? CGFloat(presented(property, model: .scalar(Double(model))).scalar) : model
         }

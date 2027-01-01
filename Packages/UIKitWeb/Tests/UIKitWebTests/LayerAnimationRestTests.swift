@@ -381,12 +381,12 @@ import UIKit
         }
         _ = scene.advanceFrame(elapsed: 0.2)   // 0.85
         #expect(near(presentedPoint(layer), CGPoint(x: 20, y: 0)), "\(presentedPoint(layer))")
-        let ends = CAKeyframeAnimation.track(hop.cgPath, keyTimes: nil, paced: false, endpointsOnly: true) ?? []
+        let ends = CAKeyframeAnimation.track(hop._path, keyTimes: nil, paced: false, endpointsOnly: true) ?? []
         #expect(ends.allSatisfy { abs($0.point.y) < 0.001 } && ends.map(\.point.x) == [0, 20, 20, 100])
         layer.removeAllAnimations()
 
         // Paced values: the time spreads by distance (10 then 30), so half the time is at 20.
         #expect(CAKeyframeAnimation.pacedTimes([.scalar(0), .scalar(10), .scalar(40)]) == [0, 0.25, 1])
-        #expect(CAKeyframeAnimation.track(UIBezierPath().cgPath, keyTimes: nil, paced: false) == nil)
+        #expect(CAKeyframeAnimation.track(UIBezierPath()._path, keyTimes: nil, paced: false) == nil)
     }
 }

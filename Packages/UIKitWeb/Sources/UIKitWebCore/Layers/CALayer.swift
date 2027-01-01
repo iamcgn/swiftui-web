@@ -383,9 +383,14 @@ open class CALayer: CALayerBase {
     /// The shape that casts the shadow instead of the layer's composite (in the layer's
     /// bounds). An opaque layer paints the shape in its background colour under its shadow;
     /// a layer that isn't opaque, a clear one included, casts the shape's shadow alone.
-    open var shadowPath: Path? {
+    open var shadowPath: CGPath? {
+        get { _shadowPath?.cgPath }
+        set { _shadowPath = newValue.map { Path($0) } }
+    }
+    /// The shadow's shape as the substrate's `Path`, which painting and animation read.
+    var _shadowPath: Path? {
         didSet {
-            if shadowPath != oldValue { UIViewAnimationContext.record(self, .shadowPath, from: .path(oldValue), to: .path(shadowPath)) }
+            if _shadowPath != oldValue { UIViewAnimationContext.record(self, .shadowPath, from: .path(oldValue), to: .path(_shadowPath)) }
             setNeedsDisplay()
         }
     }
@@ -933,10 +938,16 @@ open class CALayer: CALayerBase {
 /// A layer that draws a path.
 @preconcurrency @MainActor
 open class CAShapeLayer: CALayer {
-    /// The path in the layer's coordinates (a WebGraphics `Path`; `UIBezierPath.cgPath` gives one).
-    open var path: Path? {
+    /// The path in the layer's coordinates, a CoreGraphics path as on iOS (`UIBezierPath.cgPath`,
+    /// `CGMutablePath`).
+    open var path: CGPath? {
+        get { _path?.cgPath }
+        set { _path = newValue.map { Path($0) } }
+    }
+    /// The path as the substrate's `Path`, which painting and animation read.
+    var _path: Path? {
         didSet {
-            if path != oldValue { UIViewAnimationContext.record(self, .path, from: .path(oldValue), to: .path(path)) }
+            if _path != oldValue { UIViewAnimationContext.record(self, .path, from: .path(oldValue), to: .path(_path)) }
             setNeedsDisplay()
         }
     }

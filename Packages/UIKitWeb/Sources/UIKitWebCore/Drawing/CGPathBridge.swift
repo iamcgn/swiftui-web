@@ -3,7 +3,8 @@
 // substrate's `Path` for `UIBezierPath(cgPath:)`, `addPath` and `CAShapeLayer.path`; on wasm
 // the module provides the classes over a `Path`, so a file written against CoreGraphics
 // (`CGMutablePath()`, `move(to:)`, `addArc(center:…)`, `addPath`, `closeSubpath`) compiles
-// unchanged. `UIBezierPath.cgPath` stays the substrate's `Path` on both.
+// unchanged. `UIBezierPath.cgPath`, `CAShapeLayer.path` and `CALayer.shadowPath` are CGPath, as in
+// UIKit; the substrate's `Path` is `UIBezierPath._path`.
 
 extension Path {
     /// The same path: `Path(bezierPath.cgPath)`, where `cgPath` is already the substrate's path.
@@ -22,7 +23,7 @@ extension UIBezierPath {
     /// A path with a CoreGraphics path's elements.
     public convenience init(cgPath: CGPath) { self.init(cgPath: Path(cgPath: cgPath)) }
     /// Appends a CoreGraphics path's elements.
-    public func append(_ cgPath: CGPath) { self.cgPath.addPath(Path(cgPath: cgPath)) }
+    public func append(_ cgPath: CGPath) { _path.addPath(Path(cgPath: cgPath)) }
 }
 
 extension CGMutablePath {
@@ -37,7 +38,7 @@ extension UIGraphicsRecordingContext {
 
 extension CAShapeLayer {
     /// Sets the layer's path from a CoreGraphics path.
-    public func setPath(_ cgPath: CGPath?) { path = cgPath.map { Path(cgPath: $0) } }
+    public func setPath(_ cgPath: CGPath?) { path = cgPath }
 }
 #else
 /// An immutable path of lines and curves, as CoreGraphics names it: a `Path` the mutable
@@ -116,7 +117,7 @@ extension Path {
 extension UIBezierPath {
     /// A path with a `CGPath`'s elements.
     public convenience init(cgPath: CGPath) { self.init(cgPath: cgPath.path) }
-    public func append(_ cgPath: CGPath) { self.cgPath.addPath(cgPath.path) }
+    public func append(_ cgPath: CGPath) { _path.addPath(cgPath.path) }
 }
 
 extension UIGraphicsRecordingContext {
@@ -124,6 +125,6 @@ extension UIGraphicsRecordingContext {
 }
 
 extension CAShapeLayer {
-    public func setPath(_ cgPath: CGPath?) { path = cgPath?.path }
+    public func setPath(_ cgPath: CGPath?) { path = cgPath }
 }
 #endif
