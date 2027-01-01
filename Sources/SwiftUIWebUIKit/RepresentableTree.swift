@@ -122,9 +122,9 @@ final class RepresentableTree: _PlatformViewTree {
             guard !view.isHidden, view.alpha > 0 else { return }
             let frame = view.convert(view.bounds, to: hosted.window)
             func add(_ provider: AnyObject, _ kind: HostElement.Kind, _ frame: CGRect, clip: CGRect?) {
-                let absolute = context.absoluteRect(frame)
+                let absolute = context.absoluteRect(frame).offsetBy(dx: context.elementOffset.x, dy: context.elementOffset.y)
                 var visible = absolute
-                if let clip { visible = visible.intersection(context.absoluteRect(clip)) }
+                if let clip { visible = visible.intersection(context.absoluteRect(clip).offsetBy(dx: context.elementOffset.x, dy: context.elementOffset.y)) }
                 if let rect = context.clipRect { visible = visible.intersection(rect) }
                 elements.append(HostElement(identifier: identify(provider), kind: kind, frame: absolute, visibleFrame: visible.isNull ? .zero : visible))
             }

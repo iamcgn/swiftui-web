@@ -1,11 +1,11 @@
 // Core Image's barcode generators beyond QR codes (Docs/elements/CoreImage.md):
-// `CICode128BarcodeGenerator` draws WebFoundationFormats' Code 128 modules one pixel wide,
+// `CICode128BarcodeGenerator` draws WebBarcodes' Code 128 modules one pixel wide,
 // black on white, `inputBarcodeHeight` tall, with `inputQuietSpace` white pixels all round.
 // The bars are held to Apple's by WebFoundationFormatsTests on macOS.
 
 #if !canImport(CoreGraphics) || os(WASI)
 import WebFoundation
-import WebFoundationFormats
+import WebBarcodes
 import WebGraphics
 
 extension CIFilter {

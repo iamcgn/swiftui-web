@@ -34,6 +34,10 @@ public struct PaintContext {
     /// an opacity (measured on iOS 27.2, `ios/drawing/shadow`: a grey at half opacity over
     /// its shadow reads 198 inside, the grey alone, where a Mac reads 177).
     public var punchesShadows = false
+    /// How far the offsets around the node move what it paints (`offset` paints through a
+    /// concat, not the origin): a host element the page places by its frame (a web view, a Metal
+    /// view) moves with them.
+    public var elementOffset: CGPoint = .zero
 
     public init(origin: CGPoint, scale: CGFloat) {
         self.origin = origin
@@ -62,6 +66,7 @@ public struct PaintContext {
         child.elementClips = elementClips
         child.rasterized = rasterized
         child.punchesShadows = punchesShadows
+        child.elementOffset = elementOffset
         return child
     }
 
