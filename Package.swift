@@ -402,8 +402,11 @@ let package = Package(
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Apple's SQLite3 module: SQLite's own C library, from the Swift project's SQLite package
         // (pinned above), which only an app that uses SQLite3 downloads (Sources/SQLite3/README.md).
-        .target(name: "SQLite3", dependencies: [.product(name: "SwiftToolchainCSQLite", package: "swift-toolchain-sqlite")],
+        .target(name: "SQLite3", dependencies: [.product(name: "SwiftToolchainCSQLite", package: "swift-toolchain-sqlite"), "SQLite3Snapshots"],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // SQLite's WAL snapshot calls, which Apple's SQLite has and the Swift project's package
+        // is built without: stubs that fail as SQLite does when no snapshot can be taken (GRDB).
+        .target(name: "SQLite3Snapshots", dependencies: [.product(name: "SwiftToolchainCSQLite", package: "swift-toolchain-sqlite")]),
         // Health data: none, as a page has no health store. Its queries take an `NSPredicate`.
         .target(name: "HealthKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"),
                                                   .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
