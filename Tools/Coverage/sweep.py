@@ -2711,6 +2711,7 @@ def cmd_prepare(args):
                 dest.write_text(strip_imports(text, strip))
                 mapping[str(dest.resolve())] = {"app": app["name"], "module": t["module"], "file": f, "base": t.get("base") or app["name"],
                                                 **({"package": t["remote"].split("@")[0]} if t.get("remote") else {}),
+                                                **({"port": True} if t.get("port") else {}),
                                                 **({"keep_os": True} if wraps_c else {})}
             if not t["files"]:
                 # A target with no Swift sources (an Objective-C or C package, whose only Swift
@@ -2986,12 +2987,20 @@ def tokens_of(root: Path, files):
     return sorted(words)
 
 
+def mapped_source(where, work: Path, app_name) -> Path:
+    """The original of a copied file: this repository's for a source port (as prepare read it),
+    otherwise the file in the package's clone or the app's folder."""
+    if where.get("port"):
+        return REPO_ROOT / where["file"]
+    return work / where.get("base", app_name) / where["file"]
+
+
 def rewrite_sources(mapping, work, app_name, strip, ios=False):
     """Writes an app's copied sources again with a larger set of imports taken out, the way
     prepare wrote them (with iOS conditions on in an --ios sweep)."""
     for dest, where in mapping.items():
         if where["app"] == app_name:
-            source = work / where.get("base", app_name) / where["file"]
+            source = mapped_source(where, work, app_name)
             text = source.read_text(errors="replace")
             if ios and not where.get("keep_os"):
                 text = ios_conditions(text)

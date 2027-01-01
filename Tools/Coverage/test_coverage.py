@@ -277,6 +277,18 @@ class SourcePorts(unittest.TestCase):
         self.assertEqual(sweep.target_base(clone, work, root), work / "_packages/swift-nio-ssl@x")
         self.assertEqual(sweep.target_base({"module": "IMAP"}, work, root), root)
 
+    def test_a_port_file_is_rewritten_from_this_repository(self):
+        # Scan 53040430143 stopped in rewrite_sources: it looked for NIOSSL's files in
+        # swift-nio-ssl's clone, though prepare had copied them from this repository.
+        work = Path("/tmp/corpus")
+        where = {"app": "Thunderbird", "module": "NIOSSL", "file": "Packages/NIOSSLWeb/Sources/NIOSSL/TLSConfiguration.swift",
+                 "base": "_packages/swift-nio-ssl@x", "package": "swift-nio-ssl", "port": True}
+        self.assertEqual(sweep.mapped_source(where, work, "Thunderbird"), sweep.REPO_ROOT / where["file"])
+        self.assertTrue(sweep.mapped_source(where, work, "Thunderbird").is_file())
+        clone = {k: v for k, v in where.items() if k != "port"}
+        self.assertEqual(sweep.mapped_source(clone, work, "Thunderbird"), work / "_packages/swift-nio-ssl@x" / where["file"])
+        self.assertEqual(sweep.mapped_source({"app": "Thunderbird", "file": "App.swift"}, work, "Thunderbird"), work / "Thunderbird/App.swift")
+
     def test_each_source_port_folder_exists(self):
         for module, folder in sweep.SOURCE_PORTS.items():
             self.assertTrue(any((sweep.REPO_ROOT / folder).glob("*.swift")), module)
