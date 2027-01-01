@@ -412,5 +412,24 @@ class EmptyPackagesClaimNothing(unittest.TestCase):
         self.assertEqual(sweep.claimed_package_dirs(packages), [Path("CriticalMapsKit"), Path("Unread")])
 
 
+class AppHoldingLibrary(unittest.TestCase):
+    def test_the_library_holding_the_xcode_apps_main_is_the_app(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "CountriesSwiftUI/Core").mkdir(parents=True)
+            (root / "CountriesSwiftUI/Core/App.swift").write_text("import SwiftUI\n@main\nstruct MainApp: App {}\n")
+            (root / "CountriesSwiftUI/Core/Model.swift").write_text("struct Country {}\n")
+            lib = {"module": "CountriesSwiftUI", "files": ["CountriesSwiftUI/Core/App.swift", "CountriesSwiftUI/Core/Model.swift"],
+                   "executable": False, "deps": []}
+            members = {"CountriesSwiftUI/Core/App.swift", "CountriesSwiftUI/Core/Model.swift"}
+            self.assertIs(sweep.app_holding_library(root, [lib], members), lib)
+            # Another local target depending on it keeps it a library.
+            other = {"module": "Widgets", "files": [], "executable": False, "deps": ["CountriesSwiftUI"]}
+            self.assertIsNone(sweep.app_holding_library(root, [lib, other], members))
+            # No @main among the app's files: not an app.
+            (root / "CountriesSwiftUI/Core/App.swift").write_text("struct NotMain {}\n")
+            self.assertIsNone(sweep.app_holding_library(root, [lib], members))
+
+
 if __name__ == "__main__":
     unittest.main()
