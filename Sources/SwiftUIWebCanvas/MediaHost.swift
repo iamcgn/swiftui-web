@@ -6,6 +6,7 @@
 #if os(WASI)
 import JavaScriptKit
 import AVFAudioHost
+import UIKitWebCore
 
 @MainActor
 enum MediaHost {
@@ -31,6 +32,12 @@ enum MediaHost {
                   let matchMedia = JSObject.global.matchMedia.function,
                   let query = matchMedia(this: JSObject.global, "(pointer: coarse)").object else { return false }
             return query.matches.boolean ?? false
+        }
+        // UIKit's feedback generators buzz the same motor (SwiftUI's sensoryFeedback goes
+        // through the two hooks above).
+        UIFeedbackGenerator._vibrate = { pattern in
+            guard _AVAudioHost.canVibrate?() == true else { return }
+            _AVAudioHost.vibrate?(pattern)
         }
     }
 

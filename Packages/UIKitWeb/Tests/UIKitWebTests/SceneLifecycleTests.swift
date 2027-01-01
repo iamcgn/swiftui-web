@@ -1,7 +1,7 @@
 // Scenes and the app lifecycle (uk-scenes): the host's visibility and focus drive the
 // application and scene states, the delegates' callbacks and the notifications; a registered
 // scene delegate connects with its window; UIWindow(windowScene:) joins the scene; feedback
-// generators do nothing.
+// generators buzz the host's motor (FeedbackGeneratorTests).
 import Testing
 import UIKitWebCore
 #if os(WASI)
@@ -76,7 +76,7 @@ final class TestSceneDelegate: UIResponder, UIWindowSceneDelegate {
         scene.hostIsFocused = true
         #expect(application.applicationState == .active && log.events.last == "active")
         #expect(notes.suffix(2) == ["scene active", "app active"])
-        // Feedback generators are no-ops that can be called.
+        // Without a host motor the feedback generators do nothing.
         let impact = UIImpactFeedbackGenerator(style: .light)
         impact.prepare(); impact.impactOccurred(); impact.impactOccurred(intensity: 0.5)
         UISelectionFeedbackGenerator().selectionChanged()
