@@ -2259,6 +2259,8 @@ enum IntlBridge {
     nonisolated(unsafe) private static var formatters: [String: JSObject] = [:]
     /// One `Intl.DisplayNames` per locale and kind of code, made on first use.
     nonisolated(unsafe) private static var displayNames: [String: JSObject] = [:]
+    /// One `Intl.Collator` per locale and options, made on first use.
+    nonisolated(unsafe) private static var collators: [String: JSObject] = [:]
     /// One `TextDecoder` per legacy encoding, made on first use.
     nonisolated(unsafe) private static var textDecoders: [String: JSObject] = [:]
     /// One `Intl.ListFormat` per locale, type and width, made on first use.
@@ -2309,6 +2311,24 @@ enum IntlBridge {
                   let constructor = JSObject.global.Intl.DateTimeFormat.function,
                   let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
             return format.format?(time * 1000).string
+        }
+        // Other languages' sort orders ("ö" after "z" in Swedish).
+        if let constructor = JSObject.global.Intl.Collator.function {
+            _StringCompare.hostCollate = { lhs, rhs, locale, sensitivity, numeric in
+                let key = "\(locale)|\(sensitivity)|\(numeric)"
+                let collator: JSObject
+                if let known = collators[key] {
+                    collator = known
+                } else {
+                    let options = JSObject.global.Object.function!.new()
+                    options.sensitivity = .string(["base", "accent", "case", "variant"][max(0, min(3, sensitivity))])
+                    options.numeric = .boolean(numeric)
+                    guard let made = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
+                    collators[key] = made
+                    collator = made
+                }
+                return collator.compare?(lhs, rhs).number.map { Int($0) }
+            }
         }
         // Compact numbers ("1,2 Mio.") in languages other than English.
         _NumberFormatting.hostCompact = { locale, value, fractions in

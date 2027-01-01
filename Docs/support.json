@@ -2995,7 +2995,7 @@
         {
           "api": "compare(_:options:range:locale:) / caseInsensitiveCompare / localizedCompare / localizedStandardCompare / replacingCharacters(in:with:) / precomposedStringWithCanonicalMapping / components(separatedBy: CharacterSet) / commonPrefix(with:options:)",
           "status": "partial",
-          "notes": "On wasm: literal or canonical comparison with case folding, diacritic folding and numeric runs, through the standard library's normalization and case-folding tables. The localized forms order as the root collation does (letters, then accents, then lowercase before uppercase), with no per-language tailoring.. `commonPrefix(with:options:)` gives the receiver's start that matches character by character under the options (Clendar merges titles ignoring case, 2026-11-27).",
+          "notes": "On wasm: literal or canonical comparison with case folding, diacritic folding and numeric runs, through the standard library's normalization and case-folding tables. The localized forms order as the root collation does (letters, then accents, then lowercase before uppercase), and in a language other than English with that language's tailoring from the browser's Intl.Collator (2027-01-01, Swedish checked in Chromium by probe/intl-lists; FoundationGapsTests holds 'ö' after 'z' to Foundation). `commonPrefix(with:options:)` gives the receiver's start that matches character by character under the options (Clendar merges titles ignoring case, 2026-11-27).",
           "noFixture": "Foundation API with nothing on screen; FoundationGapsTests holds it to Foundation on macOS and Linux and checks the wasm forms."
         },
         {
