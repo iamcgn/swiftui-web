@@ -2,11 +2,14 @@
 // paired Apple Watch, so `WCSession.isSupported()` answers false, as on an iPad. An app that asks
 // for the default session anyway gets one that is never activated: activating it tells the
 // delegate it finished in the not-activated state with a not-supported error, messages fail as
-// unreachable, and the application context can't be updated.
+// unreachable, and the application context can't be updated. The session is a stub only in a
+// browser and the desktop app, which have no paired Apple Watch: its calls warn once in the
+// console (`_WebStub`) and answer as above.
 #if os(WASI)
 @_exported import WebFoundation
 #else
 import Foundation
+import WebFoundation
 #endif
 
 /// Watch Connectivity's errors (`WCErrorDomain`), with the codes Apple's have.
@@ -141,7 +144,11 @@ open class WCSession: NSObject, @unchecked Sendable {
     private static let shared = WCSession()
 
     /// Whether this device can talk to a watch: never on the web.
-    open class func isSupported() -> Bool { false }
+    open class func isSupported() -> Bool {
+        // Stub only (SwiftUI Web): Watch Connectivity talks to a paired Apple Watch through the iPhone, which a page and the desktop app never have.
+        _WebStub.used("WCSession.isSupported()", "it is false, as on an iPad")
+        return false
+    }
 
     /// The app's one session.
     open class var `default`: WCSession { shared }
@@ -165,6 +172,8 @@ open class WCSession: NSObject, @unchecked Sendable {
     /// Starts activating. The delegate hears, on the main queue, that activation finished in the
     /// not-activated state, with a not-supported error.
     open func activate() {
+        // Stub only (SwiftUI Web): Watch Connectivity talks to a paired Apple Watch through the iPhone, which a page and the desktop app never have.
+        _WebStub.used("WCSession.activate()", "the delegate hears activation finished not activated, with WCError.sessionNotSupported")
         DispatchQueue.main.async { [self] in
             delegate?.session(self, activationDidCompleteWith: .notActivated, error: WCError(.sessionNotSupported))
         }
@@ -172,32 +181,44 @@ open class WCSession: NSObject, @unchecked Sendable {
 
     /// Sends a message to the watch: it is never reachable, so the error handler hears that.
     open func sendMessage(_ message: [String: Any], replyHandler: (([String: Any]) -> Void)?, errorHandler: ((any Error) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): Watch Connectivity talks to a paired Apple Watch through the iPhone, which a page and the desktop app never have.
+        _WebStub.used("WCSession.sendMessage(_:replyHandler:errorHandler:)", "the error handler gets WCError.notReachable")
         errorHandler?(WCError(.notReachable))
     }
 
     open func sendMessageData(_ data: Data, replyHandler: ((Data) -> Void)?, errorHandler: ((any Error) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): Watch Connectivity talks to a paired Apple Watch through the iPhone, which a page and the desktop app never have.
+        _WebStub.used("WCSession.sendMessageData(_:replyHandler:errorHandler:)", "the error handler gets WCError.notReachable")
         errorHandler?(WCError(.notReachable))
     }
 
     /// Replaces the context the watch reads: throws, as the session is never activated.
     open func updateApplicationContext(_ applicationContext: [String: Any]) throws {
+        // Stub only (SwiftUI Web): Watch Connectivity talks to a paired Apple Watch through the iPhone, which a page and the desktop app never have.
+        _WebStub.used("WCSession.updateApplicationContext(_:)", "it throws WCError.sessionNotActivated")
         throw WCError(.sessionNotActivated)
     }
 
     /// Queues user info for the watch; with no watch it stays queued and is never delivered.
     @discardableResult
     open func transferUserInfo(_ userInfo: [String: Any] = [:]) -> WCSessionUserInfoTransfer {
-        WCSessionUserInfoTransfer(userInfo: userInfo, isCurrentComplicationInfo: false)
+        // Stub only (SwiftUI Web): Watch Connectivity talks to a paired Apple Watch through the iPhone, which a page and the desktop app never have.
+        _WebStub.used("WCSession.transferUserInfo(_:)", "the transfer stays queued and never reaches a watch")
+        return WCSessionUserInfoTransfer(userInfo: userInfo, isCurrentComplicationInfo: false)
     }
 
     @discardableResult
     open func transferCurrentComplicationUserInfo(_ userInfo: [String: Any] = [:]) -> WCSessionUserInfoTransfer {
-        WCSessionUserInfoTransfer(userInfo: userInfo, isCurrentComplicationInfo: true)
+        // Stub only (SwiftUI Web): Watch Connectivity talks to a paired Apple Watch through the iPhone, which a page and the desktop app never have.
+        _WebStub.used("WCSession.transferCurrentComplicationUserInfo(_:)", "the transfer stays queued and never reaches a watch")
+        return WCSessionUserInfoTransfer(userInfo: userInfo, isCurrentComplicationInfo: true)
     }
 
     /// Queues a file for the watch; with no watch it is never delivered.
     @discardableResult
     open func transferFile(_ file: URL, metadata: [String: Any]?) -> WCSessionFileTransfer {
-        WCSessionFileTransfer(file: WCSessionFile(fileURL: file, metadata: metadata))
+        // Stub only (SwiftUI Web): Watch Connectivity talks to a paired Apple Watch through the iPhone, which a page and the desktop app never have.
+        _WebStub.used("WCSession.transferFile(_:metadata:)", "the transfer stays queued and never reaches a watch")
+        return WCSessionFileTransfer(file: WCSessionFile(fileURL: file, metadata: metadata))
     }
 }

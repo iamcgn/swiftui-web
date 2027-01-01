@@ -2,7 +2,9 @@
 // offers writing help or tagging builds and runs. A browser has no on-device model, so the
 // system model reports itself unavailable (`.deviceNotEligible`, as on a device without Apple
 // Intelligence) and every request fails with `GenerationError.assetsUnavailable`. Apps check
-// `availability` or `isAvailable` first and hide the feature, as they do on such a device.
+// `availability` or `isAvailable` first and hide the feature, as they do on such a device. The
+// model is a stub only in a browser and the desktop app, which can't reach Apple's on-device
+// model: asking for it warns once in the console (`_WebStub`) and answers as above.
 // `@Generable` and `@Guide` build the same conformances and schemas as Apple's macros, and
 // `GeneratedContent` reads and writes JSON, so the app's own types and tools round-trip.
 @_exported import WebFoundation
@@ -57,11 +59,19 @@ public final class SystemLanguageModel: Sendable {
     }
 
     /// Always unavailable in a browser: there is no on-device model to run.
-    public var availability: Availability { .unavailable(.deviceNotEligible) }
+    public var availability: Availability {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("SystemLanguageModel.availability", "it is .unavailable(.deviceNotEligible), so isAvailable is false")
+        return .unavailable(.deviceNotEligible)
+    }
 
     /// Whether `availability` is `.available`: never, in a browser.
     public var isAvailable: Bool { availability == .available }
 
     /// Whether the model supports `locale`: none, as the model isn't here.
-    public func supportsLocale(_ locale: Locale = Locale.current) -> Bool { false }
+    public func supportsLocale(_ locale: Locale = Locale.current) -> Bool {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("SystemLanguageModel.supportsLocale(_:)", "it is false for every locale")
+        return false
+    }
 }

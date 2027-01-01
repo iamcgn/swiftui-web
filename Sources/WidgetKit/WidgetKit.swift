@@ -2,6 +2,9 @@
 // home screen, so there are no widgets to reload: `WidgetCenter` accepts every reload and
 // reports no configured widgets, as on a device where the user has added none. The timeline
 // types are values, so code shared between an app and its widget extension compiles and runs.
+// `WidgetCenter` and `ControlCenter` are stubs only in a browser and the desktop app, which have
+// no home screen, Lock Screen or Control Center: each call warns once in the console
+// (`_WebStub`) and answers as above.
 // Apple's frameworks re-export Foundation: a file importing only this module names Date.
 @_exported import WebFoundation
 
@@ -56,27 +59,49 @@ public final class WidgetCenter: @unchecked Sendable {
     private init() {}
 
     /// Reloads the timelines of every widget the app has (none on the web).
-    public func reloadAllTimelines() {}
+    public func reloadAllTimelines() {
+        // Stub only (SwiftUI Web): Widgets live on the home screen and Lock Screen, which a page and the desktop app don't have.
+        _WebStub.used("WidgetCenter.reloadAllTimelines()", "nothing reloads, as there are no widgets")
+    }
 
     /// Reloads the timelines of the widgets of one kind (none on the web).
-    public func reloadTimelines(ofKind kind: String) {}
+    public func reloadTimelines(ofKind kind: String) {
+        // Stub only (SwiftUI Web): Widgets live on the home screen and Lock Screen, which a page and the desktop app don't have.
+        _WebStub.used("WidgetCenter.reloadTimelines(ofKind:)", "nothing reloads, as there are no widgets")
+    }
 
     /// The widgets the user has configured: none on the web.
     public func getCurrentConfigurations(_ completion: @escaping (Result<[WidgetInfo], any Error>) -> Void) {
+        // Stub only (SwiftUI Web): Widgets live on the home screen and Lock Screen, which a page and the desktop app don't have.
+        _WebStub.used("WidgetCenter.getCurrentConfigurations(_:)", "its completion gets no widgets")
         completion(.success([]))
     }
 
     /// The widgets the user has configured: none on the web.
-    public func currentConfigurations() async throws -> [WidgetInfo] { [] }
+    public func currentConfigurations() async throws -> [WidgetInfo] {
+        // Stub only (SwiftUI Web): Widgets live on the home screen and Lock Screen, which a page and the desktop app don't have.
+        _WebStub.used("WidgetCenter.currentConfigurations()", "it is empty")
+        return []
+    }
 
     /// Tells the system the app's widgets may have changed which kinds they offer.
-    public func invalidateConfigurationRecommendations() {}
+    public func invalidateConfigurationRecommendations() {
+        // Stub only (SwiftUI Web): Widgets live on the home screen and Lock Screen, which a page and the desktop app don't have.
+        _WebStub.used("WidgetCenter.invalidateConfigurationRecommendations()", "nothing changes, as there are no widgets")
+    }
 
     /// Tells the system the relevance of the widgets of one kind changed (none on the web).
-    public func invalidateRelevance(ofKind kind: String) {}
+    public func invalidateRelevance(ofKind kind: String) {
+        // Stub only (SwiftUI Web): Widgets live on the home screen and Lock Screen, which a page and the desktop app don't have.
+        _WebStub.used("WidgetCenter.invalidateRelevance(ofKind:)", "nothing changes, as there are no widgets")
+    }
 
     /// The push token the app's widgets are updated with; a page gets none.
-    public var currentPushInfo: WidgetPushInfo? { nil }
+    public var currentPushInfo: WidgetPushInfo? {
+        // Stub only (SwiftUI Web): Widgets live on the home screen and Lock Screen, which a page and the desktop app don't have.
+        _WebStub.used("WidgetCenter.currentPushInfo", "it is nil, as no push reaches a page")
+        return nil
+    }
 
     /// The keys of an `NSUserActivity`'s user info when a tap on a widget or a Live Activity
     /// opens the app.
@@ -127,13 +152,23 @@ public struct ControlCenter: Sendable {
     private init() {}
 
     /// Reloads every control the app has (none on the web).
-    public func reloadAllControls() {}
+    public func reloadAllControls() {
+        // Stub only (SwiftUI Web): Controls live in Control Center, on the Lock Screen and on the Action button, which a page and the desktop app don't have.
+        _WebStub.used("ControlCenter.reloadAllControls()", "nothing reloads, as there are no controls")
+    }
 
     /// Reloads the controls of one kind (none on the web).
-    public func reloadControls(ofKind kind: String) {}
+    public func reloadControls(ofKind kind: String) {
+        // Stub only (SwiftUI Web): Controls live in Control Center, on the Lock Screen and on the Action button, which a page and the desktop app don't have.
+        _WebStub.used("ControlCenter.reloadControls(ofKind:)", "nothing reloads, as there are no controls")
+    }
 
     /// The controls the user has added: none on the web.
-    public func currentControls() async throws -> [ControlInfo] { [] }
+    public func currentControls() async throws -> [ControlInfo] {
+        // Stub only (SwiftUI Web): Controls live in Control Center, on the Lock Screen and on the Action button, which a page and the desktop app don't have.
+        _WebStub.used("ControlCenter.currentControls()", "it is empty")
+        return []
+    }
 }
 
 /// A type that specifies the date to display a widget, and, optionally, its relevance.

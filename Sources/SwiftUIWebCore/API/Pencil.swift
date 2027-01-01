@@ -1,7 +1,9 @@
 // Apple Pencil (iOS 17.5): the double-tap and squeeze actions, their values and hover pose, and
 // the actions the user prefers. A page receives no Pencil double tap or squeeze, so the
 // modifiers compile and their actions never run (decision 0021); the preferred actions are
-// Apple's defaults.
+// Apple's defaults. Both modifiers are stubs only: each warns once in the console.
+
+import WebFoundation
 
 /// Where a hovering Apple Pencil is and how it is held.
 public struct PencilHoverPose: Hashable, Sendable {
@@ -102,9 +104,17 @@ extension EnvironmentValues {
 extension View {
     /// Runs `action` when the user double-taps Apple Pencil over the view. A page receives no
     /// Pencil double tap, so it never runs.
-    nonisolated public func onPencilDoubleTap(perform action: @escaping (_ value: PencilDoubleTapGestureValue) -> Void) -> some View { self }
+    nonisolated public func onPencilDoubleTap(perform action: @escaping (_ value: PencilDoubleTapGestureValue) -> Void) -> some View {
+        // Stub only (SwiftUI Web): the double tap comes only from Apple Pencil's own hardware on an iPad.
+        _WebStub.used("View.onPencilDoubleTap(perform:)", "the action never runs, as no Apple Pencil can be tapped")
+        return self
+    }
 
     /// Runs `action` as the user squeezes Apple Pencil over the view. A page receives no Pencil
     /// squeeze, so it never runs.
-    nonisolated public func onPencilSqueeze(perform action: @escaping (_ phase: PencilSqueezeGesturePhase) -> Void) -> some View { self }
+    nonisolated public func onPencilSqueeze(perform action: @escaping (_ phase: PencilSqueezeGesturePhase) -> Void) -> some View {
+        // Stub only (SwiftUI Web): the squeeze comes only from Apple Pencil Pro's own hardware on an iPad.
+        _WebStub.used("View.onPencilSqueeze(perform:)", "the action never runs, as no Apple Pencil can be squeezed")
+        return self
+    }
 }

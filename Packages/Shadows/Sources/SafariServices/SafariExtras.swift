@@ -3,9 +3,11 @@
 // managers; the Safari settings links; adding a web app to the Home Screen; and the error
 // names. A page has no Safari extensions, content blockers, reading list or Home Screen to
 // reach, so the managers report no extension, the reading list is unavailable and the
-// settings links fail as for a missing extension.
+// settings links fail as for a missing extension. The reading list, content blockers and Safari
+// extension state are stubs only in a browser and the desktop app, which can't reach Safari's:
+// each warns once in the console (`_WebStub`) and answers as above.
 #if os(WASI)
-import WebFoundation
+import WebFoundation   // and _WebStub
 import SwiftUI
 
 // MARK: - Errors
@@ -107,7 +109,11 @@ public final class SSReadingList: @unchecked Sendable {
     init() {}
 
     /// The reading list, or nil where there is none (always on the web).
-    public class func `default`() -> SSReadingList? { nil }
+    public class func `default`() -> SSReadingList? {
+        // Stub only (SwiftUI Web): Safari's reading list lives in Safari, which a page and the desktop app can't reach.
+        _WebStub.used("SSReadingList.default()", "it is nil, as on a device with no reading list")
+        return nil
+    }
 
     /// Whether the list takes links of this kind: web links.
     public class func supportsURL(_ URL: URL) -> Bool {
@@ -133,19 +139,27 @@ public final class SFContentBlockerState: @unchecked Sendable {
 open class SFContentBlockerManager {
     public class func reloadContentBlocker(withIdentifier identifier: String,
                                            completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): content blockers are Safari app extensions, which a page and the desktop app can't install or reach.
+        _WebStub.used("SFContentBlockerManager.reloadContentBlocker(withIdentifier:completionHandler:)", "it fails with SFError.noExtensionFound")
         completionHandler?(SFError(.noExtensionFound))
     }
 
     public class func reloadContentBlocker(withIdentifier identifier: String) async throws {
+        // Stub only (SwiftUI Web): content blockers are Safari app extensions, which a page and the desktop app can't install or reach.
+        _WebStub.used("SFContentBlockerManager.reloadContentBlocker(withIdentifier:completionHandler:)", "it fails with SFError.noExtensionFound")
         throw SFError(.noExtensionFound)
     }
 
     public class func getStateOfContentBlocker(withIdentifier identifier: String,
                                                completionHandler: @escaping @Sendable (SFContentBlockerState?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): content blockers are Safari app extensions, which a page and the desktop app can't install or reach.
+        _WebStub.used("SFContentBlockerManager.getStateOfContentBlocker(withIdentifier:completionHandler:)", "it fails with SFError.noExtensionFound")
         completionHandler(nil, SFError(.noExtensionFound))
     }
 
     public class func stateOfContentBlocker(withIdentifier identifier: String) async throws -> SFContentBlockerState {
+        // Stub only (SwiftUI Web): content blockers are Safari app extensions, which a page and the desktop app can't install or reach.
+        _WebStub.used("SFContentBlockerManager.getStateOfContentBlocker(withIdentifier:completionHandler:)", "it fails with SFError.noExtensionFound")
         throw SFError(.noExtensionFound)
     }
 }
@@ -160,10 +174,14 @@ public final class SFSafariExtensionState: @unchecked Sendable {
 open class SFSafariExtensionManager {
     public class func getStateOfExtension(withIdentifier identifier: String,
                                           completionHandler: @escaping @Sendable (SFSafariExtensionState?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): Safari extensions are installed in Safari, which a page and the desktop app can't reach.
+        _WebStub.used("SFSafariExtensionManager.getStateOfExtension(withIdentifier:completionHandler:)", "it fails with SFError.noExtensionFound")
         completionHandler(nil, SFError(.noExtensionFound))
     }
 
     public class func stateOfExtension(withIdentifier identifier: String) async throws -> SFSafariExtensionState {
+        // Stub only (SwiftUI Web): Safari extensions are installed in Safari, which a page and the desktop app can't reach.
+        _WebStub.used("SFSafariExtensionManager.getStateOfExtension(withIdentifier:completionHandler:)", "it fails with SFError.noExtensionFound")
         throw SFError(.noExtensionFound)
     }
 }

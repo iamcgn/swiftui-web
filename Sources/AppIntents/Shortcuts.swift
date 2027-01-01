@@ -1,7 +1,10 @@
 // App Shortcuts and the SwiftUI views that run intents. A web page has no Shortcuts app and no
 // Siri, so the shortcuts an app declares are kept as values and never offered; the Siri tip and
 // the link to Shortcuts show nothing. A button or toggle made with an intent runs the intent's
-// `perform()` when pressed, as it does in an app on iOS.
+// `perform()` when pressed, as it does in an app on iOS. Asking the system for something is a
+// stub only in a browser and the desktop app, since neither has Siri or Shortcuts: updating the
+// shortcuts' parameters, donating, and the Siri tip and Shortcuts link each warn once in the
+// console (`_WebStub`) and answer as above. Intents the app runs itself are not stubs.
 import WebFoundation   // Foundation, with LocalizedStringResource on wasm and Linux
 import SwiftUI
 
@@ -97,7 +100,10 @@ extension AppShortcutsProvider {
     public static var shortcutTileColor: ShortcutTileColor { .navy }
     public static var negativePhrases: NegativeAppShortcutPhrases { NegativeAppShortcutPhrases(phrases: []) }
     /// Tells Siri the shortcuts' parameter options changed. Nothing listens on the web.
-    public static func updateAppShortcutParameters() {}
+    public static func updateAppShortcutParameters() {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri or Shortcuts to tell.
+        _WebStub.used("AppShortcutsProvider.updateAppShortcutParameters()", "nothing hears of the change")
+    }
 }
 
 /// The color of an app's tiles in Shortcuts.
@@ -144,15 +150,27 @@ public struct IntentDonationManager: Sendable {
 
     /// Donates an intent the app ran, as `intent.donate()` does.
     @discardableResult
-    public func donate<Intent: AppIntent>(intent: Intent) -> IntentDonationIdentifier { Self.record(intent) }
+    public func donate<Intent: AppIntent>(intent: Intent) -> IntentDonationIdentifier {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so nothing learns from a donation.
+        _WebStub.used("IntentDonationManager.donate(intent:)", "the donation is kept for the page, so it can be deleted, and nothing learns from it")
+        return Self.record(intent)
+    }
 
     /// Donates an intent the app ran, as `intent.donate()` does.
     @discardableResult
-    public func donate<Intent: AppIntent>(intent: Intent) async throws -> IntentDonationIdentifier { Self.record(intent) }
+    public func donate<Intent: AppIntent>(intent: Intent) async throws -> IntentDonationIdentifier {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so nothing learns from a donation.
+        _WebStub.used("IntentDonationManager.donate(intent:)", "the donation is kept for the page, so it can be deleted, and nothing learns from it")
+        return Self.record(intent)
+    }
 
     /// Donates an intent the app ran with its result.
     @discardableResult
-    public func donate<Intent: AppIntent>(intent: Intent, result: some IntentResult) async throws -> IntentDonationIdentifier { Self.record(intent) }
+    public func donate<Intent: AppIntent>(intent: Intent, result: some IntentResult) async throws -> IntentDonationIdentifier {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so nothing learns from a donation.
+        _WebStub.used("IntentDonationManager.donate(intent:result:)", "the donation is kept for the page, so it can be deleted, and nothing learns from it")
+        return Self.record(intent)
+    }
 
     /// Deletes the donations that match.
     public func deleteDonations(matching predicate: IntentDonationMatchingPredicate) async throws {
@@ -299,14 +317,22 @@ extension Toggle where Label == Text {
 /// nothing.
 public struct SiriTipView: View {
     public init<Intent: AppIntent>(intent: Intent, isVisible: Binding<Bool> = .constant(true)) {}
-    public var body: some View { EmptyView() }
+    public var body: some View {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri to suggest the phrase to.
+        _WebStub.used("SiriTipView(intent:isVisible:)", "the tip shows nothing")
+        return EmptyView()
+    }
 }
 
 /// A link to the app's shortcuts in the Shortcuts app. There is no Shortcuts app on the web, so
 /// it shows nothing.
 public struct ShortcutsLink: View {
     public init(action: (() -> Void)? = nil) {}
-    public var body: some View { EmptyView() }
+    public var body: some View {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Shortcuts app to open.
+        _WebStub.used("ShortcutsLink(action:)", "the link shows nothing")
+        return EmptyView()
+    }
 }
 
 /// The look of a Siri tip.

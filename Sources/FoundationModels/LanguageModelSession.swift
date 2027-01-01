@@ -2,7 +2,9 @@
 // ask it for text, for a generable type or for content of a schema, at once or streamed. With no
 // model in a browser every call fails with `GenerationError.assetsUnavailable`, and a stream
 // throws that on its first step, so an app's error handling runs as it does on a device whose
-// model isn't ready. The transcript keeps the session's instructions.
+// model isn't ready. The transcript keeps the session's instructions. The calls to the model are
+// stubs only in a browser and the desktop app, which can't reach Apple's on-device model: each
+// warns once in the console (`_WebStub`) and fails as above.
 import WebFoundation
 
 /// Settings for one request.
@@ -128,7 +130,10 @@ public final class LanguageModelSession: Sendable {
     }
 
     /// Loads the model ahead of the first request: nothing to load here.
-    public func prewarm(promptPrefix: Prompt? = nil) {}
+    public func prewarm(promptPrefix: Prompt? = nil) {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.prewarm(promptPrefix:)", "nothing loads")
+    }
 
     // MARK: Responses
 
@@ -217,17 +222,23 @@ public final class LanguageModelSession: Sendable {
 
     @discardableResult
     public func respond(to prompt: String, options: GenerationOptions = GenerationOptions()) async throws -> Response<String> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.respond(to:options:)", "it throws GenerationError.assetsUnavailable")
         throw unavailable
     }
 
     @discardableResult
     public func respond(to prompt: Prompt, options: GenerationOptions = GenerationOptions()) async throws -> Response<String> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.respond(to:options:)", "it throws GenerationError.assetsUnavailable")
         throw unavailable
     }
 
     @discardableResult
     public func respond(options: GenerationOptions = GenerationOptions(),
                         @PromptBuilder prompt: () throws -> Prompt) async throws -> Response<String> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.respond(options:prompt:)", "it throws GenerationError.assetsUnavailable")
         _ = try prompt()
         throw unavailable
     }
@@ -238,6 +249,8 @@ public final class LanguageModelSession: Sendable {
     public func respond<Content: Generable>(to prompt: String, generating type: Content.Type = Content.self,
                                             includeSchemaInPrompt: Bool = true,
                                             options: GenerationOptions = GenerationOptions()) async throws -> Response<Content> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.respond(to:generating:includeSchemaInPrompt:options:)", "it throws GenerationError.assetsUnavailable")
         throw unavailable
     }
 
@@ -245,6 +258,8 @@ public final class LanguageModelSession: Sendable {
     public func respond<Content: Generable>(to prompt: Prompt, generating type: Content.Type = Content.self,
                                             includeSchemaInPrompt: Bool = true,
                                             options: GenerationOptions = GenerationOptions()) async throws -> Response<Content> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.respond(to:generating:includeSchemaInPrompt:options:)", "it throws GenerationError.assetsUnavailable")
         throw unavailable
     }
 
@@ -252,6 +267,8 @@ public final class LanguageModelSession: Sendable {
     public func respond<Content: Generable>(generating type: Content.Type = Content.self, includeSchemaInPrompt: Bool = true,
                                             options: GenerationOptions = GenerationOptions(),
                                             @PromptBuilder prompt: () throws -> Prompt) async throws -> Response<Content> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.respond(generating:includeSchemaInPrompt:options:prompt:)", "it throws GenerationError.assetsUnavailable")
         _ = try prompt()
         throw unavailable
     }
@@ -261,18 +278,24 @@ public final class LanguageModelSession: Sendable {
     @discardableResult
     public func respond(to prompt: String, schema: GenerationSchema, includeSchemaInPrompt: Bool = true,
                         options: GenerationOptions = GenerationOptions()) async throws -> Response<GeneratedContent> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.respond(to:schema:includeSchemaInPrompt:options:)", "it throws GenerationError.assetsUnavailable")
         throw unavailable
     }
 
     @discardableResult
     public func respond(to prompt: Prompt, schema: GenerationSchema, includeSchemaInPrompt: Bool = true,
                         options: GenerationOptions = GenerationOptions()) async throws -> Response<GeneratedContent> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.respond(to:schema:includeSchemaInPrompt:options:)", "it throws GenerationError.assetsUnavailable")
         throw unavailable
     }
 
     @discardableResult
     public func respond(schema: GenerationSchema, includeSchemaInPrompt: Bool = true, options: GenerationOptions = GenerationOptions(),
                         @PromptBuilder prompt: () throws -> Prompt) async throws -> Response<GeneratedContent> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.respond(schema:includeSchemaInPrompt:options:prompt:)", "it throws GenerationError.assetsUnavailable")
         _ = try prompt()
         throw unavailable
     }
@@ -280,15 +303,21 @@ public final class LanguageModelSession: Sendable {
     // MARK: Streams
 
     public func streamResponse(to prompt: String, options: GenerationOptions = GenerationOptions()) -> ResponseStream<String> {
-        ResponseStream(error: unavailable)
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.streamResponse(to:options:)", "the stream throws GenerationError.assetsUnavailable on its first step")
+        return ResponseStream(error: unavailable)
     }
 
     public func streamResponse(to prompt: Prompt, options: GenerationOptions = GenerationOptions()) -> ResponseStream<String> {
-        ResponseStream(error: unavailable)
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.streamResponse(to:options:)", "the stream throws GenerationError.assetsUnavailable on its first step")
+        return ResponseStream(error: unavailable)
     }
 
     public func streamResponse(options: GenerationOptions = GenerationOptions(),
                                @PromptBuilder prompt: () throws -> Prompt) rethrows -> ResponseStream<String> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.streamResponse(options:prompt:)", "the stream throws GenerationError.assetsUnavailable on its first step")
         _ = try prompt()
         return ResponseStream(error: unavailable)
     }
@@ -297,32 +326,42 @@ public final class LanguageModelSession: Sendable {
     public func streamResponse<Content: Generable>(to prompt: String, generating type: Content.Type = Content.self,
                                                    includeSchemaInPrompt: Bool = true,
                                                    options: GenerationOptions = GenerationOptions()) -> ResponseStream<Content> {
-        ResponseStream(error: unavailable)
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.streamResponse(to:generating:includeSchemaInPrompt:options:)", "the stream throws GenerationError.assetsUnavailable on its first step")
+        return ResponseStream(error: unavailable)
     }
 
     @_disfavoredOverload
     public func streamResponse<Content: Generable>(to prompt: Prompt, generating type: Content.Type = Content.self,
                                                    includeSchemaInPrompt: Bool = true,
                                                    options: GenerationOptions = GenerationOptions()) -> ResponseStream<Content> {
-        ResponseStream(error: unavailable)
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.streamResponse(to:generating:includeSchemaInPrompt:options:)", "the stream throws GenerationError.assetsUnavailable on its first step")
+        return ResponseStream(error: unavailable)
     }
 
     @_disfavoredOverload
     public func streamResponse<Content: Generable>(generating type: Content.Type = Content.self, includeSchemaInPrompt: Bool = true,
                                                    options: GenerationOptions = GenerationOptions(),
                                                    @PromptBuilder prompt: () throws -> Prompt) rethrows -> ResponseStream<Content> {
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.streamResponse(generating:includeSchemaInPrompt:options:prompt:)", "the stream throws GenerationError.assetsUnavailable on its first step")
         _ = try prompt()
         return ResponseStream(error: unavailable)
     }
 
     public func streamResponse(to prompt: String, schema: GenerationSchema, includeSchemaInPrompt: Bool = true,
                                options: GenerationOptions = GenerationOptions()) -> ResponseStream<GeneratedContent> {
-        ResponseStream(error: unavailable)
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.streamResponse(to:schema:includeSchemaInPrompt:options:)", "the stream throws GenerationError.assetsUnavailable on its first step")
+        return ResponseStream(error: unavailable)
     }
 
     public func streamResponse(to prompt: Prompt, schema: GenerationSchema, includeSchemaInPrompt: Bool = true,
                                options: GenerationOptions = GenerationOptions()) -> ResponseStream<GeneratedContent> {
-        ResponseStream(error: unavailable)
+        // Stub only (SwiftUI Web): Apple's on-device language model runs only on a device with Apple Intelligence, which a page and the desktop app can't reach.
+        _WebStub.used("LanguageModelSession.streamResponse(to:schema:includeSchemaInPrompt:options:)", "the stream throws GenerationError.assetsUnavailable on its first step")
+        return ResponseStream(error: unavailable)
     }
 }
 

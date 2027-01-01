@@ -2,7 +2,11 @@
 // Apple ships trained embeddings for some languages; a page has none, so `wordEmbedding(for:)`
 // and `sentenceEmbedding(for:)` answer nil, as Apple's do for a language without one. An app's
 // own embedding (`write(_:language:revision:to:)`, then `init(contentsOf:)`) works in full, with
-// cosine distances. Its file is this module's JSON, not Apple's compiled format.
+// cosine distances. Its file is this module's JSON, not Apple's compiled format. Apple's trained
+// embeddings and files in Apple's format are stubs only in a browser and the desktop app, which
+// have neither those models nor their reader: each warns once in the console (`_WebStub`) and
+// answers as above (a file in Apple's format fails to load).
+import WebFoundation   // _WebStub
 
 /// A distance between two vectors (cosine: 0 for the same direction, up to 2 for opposite).
 public typealias NLDistance = Double
@@ -37,21 +41,61 @@ open class NLEmbedding: @unchecked Sendable {
 
     /// An embedding from a file `write(_:language:revision:to:)` wrote.
     public convenience init(contentsOf url: URL) throws {
-        let archive = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: url))
+        let data = try Data(contentsOf: url)
+        let archive: Archive
+        do {
+            archive = try JSONDecoder().decode(Archive.self, from: data)
+        } catch {
+            // Stub only (SwiftUI Web): Apple's compiled embedding format needs Apple's reader, which a page and the desktop app lack; only this module's own files load.
+            _WebStub.used("NLEmbedding.init(contentsOf:)", "a file in Apple's compiled format fails to load and throws")
+            throw error
+        }
         self.init(vectors: archive.vectors, language: archive.language.map(NLLanguage.init(rawValue:)), revision: archive.revision)
     }
 
     /// The word embedding for `language`: none on a page.
-    open class func wordEmbedding(for language: NLLanguage) -> NLEmbedding? { nil }
-    open class func wordEmbedding(for language: NLLanguage, revision: Int) -> NLEmbedding? { nil }
+    open class func wordEmbedding(for language: NLLanguage) -> NLEmbedding? {
+        // Stub only (SwiftUI Web): Apple's trained embeddings ship with the OS, and a page and the desktop app have none.
+        _WebStub.used("NLEmbedding.wordEmbedding(for:)", "it is nil for every language")
+        return nil
+    }
+    open class func wordEmbedding(for language: NLLanguage, revision: Int) -> NLEmbedding? {
+        // Stub only (SwiftUI Web): Apple's trained embeddings ship with the OS, and a page and the desktop app have none.
+        _WebStub.used("NLEmbedding.wordEmbedding(for:)", "it is nil for every language")
+        return nil
+    }
     /// The sentence embedding for `language`: none on a page.
-    open class func sentenceEmbedding(for language: NLLanguage) -> NLEmbedding? { nil }
-    open class func sentenceEmbedding(for language: NLLanguage, revision: Int) -> NLEmbedding? { nil }
+    open class func sentenceEmbedding(for language: NLLanguage) -> NLEmbedding? {
+        // Stub only (SwiftUI Web): Apple's trained embeddings ship with the OS, and a page and the desktop app have none.
+        _WebStub.used("NLEmbedding.sentenceEmbedding(for:)", "it is nil for every language")
+        return nil
+    }
+    open class func sentenceEmbedding(for language: NLLanguage, revision: Int) -> NLEmbedding? {
+        // Stub only (SwiftUI Web): Apple's trained embeddings ship with the OS, and a page and the desktop app have none.
+        _WebStub.used("NLEmbedding.sentenceEmbedding(for:)", "it is nil for every language")
+        return nil
+    }
     /// The revisions available for `language`: none on a page.
-    open class func supportedRevisions(for language: NLLanguage) -> IndexSet { IndexSet() }
-    open class func currentRevision(for language: NLLanguage) -> Int { 0 }
-    open class func supportedSentenceEmbeddingRevisions(for language: NLLanguage) -> IndexSet { IndexSet() }
-    open class func currentSentenceEmbeddingRevision(for language: NLLanguage) -> Int { 0 }
+    open class func supportedRevisions(for language: NLLanguage) -> IndexSet {
+        // Stub only (SwiftUI Web): Apple's trained embeddings ship with the OS, and a page and the desktop app have none.
+        _WebStub.used("NLEmbedding.supportedRevisions(for:)", "it is empty for every language")
+        return IndexSet()
+    }
+    open class func currentRevision(for language: NLLanguage) -> Int {
+        // Stub only (SwiftUI Web): Apple's trained embeddings ship with the OS, and a page and the desktop app have none.
+        _WebStub.used("NLEmbedding.currentRevision(for:)", "it is 0 for every language")
+        return 0
+    }
+    open class func supportedSentenceEmbeddingRevisions(for language: NLLanguage) -> IndexSet {
+        // Stub only (SwiftUI Web): Apple's trained embeddings ship with the OS, and a page and the desktop app have none.
+        _WebStub.used("NLEmbedding.supportedSentenceEmbeddingRevisions(for:)", "it is empty for every language")
+        return IndexSet()
+    }
+    open class func currentSentenceEmbeddingRevision(for language: NLLanguage) -> Int {
+        // Stub only (SwiftUI Web): Apple's trained embeddings ship with the OS, and a page and the desktop app have none.
+        _WebStub.used("NLEmbedding.currentSentenceEmbeddingRevision(for:)", "it is 0 for every language")
+        return 0
+    }
 
     /// Whether `string` has a vector.
     open func contains(_ string: String) -> Bool { vectors[string] != nil }
