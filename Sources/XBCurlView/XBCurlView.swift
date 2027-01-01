@@ -53,15 +53,19 @@ open class XBCurlView: UIView {
 
     // MARK: Pages
 
+    // The names are the ones Swift gives the Objective-C methods (`-drawViewOnFrontOfPage:` is
+    // `draw(onFrontOfPage:)`, `-curlView:cylinderPosition:…` is `curl(_:cylinderPosition:…)`),
+    // which is how apps that bridge the library call them.
+
     /// Draws `view` as it looks now on the page that curls.
-    open func drawView(onFrontOfPage view: UIView) { frontPage.image = Self.snapshot(of: view) }
-    open func drawImage(onFrontOfPage image: UIImage) { frontPage.image = image }
+    open func draw(onFrontOfPage view: UIView) { frontPage.image = Self.snapshot(of: view) }
+    open func draw(onFrontOfPage image: UIImage) { frontPage.image = image }
     /// Draws `view` on the page beneath, which shows as the page curls.
-    open func drawView(onNextPage view: UIView) {
+    open func draw(onNextPage view: UIView) {
         nextPage.image = Self.snapshot(of: view)
         nextPage.isHidden = false
     }
-    open func drawImage(onNextPage image: UIImage) {
+    open func draw(onNextPage image: UIImage) {
         nextPage.image = image
         nextPage.isHidden = false
     }
@@ -70,14 +74,14 @@ open class XBCurlView: UIView {
 
     /// Curls the page drawn from `view` back to the cylinder: the curl view takes the view's place
     /// on screen (the view is hidden beneath it) and folds the page back over `duration`.
-    open func curlView(_ view: UIView, cylinderPosition: CGPoint, cylinderAngle: CGFloat, cylinderRadius: CGFloat,
-                       animatedWithDuration duration: TimeInterval) {
-        curlView(view, cylinderPosition: cylinderPosition, cylinderAngle: cylinderAngle, cylinderRadius: cylinderRadius,
+    open func curl(_ view: UIView, cylinderPosition: CGPoint, cylinderAngle: CGFloat, cylinderRadius: CGFloat,
+                   animatedWithDuration duration: TimeInterval) {
+        curl(view, cylinderPosition: cylinderPosition, cylinderAngle: cylinderAngle, cylinderRadius: cylinderRadius,
                  animatedWithDuration: duration, completion: nil)
     }
-    open func curlView(_ view: UIView, cylinderPosition: CGPoint, cylinderAngle: CGFloat, cylinderRadius: CGFloat,
-                       animatedWithDuration duration: TimeInterval, completion: (() -> Void)?) {
-        if frontPage.image == nil { drawView(onFrontOfPage: view) }
+    open func curl(_ view: UIView, cylinderPosition: CGPoint, cylinderAngle: CGFloat, cylinderRadius: CGFloat,
+                   animatedWithDuration duration: TimeInterval, completion: (() -> Void)?) {
+        if frontPage.image == nil { draw(onFrontOfPage: view) }
         frame = view.frame
         if superview == nil, let parent = view.superview { parent.insertSubview(self, aboveSubview: view) }
         curledView = view

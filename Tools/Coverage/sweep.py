@@ -2258,10 +2258,12 @@ def wasm_active_text(text, ios=False):
     return "\n".join(out)
 
 
-def names_foundation_without_importing(text, ios=False):
-    # Only math in a file that reaches the C library through a Glibc import: an app file that has
-    # it through `import SwiftUI` keeps what it sees.
-    math_from_glibc = bool(C_LIBRARY_ELSEWHERE.search(text))
+def names_foundation_without_importing(text, ios=False, package=False):
+    # Only math in a file that reaches the C library through a Glibc import, or in a package's
+    # file, which on Linux sees Glibc through its C modules (swift-nio-imap's FramingParser calls
+    # `floor(log10(...))` with no C library import of its own; scan 53063868951): an app file
+    # that has it through `import SwiftUI` keeps what it sees.
+    math_from_glibc = package or bool(C_LIBRARY_ELSEWHERE.search(text))
     text = wasm_active_text(text, ios)
     if IMPORTS_FOUNDATION.search(text):
         return False
@@ -2273,7 +2275,9 @@ def names_foundation_without_importing(text, ios=False):
 # iCarousel, XBCurlView, DALinedTextView): Swift sees them with no `import`, and the sweep builds
 # no Objective-C, so SwiftUIWeb has a web version of each, a module the app target imports
 # implicitly when its bridging header names the class's header.
-BRIDGED_PORTS = {"iCarousel": "iCarousel", "XBCurlView": "XBCurlView", "DALinedTextView": "DALinedTextView"}
+# header stem → our module. MailCore2's umbrella header is `<MailCore/MailCore.h>`.
+BRIDGED_PORTS = {"iCarousel": "iCarousel", "XBCurlView": "XBCurlView", "DALinedTextView": "DALinedTextView",
+                 "MailCore": "MailCore2", "MailCore2": "MailCore2"}
 OURS |= set(BRIDGED_PORTS.values())
 
 
@@ -2715,7 +2719,7 @@ def cmd_prepare(args):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 text = (clone_dir / f).read_text(errors="replace")
                 traits_needed |= set(app_traits.needed_in_text(text))
-                foundation_name = foundation_name or names_foundation_without_importing(text, args.ios and not wraps_c)
+                foundation_name = foundation_name or names_foundation_without_importing(text, args.ios and not wraps_c, bool(t.get("remote")))
                 core_text_name = core_text_name or names_core_text_without_importing(text, args.ios and not wraps_c)
                 package_bundle = package_bundle or "Bundle.module" in text
                 declares_module = declares_module or re.search(r"\bstatic\s+(?:var|let)\s+module\b", text) is not None
@@ -2724,6 +2728,7 @@ def cmd_prepare(args):
                 dest.write_text(strip_imports(text, strip))
                 mapping[str(dest.resolve())] = {"app": app["name"], "module": t["module"], "file": f, "base": t.get("base") or app["name"],
                                                 **({"package": t["remote"].split("@")[0]} if t.get("remote") else {}),
+                                                **({"port": True} if t.get("port") else {}),
                                                 **({"keep_os": True} if wraps_c else {})}
             if not t["files"]:
                 # A target with no Swift sources (an Objective-C or C package, whose only Swift
@@ -2999,12 +3004,20 @@ def tokens_of(root: Path, files):
     return sorted(words)
 
 
+def mapped_source(where, work: Path, app_name) -> Path:
+    """The original of a copied file: this repository's for a source port (as prepare read it),
+    otherwise the file in the package's clone or the app's folder."""
+    if where.get("port"):
+        return REPO_ROOT / where["file"]
+    return work / where.get("base", app_name) / where["file"]
+
+
 def rewrite_sources(mapping, work, app_name, strip, ios=False):
     """Writes an app's copied sources again with a larger set of imports taken out, the way
     prepare wrote them (with iOS conditions on in an --ios sweep)."""
     for dest, where in mapping.items():
         if where["app"] == app_name:
-            source = work / where.get("base", app_name) / where["file"]
+            source = mapped_source(where, work, app_name)
             text = source.read_text(errors="replace")
             if ios and not where.get("keep_os"):
                 text = ios_conditions(text)

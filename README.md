@@ -168,6 +168,8 @@ the fixtures that prove them), behind the same loading screen and a 4 MB brotli 
 `Examples/Progress` is the progress page at `/progress/`: the counts, the full support matrix
 with search and filters (rows link to their gallery fixtures), the todo list from `Docs/todo.json`
 (items link to their docs) and what landed recently, all from `scripts/gen-progress.py`.
+`Examples/MetalDemo` is at `/metal/`: MetalKit scenes and compute shaders drawn through WebGPU
+(decision 0032), or the reason where a browser can't.
 `scripts/gen-goldens.sh` regenerates goldens with Apple's SwiftUI (macOS only).
 
 `Tools/Host` is the native host of Phase 4: `swiftui-host <package-dir>` serves the package's
