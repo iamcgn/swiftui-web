@@ -148,7 +148,7 @@ public struct simd_half4x4: Sendable, Equatable, CustomStringConvertible {
 
     /// The determinant, by expanding along the first row.
     public var determinant: Float16 {
-        var total = 0.0
+        var total: Float16 = 0
         for c in 0..<4 {
             let others = (0..<4).filter { $0 != c }
             let minor = simd_half3x3Determinant(others.map { simd_half3(self[$0, 1], self[$0, 2], self[$0, 3]) })
@@ -160,7 +160,7 @@ public struct simd_half4x4: Sendable, Equatable, CustomStringConvertible {
     /// The inverse by Gauss-Jordan elimination with partial pivoting (zero for a singular matrix).
     public var inverse: simd_half4x4 {
         // Rows of [self | identity], each eight wide.
-        var rows = (0..<4).map { r in (0..<4).map { self[$0, r] } + (0..<4).map { $0 == r ? 1.0 : 0.0 } }
+        var rows = (0..<4).map { r in (0..<4).map { self[$0, r] } + (0..<4).map { $0 == r ? Float16(1) : Float16(0) } }
         for pivot in 0..<4 {
             guard let best = (pivot..<4).max(by: { Swift.abs(rows[$0][pivot]) < Swift.abs(rows[$1][pivot]) }),
                   rows[best][pivot] != 0 else { return simd_half4x4() }
