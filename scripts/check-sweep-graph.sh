@@ -21,6 +21,13 @@ if grep -E "packages not usable" "$work/plan.log"; then
   echo "::error::The plan couldn't read some apps' packages (above): a full scan would build them without those packages."
   exit 1
 fi
+# Files an app's Xcode target compiles that the plan builds in no module: listed, not failed,
+# since the full scan reports them per app (report.py's "built nowhere" table).
+if grep -E "Swift files its project compiles are not built" "$work/plan.log"; then
+  echo "::warning::Some apps' project files are built in no module (above)."
+else
+  echo "Every app's project files are built in some module."
+fi
 batches=$(python3 -c 'import json,sys; print(" ".join(str(i) for i in range(len(json.load(open(sys.argv[1]))["batches"]))))' "$work/plan.json")
 failed=""
 for b in $batches; do

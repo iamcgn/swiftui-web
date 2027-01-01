@@ -437,8 +437,6 @@ class SourceEdits(unittest.TestCase):
             for edit in app.get("source_edits") or []:
                 self.assertTrue(app.get("ref"), f"{app['name']}: an edited app is pinned, so its text stays put")
                 self.assertTrue(edit["why"] and edit["old"] != edit["new"], app["name"])
-
-
 class EmptyPackagesClaimNothing(unittest.TestCase):
     def test_a_manifest_without_targets_leaves_its_folder_to_the_app(self):
         packages = [
@@ -479,6 +477,37 @@ class CxxExceptionStubs(unittest.TestCase):
             self.assertTrue(sweep.throws_cxx_exceptions(root))
         self.assertIn("__attribute__((weak, noreturn)) void __cxa_throw", sweep.CXX_EXCEPTION_STUBS)
         self.assertIn("STUB ONLY", sweep.CXX_EXCEPTION_STUBS)
+
+
+class UnbuiltProjectFiles(unittest.TestCase):
+    def test_files_the_project_compiles_and_no_module_builds_are_named(self):
+        members = {"iOS/App.swift", "iOS/AppConfiguration.swift", "Shared/Model.swift", "Legacy/Old.swift", "Demo/DemoApp.swift"}
+        targets = [{"module": "App", "files": ["Shared/Model.swift"]},
+                   {"module": "Skipped", "files": ["iOS/AppConfiguration.swift"], "skip": True}]
+        notes = ["left out a second @main: Demo/DemoApp.swift"]
+        self.assertEqual(sweep.unbuilt_project_files(members, targets, ["Legacy"], notes),
+                         ["iOS/App.swift", "iOS/AppConfiguration.swift"])
+
+    def test_the_report_counts_an_app_with_unbuilt_files_as_not_clean(self):
+        with tempfile.TemporaryDirectory() as folder:
+            f = Path(folder, "shard0.json")
+            f.write_text(json.dumps({"batch": 0, "deps": "ok", "ios": True, "apps": [
+                {"name": "CriticalMaps", "repo": "o/r", "sha": "0" * 40, "targets": [{"module": "A", "status": "ok", "errors": []}],
+                 "unbuilt_files": ["iOS/App.swift", "iOS/AppConfiguration.swift"]}]}))
+            md, js = Path(folder, "r.md"), Path(folder, "r.json")
+            subprocess.run([sys.executable, "-I", str(HERE / "report.py"), "--sweep", str(f), "--md", str(md), "--json", str(js)],
+                           check=True, capture_output=True)
+            text, data = md.read_text(), json.loads(js.read_text())
+        self.assertIn("2 project files not built", text)
+        self.assertIn("iOS/App.swift", text)
+        self.assertEqual(data["unbuilt_files"], {"CriticalMaps": ["iOS/App.swift", "iOS/AppConfiguration.swift"]})
+
+
+class DecimalTraitFromPow(unittest.TestCase):
+    def test_a_decimal_made_by_pow_with_an_integer_exponent_needs_the_trait(self):
+        # SocketIO's backoff: Foundation's only integer-exponent pow is Decimal's, bridged `as NSNumber`.
+        self.assertIn("DecimalFormatting", sweep.app_traits.needed_in_text("let backoffFactor = pow(1.5, attempts)"))
+        self.assertNotIn("DecimalFormatting", sweep.app_traits.needed_in_text("let area = pow(radius, 2)"))
 
 
 if __name__ == "__main__":
