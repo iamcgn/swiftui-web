@@ -140,7 +140,7 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         #expect(model?.titles == ["Milk"])
         source.send(["Milk", "Bread"])
         #expect(model?.titles == ["Milk", "Bread"] && announced == 2)
-        weak var gone = model
+        weak let gone = model
         watch.cancel()
         model = nil
         #expect(gone == nil)
