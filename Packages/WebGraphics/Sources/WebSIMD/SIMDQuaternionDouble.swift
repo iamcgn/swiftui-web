@@ -2,6 +2,7 @@
 // (SIMDMatrices.swift) with Double for Float: rotations from an angle and axis, between two
 // directions and from a rotation matrix, the Hamilton product, acting on a vector, the matrices a
 // rotation makes and the spherical interpolations.
+import WebGraphics   // the platform-independent trigonometry
 
 /// A quaternion of doubles: `vector` is (ix, iy, iz, r). A unit quaternion is a rotation.
 public struct simd_quatd: Sendable, Equatable, CustomStringConvertible {
