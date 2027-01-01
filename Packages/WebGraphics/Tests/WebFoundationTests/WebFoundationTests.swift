@@ -651,6 +651,15 @@ import Foundation
 @Suite struct CaseMappingTests {
     /// Greek and Lithuanian go to the host, with the language and the direction; other
     /// languages, and no locale, stay with the tables.
+    /// Dutch titles a word's opening "ij" as one letter, as ICU does.
+    @Test func dutchTitlesItsIJ() {
+        #expect(_CaseMapping.capitalized("ijssel en ijmuiden", dottedI: false, dutch: true) == "IJssel En IJmuiden")
+        #expect(_CaseMapping.capitalized("ijssel", dottedI: false) == "Ijssel")
+        #if canImport(Darwin)
+        #expect("ijssel en ijmuiden".capitalized(with: Locale(identifier: "nl_NL")) == "IJssel En IJmuiden")
+        #endif
+    }
+
     @Test func greekAndLithuanianGoToTheHost() {
         let host: (String, String, Bool) -> String? = { text, language, upper in "\(language) \(upper) \(text)" }
         #expect(_CaseMapping.throughHost("άδεια", Locale(identifier: "el_GR"), upper: true, host: host) == "el true άδεια")

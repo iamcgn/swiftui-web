@@ -70,7 +70,13 @@ package enum _CaseMapping {
     /// `capitalized(with:)`'s form: each word's first letter or digit in titlecase and the rest in
     /// lowercase. A word runs over letters, marks, numbers and apostrophes, so "'hello" titles its
     /// h and "123hello" titles only its 1, which has no case.
-    static func capitalized(_ string: String, dottedI: Bool) -> String {
+    /// Whether `locale` is Dutch, whose words that start with "ij" title both letters ("IJssel").
+    static func dutch(_ locale: Locale?) -> Bool {
+        guard let identifier = locale?.identifier else { return false }
+        return identifier.split(whereSeparator: { $0 == "_" || $0 == "-" || $0 == "@" }).first == "nl"
+    }
+
+    static func capitalized(_ string: String, dottedI: Bool, dutch: Bool = false) -> String {
         let scalars = Array(string.unicodeScalars)
         var result = ""
         var titled = false
@@ -85,6 +91,11 @@ package enum _CaseMapping {
                 titled = true
                 result += dottedI && scalar == "i" ? "\u{0130}" : scalar.properties.titlecaseMapping
                 index += 1
+                // Dutch titles the "ij" at a word's start as one letter, as ICU does ("IJssel").
+                if dutch, scalar == "i" || scalar == "I", index < scalars.count, scalars[index] == "j" || scalars[index] == "J" {
+                    result += "J"
+                    index += 1
+                }
                 // ICU lowercases the rest of a Turkish word in context: a dot above after a
                 // titled I goes ("I\u{0307}x" → "Ix"), past other combining marks too
                 // ("I\u{0323}\u{0307}" → "I\u{0323}").
@@ -216,7 +227,7 @@ extension StringProtocol {
 
     /// Each word capitalized as `locale` maps case (the root locale's when nil).
     public func capitalized(with locale: Locale?) -> String {
-        _CaseMapping.capitalized(String(self), dottedI: _CaseMapping.dottedI(locale))
+        _CaseMapping.capitalized(String(self), dottedI: _CaseMapping.dottedI(locale), dutch: _CaseMapping.dutch(locale))
     }
 }
 
