@@ -13,6 +13,9 @@ public enum _AVAudioHost {
     nonisolated(unsafe) public static var requestRecordPermission: ((@escaping @MainActor (Bool) -> Void) -> Void)?
     /// Opens the microphone: samples arrive as mono float frames with their sample rate
     /// (chunks of `bufferSize` frames or whatever the host delivers), until stopped.
+    /// Vibrates the device for the milliseconds given, where the host can (AudioToolbox's vibrate
+    /// sound and alerts).
+    nonisolated(unsafe) public static var vibrate: ((_ milliseconds: Int) -> Void)?
     nonisolated(unsafe) public static var openMicrophone: ((_ bufferSize: Int, _ deliver: @escaping @MainActor ([Float], Double) -> Void, _ failed: @escaping @MainActor (String) -> Void) -> (any _AVAudioCapture)?)?
 }
 

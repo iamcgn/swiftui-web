@@ -307,7 +307,7 @@ let package = Package(
         // The motion manager over the browser's motion events.
         .target(name: "CoreMotionHost", swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "CoreMotion", dependencies: ["CoreMotionHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "AudioToolbox", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "AudioToolbox", dependencies: ["AVFAudioHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // PDF documents and pages over a PDF's data; the files UIGraphicsPDFRenderer wrote draw as recorded.
         .target(name: "PDFKit", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
@@ -584,7 +584,7 @@ let package = Package(
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
             name: "FrameworkTests",
-            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "MailCore2", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", "FirebaseCore", "FirebaseAuth", "FirebaseFirestore", "FirebaseAnalytics", "Firebase", .target(name: "WebMetal", condition: .when(platforms: [.wasi])),  "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
+            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "MailCore2", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", "FirebaseCore", "FirebaseAuth", "FirebaseFirestore", "FirebaseAnalytics", "Firebase", .target(name: "WebMetal", condition: .when(platforms: [.wasi])),  "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", "AVFAudioHost", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),

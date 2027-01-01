@@ -3660,8 +3660,8 @@
         },
         {
           "api": "AudioServicesPlaySystemSound / AudioServicesPlayAlertSound / SystemSoundID (AudioToolbox)",
-          "status": "stub",
-          "notes": "pf-small-frameworks (2026-11-09): a page has no system sound set and no vibration, so system sounds (and kSystemSoundID_Vibrate) play silently; the completion forms call their block at once. Not done: any sound (an app's own audio plays through AVAudioPlayer)",
+          "status": "partial",
+          "notes": "pf-small-frameworks (2026-11-09): system sounds by identifier, with the completion forms. everyday batch 20 (2027-01-01): a sound registered from the app's own file (AudioServicesCreateSystemSoundID, IceCubes' tap and refresh sounds) plays through the browser's audio as AVAudioPlayer's do, once per call, and its completion runs when it ends; disposing it makes its identifier silent. kSystemSoundID_Vibrate and the alert forms vibrate for 400 ms through navigator.vibrate where the browser has one (Chrome on Android; Safari has none). Not done: the built-in sounds (1000 and up), which are Apple's recordings that a page does not have, so they play silently and their completions run at once (Tests/FrameworkTests/EventKitAudioToolboxTests.swift).",
           "noFixture": "Nothing to draw: FrameworkTests play the sounds and see the completions"
         },
         {

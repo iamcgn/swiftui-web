@@ -18,6 +18,12 @@ enum MediaHost {
             }
         }
         _AVAudioHost.openMicrophone = { bufferSize, deliver, failed in MicrophoneCapture(bufferSize: bufferSize, deliver: deliver, failed: failed) }
+        // navigator.vibrate buzzes a phone's motor (Chrome on Android); Safari has none.
+        _AVAudioHost.vibrate = { milliseconds in
+            let navigator = JSObject.global.navigator
+            guard let object = navigator.object, let vibrate = object.vibrate.function else { return }
+            _ = vibrate(this: object, milliseconds)
+        }
     }
 
     /// `navigator.mediaDevices.getUserMedia({audio: true})`: the stream, or nil when refused or absent.
