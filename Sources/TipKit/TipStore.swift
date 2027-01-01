@@ -57,9 +57,19 @@ final class _TipStore: @unchecked Sendable {
         lock.lock()
         guard !configured else { lock.unlock(); throw TipKitError.tipsDatastoreAlreadyConfigured }
         configured = true
+        var resetLocation = false
         for option in options {
-            if case .displayFrequency(let interval) = option.kind { frequency = interval }
+            switch option.kind {
+            case .displayFrequency(let interval): frequency = interval
+            case .datastoreLocation(let suite, let reset):
+                // Each location is a store of its own.
+                defaults = suite.flatMap { UserDefaults(suiteName: $0) } ?? .standard
+                loaded = false
+                resetLocation = reset
+            case .cloudKitContainer: break
+            }
         }
+        if resetLocation { defaults.removeObject(forKey: Self.defaultsKey) }
         loadLocked()
         lock.unlock()
         changed()
