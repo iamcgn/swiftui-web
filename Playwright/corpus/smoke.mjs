@@ -27,7 +27,10 @@ const note = (line) => {
   if (problems.length < 8) problems.push(text);
   if (!crashed && fatal.test(line)) crashed = text;
 };
-page.on('pageerror', e => note('pageerror: ' + e.message));
+// A wasm trap's stack names the functions it ran through (the module keeps its name section):
+// the first frames say where a trap like a signature mismatch happened.
+page.on('pageerror', e => note('pageerror: ' + e.message
+  + (e.stack ? '\n      ' + e.stack.split('\n').slice(1, 9).map(l => l.trim().slice(0, 240)).join('\n      ') : '')));
 page.on('crash', () => { crashed = crashed || 'the page crashed'; });
 page.on('console', m => { if (m.type() === 'error') note('console error: ' + m.text()); else if (fatal.test(m.text())) note(m.text()); });
 const refused = new Map();
