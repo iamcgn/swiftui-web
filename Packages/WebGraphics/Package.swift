@@ -32,6 +32,7 @@ let package = Package(
         .library(name: "WebImageDestination", targets: ["WebImageDestination"]),
         .library(name: "WebCoreImage", targets: ["WebCoreImage"]),
         .library(name: "WebSIMD", targets: ["WebSIMD"]),
+        .library(name: "WebXCTest", targets: ["WebXCTest"]),
         .library(name: "WebGraphicsCanvas", targets: ["WebGraphicsCanvas"]),
         .library(name: "WebGraphicsNative", targets: ["WebGraphicsNative"]),
         .library(name: "WebGraphicsHeadless", targets: ["WebGraphicsHeadless"]),
@@ -140,6 +141,14 @@ let package = Package(
         // matrices, quaternions), which the `simd` shadow re-exports on wasm and SceneKit on Linux;
         // WebSIMDTests hold the vector functions to Apple's on macOS.
         .target(name: "WebSIMD", dependencies: ["WebGraphics"], swiftSettings: [.treatAllWarnings(as: .error)]),
+        // XCTest for code in a page (cases, suites, assertions, expectations, observers), which the
+        // `XCTest` shadow re-exports on wasm; WebXCTestTests hold its descriptions to XCTest's.
+        .target(name: "WebXCTest", swiftSettings: [.treatAllWarnings(as: .error)]),
+        .testTarget(
+            name: "WebXCTestTests",
+            dependencies: ["WebXCTest"],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
         .testTarget(
             name: "WebSIMDTests",
             dependencies: ["WebSIMD"],

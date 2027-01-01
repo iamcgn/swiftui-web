@@ -119,37 +119,24 @@ extension SensoryFeedback {
     }
 }
 
-/// Plays the feedback its closure picks whenever the trigger changes.
-struct _SensoryFeedbackModifier<T: Equatable>: ViewModifier {
-    let trigger: T
-    let feedback: (_ oldValue: T, _ newValue: T) -> SensoryFeedback?
-
-    func body(content: Content) -> some View {
-        let feedback = feedback
-        content.onChange(of: trigger) { oldValue, newValue in
-            feedback(oldValue, newValue)?._play()
-        }
-    }
-}
-
 extension View {
     /// Plays the feedback when the trigger value changes.
     nonisolated public func sensoryFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T) -> some View {
-        modifier(_SensoryFeedbackModifier(trigger: trigger) { _, _ in feedback })
+        onChange(of: trigger) { _, _ in feedback._play() }
     }
 
     /// Plays the feedback when the trigger value changes and the condition holds.
     nonisolated public func sensoryFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T, condition: @escaping (_ oldValue: T, _ newValue: T) -> Bool) -> some View {
-        modifier(_SensoryFeedbackModifier(trigger: trigger) { oldValue, newValue in condition(oldValue, newValue) ? feedback : nil })
+        onChange(of: trigger) { oldValue, newValue in if condition(oldValue, newValue) { feedback._play() } }
     }
 
     /// Plays the feedback the closure returns when the trigger value changes.
     nonisolated public func sensoryFeedback<T: Equatable>(trigger: T, _ feedback: @escaping (_ oldValue: T, _ newValue: T) -> SensoryFeedback?) -> some View {
-        modifier(_SensoryFeedbackModifier(trigger: trigger, feedback: feedback))
+        onChange(of: trigger) { oldValue, newValue in feedback(oldValue, newValue)?._play() }
     }
 
     /// Plays the feedback the closure returns when the trigger value changes.
     nonisolated public func sensoryFeedback<T: Equatable>(trigger: T, _ feedback: @escaping () -> SensoryFeedback?) -> some View {
-        modifier(_SensoryFeedbackModifier(trigger: trigger) { _, _ in feedback() })
+        onChange(of: trigger) { _, _ in feedback()?._play() }
     }
 }
