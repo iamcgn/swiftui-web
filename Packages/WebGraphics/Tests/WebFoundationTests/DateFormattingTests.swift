@@ -226,6 +226,23 @@ let foundationIsCurrent: Bool = {
         // The formatter keeps whole units: still one year.
         let whole: String = _RelativeDateText.text(fromEve, presentation: .numeric, unitsStyle: .wide, rounding: false)
         #expect(whole == "in 1 year")
+        // Months and weeks from the reference's week and month (Foundation's answers on macOS).
+        let cases: [(Double, Double, String)] = [
+            (1_798_762_080, 27, "next month"),        // Friday 2027-01-01: a month from Sunday, December 27
+            (1_773_554_400, 27, "in 3 weeks"),        // Sunday 2026-03-15: three weeks by the calendar
+            (1_773_554_400, 13, "in 1 week"),
+            (1_835_438_400, -60, "last month"),       // 2028-02-29 back to 2027-12-31
+            (1_835_438_400, -91, "2 months ago"),
+            (1_798_762_080, 364, "in 11 months"),     // to 2027-12-31: not yet a year from January 1
+            (1_798_762_080, -340, "last year"),       // to 2026-01-26
+            (1_830_297_600, -6, "6 days ago"),        // midnight, 2028-01-01
+        ]
+        for (reference, days, expected) in cases {
+            let target: Double = reference + days * 86400
+            let span = _RelativeDateText.Components(from: reference, to: target, math: Self.math)
+            let text: String = _RelativeDateText.text(span, presentation: .named, unitsStyle: .wide)
+            #expect(text == expected, "\(reference) \(days)")
+        }
     }
 
     #if canImport(ObjectiveC)
@@ -286,15 +303,11 @@ let foundationIsCurrent: Bool = {
         #endif
         for offset in offsets {
             // The style measures from the current time; the reference is taken just before each call.
-            // Thirty and sixty days are "4 weeks" or "1 month" depending on the calendar date the
-            // test runs on (month lengths, the DST change): those offsets are compared against the
-            // formatter at a fixed reference below instead (CI at 00:04 UTC on 2026-10-12 saw
-            // Foundation say "in 1 month" where an hour earlier it said "in 4 weeks").
-            // Years count calendar years, so a year or two on depends on the date too (730 days from
-            // January 1, 2027 is "in 1 year", from December 31, 2026 "in 2 years"): those are held
-            // to Foundation at fixed dates in `relativeFormsMatchFoundationOnFixedDates`.
-            let dateDependent = abs(offset) == 2_592_000 || abs(offset) == 5_184_000 || abs(offset) >= 31_536_000
-            for (presentation, theirPresentation) in [(_RelativeDateText.Presentation.numeric, Date.RelativeFormatStyle.Presentation.numeric), (.named, .named)] where !dateDependent {
+            // Thirty days, sixty and two years depend on the date the test runs on (30 days is
+            // "in 1 month" from Monday, 2026-10-12 and "in 4 weeks" from the Sunday before; 730
+            // days "in 1 year" from 2027-01-01), which `_RelativeDateText.Components` measures as
+            // Foundation does, so every offset is compared on whatever day this runs (#1591).
+            for (presentation, theirPresentation) in [(_RelativeDateText.Presentation.numeric, Date.RelativeFormatStyle.Presentation.numeric), (.named, .named)] {
                 for (units, theirUnits) in [(_RelativeDateText.UnitsStyle.wide, Date.RelativeFormatStyle.UnitsStyle.wide), (.abbreviated, .abbreviated), (.narrow, .narrow), (.spellOut, .spellOut)] {
                     let now = Date()
                     let date = now.addingTimeInterval(offset)
