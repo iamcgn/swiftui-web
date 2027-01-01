@@ -166,7 +166,7 @@ let package = Package(
         // (CLLocation.swift), so `@objc` properties and MapKit's `@objc` MKAnnotation can take it.
         .systemLibrary(name: "WebCLGeometry"),
         .target(name: "CoreLocation", dependencies: ["CoreLocationHost", "WebCLGeometry", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "MapKit", dependencies: ["SwiftUI", "CoreLocation", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "MapKit", dependencies: ["SwiftUI", "CoreLocation", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Scene graphs drawn by projecting their triangles on the CPU, far to near, with flat shading.
         .target(name: "SceneKit", dependencies: ["SwiftUI", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebSIMD", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
@@ -232,7 +232,7 @@ let package = Package(
         .target(name: "WidgetKit", dependencies: ["SwiftUI", "SwiftUIWebMacros", "Intents", "AppIntents", "ActivityKit", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Siri's shortcut, interaction and preference types, and the Add to Siri button and sheets.
         .target(name: "Intents", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "IntentsUI", dependencies: ["Intents", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "IntentsUI", dependencies: ["Intents", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Its event queries take an `NSPredicate`, which Apple's Foundation declares and WebCoreData holds here.
         .target(name: "EventKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), "CoreLocation",
                                                  .product(name: "WebGraphics", package: "WebGraphics", condition: .when(platforms: [.wasi, .linux])),

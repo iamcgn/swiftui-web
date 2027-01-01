@@ -3,10 +3,13 @@
 // `purchase` environment action. On the web no plan loads, so a subscription store has no
 // options to style: the modifiers are accepted and change nothing, the built-in styles draw
 // an option list that stays empty, and the purchase action throws as `Product.purchase` does.
+// Buying is a stub only in a browser and the desktop app, since neither can reach the App Store:
+// it warns once in the console (`_WebStub`).
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import SwiftUI
 
@@ -60,7 +63,10 @@ public struct SubscriptionStoreControlStyleConfiguration {
         public var id: Product.ID { subscription.id }
 
         /// Subscribes to the plan. There is no store on the web, so nothing happens.
-        public func subscribe() {}
+        public func subscribe() {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("SubscriptionStoreControlStyleConfiguration.Option.subscribe()", "nothing happens: there is no plan to buy")
+        }
 
         public subscript<Value>(dynamicMember keyPath: KeyPath<Product, Value>) -> Value { subscription[keyPath: keyPath] }
 

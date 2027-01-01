@@ -5,6 +5,8 @@
 // does here. The state still works: it keeps the pending changes the app adds, and each change
 // reaches the delegate as a state update, so an app that saves its state there keeps its
 // pending changes across reloads and sends them once it runs where an account is signed in.
+// Syncing is a stub only in a browser and the desktop app, with no iCloud account to reach: the
+// engine, fetching and sending each warn once in the console (`_WebStub`).
 @_exported import WebFoundation
 
 // MARK: - Operation groups
@@ -122,15 +124,21 @@ public final class CKSyncEngine: CustomStringConvertible, @unchecked Sendable {
         delegate = configuration.delegate
         state = State(configuration.stateSerialization)
         state.engine = self
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKSyncEngine.init(_:)", "it never syncs on its own, and the state keeps the pending changes the app adds")
     }
 
     /// Fetches the changes in scope. With no iCloud account in the browser, this throws.
     public func fetchChanges(_ options: FetchChangesOptions = FetchChangesOptions()) async throws {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKSyncEngine.fetchChanges(_:)", "it throws CKError.notAuthenticated")
         throw CKError._signedOut
     }
 
     /// Sends the pending changes in scope. With no iCloud account in the browser, this throws.
     public func sendChanges(_ options: SendChangesOptions = SendChangesOptions()) async throws {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKSyncEngine.sendChanges(_:)", "it throws CKError.notAuthenticated, and the state keeps the pending changes")
         throw CKError._signedOut
     }
 

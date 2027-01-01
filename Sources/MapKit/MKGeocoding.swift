@@ -3,11 +3,14 @@
 // (MKLocalSearch.swift) and CLGeocoder: a request fails as Apple's does when its service can't
 // be reached (`MKError.serverFailure`), after the call returns, and an app's "couldn't find that
 // place" path runs (OscarWeather names its location after the coordinate instead). Addresses and
-// their representations are complete values, read from what a map item was made with.
+// their representations are complete values, read from what a map item was made with. The two
+// requests' loads are stubs only in a browser and the desktop app, since neither can reach Apple's
+// geocoding service: each warns once in the console (`_WebStub`) and fails as above.
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 // SwiftUI brings WebFoundationFormats (`Locale.Region`) on wasm when the app takes the
 // FoundationFormats trait, as it does for the app.
@@ -110,11 +113,16 @@ public class _MKGeocodingRequestBase: NSObject, @unchecked Sendable {
     /// Ends the request: a load in flight never answers, and later loads fail.
     public func cancel() { isCancelled = true; isLoading = false }
 
+    /// The request's type in Apple's spelling, for its stub warning.
+    private var stubTypeName: String { self is MKReverseGeocodingRequest ? "MKReverseGeocodingRequest" : "MKGeocodingRequest" }
+
     /// The map items found. Throws `MKError.serverFailure`, as Apple's does with no geocoding
     /// service, or `MKError.unknown` once the request was cancelled or already loading.
     public var mapItems: [MKMapItem] {
         get async throws {
             guard !isCancelled, !isLoading else { throw MKError(.unknown) }
+            // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+            _WebStub.used(stubTypeName + ".mapItems", "every request fails with MKError.serverFailure")
             isLoading = true
             await Task.yield()
             isLoading = false
@@ -129,6 +137,8 @@ public class _MKGeocodingRequestBase: NSObject, @unchecked Sendable {
             Task { @MainActor in completionHandler(nil, MKError(.unknown)) }
             return
         }
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used(stubTypeName + ".getMapItems(completionHandler:)", "every request fails with MKError.serverFailure")
         isLoading = true
         let request = _Carried(self)
         Task { @MainActor in

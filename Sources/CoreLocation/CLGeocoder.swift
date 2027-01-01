@@ -2,7 +2,10 @@
 // network service behind the device, and the browser has none of its own. So every request
 // fails as Apple's does with no network (`CLError.network`), after the call returns, and an app's
 // "couldn't find that place" path runs. Placemarks are complete values for apps that make or
-// keep their own.
+// keep their own. The geocoder's requests are stubs only in a browser and the desktop app, since
+// neither can reach Apple's geocoding service: each warns once in the console (`_WebStub`) and
+// fails as above.
+import WebFoundation   // _WebStub
 
 public typealias CLGeocodeCompletionHandler = ([CLPlacemark]?, (any Error)?) -> Void
 
@@ -81,29 +84,55 @@ open class CLGeocoder: NSObject {
     public override init() { super.init() }
 
     open func reverseGeocodeLocation(_ location: CLLocation, completionHandler: @escaping CLGeocodeCompletionHandler) {
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used("CLGeocoder.reverseGeocodeLocation(_:completionHandler:)", "every request fails with CLError.network")
         begin(completionHandler)
     }
     open func reverseGeocodeLocation(_ location: CLLocation, preferredLocale locale: Locale?, completionHandler: @escaping CLGeocodeCompletionHandler) {
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used("CLGeocoder.reverseGeocodeLocation(_:completionHandler:)", "every request fails with CLError.network")
         begin(completionHandler)
     }
     open func geocodeAddressString(_ addressString: String, completionHandler: @escaping CLGeocodeCompletionHandler) {
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used("CLGeocoder.geocodeAddressString(_:completionHandler:)", "every request fails with CLError.network")
         begin(completionHandler)
     }
     open func geocodeAddressString(_ addressString: String, in region: CLRegion?, completionHandler: @escaping CLGeocodeCompletionHandler) {
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used("CLGeocoder.geocodeAddressString(_:completionHandler:)", "every request fails with CLError.network")
         begin(completionHandler)
     }
     open func geocodeAddressString(_ addressString: String, in region: CLRegion?, preferredLocale locale: Locale?,
                                    completionHandler: @escaping CLGeocodeCompletionHandler) {
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used("CLGeocoder.geocodeAddressString(_:completionHandler:)", "every request fails with CLError.network")
         begin(completionHandler)
     }
 
-    open func reverseGeocodeLocation(_ location: CLLocation) async throws -> [CLPlacemark] { throw CLError(.network) }
-    open func reverseGeocodeLocation(_ location: CLLocation, preferredLocale locale: Locale?) async throws -> [CLPlacemark] {
+    open func reverseGeocodeLocation(_ location: CLLocation) async throws -> [CLPlacemark] {
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used("CLGeocoder.reverseGeocodeLocation(_:completionHandler:)", "every request fails with CLError.network")
         throw CLError(.network)
     }
-    open func geocodeAddressString(_ addressString: String) async throws -> [CLPlacemark] { throw CLError(.network) }
-    open func geocodeAddressString(_ addressString: String, in region: CLRegion?) async throws -> [CLPlacemark] { throw CLError(.network) }
+    open func reverseGeocodeLocation(_ location: CLLocation, preferredLocale locale: Locale?) async throws -> [CLPlacemark] {
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used("CLGeocoder.reverseGeocodeLocation(_:completionHandler:)", "every request fails with CLError.network")
+        throw CLError(.network)
+    }
+    open func geocodeAddressString(_ addressString: String) async throws -> [CLPlacemark] {
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used("CLGeocoder.geocodeAddressString(_:completionHandler:)", "every request fails with CLError.network")
+        throw CLError(.network)
+    }
+    open func geocodeAddressString(_ addressString: String, in region: CLRegion?) async throws -> [CLPlacemark] {
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used("CLGeocoder.geocodeAddressString(_:completionHandler:)", "every request fails with CLError.network")
+        throw CLError(.network)
+    }
     open func geocodeAddressString(_ addressString: String, in region: CLRegion?, preferredLocale locale: Locale?) async throws -> [CLPlacemark] {
+        // Stub only (SwiftUI Web): Apple's geocoding service is behind the device, and a page and the desktop app can't reach it.
+        _WebStub.used("CLGeocoder.geocodeAddressString(_:completionHandler:)", "every request fails with CLError.network")
         throw CLError(.network)
     }
 

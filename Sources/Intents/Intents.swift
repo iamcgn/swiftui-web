@@ -4,7 +4,11 @@
 // IntentsUI's sheets are kept by `INVoiceShortcutCenter` while the page is open, so the app's
 // "Add to Siri" flow finishes and its button shows the phrase. Apple's framework re-exports
 // Foundation, so a file importing only it names `NSUserActivity` and `UUID`.
-@_exported import WebFoundation
+// The whole module is a stub only in a browser and the desktop app, since neither has Siri to
+// hear a phrase, learn from a donation or grant access: Siri authorization, interaction
+// donations and voice shortcuts each warn once in the console (`_WebStub`) and answer as above.
+// The intent, response, resolution result and custom types are the app's own values and work.
+@_exported import WebFoundation   // also _WebStub
 
 // MARK: - Intents and responses
 
@@ -155,21 +159,35 @@ public final class INVoiceShortcutCenter: @unchecked Sendable {
     private init() {}
 
     public func getAllVoiceShortcuts(completion completionHandler: @escaping ([INVoiceShortcut]?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so no voice shortcut is registered with it.
+        _WebStub.used("INVoiceShortcutCenter.getAllVoiceShortcuts(completion:)", "only the phrases added on this page since it opened, which Siri never hears")
         completionHandler(shortcuts, nil)
     }
 
     public func getVoiceShortcut(with identifier: UUID, completion completionHandler: @escaping (INVoiceShortcut?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so no voice shortcut is registered with it.
+        _WebStub.used("INVoiceShortcutCenter.getVoiceShortcut(with:completion:)", "only the phrases added on this page since it opened, which Siri never hears")
         completionHandler(shortcuts.first { $0.identifier == identifier }, nil)
     }
 
-    public func allVoiceShortcuts() async throws -> [INVoiceShortcut] { shortcuts }
+    public func allVoiceShortcuts() async throws -> [INVoiceShortcut] {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so no voice shortcut is registered with it.
+        _WebStub.used("INVoiceShortcutCenter.getAllVoiceShortcuts(completion:)", "only the phrases added on this page since it opened, which Siri never hears")
+        return shortcuts
+    }
 
     public func voiceShortcut(with identifier: UUID) async throws -> INVoiceShortcut? {
-        shortcuts.first { $0.identifier == identifier }
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so no voice shortcut is registered with it.
+        _WebStub.used("INVoiceShortcutCenter.getVoiceShortcut(with:completion:)", "only the phrases added on this page since it opened, which Siri never hears")
+        return shortcuts.first { $0.identifier == identifier }
     }
 
     /// Offers the shortcuts to the Shortcuts app (kept: a page has none to show them).
-    public func setShortcutSuggestions(_ suggestions: [INShortcut]) { _suggestions = suggestions }
+    public func setShortcutSuggestions(_ suggestions: [INShortcut]) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Shortcuts app to offer suggestions to.
+        _WebStub.used("INVoiceShortcutCenter.setShortcutSuggestions(_:)", "the suggestions are kept and never offered")
+        _suggestions = suggestions
+    }
 
     /// The voice shortcut recorded for the shortcut, if any.
     public func _voiceShortcut(for shortcut: INShortcut) -> INVoiceShortcut? {
@@ -208,14 +226,31 @@ open class INInteraction: NSObject, @unchecked Sendable {
     /// Gives the interaction to the system: accepted, with nothing to learn from it on a page.
     open func donate(completion: (((any Error)?) -> Void)? = nil) {
         if intent.identifier == nil { intent.identifier = identifier ?? UUID().uuidString }
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so nothing learns from a donation.
+        _WebStub.used("INInteraction.donate(completion:)", "the donation is accepted and goes nowhere")
         completion?(nil)
     }
 
-    open func donate() async throws {}
+    open func donate() async throws {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so nothing learns from a donation.
+        _WebStub.used("INInteraction.donate(completion:)", "the donation is accepted and goes nowhere")
+    }
 
-    open class func delete(with identifiers: [String], completion: (((any Error)?) -> Void)? = nil) { completion?(nil) }
-    open class func delete(with groupIdentifier: String, completion: (((any Error)?) -> Void)? = nil) { completion?(nil) }
-    open class func deleteAll(completion: (((any Error)?) -> Void)? = nil) { completion?(nil) }
+    open class func delete(with identifiers: [String], completion: (((any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so it keeps no donations to delete.
+        _WebStub.used("INInteraction.delete(with:completion:)", "nothing was donated, so the delete succeeds with nothing to remove")
+        completion?(nil)
+    }
+    open class func delete(with groupIdentifier: String, completion: (((any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so it keeps no donations to delete.
+        _WebStub.used("INInteraction.delete(with:completion:)", "nothing was donated, so the delete succeeds with nothing to remove")
+        completion?(nil)
+    }
+    open class func deleteAll(completion: (((any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so it keeps no donations to delete.
+        _WebStub.used("INInteraction.deleteAll(completion:)", "nothing was donated, so the delete succeeds with nothing to remove")
+        completion?(nil)
+    }
 }
 
 // MARK: - Siri authorization
@@ -226,9 +261,15 @@ public enum INSiriAuthorizationStatus: Int, Sendable {
 
 /// The user's Siri settings for the app: a page can't use Siri, so access is denied.
 open class INPreferences: NSObject, @unchecked Sendable {
-    open class func siriAuthorizationStatus() -> INSiriAuthorizationStatus { .denied }
+    open class func siriAuthorizationStatus() -> INSiriAuthorizationStatus {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so none can grant access.
+        _WebStub.used("INPreferences.siriAuthorizationStatus()", "access is denied (.denied)")
+        return .denied
+    }
 
     open class func requestSiriAuthorization(_ handler: @escaping (INSiriAuthorizationStatus) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so none can grant access.
+        _WebStub.used("INPreferences.requestSiriAuthorization(_:)", "the request is answered .denied")
         handler(.denied)
     }
 

@@ -3,11 +3,14 @@
 // with no video formats, as a device without the hardware does. Running one anyway fails the
 // session with `ARError.unsupportedConfiguration` through its delegate, as ARKit does, and no
 // frame or anchor is ever delivered. The anchor, face and camera types are real values an app
-// can build and read, so code that only branches on support compiles and runs.
+// can build and read, so code that only branches on support compiles and runs. Tracking is a
+// stub only in a browser and the desktop app, which have no TrueDepth or motion-tracked camera:
+// the support checks and `run` each warn once in the console (`_WebStub`) and answer as above.
 #if os(WASI)
 @_exported import WebFoundation
 #else
 @_exported import Foundation
+import WebFoundation
 #endif
 @_exported import SceneKit
 @_exported import UIKit
@@ -100,11 +103,23 @@ open class ARConfiguration: NSObject, @unchecked Sendable {
     }
 
     /// Whether the device can run this configuration: never, in a browser.
-    open class var isSupported: Bool { false }
+    open class var isSupported: Bool {
+        // Stub only (SwiftUI Web): ARKit's tracking needs the device's TrueDepth or motion-tracked camera, which a page and the desktop app can't reach.
+        _WebStub.used("ARConfiguration.isSupported", "it is false for every configuration")
+        return false
+    }
     /// The capture formats the device offers for this configuration: none.
-    open class var supportedVideoFormats: [ARVideoFormat] { [] }
+    open class var supportedVideoFormats: [ARVideoFormat] {
+        // Stub only (SwiftUI Web): ARKit's tracking needs the device's TrueDepth or motion-tracked camera, which a page and the desktop app can't reach.
+        _WebStub.used("ARConfiguration.supportedVideoFormats", "it is empty")
+        return []
+    }
     /// Whether the device supports the frame semantics: none.
-    open class func supportsFrameSemantics(_ frameSemantics: FrameSemantics) -> Bool { false }
+    open class func supportsFrameSemantics(_ frameSemantics: FrameSemantics) -> Bool {
+        // Stub only (SwiftUI Web): ARKit's tracking needs the device's TrueDepth or motion-tracked camera, which a page and the desktop app can't reach.
+        _WebStub.used("ARConfiguration.supportsFrameSemantics(_:)", "it is false for every frame semantics")
+        return false
+    }
 
     /// The format to capture in (a 1920 x 1440 format at 60 frames per second, as an iPhone's
     /// default, since the device lists none to pick from).
@@ -135,7 +150,11 @@ open class ARWorldTrackingConfiguration: ARConfiguration, @unchecked Sendable {
         case automatic
     }
 
-    open class var supportsUserFaceTracking: Bool { false }
+    open class var supportsUserFaceTracking: Bool {
+        // Stub only (SwiftUI Web): ARKit's tracking needs the device's TrueDepth or motion-tracked camera, which a page and the desktop app can't reach.
+        _WebStub.used("ARWorldTrackingConfiguration.supportsUserFaceTracking", "it is false")
+        return false
+    }
     open var planeDetection: PlaneDetection = []
     open var environmentTexturing: EnvironmentTexturing = .none
     open var userFaceTrackingEnabled = false
@@ -146,9 +165,17 @@ open class ARWorldTrackingConfiguration: ARConfiguration, @unchecked Sendable {
 /// Tracks faces with the front TrueDepth camera.
 open class ARFaceTrackingConfiguration: ARConfiguration, @unchecked Sendable {
     /// How many faces the device can track at once: none.
-    open class var supportedNumberOfTrackedFaces: Int { 0 }
+    open class var supportedNumberOfTrackedFaces: Int {
+        // Stub only (SwiftUI Web): ARKit's tracking needs the device's TrueDepth or motion-tracked camera, which a page and the desktop app can't reach.
+        _WebStub.used("ARFaceTrackingConfiguration.supportedNumberOfTrackedFaces", "it is 0")
+        return 0
+    }
     /// Whether face tracking can also track the world with the back camera: no.
-    open class var supportsWorldTracking: Bool { false }
+    open class var supportsWorldTracking: Bool {
+        // Stub only (SwiftUI Web): ARKit's tracking needs the device's TrueDepth or motion-tracked camera, which a page and the desktop app can't reach.
+        _WebStub.used("ARFaceTrackingConfiguration.supportsWorldTracking", "it is false")
+        return false
+    }
     open var maximumNumberOfTrackedFaces = 1
     open var isWorldTrackingEnabled = false
 }
@@ -396,6 +423,8 @@ open class ARSession: NSObject, @unchecked Sendable {
     /// Runs `configuration`. A page can't, so the session fails with an unsupported
     /// configuration, reported to the delegate after this call returns.
     open func run(_ configuration: ARConfiguration, options: RunOptions = []) {
+        // Stub only (SwiftUI Web): ARKit's tracking needs the device's TrueDepth or motion-tracked camera, which a page and the desktop app can't reach.
+        _WebStub.used("ARSession.run(_:options:)", "the session fails with ARError.unsupportedConfiguration through its delegate, and no frame or anchor arrives")
         if options.contains(.removeExistingAnchors) { anchors.removeAll() }
         self.configuration = nil
         let queue = delegateQueue ?? .main

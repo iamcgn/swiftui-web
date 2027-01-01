@@ -4,11 +4,14 @@
 // available; loading friends, achievements and leaderboards fails with `notAuthenticated`, and
 // reporting progress or scores does too. Players and achievements an app makes keep what they
 // are given. The dashboard (`GKGameCenterViewController`) says that Game Center isn't
-// available and tells its delegate when the person taps Done.
+// available and tells its delegate when the person taps Done. GameKit is a stub only in a
+// browser and the desktop app, since neither can reach Game Center: each call that asks it warns
+// once in the console (`_WebStub`) and answers as above.
 #if os(WASI)
 @_exported import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import UIKit
 
@@ -126,12 +129,16 @@ open class GKPlayer: GKBasePlayer, @unchecked Sendable {
     /// The player's photo: none, as Game Center has none to give.
     @MainActor
     open func loadPhoto(for size: PhotoSize, withCompletionHandler completionHandler: (@MainActor (UIImage?, (any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKPlayer.loadPhoto(for:withCompletionHandler:)", "it fails with GKError.notAuthenticated")
         guard let completionHandler else { return }
         _gkLater { completionHandler(nil, GKError(.notAuthenticated)) }
     }
 
     @MainActor
     open func loadPhoto(for size: PhotoSize) async throws -> UIImage {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKPlayer.loadPhoto(for:withCompletionHandler:)", "it fails with GKError.notAuthenticated")
         throw GKError(.notAuthenticated)
     }
 }
@@ -156,6 +163,8 @@ open class GKLocalPlayer: GKPlayer, @unchecked Sendable {
     open var authenticateHandler: (@MainActor (UIViewController?, (any Error)?) -> Void)? {
         didSet {
             guard let handler = authenticateHandler else { return }
+            // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+            _WebStub.used("GKLocalPlayer.authenticateHandler", "no one signs in: the handler gets no view controller and GKError.notSupported")
             _gkLater { handler(nil, GKError(.notSupported)) }
         }
     }
@@ -164,20 +173,30 @@ open class GKLocalPlayer: GKPlayer, @unchecked Sendable {
 
     @MainActor
     open func loadFriends(_ completionHandler: @escaping @MainActor ([GKPlayer]?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKLocalPlayer.loadFriends(_:)", "it fails with GKError.notAuthenticated")
         _gkLater { completionHandler(nil, GKError(.notAuthenticated)) }
     }
 
     @MainActor
-    open func loadFriends() async throws -> [GKPlayer] { throw GKError(.notAuthenticated) }
+    open func loadFriends() async throws -> [GKPlayer] {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKLocalPlayer.loadFriends(_:)", "it fails with GKError.notAuthenticated")
+        throw GKError(.notAuthenticated)
+    }
 
     @MainActor
     open func loadChallengableFriends(completionHandler: (@MainActor ([GKPlayer]?, (any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKLocalPlayer.loadChallengableFriends(completionHandler:)", "it fails with GKError.notAuthenticated")
         guard let completionHandler else { return }
         _gkLater { completionHandler(nil, GKError(.notAuthenticated)) }
     }
 
     @MainActor
     open func loadRecentPlayers(completionHandler: (@MainActor ([GKPlayer]?, (any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKLocalPlayer.loadRecentPlayers(completionHandler:)", "it fails with GKError.notAuthenticated")
         guard let completionHandler else { return }
         _gkLater { completionHandler(nil, GKError(.notAuthenticated)) }
     }
@@ -187,6 +206,8 @@ open class GKLocalPlayer: GKPlayer, @unchecked Sendable {
 
     @MainActor
     open func loadFriendsAuthorizationStatus(_ completionHandler: @escaping @MainActor (FriendsAuthorizationStatus, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKLocalPlayer.loadFriendsAuthorizationStatus(_:)", "the answer is .restricted with GKError.notAuthenticated")
         _gkLater { completionHandler(.restricted, GKError(.notAuthenticated)) }
     }
 
@@ -229,24 +250,38 @@ open class GKAchievement: NSObject, @unchecked Sendable {
     /// The local player's achievements: none load, as no one is signed in.
     @MainActor
     open class func loadAchievements(completionHandler: (@MainActor ([GKAchievement]?, (any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKAchievement.loadAchievements(completionHandler:)", "it fails with GKError.notAuthenticated")
         guard let completionHandler else { return }
         _gkLater { completionHandler(nil, GKError(.notAuthenticated)) }
     }
 
     @MainActor
-    open class func loadAchievements() async throws -> [GKAchievement] { throw GKError(.notAuthenticated) }
+    open class func loadAchievements() async throws -> [GKAchievement] {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKAchievement.loadAchievements(completionHandler:)", "it fails with GKError.notAuthenticated")
+        throw GKError(.notAuthenticated)
+    }
 
     @MainActor
     open class func report(_ achievements: [GKAchievement], withCompletionHandler completionHandler: (@MainActor ((any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKAchievement.report(_:withCompletionHandler:)", "nothing is reported: it fails with GKError.notAuthenticated")
         guard let completionHandler else { return }
         _gkLater { completionHandler(GKError(.notAuthenticated)) }
     }
 
     @MainActor
-    open class func report(_ achievements: [GKAchievement]) async throws { throw GKError(.notAuthenticated) }
+    open class func report(_ achievements: [GKAchievement]) async throws {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKAchievement.report(_:withCompletionHandler:)", "nothing is reported: it fails with GKError.notAuthenticated")
+        throw GKError(.notAuthenticated)
+    }
 
     @MainActor
     open class func resetAchievements(completionHandler: (@MainActor ((any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKAchievement.resetAchievements(completionHandler:)", "it fails with GKError.notAuthenticated")
         guard let completionHandler else { return }
         _gkLater { completionHandler(GKError(.notAuthenticated)) }
     }
@@ -264,6 +299,8 @@ open class GKAchievementDescription: NSObject, @unchecked Sendable {
 
     @MainActor
     open class func loadAchievementDescriptions(completionHandler: (@MainActor ([GKAchievementDescription]?, (any Error)?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKAchievementDescription.loadAchievementDescriptions(completionHandler:)", "it fails with GKError.notAuthenticated")
         guard let completionHandler else { return }
         _gkLater { completionHandler(nil, GKError(.notAuthenticated)) }
     }
@@ -283,17 +320,23 @@ open class GKLeaderboard: NSObject, @unchecked Sendable {
 
     @MainActor
     open class func loadLeaderboards(IDs leaderboardIDs: [String]?, completionHandler: @escaping @MainActor ([GKLeaderboard]?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKLeaderboard.loadLeaderboards(IDs:completionHandler:)", "it fails with GKError.notAuthenticated")
         _gkLater { completionHandler(nil, GKError(.notAuthenticated)) }
     }
 
     @MainActor
     open class func submitScore(_ score: Int, context: Int, player: GKPlayer, leaderboardIDs: [String],
                                 completionHandler: @escaping @MainActor ((any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKLeaderboard.submitScore(_:context:player:leaderboardIDs:completionHandler:)", "no score is submitted: it fails with GKError.notAuthenticated")
         _gkLater { completionHandler(GKError(.notAuthenticated)) }
     }
 
     @MainActor
     open class func submitScore(_ score: Int, context: Int, player: GKPlayer, leaderboardIDs: [String]) async throws {
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKLeaderboard.submitScore(_:context:player:leaderboardIDs:completionHandler:)", "no score is submitted: it fails with GKError.notAuthenticated")
         throw GKError(.notAuthenticated)
     }
 }
@@ -324,6 +367,8 @@ open class GKGameCenterViewController: UINavigationController {
 
     public override init(nibName: String? = nil, bundle: Bundle? = nil) {
         super.init(nibName: nibName, bundle: bundle)
+        // Stub only (SwiftUI Web): Game Center needs a device signed in to a Game Center account, which a page and the desktop app lack.
+        _WebStub.used("GKGameCenterViewController", "it shows that Game Center isn't available")
         let screen = _GKUnavailableViewController()
         screen.dashboard = self
         setViewControllers([screen], animated: false)

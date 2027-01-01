@@ -1,7 +1,9 @@
 // A record's fields as Apple's CloudKit names them for any key-value holder: the plain values,
 // the encrypted ones, archived system fields, and the container's long-lived operations. The
 // encrypted values are kept in memory beside the plain ones (nothing reaches a server to encrypt
-// them), and with no iCloud account a long-lived operation is never saved to run on.
+// them), and with no iCloud account a long-lived operation is never saved to run on. The
+// container's long-lived operation requests are stubs only in a browser and the desktop app: each
+// warns once in the console (`_WebStub`) and fails signed out.
 @_exported import WebFoundation
 
 /// Something that holds a record's fields by key: a record itself, or its encrypted values.
@@ -138,17 +140,29 @@ extension CKContainer {
     /// The identifiers of the long-lived operations still running: with no account, the request
     /// fails.
     public func fetchAllLongLivedOperationIDs(completionHandler: @escaping @Sendable ([CKOperation.ID]?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.fetchAllLongLivedOperationIDs(completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(nil, CKError._signedOut)
     }
     /// A long-lived operation still running: with no account, the request fails.
     public func fetchLongLivedOperation(withID operationID: CKOperation.ID,
                                         completionHandler: @escaping @Sendable (CKOperation?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.fetchLongLivedOperation(withID:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(nil, CKError._signedOut)
     }
     /// The identifiers of the long-lived operations still running: with no account, this throws.
-    public func allLongLivedOperationIDs() async throws -> [CKOperation.ID] { throw CKError._signedOut }
+    public func allLongLivedOperationIDs() async throws -> [CKOperation.ID] {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.allLongLivedOperationIDs()", "it throws CKError.notAuthenticated")
+        throw CKError._signedOut
+    }
     /// A long-lived operation still running: with no account, this throws.
-    public func longLivedOperation(for operationID: CKOperation.ID) async throws -> CKOperation? { throw CKError._signedOut }
+    public func longLivedOperation(for operationID: CKOperation.ID) async throws -> CKOperation? {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.longLivedOperation(for:)", "it throws CKError.notAuthenticated")
+        throw CKError._signedOut
+    }
 }
 
 // MARK: - Walking a record's fields
