@@ -489,7 +489,10 @@ let package = Package(
         ),
         .target(
             name: "SwiftUIWebFixtures",
-            dependencies: ["SwiftUI", "FixtureKit", "Charts", "MapKit", "AVKit", "WebKit"],
+            dependencies: ["SwiftUI", "FixtureKit", "Charts", "MapKit", "AVKit", "WebKit",
+                           // The probe's unit and duration names (AccessibilityFixtures.swift): since
+                           // #1597, nothing else links Foundation's less used formats into the gallery.
+                           .product(name: "WebFoundationFormats", package: "WebGraphics", condition: .when(platforms: [.wasi]))],
             path: "Fixtures/Sources",
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
