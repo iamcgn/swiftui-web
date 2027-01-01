@@ -499,6 +499,12 @@ public protocol App {
 /// it (decision 0021). Read when the windows are described.
 @MainActor public var _appEnvironmentObjects: [any WebCombine.ObservableObject] = []
 
+/// Observable (Observation) objects the app puts in every window's environment without a
+/// modifier: an `@UIApplicationDelegateAdaptor` delegate, or the scene delegate its
+/// `configurationForConnecting` names, that is `@Observable`, which SwiftUI makes readable
+/// with `@Environment(Delegate.self)` (Harbour reads its scene delegate so).
+@MainActor public var _appEnvironmentObservables: [any AnyObject & Observable] = []
+
 /// How many times the app's body was read, and the scene `onChange(of: scenePhase)` actions of
 /// the last read with the phase they last saw; one host lifecycle observer runs them. (Only an
 /// app with such an action reaches the code that keeps them.)
@@ -556,13 +562,15 @@ extension App {
         _appBodyReads += 1
         let windows = Body._windows(of: _instance.body)   // the instance first: its adaptor may register an object
         let objects = _appEnvironmentObjects
-        guard !objects.isEmpty else { return windows }
+        let observables = _appEnvironmentObservables
+        guard !objects.isEmpty || !observables.isEmpty else { return windows }
         return windows.map { descriptor in
             var descriptor = descriptor
             let make = descriptor.make
             descriptor.make = { box in
                 var view = make(box)
                 for object in objects { view = AnyView(view._environmentObject(erased: object)) }
+                for object in observables { view = _environment(observable: object, view) }
                 return view
             }
             return descriptor
@@ -605,4 +613,10 @@ public struct WindowManagerRole: Sendable {
     public static let automatic = WindowManagerRole(role: .automatic)
     /// The app's main windows.
     public static let principal = WindowManagerRole(role: .principal)
+}
+
+/// `view.environment(object)` for an observable object whose type is known only at run time.
+@MainActor func _environment(observable object: any AnyObject & Observable, _ view: AnyView) -> AnyView {
+    func place<T: AnyObject & Observable>(_ object: T) -> AnyView { AnyView(view.environment(object)) }
+    return place(object)
 }

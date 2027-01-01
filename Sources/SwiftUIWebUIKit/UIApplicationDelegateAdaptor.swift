@@ -5,10 +5,12 @@
 // whose `delegateClass` becomes the scene delegate, the scene's connection and activation).
 // The page's visibility and focus reach the UIKit scene so `sceneDidBecomeActive` and
 // `sceneWillResignActive` follow them as on iOS. A delegate that is an `ObservableObject` is
-// also injected into the environment, as SwiftUI does (`@EnvironmentObject var delegate`).
+// also injected into the environment, as SwiftUI does (`@EnvironmentObject var delegate`), and
+// one that is `@Observable` too (`@Environment(Delegate.self)`); so is the scene delegate.
 import SwiftUIWebCore
 import UIKitWebCore
 import WebCombine
+import Observation
 #if canImport(ObjectiveC)
 import ObjectiveC
 #endif
@@ -58,7 +60,12 @@ public enum _UIApplicationDelegateRegistry {
             launched = true
             forwardHostLifecycle()
             UIKitScene.shared.launchApplication(delegate: delegate)
-            if let observable = delegate as? any ObservableObject { _appEnvironmentObjects.append(observable) }
+            // The app delegate and the scene delegate, when they are observable, go in every
+            // window's environment, as SwiftUI puts them there.
+            for object in [delegate as AnyObject, UIKitScene.shared.sceneDelegate.map { $0 as AnyObject }].compactMap({ $0 }) {
+                if let observable = object as? any ObservableObject { _appEnvironmentObjects.append(observable) }
+                if let observable = object as? any AnyObject & Observable { _appEnvironmentObservables.append(observable) }
+            }
         }
         return delegate
     }
