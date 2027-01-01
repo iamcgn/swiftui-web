@@ -362,7 +362,12 @@ public struct CAAnimationRotationMode: Hashable, Sendable, RawRepresentable {
 open class CAKeyframeAnimation: CAPropertyAnimation {
     open var values: [Any]?
     open var keyTimes: [Double]?
-    open var path: Path?
+    /// The path `position` follows, a CoreGraphics path as on iOS (`UIBezierPath.cgPath`).
+    open var path: CGPath? {
+        get { _path?.cgPath }
+        set { _path = newValue.map { Path($0) } }
+    }
+    var _path: Path?
     open var calculationMode: CAAnimationCalculationMode = .linear
     open var rotationMode: CAAnimationRotationMode?
     /// Each span's timing function, from one keyframe to the next (ignored when paced, as in
@@ -379,7 +384,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
         guard let keyPath = keyPath ?? CALayer.actionKey(for: layer), let property = LayerKeyPath(keyPath) else { return [] }
         let model = property.value(of: layer)
         let base = isAdditive ? model.zero : model
-        if let path, property.property == .position, property.component == .whole,
+        if let path = _path, property.property == .position, property.component == .whole,
            let track = Self.track(path, keyTimes: keyTimes, paced: paced, endpointsOnly: calculationMode == .discrete), !track.isEmpty {
             var entries = [entry(layer: layer, property: property.property, window: window,
                                  keyframes: track.map { ($0.time, AnimatableValue.point($0.point)) })]
@@ -767,7 +772,7 @@ extension LayerKeyPath {
     /// `CGPath` (a CoreFoundation type on Apple platforms, tested by its type id).
     @MainActor static func path(_ any: Any) -> Path? {
         if let path = any as? Path { return path }
-        if let bezier = any as? UIBezierPath { return bezier.cgPath }
+        if let bezier = any as? UIBezierPath { return bezier._path }
         #if canImport(CoreGraphics) && !os(WASI)
         if CFGetTypeID(any as CFTypeRef) == CGPath.typeID { return Path(cgPath: any as! CGPath) }
         return nil

@@ -73,6 +73,44 @@ enum _ArchiveNames {
 }
 
 /// An encoder that stores an object's data in a keyed archive.
+/// What an archiver tells its delegate, and the objects the delegate may replace as they're
+/// encoded. Every method has a default, as the Objective-C protocol's are optional.
+public protocol NSKeyedArchiverDelegate: AnyObject {
+    /// The object to encode in place of `object` (itself by default, nil to encode nil).
+    func archiver(_ archiver: NSKeyedArchiver, willEncode object: Any) -> Any?
+    func archiver(_ archiver: NSKeyedArchiver, didEncode object: Any?)
+    func archiver(_ archiver: NSKeyedArchiver, willReplace object: Any?, withObject newObject: Any?)
+    func archiverWillFinish(_ archiver: NSKeyedArchiver)
+    func archiverDidFinish(_ archiver: NSKeyedArchiver)
+}
+
+extension NSKeyedArchiverDelegate {
+    public func archiver(_ archiver: NSKeyedArchiver, willEncode object: Any) -> Any? { object }
+    public func archiver(_ archiver: NSKeyedArchiver, didEncode object: Any?) {}
+    public func archiver(_ archiver: NSKeyedArchiver, willReplace object: Any?, withObject newObject: Any?) {}
+    public func archiverWillFinish(_ archiver: NSKeyedArchiver) {}
+    public func archiverDidFinish(_ archiver: NSKeyedArchiver) {}
+}
+
+/// What an unarchiver tells its delegate: a class it can't find (the delegate may name another),
+/// and the objects the delegate may replace as they're decoded.
+public protocol NSKeyedUnarchiverDelegate: AnyObject {
+    func unarchiver(_ unarchiver: NSKeyedUnarchiver, cannotDecodeObjectOfClassName name: String, originalClasses classNames: [String]) -> AnyClass?
+    /// The object to hand back in place of `object` (itself by default).
+    func unarchiver(_ unarchiver: NSKeyedUnarchiver, didDecode object: Any?) -> Any?
+    func unarchiver(_ unarchiver: NSKeyedUnarchiver, willReplace object: Any, with newObject: Any)
+    func unarchiverWillFinish(_ unarchiver: NSKeyedUnarchiver)
+    func unarchiverDidFinish(_ unarchiver: NSKeyedUnarchiver)
+}
+
+extension NSKeyedUnarchiverDelegate {
+    public func unarchiver(_ unarchiver: NSKeyedUnarchiver, cannotDecodeObjectOfClassName name: String, originalClasses classNames: [String]) -> AnyClass? { nil }
+    public func unarchiver(_ unarchiver: NSKeyedUnarchiver, didDecode object: Any?) -> Any? { object }
+    public func unarchiver(_ unarchiver: NSKeyedUnarchiver, willReplace object: Any, with newObject: Any) {}
+    public func unarchiverWillFinish(_ unarchiver: NSKeyedUnarchiver) {}
+    public func unarchiverDidFinish(_ unarchiver: NSKeyedUnarchiver) {}
+}
+
 public final class NSKeyedArchiver: NSCoder {
     /// Whether every object archived must adopt NSSecureCoding.
     public var requiresSecureCoding: Bool
@@ -87,6 +125,13 @@ public final class NSKeyedArchiver: NSCoder {
     private var finished: Data?
     /// The first value that could not be archived.
     var _failure: NSError?
+    /// Told of each object as it is encoded, and may replace it.
+    public weak var delegate: (any NSKeyedArchiverDelegate)?
+    /// What the delegate answered for each object already asked about, so it is asked once.
+    private var replacements: [ObjectIdentifier: (object: AnyObject, replacement: Any?)] = [:]
+    /// Objects encoded conditionally, by the placeholder index their references carry until the
+    /// archive ends: each becomes a reference to the object if it was encoded outright, else nil.
+    private var conditionals: [AnyObject] = []
 
     /// An archiver for an archive that `encodedData` returns.
     public init(requiringSecureCoding requiresSecureCoding: Bool) {
@@ -136,12 +181,15 @@ public final class NSKeyedArchiver: NSCoder {
     /// Ends the archive: values encoded after this are not in it.
     public func finishEncoding() {
         guard finished == nil else { return }
+        delegate?.archiverWillFinish(self)
+        let top: _PlistValue = resolvingConditionals(.dictionary(containers[0]))
         let archive: _PlistValue = .dictionary([
             ("$version", .integer(100000)),
             ("$archiver", .string("NSKeyedArchiver")),
-            ("$top", .dictionary(containers[0])),
-            ("$objects", .array(objects)),
+            ("$top", top),
+            ("$objects", .array(objects.map(resolvingConditionals))),
         ])
+        defer { delegate?.archiverDidFinish(self) }
         switch outputFormat {
         case .xml: finished = Data(_PlistXML.write(archive).utf8)
         default: finished = Data(_PlistBinary.write(archive))
@@ -156,6 +204,35 @@ public final class NSKeyedArchiver: NSCoder {
     }
 
     public override func encode(_ object: Any?, forKey key: String) { set(reference(object), forKey: key) }
+
+    /// Records `object` only if something encodes it outright too, before the archive ends;
+    /// otherwise the key reads as nil, as Foundation's archiver writes it.
+    public override func encodeConditionalObject(_ object: Any?, forKey key: String) {
+        guard let object = _unwrapped(object), type(of: object) is AnyClass else { set(_uid(0), forKey: key); return }
+        conditionals.append(object as AnyObject)
+        set(.dictionary([("CF$UID", .integer(-Int64(conditionals.count)))]), forKey: key)
+    }
+
+    /// `value` with each conditional placeholder turned into a reference or nil.
+    private func resolvingConditionals(_ value: _PlistValue) -> _PlistValue {
+        switch value {
+        case .dictionary(let entries):
+            if entries.count == 1, entries[0].key == "CF$UID", case .integer(let index) = entries[0].value, index < 0 {
+                let object = conditionals[Int(-index) - 1]
+                return _uid(identities[ObjectIdentifier(object)] ?? 0)
+            }
+            return .dictionary(entries.map { ($0.key, resolvingConditionals($0.value)) })
+        case .array(let items): return .array(items.map(resolvingConditionals))
+        default: return value
+        }
+    }
+
+    /// Encodes `value` as the property list PropertyListEncoder makes of it, as Foundation does.
+    public func encodeEncodable<T: Encodable>(_ value: T, forKey key: String) throws {
+        let data = try PropertyListEncoder().encode(value)
+        let plist = try PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+        encode(plist, forKey: key)
+    }
     public override func encode(_ value: Bool, forKey key: String) { set(.bool(value), forKey: key) }
     public override func encode(_ value: Int, forKey key: String) { set(.integer(Int64(value)), forKey: key) }
     public override func encode(_ value: Int32, forKey key: String) { set(.integer(Int64(value)), forKey: key) }
@@ -185,8 +262,10 @@ public final class NSKeyedArchiver: NSCoder {
     }
 
     /// A reference to `object`, archived on first use.
-    private func reference(_ object: Any?) -> _PlistValue {
-        guard let object = _unwrapped(object) else { return _uid(0) }
+    private func reference(_ given: Any?) -> _PlistValue {
+        guard let given = _unwrapped(given) else { return _uid(0) }
+        guard let object = replacement(for: given) else { return _uid(0) }
+        defer { delegate?.archiver(self, didEncode: object) }
         switch object {
         case let string as String: return _uid(append(.string(string)))
         case let string as Substring: return _uid(append(.string(String(string))))
@@ -232,6 +311,22 @@ public final class NSKeyedArchiver: NSCoder {
     }
 }
 
+extension NSKeyedArchiver {
+    /// What to encode for `object`: the delegate's answer, asked once for each object.
+    fileprivate func replacement(for object: Any) -> Any? {
+        guard let delegate else { return object }
+        if type(of: object) is AnyClass {
+            let instance = object as AnyObject
+            if let known = replacements[ObjectIdentifier(instance)] { return known.replacement }
+            let answer = delegate.archiver(self, willEncode: object)
+            if _unwrapped(answer).map({ !(($0 as AnyObject) === instance) }) ?? true { delegate.archiver(self, willReplace: object, withObject: answer) }
+            replacements[ObjectIdentifier(instance)] = (instance, answer)
+            return _unwrapped(answer)
+        }
+        return _unwrapped(delegate.archiver(self, willEncode: object))
+    }
+}
+
 /// `object` without the optionals an `Any?` may wrap around it, or nil for none.
 func _unwrapped(_ object: Any?) -> Any? {
     guard let object else { return nil }
@@ -260,6 +355,9 @@ public final class NSKeyedUnarchiver: NSCoder {
     private var decoded: [Int: Any] = [:]
     private var decoding: Set<Int> = []
     private var classes: [String: AnyClass] = [:]
+    private var finishedDecoding = false
+    /// Told of each object as it is decoded, and of classes the unarchiver can't find.
+    public weak var delegate: (any NSKeyedUnarchiverDelegate)?
 
     /// An unarchiver for the keyed archive `data` holds.
     public init(forReadingFrom data: Data) throws {
@@ -291,6 +389,7 @@ public final class NSKeyedUnarchiver: NSCoder {
     public class func unarchivedObject(ofClasses classes: [Any.Type], from data: Data) throws -> Any? {
         let unarchiver = try NSKeyedUnarchiver(forReadingFrom: data)
         let object = unarchiver._decodeObject(forKey: NSKeyedArchiveRootObjectKey, classes: classes)
+        unarchiver.finishDecoding()
         if let error = unarchiver.error { throw error }
         return object
     }
@@ -332,7 +431,29 @@ public final class NSKeyedUnarchiver: NSCoder {
 
     public func `class`(forClassName codedName: String) -> AnyClass? { classes[codedName] }
 
-    public func finishDecoding() {}
+    public func finishDecoding() {
+        guard !finishedDecoding else { return }
+        finishedDecoding = true
+        delegate?.unarchiverWillFinish(self)
+        delegate?.unarchiverDidFinish(self)
+    }
+
+    /// The value PropertyListDecoder reads from the property list under `key`, or nil (with the
+    /// error recorded) when there is none or it doesn't decode, as Foundation's does.
+    public func decodeDecodable<T: Decodable>(_ type: T.Type, forKey key: String) -> T? {
+        do { return try decodeTopLevelDecodable(type, forKey: key) } catch {
+            if self.error == nil { self.error = error }
+            return nil
+        }
+    }
+
+    /// The value PropertyListDecoder reads from the property list under `key`, or nil when the
+    /// key holds nothing; throws when it doesn't decode.
+    public func decodeTopLevelDecodable<T: Decodable>(_ type: T.Type, forKey key: String) throws -> T? {
+        guard let plist = decodeObject(forKey: key) else { return nil }
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+        return try PropertyListDecoder().decode(type, from: data)
+    }
 
     // MARK: Decoding
 
@@ -343,6 +464,16 @@ public final class NSKeyedUnarchiver: NSCoder {
     }
 
     public override func containsValue(forKey key: String) -> Bool { value(forKey: key) != nil }
+
+    /// The object the delegate hands back for `object`, told of the replacement if it differs.
+    private func delegated(_ object: Any?) -> Any? {
+        guard let delegate, let object else { return object }
+        let answer = delegate.unarchiver(self, didDecode: object)
+        if let answer, type(of: object) is AnyClass, type(of: answer) is AnyClass, (answer as AnyObject) !== (object as AnyObject) {
+            delegate.unarchiver(self, willReplace: object, with: answer)
+        }
+        return answer
+    }
 
     public override func decodeObject(forKey key: String) -> Any? {
         _decodeObject(forKey: key, classes: [])
@@ -408,8 +539,9 @@ public final class NSKeyedUnarchiver: NSCoder {
         let value = objects[index]
         guard let classIndex = value._entry("$class")?._uid else {
             if case .string("$null") = value { return nil }
-            decoded[index] = value.object
-            return value.object
+            let handed = delegated(value.object)
+            decoded[index] = handed
+            return handed
         }
         guard classIndex < objects.count, case .string(let name)? = objects[classIndex]._entry("$classname") else {
             fail(_coderReadCorruptError, "The archive's object has no class")
@@ -456,6 +588,13 @@ public final class NSKeyedUnarchiver: NSCoder {
                     if let cls = _ArchiveNames.lookup(superclass, extra: classes) { found = cls; break }
                 }
             }
+            if found == nil, let delegate {
+                var names: [String] = [name]
+                if case .array(let hierarchy)? = objects[classIndex]._entry("$classes") {
+                    names = hierarchy.compactMap { if case .string(let n) = $0 { return n }; return nil }
+                }
+                found = delegate.unarchiver(self, cannotDecodeObjectOfClassName: name, originalClasses: names)
+            }
             guard let coding = found as? any NSCoding.Type else {
                 fail(_coderReadCorruptError, "cannot decode object of class (\(name)) for key (root); the class may be defined in source code or a library that is not linked")
                 return nil
@@ -465,8 +604,9 @@ public final class NSKeyedUnarchiver: NSCoder {
             containers.removeLast()
         }
         if result == nil, error == nil { fail(_coderReadCorruptError, "The object of class \(name) could not be decoded") }
-        decoded[index] = result
-        return result
+        let handed = delegated(result)
+        decoded[index] = handed
+        return handed
     }
 }
 

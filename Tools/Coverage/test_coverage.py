@@ -130,6 +130,30 @@ class IosRewriteLabel(unittest.TestCase):
         self.assertIn("batch 1 without it", text)
 
 
+class NotBuiltModules(unittest.TestCase):
+    def test_an_app_with_a_module_not_built_is_not_clean(self):
+        with tempfile.TemporaryDirectory() as folder:
+            f = Path(folder, "shard0.json")
+            f.write_text(json.dumps({"batch": 0, "deps": "ok", "ios": True, "apps": [
+                {"name": "Clean", "repo": "o/c", "sha": "0" * 40, "targets": [{"module": "A", "status": "ok", "errors": []}],
+                 "left_out": ["Core: target ctemplate left out, only SwiftUIWeb's web version's stand-in depended on it"]},
+                {"name": "Gap", "repo": "o/g", "sha": "1" * 40, "targets": [{"module": "B", "status": "ok", "errors": []}],
+                 "not_built": [{"module": "SentryObjC", "why": "depends on SentryObjCCompat, which isn't built"}]}]}))
+            md, js = Path(folder, "r.md"), Path(folder, "r.json")
+            subprocess.run([sys.executable, "-I", str(HERE / "report.py"), "--sweep", str(f), "--md", str(md), "--json", str(js)],
+                           check=True, capture_output=True)
+            text, data = md.read_text(), json.loads(js.read_text())
+        self.assertIn("| Clean |", text)
+        clean = next(l for l in text.splitlines() if l.startswith("| Clean |"))
+        gap = next(l for l in text.splitlines() if l.startswith("| Gap |"))
+        self.assertIn("| compiles |", clean)
+        self.assertIn("1 ok, 1 not built", gap)
+        self.assertTrue(gap.rstrip().endswith("| 1 |"))
+        self.assertEqual(data["not_built"], [{"app": "Gap", "module": "SentryObjC", "why": "depends on SentryObjCCompat, which isn't built"}])
+        self.assertEqual(data["left_out"][0]["app"], "Clean")
+        self.assertIn("Left out on purpose", text)
+
+
 class ImplicitCoreText(unittest.TestCase):
     def test_core_text_names_without_the_import(self):
         uses = "import UIKit\nlet line = CTLineCreateWithAttributedString(text)\nvar glyph: CGGlyph = 0\n"

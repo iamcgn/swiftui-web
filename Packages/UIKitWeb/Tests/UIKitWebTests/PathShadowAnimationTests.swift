@@ -33,7 +33,7 @@ import UIKit
 }
 
 @MainActor private func shownPath(_ layer: CAShapeLayer) -> Path? {
-    layer.presented(.path, model: .path(layer.path)).pathValue
+    layer.presented(.path, model: .path(layer._path)).pathValue
 }
 
 @Suite @MainActor struct PathShadowAnimationTests {
