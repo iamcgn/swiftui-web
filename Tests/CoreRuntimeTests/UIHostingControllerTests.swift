@@ -140,6 +140,44 @@ import Foundation
         #expect(collection.contentSize.height == 276)
     }
 
+    /// The height a one-item collection list gives a cell hosting a 60 point colour.
+    private func hostedCellHeight<C: View, B: View>(_ configuration: @escaping () -> UIHostingConfiguration<C, B>) -> CGFloat {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.textEngine = engine()
+        scene.configureScreen(size: CGSize(width: 320, height: 300), scale: 2)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
+        let layout = UICollectionViewCompositionalLayout.list(using: UICollectionLayoutListConfiguration(appearance: .plain))
+        let collection = UICollectionView(frame: window.bounds, collectionViewLayout: layout)
+        let registration = UICollectionView.CellRegistration<UICollectionViewListCell, Int> { cell, _, _ in
+            cell.contentConfiguration = configuration()
+        }
+        let source = UICollectionViewDiffableDataSource<Int, Int>(collectionView: collection) { collection, indexPath, item in
+            collection.dequeueConfiguredReusableCell(using: registration, for: indexPath, item: item)
+        }
+        var snapshot = NSDiffableDataSourceSnapshot<Int, Int>()
+        snapshot.appendSections([0])
+        snapshot.appendItems([1])
+        source.apply(snapshot, animatingDifferences: false)
+        window.addSubview(collection)
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 320, height: 300))
+        scene.layout(in: CGSize(width: 320, height: 300))
+        return collection.cellForItem(at: IndexPath(item: 0, section: 0))?.frame.height ?? -1
+    }
+
+    /// Margins from insets take only the edges named; the others keep the cell's 15 above and
+    /// below. The default is every edge, and minSize raises a short cell.
+    @Test func marginsFromInsetsTakeTheEdgesNamed() {
+        let insets = EdgeInsets(top: 30, leading: 99, bottom: 30, trailing: 99)
+        #expect(hostedCellHeight { UIHostingConfiguration { Color.green.frame(height: 60) } } == 90)
+        #expect(hostedCellHeight { UIHostingConfiguration { Color.green.frame(height: 60) }.margins(.vertical, insets) } == 120)
+        #expect(hostedCellHeight { UIHostingConfiguration { Color.green.frame(height: 60) }.margins(.top, insets) } == 105)
+        #expect(hostedCellHeight { UIHostingConfiguration { Color.green.frame(height: 60) }.margins(insets) } == 120)
+        #expect(hostedCellHeight { UIHostingConfiguration { Color.green.frame(height: 60) }.margins(.horizontal, insets) } == 90)
+        #expect(hostedCellHeight { UIHostingConfiguration { Color.green.frame(height: 60) }.margins(.vertical, 0).minSize(height: 80) } == 80)
+    }
+
     struct Screen: View {
         let model: Model
         var body: some View {

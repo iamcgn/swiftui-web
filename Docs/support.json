@@ -2026,8 +2026,8 @@
         },
         {
           "api": "UIHostingConfiguration",
-          "status": "partial",
-          "notes": "SwiftUI content as a table or collection cell's contentConfiguration with margins (16 sideways, 15 above and below, measured), background(_:) and minSize (56 by default); table rows are the fit plus the separator point, collection list cells the fit; the cell's configuration state rebuilds the content through configurationUpdateHandler UIHostingConfiguration.updated(for:) keeps its content for the cell's new state (2026-12-20).",
+          "status": "full",
+          "notes": "SwiftUI content as a table or collection cell's contentConfiguration with margins (16 sideways, 15 above and below, measured), background(_:) and minSize (56 by default); table rows are the fit plus the separator point, collection list cells the fit; the cell's configuration state rebuilds the content through configurationUpdateHandler UIHostingConfiguration.updated(for:) keeps its content for the cell's new state (2026-12-20). The whole of Apple's API (2027-01-01): init(content:), background(_:) with a style or a view, margins(_:_:) with a length or with insets, each for the edges named (the others keep theirs), minSize(width:height:), updated(for:) and makeContentView() (UIHostingControllerTests).",
           "fixtures": [
             "ios/representable/hostingcells",
             "ios/representable/hostingmargins",

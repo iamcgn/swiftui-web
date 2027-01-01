@@ -41,9 +41,16 @@ public struct UIHostingConfiguration<Content: View, Background: View>: UIContent
         UIHostingConfiguration<Content, FillShapeView<Rectangle, S, EmptyView>>(content: content, background: Rectangle().fill(style), margins: marginInsets, minimumSize: minimumSize)
     }
 
-    public func margins(_ insets: EdgeInsets) -> Self {
+    /// The margins on `edges` from `insets`; the other edges keep theirs (the cell's default
+    /// until set). With every edge, as `margins(insets)`, the insets replace them all.
+    public func margins(_ edges: Edge.Set = .all, _ insets: EdgeInsets) -> Self {
         var copy = self
-        copy.marginInsets = insets
+        var current = copy.marginInsets ?? Self.defaultMargins
+        if edges.contains(.top) { current.top = insets.top }
+        if edges.contains(.bottom) { current.bottom = insets.bottom }
+        if edges.contains(.leading) { current.leading = insets.leading }
+        if edges.contains(.trailing) { current.trailing = insets.trailing }
+        copy.marginInsets = current
         return copy
     }
 
