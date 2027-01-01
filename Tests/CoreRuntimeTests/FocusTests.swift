@@ -70,6 +70,27 @@ import SwiftUIWebHeadless
         }
     }
 
+    struct SingleEquals: View {
+        let model: Model
+        @FocusState private var focused: Bool
+        var body: some View {
+            // SwiftUI's `focused(_:equals:)` takes the state's own type, so a Boolean state with
+            // `equals: true` is `focused(_:)` (Thunderbird's account form).
+            TextField("Name", text: .constant("")).focused($focused, equals: true)._probe("field")
+                .onChange(of: focused) { model.log.append(focused ? "on" : "off") }
+        }
+    }
+
+    @Test func aBooleanStateEqualsTrue() {
+        let model = Model()
+        let r = runtime(SingleEquals(model: model))
+        press(r, "field")
+        #expect(model.log == ["on"])
+        r.textField(r.focusedTextFieldIdentifier!, focused: false)
+        r.layout(in: CGSize(width: 320, height: 200))
+        #expect(model.log == ["on", "off"])
+    }
+
     @Test func booleanFocusState() {
         let model = Model()
         let r = runtime(Single(model: model))

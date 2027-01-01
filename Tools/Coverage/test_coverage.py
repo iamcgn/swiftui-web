@@ -378,5 +378,42 @@ class SourcePorts(unittest.TestCase):
         for module, folder in sweep.SOURCE_PORTS.items():
             self.assertTrue(any((sweep.REPO_ROOT / folder).glob("*.swift")), module)
 
+    def test_each_source_addition_is_for_wasi_alone(self):
+        for module, folder in sweep.SOURCE_ADDITIONS.items():
+            files = list((sweep.REPO_ROOT / folder).glob("*.swift"))
+            self.assertTrue(files, module)
+            for f in files:
+                self.assertIn("#if os(WASI)", f.read_text(), f.name)
+
+class SourceEdits(unittest.TestCase):
+    def test_an_edit_replaces_its_text_once_and_a_moved_one_is_left_with_a_note(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder)
+            (dest / "A").mkdir()
+            (dest / "A" / "W.swift").write_text("@propertyWrapper\nstruct W {\n  var value = 1\n}\n")
+            entry = {"source_edits": [
+                {"path": "A/W.swift", "old": "struct W {\n", "new": "struct W { var wrappedValue: Int { value }\n", "why": "2019 rules"},
+                {"path": "A/W.swift", "old": "gone", "new": "x", "why": "moved"},
+                {"path": "A/Missing.swift", "old": "a", "new": "b", "why": "no file"}]}
+            notes = sweep.apply_source_edits(entry, dest)
+            self.assertIn("struct W { var wrappedValue: Int { value }\n  var value", (dest / "A" / "W.swift").read_text())
+            self.assertEqual(notes[0], "A/W.swift edited in our copy: 2019 rules")
+            self.assertTrue(notes[1].startswith("source edit to A/W.swift not made"))
+            self.assertTrue(notes[2].startswith("source edit to A/Missing.swift not made"))
+
+    def test_a_pin_override_is_a_release_or_a_commit(self):
+        sha = "83e619c73f4be04d29b920f66570263b760e7bcb"
+        self.assertEqual(sweep.override_requirement("1.26.2"), ("exact", "1.26.2"))
+        self.assertEqual(sweep.override_requirement(sha), ("revision", sha))
+        self.assertEqual(sweep.resolve_requirement("x/y", sweep.override_requirement(sha)), sha)
+
+    def test_the_corpus_edits_name_their_reason(self):
+        corpus = json.loads((Path(__file__).parent / "corpus.json").read_text())["apps"]
+        for app in corpus:
+            for edit in app.get("source_edits") or []:
+                self.assertTrue(app.get("ref"), f"{app['name']}: an edited app is pinned, so its text stays put")
+                self.assertTrue(edit["why"] and edit["old"] != edit["new"], app["name"])
+
+
 if __name__ == "__main__":
     unittest.main()
