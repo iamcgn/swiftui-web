@@ -294,6 +294,24 @@ public final class CanvasSceneHost {
             _ = media.addEventListener?("change", listener)
             closures.append(listener)
         }
+        // Reduce transparency and invert colours (Safari's), now and when they change.
+        let watched: [(String, @MainActor (Bool) -> Void)] = [
+            ("(prefers-reduced-transparency: reduce)", { [weak self] on in self?.scene.hostReducesTransparency = on }),
+            ("(inverted-colors: inverted)", { [weak self] on in self?.scene.hostInvertsColors = on }),
+        ]
+        for (query, apply) in watched {
+            guard let media = window.matchMedia?(query).object else { continue }
+            apply(media.matches.boolean ?? false)
+            let listener = JSClosure { [weak self] arguments in
+                MainActor.assumeIsolated {
+                    apply(arguments.first?.matches.boolean ?? false)
+                    self?.scheduleFrame()
+                }
+                return .undefined
+            }
+            _ = media.addEventListener?("change", listener)
+            closures.append(listener)
+        }
         // Reduce motion, now and when it changes.
         if let media = window.matchMedia?("(prefers-reduced-motion: reduce)").object {
             scene.hostReducesMotion = media.matches.boolean ?? false

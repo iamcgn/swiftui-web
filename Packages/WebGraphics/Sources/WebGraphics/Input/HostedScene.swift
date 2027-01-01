@@ -31,6 +31,10 @@ public protocol HostedScene: AnyObject {
     /// The system's increase-contrast preference (`prefers-contrast: more`, AppKit's
     /// `accessibilityDisplayShouldIncreaseContrast`), set by hosts (sw-dark).
     var hostIncreasesContrast: Bool { get set }
+    /// The system's reduce-transparency and invert-colours preferences (`prefers-reduced-transparency`,
+    /// `inverted-colors`), set by hosts.
+    var hostReducesTransparency: Bool { get set }
+    var hostInvertsColors: Bool { get set }
     /// The user's text size as a content size category short name ("XS" … "AXXXXL"), nil when
     /// the host has none (sw-dynamic-type: iOS Safari exposes it through `-apple-system-body`).
     var hostDynamicTypeSize: String? { get set }
@@ -404,6 +408,15 @@ public enum ContinuousGesturePhase: Sendable {
 public typealias ImageRasterizer = @MainActor (_ list: DisplayList, _ size: CGSize, _ scale: CGFloat) -> Data?
 
 extension HostedScene {
+    /// Scenes without the settings ignore them.
+    public var hostReducesTransparency: Bool {
+        get { false }
+        set {}
+    }
+    public var hostInvertsColors: Bool {
+        get { false }
+        set {}
+    }
     /// Scenes without Dynamic Type ignore the setting.
     public var hostDynamicTypeSize: String? {
         get { nil }
