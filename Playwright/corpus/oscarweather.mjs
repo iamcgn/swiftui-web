@@ -296,13 +296,22 @@ if (launched) {
     // from the release build), and how large the answers are, over three seconds of drawing.
     const timing = await Promise.race([page.evaluate(() => new Promise((done) => {
       const el = [...document.querySelectorAll('div')].find(d => d.__map), map = el.__map, ask = el.__ask, times = [];
-      el.__ask = (question) => { const t = performance.now(); const answer = ask(question); times.push([performance.now() - t, answer ? answer.length : 0]); return answer; };
+      el.__ask = (question) => {
+        const t = performance.now(); const answer = ask(question); const asked = performance.now() - t;
+        // The app's own split (the layer's drawing, then the frame written), and the page's parse.
+        const split = answer && answer.match(/"ms":\[([0-9.e+-]+),([0-9.e+-]+)\]\}$/);
+        const p = performance.now(); if (answer) JSON.parse(answer); const parsed = performance.now() - p;
+        times.push([asked, answer ? answer.length : 0, split ? +split[1] : null, split ? +split[2] : null, parsed]);
+        return answer;
+      };
       const tick = setInterval(() => map.triggerRepaint(), 50);
       setTimeout(() => {
         clearInterval(tick); el.__ask = ask;
         const ms = times.map(t => t[0]).sort((a, b) => a - b), bytes = times.reduce((n, t) => n + t[1], 0);
         const at = (q) => ms.length ? +ms[Math.min(ms.length - 1, Math.floor(q * ms.length))].toFixed(2) : null;
-        done({ answers: ms.length, medianMs: at(0.5), p90Ms: at(0.9), maxMs: ms.length ? +ms[ms.length - 1].toFixed(2) : null, meanBytes: ms.length ? Math.round(bytes / ms.length) : 0 });
+        const median = (i) => { const v = times.map(t => t[i]).filter(x => x !== null).sort((a, b) => a - b); return v.length ? +v[v.length >> 1].toFixed(2) : null; };
+        done({ answers: ms.length, medianMs: at(0.5), p90Ms: at(0.9), maxMs: ms.length ? +ms[ms.length - 1].toFixed(2) : null, meanBytes: ms.length ? Math.round(bytes / ms.length) : 0,
+          medianDrawMs: median(2), medianWriteMs: median(3), medianParseMs: median(4) });
       }, 3000);
     })).catch(e => ({ error: String(e) })), new Promise((done) => setTimeout(() => done({ error: 'the page gave no answer in 30 s' }), 30000))]);
     info('the app\'s draw answers (release build)', timing);
