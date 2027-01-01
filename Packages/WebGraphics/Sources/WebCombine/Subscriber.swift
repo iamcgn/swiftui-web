@@ -177,7 +177,7 @@ final class _SubjectLink: @unchecked Sendable {
 }
 
 /// What a subscription does with a value its subscriber hasn't asked for.
-enum _DemandPolicy {
+enum _DemandPolicy: @unchecked Sendable {
     /// Holds it until asked, completion after the last held value (a sequence, `Just`).
     case hold
     /// Drops it, and delivers completion at once (`PassthroughSubject`, as Combine's does).
@@ -217,7 +217,8 @@ enum _DemandPolicy {
 }
 
 /// What a full buffer does with another value.
-enum _BufferFull {
+/// (Its error closure runs on the main actor, where a subscription's values go.)
+enum _BufferFull: @unchecked Sendable {
     case dropNewest, dropOldest
     /// Ends the subscription with the error, after the values already held.
     case fail(() -> any Error)
