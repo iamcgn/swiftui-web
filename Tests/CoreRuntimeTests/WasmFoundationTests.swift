@@ -895,13 +895,20 @@ import WebCombine
     @available(*, deprecated)
     @Test func dataTakesItsOlderFormsAndShowsItsBytes() {
         let data = Data(bytes: [0x89, 0x50, 0x4E])
-        #expect(data == Data([0x89, 0x50, 0x4E]) && Data(bytes: [UInt8]()).isEmpty && Data(bytes: data.prefix(2)) == Data([0x89, 0x50]))
+        let empty = Data(bytes: [UInt8]())
+        let prefix = Data(bytes: data.prefix(2))
+        #expect(data == Data([0x89, 0x50, 0x4E]))
+        #expect(empty.isEmpty)
+        #expect(prefix == Data([0x89, 0x50]))
         let sum = data.withContiguousStorageIfAvailable { buffer in buffer.reduce(0) { $0 + Int($1) } }
         #expect(sum == 0x89 + 0x50 + 0x4E)
         let mirror = Mirror(reflecting: data)
         let labels = mirror.children.map { $0.label ?? "" }
         #expect(labels == ["count", "pointer", "bytes"] && mirror.displayStyle == .struct)
-        #expect(mirror.children.first?.value as? Int == 3 && mirror.children.last?.value as? [UInt8] == [0x89, 0x50, 0x4E])
+        let firstCount: Int? = mirror.children.first?.value as? Int
+        let lastBytes: [UInt8]? = mirror.children.last?.value as? [UInt8]
+        #expect(firstCount == 3)
+        #expect(lastBytes == [0x89, 0x50, 0x4E])
         let large = Mirror(reflecting: Data(count: 64)).children.map { $0.label ?? "" }
         #expect(large == ["count", "pointer"])
         #expect(Data.ReadingOptions.mappedRead == .mappedIfSafe && Data.ReadingOptions.dataReadingMapped == .mappedIfSafe)
