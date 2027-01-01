@@ -55,6 +55,11 @@ OURS |= PORTS
 # one): the sweep builds SwiftUIWeb's sources, from this repository's folder, in the package
 # target's place, with the dependencies they import.
 SOURCE_PORTS = {"NIOSSL": "Packages/NIOSSLWeb/Sources/NIOSSL"}
+# A library an app vendors as source, with its own Package.swift (OldOS's mailcore2, whose target
+# `MailCore` is Objective-C++ over the C libraries ctemplate, libetpan and tidy): the target is
+# built from this repository's folder, which re-exports SwiftUIWeb's web version, and the
+# package's targets only it depends on are left out.
+LOCAL_PORTS = {"MailCore": "Tools/Coverage/ports/MailCore"}
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
@@ -289,6 +294,46 @@ def default_traits(dump):
     while todo:
         name = todo.pop()
         if name in enabled or name == "default":
+            continue
+        enabled.add(name)
+        todo.extend((traits.get(name) or {}).get("enabledTraits") or [])
+    return enabled
+
+
+def requested_traits(dumps):
+    """{identity: trait names} that the packages' own dependency declarations ask of each
+    package they depend on (`.package(url:..., traits: ["NIO"])`), as SwiftPM enables them: a
+    declaration that names none asks for the package's default set. `dumps` is a list of
+    (dump, the dumping package's enabled traits); a request conditioned on a trait of the asking
+    package counts when that trait is on."""
+    asked = {}
+    for dump, own in dumps:
+        for dep in dump.get("dependencies") or []:
+            for kind in ("sourceControl", "fileSystem", "registry"):
+                for entry in dep.get(kind) or []:
+                    if not isinstance(entry, dict) or not entry.get("identity"):
+                        continue
+                    names = set()
+                    for trait in entry.get("traits") or [{"name": "default"}]:
+                        if isinstance(trait, dict) and trait.get("name") and condition_allows_traits(trait.get("condition"), own):
+                            names.add(trait["name"])
+                    asked.setdefault(entry["identity"].lower(), set()).update(names)
+    return asked
+
+
+def enabled_traits(dump, asked=None):
+    """The traits a package builds with: those its dependents ask for (`default` standing for its
+    default set) and the traits those turn on, or its default set when no dependent asked."""
+    if not asked:
+        return default_traits(dump)
+    traits = {t.get("name"): t for t in dump.get("traits") or [] if isinstance(t, dict)}
+    enabled, todo = set(), list(asked)
+    while todo:
+        name = todo.pop()
+        if name == "default":
+            todo.extend(default_traits(dump) - enabled)
+            continue
+        if name in enabled:
             continue
         enabled.add(name)
         todo.extend((traits.get(name) or {}).get("enabledTraits") or [])
@@ -964,6 +1009,25 @@ def within(rel: str, prefixes) -> bool:
     return any(rel == p.rstrip("/") or rel.startswith(p.rstrip("/") + "/") for p in prefixes)
 
 
+def targets_behind_local_ports(dump):
+    """The targets of a local package that only its LOCAL_PORTS targets reach (mailcore2's
+    ctemplate, libetpan and tidy): with the port built in the target's place, nothing needs them."""
+    ported = {t["name"] for t in dump["targets"] if t["name"] in LOCAL_PORTS}
+    if not ported:
+        return set()
+    names = {t["name"] for t in dump["targets"]}
+    deps = {t["name"]: {dependency_names(d)[1] for d in t.get("dependencies", [])} & names for t in dump["targets"]}
+    needed = set()
+    todo = [n for n in names if n not in ported and not any(n in deps[o] for o in names)]
+    while todo:
+        n = todo.pop()
+        if n in needed or n in ported:
+            continue
+        needed.add(n)
+        todo.extend(deps[n])
+    return names - needed - ported
+
+
 def target_base(t, work: Path, root: Path) -> Path:
     """The folder a target's `files` are relative to: SwiftUIWeb's own checkout for a source port
     (its files are this repository's), the package's clone for another remote target, the app's
@@ -973,9 +1037,10 @@ def target_base(t, work: Path, root: Path) -> Path:
     return work / t["base"] if t.get("base") else root
 
 
-def describe_remote_packages(work: Path, keys, notes):
+def describe_remote_packages(work: Path, keys, notes, local_dumps=()):
     """The targets of the cloned packages, in the shape describe_app gives local ones, each with
-    `base` (its clone, relative to the work folder) and `remote` (its package key)."""
+    `base` (its clone, relative to the work folder) and `remote` (its package key). `local_dumps`
+    are the app's own packages, whose declarations ask traits of the cloned ones."""
     dumps = {}
     for identity, key in keys.items():
         dump, err = dump_package(work / PACKAGES_DIR / key)
@@ -983,6 +1048,13 @@ def describe_remote_packages(work: Path, keys, notes):
             notes.append(f"package {identity}: {err[0] if err else 'unreadable'}")
             continue
         dumps[identity] = dump
+    # Traits asked of a package by the packages that depend on it, local ones first, then each
+    # cloned one with the traits it builds with (one pass: a trait that turns on a dependency's
+    # request deeper down is rare enough to leave).
+    asked = requested_traits([(d, default_traits(d)) for d in local_dumps])
+    first = {i: enabled_traits(d, asked.get(i)) for i, d in dumps.items()}
+    for i, names in requested_traits([(d, first[i]) for i, d in dumps.items()]).items():
+        asked.setdefault(i, set()).update(names)
     products = {}  # product name -> (identity, target names)
     for identity, dump in dumps.items():
         kinds = {t["name"]: t["type"] for t in dump.get("targets", [])}
@@ -999,7 +1071,9 @@ def describe_remote_packages(work: Path, keys, notes):
         key = keys[identity]
         root = work / PACKAGES_DIR / key
         names = {t["name"] for t in dump["targets"]}
-        traits = default_traits(dump)
+        traits = enabled_traits(dump, asked.get(identity))
+        if traits != default_traits(dump):
+            notes.append(f"package {identity}: traits {', '.join(sorted(traits)) or 'none'}, as its dependents ask")
         for t in dump["targets"]:
             kind = t["type"]
             if t["name"] in SOURCE_PORTS and kind == "regular":
@@ -1314,7 +1388,8 @@ def describe_app(entry, root: Path, work: Path = None):
     if work and pins:
         print(f"  {entry['name']} pins: " + ", ".join(f"{i}@{p.get('version') or p['revision'][:10]}"
                                                      for i, p in sorted(pins.items())))
-    remote, remote_names_by_product = describe_remote_packages(work, fetch_packages(work, pins), remote_notes) if pins else ([], {})
+    remote, remote_names_by_product = describe_remote_packages(
+        work, fetch_packages(work, pins), remote_notes, [p["dump"] for p in packages if p["dump"]]) if pins else ([], {})
     pkg_dirs = [Path(p["dir"]) for p in packages]
     targets, notes = [], []
     product_targets = {}  # product name -> target names, across the local packages
@@ -1329,7 +1404,21 @@ def describe_app(entry, root: Path, work: Path = None):
         dump = p["dump"]
         local_names = {t["name"] for t in dump["targets"]}
         traits = default_traits(dump)
+        behind_ports = targets_behind_local_ports(dump)
         for t in dump["targets"]:
+            if t["name"] in behind_ports:
+                notes.append(f"{p['dir']}: target {t['name']} left out, only SwiftUIWeb's web version's stand-in depended on it")
+                continue
+            if t["name"] in LOCAL_PORTS and t["type"] == "regular":
+                port = LOCAL_PORTS[t["name"]]
+                notes.append(f"{p['dir']}: target {t['name']} is SwiftUIWeb's web version, {port} (decision 0029)")
+                targets.append({
+                    "module": t["name"], "source_root": port, "package_dir": p["dir"], "port": True,
+                    "files": sorted(str(f.relative_to(REPO_ROOT)) for f in (REPO_ROOT / port).rglob("*.swift")),
+                    "deps": [], "third_party": [], "mode": "v5", "settings": [], "resources": [],
+                    "models": [], "intents": [], "executable": False,
+                })
+                continue
             if t["type"] not in ("regular", "executable"):
                 if t["type"] == "macro":
                     notes.append(f"{p['dir']}: macro target {t['name']} not built")
@@ -2825,6 +2914,9 @@ def cmd_prepare(args):
                 settings.append(IMPLICIT_CORE_TEXT)
             if t.get("app"):
                 settings += [implicit_import(m) for m in bridged_ports(clone_dir, app.get("exclude", ()))]
+                # A vendored library the app reaches through its bridging header (OldOS's
+                # `#import <MailCore/MailCore.h>`) is in scope with no `import`: its stand-in is too.
+                settings += [implicit_import(m) for m in sorted(set(t["deps"]) & set(LOCAL_PORTS))]
             extra = [json.dumps(d) for d in t["deps"]]
             if t.get("syntax"):
                 uses_syntax = True
