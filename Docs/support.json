@@ -3812,9 +3812,9 @@
         },
         {
           "api": "CTTelephonyNetworkInfo / CTCarrier / CTCellularData / CTRadioAccessTechnology (CoreTelephony)",
-          "status": "stub",
-          "notes": "pf-everyday (2026-11-26, OldOS's status bar): a page has no cellular radio, so the network info names no carrier and no radio technology, the notifiers never fire, and cellular data reads not restricted. The radio technology constants and change notifications are Apple's names.",
-          "noFixture": "Nothing to draw; CoreRuntimeTests AudioRouteAndTelephonyTests checks the empty answers"
+          "status": "partial",
+          "notes": "pf-everyday (2026-11-26, OldOS's status bar): a page can't read a SIM, so the network info names no carrier, and cellular data reads not restricted. The radio technology constants and change notifications are Apple's names. 2027-01-01: where the browser reports its link (the Network Information API: Chrome, on Android phones), a cellular link is one data service (0000000100000001) whose radio technology stands for the link's effective speed (slow-2g GPRS, 2g EDGE, 3g HSDPA, 4g LTE; nothing faster is named, so 5G reads as LTE), and a change of it posts both radio technology notifications and calls the providers notifier; off cellular there is no service (AudioRouteAndTelephonyTests). Not done: a carrier, which no page can read.",
+          "noFixture": "Nothing to draw; CoreRuntimeTests AudioRouteAndTelephonyTests checks the answers"
         },
         {
           "api": "WCSession / WCSessionDelegate / WCSessionActivationState / WCError (WatchConnectivity)",
@@ -3909,7 +3909,7 @@
         {
           "api": "NWPathMonitor / NWPath / NWConnection / NWListener / NWEndpoint / IPv4Address / IPv6Address / NWParameters / NWProtocolTCP / NWProtocolUDP / NWProtocolTLS / NWProtocolIP / NWError (Network), sec_protocol_options (Security)",
           "status": "partial",
-          "notes": "pf-everyday (2026-11-29, Thunderbird's NIOTransportServices and Lil Wallet's Starscream): the path monitor follows navigator.onLine and its online and offline events. A page has no sockets, so connections and listeners behave as on a device with no route: a started connection prepares and then waits with ENETDOWN until it is cancelled, when its pending sends and receives complete with ECANCELED; a started listener fails with ENETDOWN. Endpoints, addresses (parsed from text in both versions), ports, parameters, protocol options and TLS options (ALPN, server name, versions, verify block) are kept as set. Darwin's TCP and socket option names, and the length fields of socket addresses, come through Foundation and Network as on Apple platforms. Dispatch's DispatchSource is a class, so it can be imported by kind.",
+          "notes": "pf-everyday (2026-11-29, Thunderbird's NIOTransportServices and Lil Wallet's Starscream): the path monitor follows navigator.onLine and its online and offline events. 2027-01-01: where the browser has the Network Information API (Chrome), a path runs over the link it names, Wi-Fi, cellular (expensive, as Apple's are) or Ethernet, is constrained when the person asked to save data (Save-Data, Low Data Mode's counterpart), and a monitor for one kind of interface is unsatisfied over another; its changes reach the monitors as the online and offline events do. A page has no sockets, so connections and listeners behave as on a device with no route: a started connection prepares and then waits with ENETDOWN until it is cancelled, when its pending sends and receives complete with ECANCELED; a started listener fails with ENETDOWN. Endpoints, addresses (parsed from text in both versions), ports, parameters, protocol options and TLS options (ALPN, server name, versions, verify block) are kept as set. Darwin's TCP and socket option names, and the length fields of socket addresses, come through Foundation and Network as on Apple platforms. Dispatch's DispatchSource is a class, so it can be imported by kind.",
           "noFixture": "Nothing to draw: no connection can open in a browser; the sweep builds the packages that use it."
         },
         {
