@@ -294,8 +294,7 @@ if (launched) {
     }
     // --moves-east <layer>: the made-up wind blows from the west, so what the layer draws should
     // move east. Two frames of the layer's own pixels (those that differ from the frame without
-    // it) half a second apart, matched against each other at every shift up to 40 pixels: the
-    // best eastward shift has to match clearly better than the best westward one.
+    // it) a second apart, compared two ways (see the check below).
     const eastArg = process.argv.indexOf('--moves-east');
     const eastId = eastArg > 0 ? process.argv[eastArg + 1] : null;
     if (eastId && state.present.includes(eastId)) {
@@ -315,7 +314,7 @@ if (launched) {
           el.__metalSkip = id; await wait(500);
           const base = await grab();
           el.__metalSkip = null; await wait(500);
-          const a = await grab(); await wait(500); const b = await grab();
+          const a = await grab(); await wait(1000); const b = await grab();
           const mask = (f) => { const m = new Uint8Array(f.w * f.h); for (let i = 0, j = 0; i < f.px.length; i += 4, j++) m[j] = Math.abs(f.px[i] - base.px[i]) + Math.abs(f.px[i + 1] - base.px[i + 1]) + Math.abs(f.px[i + 2] - base.px[i + 2]) > 12 ? 1 : 0; return m; };
           const ma = mask(a), mb = mask(b), w = a.w, h = a.h;
           const points = []; for (let j = 0; j < ma.length; j++) if (ma[j]) points.push(j);
@@ -328,13 +327,27 @@ if (launched) {
             if (Math.abs(dy) < Math.abs(dx)) { if (dx > 0 && s > east.n) east = { n: s, dx, dy }; if (dx < 0 && s > west.n) west = { n: s, dx, dy }; }
             else if (Math.abs(dx) < Math.abs(dy)) { if (dy > 0 && s > north.n) north = { n: s, dx, dy }; if (dy < 0 && s > south.n) south = { n: s, dx, dy }; }
           }
-          done({ points: points.length, still: score(0, 0), east, west, north, south });
+          // Where the layer newly drew: a trail's head moving east lands just east of where the
+          // trail was, so a new pixel has the old drawing to its west, not to its east.
+          let fresh = 0, oldToWest = 0, oldToEast = 0, oldToNorth = 0, oldToSouth = 0;
+          const at = (m, x, y) => x >= 0 && x < w && y >= 0 && y < h && m[y * w + x] === 1;
+          for (let j = 0; j < mb.length; j++) {
+            if (!mb[j] || ma[j]) continue;
+            fresh++;
+            const x = j % w, y = (j / w) | 0;
+            const near = (dx, dy) => [1, 2, 3].some(k => at(ma, x + k * dx, y + k * dy));
+            if (near(-1, 0)) oldToWest++; if (near(1, 0)) oldToEast++; if (near(0, 1)) oldToNorth++; if (near(0, -1)) oldToSouth++;
+          }
+          done({ points: points.length, still: score(0, 0), east, west, north, south, fresh, oldToWest, oldToEast, oldToNorth, oldToSouth });
         })().catch((e) => done({ error: String(e) }));
       }), eastId).catch(e => ({ error: String(e) })),
         new Promise((done) => setTimeout(() => done({ error: 'the page gave no answer in 90 s' }), 90000))]);
       info(`motion of ${eastId}`, motion);
-      const others = motion && !motion.error ? Math.max(motion.west.n, motion.north.n, motion.south.n, 1) : 0;
-      check(`the ${eastId} layer moves east with a west wind`, !!motion && !motion.error && motion.points >= 100 && motion.east.n >= 1.2 * others, JSON.stringify(motion));
+      // Two signs, both needed: the later frame matches the earlier one shifted east better than
+      // shifted west, and where it newly drew, the earlier drawing lies mostly to the west.
+      const m = motion && !motion.error ? motion : null;
+      check(`the ${eastId} layer moves east with a west wind`, !!m && m.points >= 100 && m.fresh >= 20 && m.east.n > m.west.n && m.east.n > Math.max(m.north.n, m.south.n)
+        && m.oldToWest >= 2 * Math.max(m.oldToEast, m.oldToNorth, m.oldToSouth, 1), JSON.stringify(motion));
     }
   }
 }
