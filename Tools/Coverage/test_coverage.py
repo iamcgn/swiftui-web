@@ -415,5 +415,15 @@ class SourceEdits(unittest.TestCase):
                 self.assertTrue(edit["why"] and edit["old"] != edit["new"], app["name"])
 
 
+class EmptyPackagesClaimNothing(unittest.TestCase):
+    def test_a_manifest_without_targets_leaves_its_folder_to_the_app(self):
+        packages = [
+            {"dir": "CriticalMapsKit", "dump": {"targets": [{"name": "AppFeature"}]}},
+            {"dir": "iOS", "dump": {"name": "client", "products": [], "targets": []}},
+            {"dir": "Unread", "dump": None},
+        ]
+        self.assertEqual(sweep.claimed_package_dirs(packages), [Path("CriticalMapsKit"), Path("Unread")])
+
+
 if __name__ == "__main__":
     unittest.main()

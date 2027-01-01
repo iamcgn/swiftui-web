@@ -583,6 +583,13 @@ def dependency_names(dep):
     return None, None, None
 
 
+def claimed_package_dirs(packages):
+    """The folders the repository's own packages take from the app target. A manifest that
+    declares no targets takes none: CriticalMaps keeps an empty `iOS/Package.swift` only so that
+    Xcode doesn't list the app's folder as a package, and the app's files are in it."""
+    return [Path(p["dir"]) for p in packages if not (p.get("dump") is not None and not p["dump"].get("targets"))]
+
+
 def read_local_packages(root: Path, extra_exclude):
     """Every Package.swift in the clone (outside build and test folders) with its targets."""
     packages = []
@@ -1452,8 +1459,11 @@ def describe_app(entry, root: Path, work: Path = None):
                                                      for i, p in sorted(pins.items())))
     remote, remote_names_by_product = describe_remote_packages(
         work, fetch_packages(work, pins), remote_notes, [p["dump"] for p in packages if p["dump"]]) if pins else ([], {})
-    pkg_dirs = [Path(p["dir"]) for p in packages]
+    pkg_dirs = claimed_package_dirs(packages)
     targets, notes = [], []
+    for p in packages:
+        if Path(p["dir"]) not in pkg_dirs:
+            notes.append(f"package {p['dir']}: declares no targets (it only hides its folder from Xcode); its files stay the app's")
     product_targets = {}  # product name -> target names, across the local packages
     for p in packages:
         if p["dump"]:
