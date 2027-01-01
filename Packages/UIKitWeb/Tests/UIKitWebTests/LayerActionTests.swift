@@ -302,3 +302,22 @@ import UIKit
         #expect(parent.sublayers?.count == 3)
     }
 }
+
+@Suite @MainActor struct LayerStyleTests {
+    /// The style's actions are asked after the layer's own, through nested styles: an NSNull
+    /// there stops a change animating, an animation there is the action.
+    @Test func theStyleDictionaryGivesActions() {
+        let layer = CALayer()
+        let fade = CABasicAnimation(keyPath: "opacity")
+        let inner: [AnyHashable: Any] = ["actions": ["bounds": fade]]
+        layer.style = ["actions": ["position": NSNull()], "style": inner]
+        #expect(layer.action(forKey: "position") == nil)
+        #expect(layer.action(forKey: "bounds") as? CABasicAnimation === fade)
+        // The layer's own actions come first.
+        let own = CABasicAnimation(keyPath: "bounds")
+        layer.actions = ["bounds": own]
+        #expect(layer.action(forKey: "bounds") as? CABasicAnimation === own)
+        #expect(layer.styleValue(forKey: "missing") == nil)
+        #expect(layer.styleValue(forKey: "actions") != nil)
+    }
+}

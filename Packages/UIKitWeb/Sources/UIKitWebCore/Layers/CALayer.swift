@@ -495,6 +495,20 @@ open class CALayer: CALayerBase {
     /// The actions for changes to the layer's keys (Layers/CAAction.swift): an `NSNull`
     /// stops a change from animating.
     open var actions: [String: any CAAction]?
+    /// What the layer doesn't set itself, as Core Animation's style dictionary: actions under
+    /// "actions" (asked after the layer's own `actions`), other values by key (read for keys
+    /// the layer has no property for), and a further style under "style", searched in turn.
+    open var style: [AnyHashable: Any]?
+
+    /// The first value for `key` in the style, or in the styles it nests.
+    func styleValue(forKey key: String) -> Any? {
+        var level = style
+        while let dictionary = level {
+            if let value = dictionary[key] { return value }
+            level = dictionary["style"] as? [AnyHashable: Any]
+        }
+        return nil
+    }
 
     /// What a change to the `event` key does: the delegate's action, else the `actions`
     /// entry, else the class's default; an `NSNull` at any of them means none. A standalone
@@ -502,6 +516,14 @@ open class CALayer: CALayerBase {
     open func action(forKey event: String) -> (any CAAction)? {
         if let found = delegate?.action(for: self, forKey: event) { return found is NSNull ? nil : found }
         if let found = actions?[event] { return found is NSNull ? nil : found }
+        var level = style
+        while let dictionary = level {
+            if let found = (dictionary["actions"] as? [String: Any])?[event] {
+                if found is NSNull { return nil }
+                if let action = found as? any CAAction { return action }
+            }
+            level = dictionary["style"] as? [AnyHashable: Any]
+        }
         if let found = type(of: self).defaultAction(forKey: event) { return found is NSNull ? nil : found }
         // Path-valued properties animate only when asked: Core Animation gives them no
         // implicit animation (Docs/elements/UIKit/Animation.md, "Paths and shadows").
@@ -533,7 +555,10 @@ open class CALayer: CALayerBase {
     }
 
     nonisolated open override func value(forUndefinedKey key: String) -> Any? {
-        valuesForUndefinedKeys[key]
+        if let value = valuesForUndefinedKeys[key] { return value }
+        nonisolated(unsafe) var styled: Any?
+        MainActor.assumeIsolated { styled = self.styleValue(forKey: key) }
+        return styled
     }
 
     /// A layer's own properties by their Core Animation key (`opacity`, `cornerRadius`,
