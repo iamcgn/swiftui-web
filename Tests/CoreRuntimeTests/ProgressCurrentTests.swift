@@ -2,6 +2,9 @@
 // Foundation's Progress and on wasm against WebFoundation's, so both must agree.
 import Foundation
 import Testing
+#if os(WASI)
+import WebFoundation
+#endif
 
 @Suite(.serialized) struct ProgressCurrentTests {
     @Test func aCurrentProgressAdoptsTheNextProgressMade() {
