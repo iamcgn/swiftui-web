@@ -96,10 +96,20 @@ extension MLNMapView {
             centerCoordinate: CLLocationCoordinate2D(latitude: number("lat"), longitude: number("lng")),
             zoomLevel: number("zoom"), direction: number("bearing"), pitch: CGFloat(number("pitch")),
             fieldOfView: CGFloat(number("fov")), projectionMatrix: matrix)
+        let clock = ContinuousClock(), started = clock.now
         layer.draw(in: self, with: drawing)
         encoder?.endEncoding()
         buffer.commit()
-        return device._endFrame()
+        let drawn = clock.now
+        let text = device._endFrame()
+        // Only a run that times the app asks for the timing (it copies the whole frame's text).
+        guard request["timing"] as? Bool == true, text.hasSuffix("}") else { return text }
+        // How long the layer took to draw and the frame to be written, in milliseconds, for a
+        // run that times the app's answers (Playwright/corpus/oscarweather.mjs).
+        func ms(_ d: Duration) -> String { String(Double(d.components.attoseconds / 1_000_000_000_000 + d.components.seconds * 1_000_000) / 1000) }
+        let parts = device._endFrameMilliseconds.map { String($0) }.joined(separator: ",")
+        return String(text.dropLast()) + ",\"ms\":[" + ms(drawn - started) + "," + ms(clock.now - drawn) + "],\"parts\":[" + parts + "],\"bufferBytes\":" + String(device._endFrameBufferBytes) + "}"
+
     }
 }
 

@@ -135,10 +135,11 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
     public func _endFrame() -> String {
         guard let frame else { return "" }
         self.frame = nil
+        let clock = ContinuousClock(), started = clock.now
+        var marks: [ContinuousClock.Instant] = []
         var known = sent[frame.context] ?? [:]
         var programs: [[String: Any]] = []
         var textures: [[String: Any]] = []
-        var buffers: [[String: Any]] = []
         for pipeline in frame.pipelines where known[pipeline.id] == nil {
             programs.append(["id": pipeline.id, "vs": pipeline.vertex.glsl, "fs": pipeline.fragment.glsl])
             known[pipeline.id] = 0
@@ -147,29 +148,53 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
             textures.append(texture.upload())
             known[texture.id] = texture.revision
         }
-        for buffer in frame.buffers where known[buffer.id] != buffer.revision() {
-            buffers.append(["id": buffer.id, "d": buffer.base64()])
-            known[buffer.id] = buffer.revision()
+        marks.append(clock.now)
+        // A buffer goes again only when its bytes changed, written straight into the text as
+        // base64: a particle layer rewrites a large buffer every frame (OscarWeather's wind).
+        var buffers = ""
+        for buffer in frame.buffers {
+            let revision = buffer.revision()
+            guard known[buffer.id] != revision else { continue }
+            known[buffer.id] = revision
+            if !buffers.isEmpty { buffers += "," }
+            buffers += "{\"id\":" + String(buffer.id) + ",\"d\":\""
+            buffers += _WebGLBase64.encode(buffer.bytes)
+            buffers += "\"}"
         }
         sent[frame.context] = known
+        marks.append(clock.now)
         // Written straight from the Swift values: JSONSerialization bridged every draw through
         // Foundation's objects, most of a frame's cost on a busy map. The draws are already text.
         var text = ""
-        text.reserveCapacity(256 + frame.draws.reduce(0) { $0 + $1.utf8.count + 1 })
+        text.reserveCapacity(256 + buffers.utf8.count + frame.draws.reduce(0) { $0 + $1.utf8.count + 1 })
         text += "{\"programs\":"
         _WebGLJSON.append(programs, to: &text)
         text += ",\"textures\":"
         _WebGLJSON.append(textures, to: &text)
-        text += ",\"buffers\":"
-        _WebGLJSON.append(buffers, to: &text)
-        text += ",\"draws\":["
+        text += ",\"buffers\":["
+        text += buffers
+        text += "],\"draws\":["
         for (i, draw) in frame.draws.enumerated() {
             if i > 0 { text += "," }
             text += draw
         }
         text += "]}"
+        marks.append(clock.now)
+        // Where the frame's writing went, in milliseconds: programs and textures, buffers, JSON.
+        var last = started
+        _endFrameMilliseconds = marks.map { mark in
+            let d = mark - last
+            last = mark
+            return Double(d.components.seconds) * 1000 + Double(d.components.attoseconds) / 1e15
+        }
+        _endFrameBufferBytes = frame.buffers.reduce(0) { $0 + $1.length }
         return text
     }
+
+    /// How long the last `_endFrame` took in each of its parts (programs and textures, buffers,
+    /// JSON), in milliseconds, and the bytes of the buffers its frame used.
+    public private(set) var _endFrameMilliseconds: [Double] = []
+    public private(set) var _endFrameBufferBytes = 0
 
     /// A context was made afresh (or lost): it gets everything again.
     public func _resetContext(_ context: String) { sent[context] = nil }
@@ -227,16 +252,24 @@ public final class _WebGLBuffer: MTLBuffer, @unchecked Sendable {
 
     var bytes: UnsafeRawBufferPointer { UnsafeRawBufferPointer(start: storage, count: length) }
 
-    /// The revision of the contents: it moves when they differ from what was last sent.
+    /// The revision of the contents: it moves when they differ from what was last sent. The
+    /// bytes are compared and kept eight at a time: a byte-by-byte sequence comparison took most
+    /// of a frame for a buffer a layer rewrites every frame.
     func revision() -> Int {
-        if !bytes.elementsEqual(sentBytes) {
+        if sentBytes.count != length {
             sentBytes = Array(bytes)
+            sentRevision += 1
+            return sentRevision
+        }
+        let same = sentBytes.withUnsafeBytes { kept in _WebGLBase64.equal(kept, bytes) }
+        if !same {
+            sentBytes.withUnsafeMutableBytes { kept in kept.copyMemory(from: bytes) }
             sentRevision += 1
         }
         return sentRevision
     }
 
-    func base64() -> String { Data(bytes).base64EncodedString() }
+    func base64() -> String { _WebGLBase64.encode(bytes) }
 }
 
 public final class _WebGLTexture: MTLTexture, @unchecked Sendable {
@@ -705,6 +738,58 @@ public final class _WebGLRenderCommandEncoder: MTLRenderCommandEncoder {
         }
         draw.close()
         frame.draws.append(draw.text)
+    }
+}
+
+/// Base64 for the bytes a frame sends, written through pointers into the string's own storage,
+/// and a comparison of two byte ranges eight bytes at a time.
+public enum _WebGLBase64 {
+    private static let alphabet: [UInt8] = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".utf8)
+
+    public static func encode(_ bytes: UnsafeRawBufferPointer) -> String {
+        let count = bytes.count
+        guard count > 0 else { return "" }
+        let length = (count + 2) / 3 * 4
+        return alphabet.withUnsafeBufferPointer { table in
+            String(unsafeUninitializedCapacity: length) { out in
+                let input = bytes
+                var i = 0, o = 0
+                while i + 3 <= count {
+                    let chunk = UInt32(input[i]) << 16 | UInt32(input[i + 1]) << 8 | UInt32(input[i + 2])
+                    out[o] = table[Int(chunk >> 18)]
+                    out[o + 1] = table[Int(chunk >> 12 & 63)]
+                    out[o + 2] = table[Int(chunk >> 6 & 63)]
+                    out[o + 3] = table[Int(chunk & 63)]
+                    i += 3
+                    o += 4
+                }
+                let rest = count - i
+                if rest > 0 {
+                    let chunk = UInt32(input[i]) << 16 | (rest == 2 ? UInt32(input[i + 1]) << 8 : 0)
+                    out[o] = table[Int(chunk >> 18)]
+                    out[o + 1] = table[Int(chunk >> 12 & 63)]
+                    out[o + 2] = rest == 2 ? table[Int(chunk >> 6 & 63)] : UInt8(ascii: "=")
+                    out[o + 3] = UInt8(ascii: "=")
+                    o += 4
+                }
+                return o
+            }
+        }
+    }
+
+    public static func equal(_ a: UnsafeRawBufferPointer, _ b: UnsafeRawBufferPointer) -> Bool {
+        guard a.count == b.count else { return false }
+        let count = a.count
+        var i = 0
+        while i + 8 <= count {
+            if a.loadUnaligned(fromByteOffset: i, as: UInt64.self) != b.loadUnaligned(fromByteOffset: i, as: UInt64.self) { return false }
+            i += 8
+        }
+        while i < count {
+            if a[i] != b[i] { return false }
+            i += 1
+        }
+        return true
     }
 }
 

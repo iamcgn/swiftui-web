@@ -11,6 +11,11 @@ name: Corpus app run
 # the log carries the flow's checks and numbers.
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Build the app in release (DEBUG still defined for its screenshot mode), to time it as users run it
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'scripts/run-corpus-app.sh'
@@ -95,7 +100,7 @@ jobs:
       - name: Build ${{ matrix.app }} from its repository, as the scan lays it out
         run: |
           echo "SDK: $LINUX_OBJC_SDK"
-          scripts/run-corpus-app.sh "${{ matrix.app }}" "${{ matrix.commit }}" --ios --sdk "$LINUX_OBJC_SDK" --work "$RUNNER_TEMP/corpus-run" | tee "$RUNNER_TEMP/build.log"
+          scripts/run-corpus-app.sh "${{ matrix.app }}" "${{ matrix.commit }}" --ios --sdk "$LINUX_OBJC_SDK" --work "$RUNNER_TEMP/corpus-run" ${{ inputs.release && '--release' || '' }} | tee "$RUNNER_TEMP/build.log"
           echo "SERVE=$(tail -1 "$RUNNER_TEMP/build.log")" >> "$GITHUB_ENV"
       - name: Run ${{ matrix.app }} in Chromium
         run: |
