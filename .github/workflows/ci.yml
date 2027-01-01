@@ -506,6 +506,17 @@ jobs:
           python3 -m http.server ${PORT_8785} --bind 127.0.0.1 --directory Examples/SeeThroughMetal >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8785}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node see-through-metal-probe.mjs http://127.0.0.1:${PORT_8785}/index.html --out ../.build/apps/see-through-metal-probe)
+      - name: A 64-bit Int crossing into JavaScript (Examples/WideInt) — integers above 32 bits to JavaScript and back, and typed arrays of Int, in a debug build with the -objc-int64 SDK and the patched JavaScriptKit (decision 0033)
+        if: matrix.part == 'examples'
+        run: |
+          . ~/.swiftly/env.sh
+          scripts/objc-sdk/install-int64.sh
+          scripts/build-wasm.sh Examples/WideInt --debug
+          # The Metal demo below serves on the same port, so this server stops with the step.
+          python3 -m http.server ${PORT_8789} --bind 127.0.0.1 --directory Examples/WideInt >/dev/null 2>&1 & SERVER=$!
+          trap 'kill $SERVER' EXIT
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8789}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node wide-int-probe.mjs http://127.0.0.1:${PORT_8789}/index.html)
       - name: Metal on WebGPU (Examples/MetalDemo) — cubes from a .metal file, particles, a fractal and a glow from compute kernels, and draw calls, each read back from its MTKView on a software GPU (decision 0032)
         if: matrix.part == 'examples'
         run: |

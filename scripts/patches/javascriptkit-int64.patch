@@ -1,0 +1,59 @@
+# JavaScriptKit (https://github.com/swiftwasm/JavaScriptKit), MIT License, Copyright (c) 2020
+# Yuta Saito. This change to it is under the same licence; the licence's text is in JavaScriptKit's
+# LICENSE file, which SwiftPM checks out beside the patched files.
+#
+# Applied by scripts/patch-javascriptkit-int64.sh to the copy SwiftPM checks out for an app built
+# with a 64-bit Int (decision 0033) only; other builds use JavaScriptKit unchanged.
+# - Int and UInt's jsValue asserted a 32-bit width, so a debug build of such an app stopped at the
+#   first Int it passed to JavaScript (EasyCrypto). A 64-bit value crosses as the same number.
+# - JSTypedArray<Int> and <UInt> chose Int32Array and Uint32Array by pointer width, which is still
+#   32 bits there, so each 8-byte element was read as two. They take BigInt64Array and BigUint64Array.
+diff --git a/Sources/JavaScriptKit/BasicObjects/JSTypedArray.swift b/Sources/JavaScriptKit/BasicObjects/JSTypedArray.swift
+index 4717b67..a9ac3f3 100644
+--- a/Sources/JavaScriptKit/BasicObjects/JSTypedArray.swift
++++ b/Sources/JavaScriptKit/BasicObjects/JSTypedArray.swift
+@@ -145,7 +145,8 @@ public final class JSTypedArray<Traits>: JSBridgedClass, ExpressibleByArrayLiter
+ extension Int: TypedArrayElement {
+     public static var typedArrayClass: JSObject {
+         #if _pointerBitWidth(_32)
+-        return JSObject.global.Int32Array.object!
++        // swiftui-web (decision 0033): with a 64-bit Int over 32-bit memory an element is 8 bytes.
++        return Int.bitWidth == 64 ? JSObject.global.BigInt64Array.object! : JSObject.global.Int32Array.object!
+         #elseif _pointerBitWidth(_64)
+         return JSObject.global.Int64Array.object!
+         #else
+@@ -157,7 +158,8 @@ extension Int: TypedArrayElement {
+ extension UInt: TypedArrayElement {
+     public static var typedArrayClass: JSObject {
+         #if _pointerBitWidth(_32)
+-        return JSObject.global.Uint32Array.object!
++        // swiftui-web (decision 0033): with a 64-bit UInt over 32-bit memory an element is 8 bytes.
++        return UInt.bitWidth == 64 ? JSObject.global.BigUint64Array.object! : JSObject.global.Uint32Array.object!
+         #elseif _pointerBitWidth(_64)
+         return JSObject.global.Uint64Array.object!
+         #else
+diff --git a/Sources/JavaScriptKit/ConvertibleToJSValue.swift b/Sources/JavaScriptKit/ConvertibleToJSValue.swift
+index 3f548a4..e89a099 100644
+--- a/Sources/JavaScriptKit/ConvertibleToJSValue.swift
++++ b/Sources/JavaScriptKit/ConvertibleToJSValue.swift
+@@ -25,16 +25,18 @@ extension Bool: ConvertibleToJSValue {
+     public var jsValue: JSValue { .boolean(self) }
+ }
+ 
++// swiftui-web (decision 0033): Int and UInt are 64 bits wide in an app built with a 64-bit Int
++// over 32-bit memory, so neither may assume 32 bits. A JavaScript number holds every integer up
++// to 2^53 exactly, so a value above 32 bits crosses as the same number; past 2^53 it rounds to
++// the nearest number, as any integer a JavaScript number holds does.
+ extension Int: ConvertibleToJSValue {
+     public var jsValue: JSValue {
+-        assert(Self.bitWidth == 32)
+         return .number(Double(self))
+     }
+ }
+ 
+ extension UInt: ConvertibleToJSValue {
+     public var jsValue: JSValue {
+-        assert(Self.bitWidth == 32)
+         return .number(Double(self))
+     }
+ }
