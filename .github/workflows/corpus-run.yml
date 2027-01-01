@@ -59,8 +59,9 @@ jobs:
             commit: b623929feaac4e9e1db5149793230f965502ebf7
             flow: oscarweather.mjs
             # The scene opens the map with the radar; the run picks the map's Wind chip (the app is
-            # in German), as a person does.
-            flow_args: --scene mapWind --layers oscar-wind-particles --tap Wind
+            # in German), as a person does, and answers the wind requests with made-up wind, which
+            # the app's screenshot mode doesn't make up.
+            flow_args: --scene mapWind --layers oscar-wind-particles --tap Wind --made-up-wind
     name: corpus run on Linux (${{ matrix.app }}, ${{ matrix.scene }})
     env:
       LINUX_OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/linux-1/swift-6.4.4-RELEASE_wasm-objc-linux-x86_64.artifactbundle.tar.gz

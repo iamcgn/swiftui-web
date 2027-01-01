@@ -76,6 +76,36 @@ if (relayLive) {
   });
 }
 
+// --made-up-wind: the test answers the app's wind requests itself, as its screenshot mode does
+// for the radar (that mode makes up no wind): a frame index of two hours, no value grids (the
+// server's 404, which the app takes as an empty frame), and wind field tiles of a steady west
+// wind, 10 m/s everywhere (u 10, v 0), each with its own tile's bounds. The data is the test's.
+const madeUpWind = process.argv.includes('--made-up-wind');
+const windAsked = new Map();
+if (madeUpWind) {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, OPTIONS' };
+  const tileLatitude = (y, z) => { const n = Math.PI - 2 * Math.PI * y / 2 ** z; return 180 / Math.PI * Math.atan(Math.sinh(n)); };
+  await context.route(/^https:\/\/server\.oscars\.love\/(models\/(icon|ecmwf)\/|colormaps\/wind)/, async (route) => {
+    const request = route.request(), u = new URL(request.url());
+    const kind = u.pathname.replace(/\/[0-9]+(?=\/|\.|$)/g, '/N').replace(/frames\/[^/]+\//, 'frames/KEY/');
+    windAsked.set(kind, (windAsked.get(kind) || 0) + 1);
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
+    if (/\/frames$/.test(u.pathname)) {
+      const hour = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+      const frames = [0, 1].map(i => ({ key: 'test' + i, validTime: new Date(hour + i * 3_600_000).toISOString().replace('.000Z', 'Z') }));
+      return json({ frames, bounds: { north: 56, south: 46, west: 3, east: 18 }, image_bounds: { north: 56, south: 46, west: 3, east: 18 } });
+    }
+    const tile = u.pathname.match(/\/wind\/field\/([0-9]+)\/([0-9]+)\/([0-9]+)\.json$/);
+    if (tile) {
+      const [z, x, y] = tile.slice(1).map(Number), samples = Math.max(2, Math.min(64, +(u.searchParams.get('samples') || 32)));
+      const bounds = { north: tileLatitude(y, z), south: tileLatitude(y + 1, z), west: x / 2 ** z * 360 - 180, east: (x + 1) / 2 ** z * 360 - 180 };
+      return json({ gridWidth: samples, gridHeight: samples, bounds, u: Array(samples * samples).fill(10), v: Array(samples * samples).fill(0) });
+    }
+    return route.fulfill({ status: 404, headers: cors, body: '' });
+  });
+}
+
 // --scene <name>: the app's own App Store screenshot mode (Debug builds), started as its scheme
 // starts it, with -screenshotScene <name> (UserDefaults' argument domain). The app then answers
 // its own server's requests with its made-up data, and sets its clock and saved places for the
@@ -265,6 +295,7 @@ info('the app\'s map log', [...new Set(mapLog)]);
 if (mapLogTail.length) info('the end of the map log', mapLogTail);
 info('refused or failed requests', [...new Set(refused)].slice(0, 30));
 if (relayLive) info('relayed answers from the app\'s server (status, type, size, JSON shape)', Object.fromEntries(relayed));
+if (madeUpWind) info('wind requests the test answered', Object.fromEntries(windAsked));
 // The browser refusing the app's own server (it sends no CORS header for web pages) is what a
 // page can't change, not a fault of ours: those refusals, and the failed loads that go with
 // them one for one, are reported apart.
