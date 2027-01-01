@@ -60,9 +60,10 @@ public enum _Code128 {
         while i < message.count {
             let run = digitRun(i)
             let atStart = set == nil, reachesEnd = i + run == message.count
-            // Pairs of digits are shorter in C: from the start for 4 or more (or 2 that are the
-            // whole message), at the end for 4 or more, and in between for 6 or more.
-            let wantsC = set == .c ? run >= 2 : (atStart ? (run >= 4 || (run == 2 && reachesEnd)) : (run >= (reachesEnd ? 4 : 6)))
+            // Pairs of digits go in C from the start for 4 or more (or 2 that are the whole
+            // message), and after other characters for 6 or more, at the end too: Core Image
+            // keeps "abc123def4567"'s last four digits in B.
+            let wantsC = set == .c ? run >= 2 : (atStart ? (run >= 4 || (run == 2 && reachesEnd)) : run >= 6)
             if wantsC {
                 // An odd run starts with one digit in A or B, unless C is already in use.
                 if run % 2 == 1 && set != .c {

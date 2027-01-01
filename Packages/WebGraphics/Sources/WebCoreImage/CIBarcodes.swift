@@ -11,7 +11,7 @@ import WebGraphics
 extension CIFilter {
     static func barcodeKinds() -> [String: Kind] {
         [
-            "CICode128BarcodeGenerator": Kind(category: kCICategoryGenerator, defaults: ["inputQuietSpace": 7.0, "inputBarcodeHeight": 32.0]) { f in
+            "CICode128BarcodeGenerator": Kind(category: kCICategoryGenerator, defaults: ["inputQuietSpace": 10.0, "inputBarcodeHeight": 32.0]) { f in
                 guard let message = f.value(forKey: "inputMessage") as? Data,
                       let modules = _Code128.modules([UInt8](message)) else { return nil }
                 let quiet = max(0, Int(f.number("inputQuietSpace").rounded()))

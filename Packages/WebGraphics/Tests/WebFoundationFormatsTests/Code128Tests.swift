@@ -51,6 +51,10 @@ import CoreGraphics
         let odd = try #require(_Code128.values(Array("12345".utf8)))
         let oddExpected: [Int] = [104, 17, 99, 23, 45]
         #expect(Array(odd.dropLast()) == oddExpected)
+        // Four digits at the end stay in B (Core Image's values for this message).
+        let tail = try #require(_Code128.values(Array("abc123def4567".utf8)))
+        let tailExpected: [Int] = [104, 65, 66, 67, 17, 18, 19, 68, 69, 70, 20, 21, 22, 23]
+        #expect(Array(tail.dropLast()) == tailExpected)
         let empty: [UInt8] = [], wide: [UInt8] = [200]
         #expect(_Code128.values(empty) == nil)
         #expect(_Code128.values(wide) == nil)
@@ -79,11 +83,15 @@ import CoreGraphics
     }
 
     #if canImport(CoreImage)
-    /// The dark pixels across the middle row of Apple's barcode, and the image's size.
-    static func applesBars(_ message: String) throws -> (dark: [Bool], width: Int, height: Int) {
+    /// The dark pixels across the middle row of Apple's barcode, the image's size, and the quiet
+    /// space it used (its default unless one is given).
+    static func applesBars(_ message: String, quietSpace: Double? = nil) throws -> (dark: [Bool], width: Int, height: Int, quiet: Int) {
         let made: CIFilter? = CIFilter(name: "CICode128BarcodeGenerator")
         let filter = try #require(made)
         filter.setValue(Data(message.utf8), forKey: "inputMessage")
+        if let quietSpace { filter.setValue(quietSpace, forKey: "inputQuietSpace") }
+        let number: NSNumber? = filter.value(forKey: "inputQuietSpace") as? NSNumber
+        let quiet: Int = number?.intValue ?? -1
         let output: CIImage? = filter.outputImage
         let image = try #require(output)
         let width = Int(image.extent.width), height = Int(image.extent.height)
@@ -98,21 +106,36 @@ import CoreGraphics
         }
         let row = height / 2
         let dark: [Bool] = (0..<width).map { (x: Int) -> Bool in bytes[(row * width + x) * 4] < 128 }
-        return (dark, width, height)
+        return (dark, width, height, quiet)
     }
 
-    @Test(arguments: ["AB12", "Hello, World!", "1234567890", "X123456Y", "abc123def4567", "0", "SKU-00042-7"])
+    @Test(arguments: ["AB12", "Hello, World!", "1234567890", "X123456Y", "abc123def4567", "0", "SKU-00042-7",
+                      "12", "123", "1234", "12345", "1234567", "1234AB", "12345AB", "AB1234", "AB12345", "AB123456", "AB1234567", "A1234567B"])
     func theBarsAreCoreImages(_ message: String) throws {
         let apple = try Self.applesBars(message)
         let ours = try #require(_Code128.modules(Array(message.utf8)))
         let first = try #require(apple.dark.firstIndex(of: true)), last = try #require(apple.dark.lastIndex(of: true))
         let theirs = Array(apple.dark[first...last])
         #expect(theirs == ours, "\(message): Apple's values \(Self.read(theirs)), ours \(Self.read(ours))")
-        // The default quiet space of 7 on each side and the default 32-pixel bar height.
-        let ourWidth: Int = ours.count + 14
-        #expect(first == 7, "\(message): bars from \(first)")
+        // The default quiet space all round (ours is 10, as Core Image's is) and the default
+        // 32-pixel bar height.
+        let quiet: Int = apple.quiet
+        let ourWidth: Int = ours.count + 2 * quiet
+        let ourHeight: Int = 32 + 2 * quiet
+        #expect(quiet == 10, "\(message): Core Image's default quiet space \(quiet)")
+        #expect(first == quiet, "\(message): bars from \(first)")
         #expect(apple.width == ourWidth, "\(message): \(apple.width) × \(apple.height)")
-        #expect(apple.height == 46, "\(message): \(apple.width) × \(apple.height)")
+        #expect(apple.height == ourHeight, "\(message): \(apple.width) × \(apple.height)")
+    }
+
+    /// No quiet space: the image is the bars alone.
+    @Test func noQuietSpaceIsTheBarsAlone() throws {
+        let apple = try Self.applesBars("AB12", quietSpace: 0)
+        let ours = try #require(_Code128.modules(Array("AB12".utf8)))
+        let first = apple.dark.firstIndex(of: true)
+        #expect(first == 0)
+        #expect(apple.width == ours.count)
+        #expect(apple.height == 32)
     }
     #endif
 }
