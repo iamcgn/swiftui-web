@@ -138,6 +138,8 @@ jobs:
         run: scripts/check-built-pages.sh
       - name: Native tests
         run: swift test --scratch-path .build/native
+        # A crash in a test prints where it happened.
+        env: { SWIFT_BACKTRACE: "enable=yes,interactive=no,color=no" }
       - name: UIKitWeb tests
         run: cd Packages/UIKitWeb && swift test
       - name: WebFoundation and Cairo painter tests
