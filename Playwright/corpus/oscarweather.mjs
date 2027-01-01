@@ -83,6 +83,10 @@ if (relayLive) {
 // --layers a,b: the custom layers the run must find drawing (#1556).
 const layersAt = process.argv.indexOf('--layers');
 const expected = layersAt > 0 ? process.argv[layersAt + 1].split(',').filter(Boolean) : [];
+// --tap a,b: once the map is up, tap the controls so labelled (each a regular expression, in
+// order), as a person picks a map layer: the scene opens the map, the picker chooses its layer.
+const tapAt = process.argv.indexOf('--tap');
+const taps = tapAt > 0 ? process.argv[tapAt + 1].split(',').filter(Boolean) : [];
 const sceneAt = process.argv.indexOf('--scene');
 const scene = sceneAt > 0 ? process.argv[sceneAt + 1] : null;
 if (scene) info('the app\'s own screenshot mode', `-screenshotScene ${scene} (its made-up data, clock and places)`);
@@ -143,6 +147,14 @@ if (launched) {
   check('a MapLibre map is on the page', !!state, JSON.stringify(state));
   if (state) {
     await page.waitForFunction(() => { const el = [...document.querySelectorAll('div')].find(d => d.__map); return el && el.__map.loaded(); }, null, { timeout: 60000 }).catch(() => {});
+    info('controls on the map', (await controls()).map(c => c.label || '#' + c.id).slice(0, 60));
+    for (const label of taps) {
+      const pattern = new RegExp('^(' + label + ')$', 'i');
+      const target = (await controls()).find(c => pattern.test(c.label));
+      info('tapping', target ? target.label : 'nothing labelled ' + label);
+      if (target) { await page.touchscreen.tap(target.x, target.y); await page.waitForTimeout(3000); }
+    }
+    if (taps.length) info('controls after tapping', (await controls()).map(c => c.label || '#' + c.id).slice(0, 60));
     // The app adds its radar layer once its radar data is in: up to 40 s more for it.
     for (let i = 0; i < 80; i++) { state = await mapState(); if (state && expected.length && expected.every(id => state.present.includes(id))) break; await page.waitForTimeout(500); }
     await page.waitForTimeout(3000);
