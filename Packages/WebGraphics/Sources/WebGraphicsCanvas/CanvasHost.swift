@@ -2395,6 +2395,19 @@ enum IntlBridge {
             for text in texts { _ = array.push!(text) }
             return list.format?(array).string
         }
+        // Currency symbols in languages other than English ("$ US" in Canadian French).
+        _NumberFormatting.hostCurrencySymbol = { locale, code in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  code.allSatisfy({ $0.isASCII && $0.isLetter }), code.count == 3,
+                  let constructor = JSObject.global.Intl.NumberFormat.function else { return nil }
+            let options = JSObject.global.Object.function!.new()
+            options.style = .string("currency")
+            options.currency = .string(code)
+            guard let format = try? JSThrowingFunction(constructor).new(locale, options),
+                  let parts = format.formatToParts?(1).object else { return nil }
+            for index in 0..<Int(parts.length.number ?? 0) where parts[index].type.string == "currency" { return parts[index].value.string }
+            return nil
+        }
         // Compact numbers ("1,2 Mio.") in languages other than English.
         _NumberFormatting.hostCompact = { locale, value, fractions in
             guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),

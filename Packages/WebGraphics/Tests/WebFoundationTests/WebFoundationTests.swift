@@ -346,6 +346,18 @@ import Foundation
     static let doubles: [Double] = [3.14159, 1.0 / 3.0, 1234.5678, 12345.6789, 0.1, 100, 2.5, 1e7, 0.000123, 123456789.123456789, -0.5, 0, 0.5, 1.5, 2.675, 1e-7]
     static let integers = [0, 7, 1234, -1234567, 1_000_000]
 
+    /// A currency's symbol in a language other than English comes from the host; a bare code
+    /// takes a space; English keeps its own table.
+    @Test func currencySymbolsInOtherLanguagesComeFromTheHost() {
+        let host: (String, String) -> String? = { locale, code in locale == "fr-CA" && code == "USD" ? "$\u{00A0}US" : code }
+        let canadian = _NumberFormatting(style: .currency("USD")).localized(Locale(identifier: "fr_CA"))
+        #expect(canadian.localSymbol("usd", host: host) == "$\u{00A0}US")
+        #expect(canadian.localSymbol("CHF", host: host) == "CHF\u{00A0}")
+        let english = _NumberFormatting(style: .currency("USD")).localized(Locale(identifier: "en_US"))
+        #expect(english.localSymbol("USD", host: host) == "$")
+        #expect(canadian.localSymbol("USD", host: nil) == "$")
+    }
+
     /// Compact numbers in a language other than English go to the host with the value's
     /// digits and any fraction digits asked for; English, and styles the host form can't
     /// carry, stay with the core.

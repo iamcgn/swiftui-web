@@ -137,6 +137,8 @@ const rel = [...new Set(axFind(ax, n => /^rel /.test(n.name || '')).map(n => n.n
 check(`German relative dates from Intl (${rel})`, rel === 'rel vor 3 Tagen|morgen');
 const km = [...new Set(axFind(ax, n => /^km /.test(n.name || '')).map(n => n.name))].join('|');
 check(`German unit names from Intl (${km})`, km === 'km 5 Kilometer');
+const cur = [...new Set(axFind(ax, n => /^cur /.test(n.name || '')).map(n => n.name))].join('|');
+check(`Canadian French currency symbol from Intl (${cur})`, cur === 'cur 1,50\u00A0$\u00A0US');
 check(`Russian dates from Intl (${ru})`, /^ru января\|январь\|.*1 января 2027/.test(ru));
 await browser.close();
 process.exit(ok ? 0 : 1);

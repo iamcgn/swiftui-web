@@ -137,6 +137,19 @@ public struct _NumberFormatting: Hashable, Sendable {
         }
     }
 
+    /// The host's symbol for a currency in a locale (the browser's Intl.NumberFormat: "$ US"
+    /// in Canadian French, "￥" in Japanese); nil when it has none.
+    nonisolated(unsafe) package static var hostCurrencySymbol: ((_ locale: String, _ code: String) -> String?)?
+
+    /// The currency's symbol in the style's language: the host's in a language other than
+    /// English (a bare code gets the space the English table gives one), else the English one.
+    package func localSymbol(_ code: String, host: ((String, String) -> String?)? = hostCurrencySymbol) -> String {
+        guard let locale = compactLocale, let host, let symbol = host(locale, code.uppercased()), !symbol.isEmpty else {
+            return Self.currencySymbol(code)
+        }
+        return symbol.allSatisfy({ $0.isASCII && $0.isLetter }) ? symbol + "\u{00A0}" : symbol
+    }
+
     public func format(_ value: Double) -> String {
         guard value.isFinite else { return value.isNaN ? "NaN" : (value < 0 ? "-∞" : "∞") }
         // Every style takes a notation: a percentage in percent ("1.2K%"), an amount after its
@@ -542,7 +555,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         case .always(let includingZero):
             sign = negative ? minusSign : (zero && !includingZero ? "" : "+")
         case .accounting(let always, let includingZero):
-            if negative, case .currency(let code) = style { return "(" + Self.currencySymbol(code) + body + ")" }
+            if negative, case .currency(let code) = style { return "(" + localSymbol(code) + body + ")" }
             sign = negative ? minusSign : (always && !(zero && !includingZero) ? "+" : "")
         }
         switch style {
@@ -551,7 +564,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         case .currency(let code):
             // The English symbols end in a space where they are a code ("CHF "); here the
             // placement gives the space.
-            var symbol = Self.currencySymbol(code)
+            var symbol = localSymbol(code)
             if currencyPlacement != .before { while symbol.last == "\u{00A0}" || symbol.last == " " { symbol.removeLast() } }
             switch currencyPlacement {
             case .before: return sign + symbol + body
@@ -601,7 +614,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         var negative = false
         if let first = rest.first, first == "-" || first == "+" || first == "\u{2212}" { negative = first != "+"; rest = rest.dropFirst(); skipSpaces() }
         if case .currency(let code) = style {
-            for symbol in [Self.currencySymbol(code), code.uppercased(), "$"] where !symbol.isEmpty && rest.hasPrefix(symbol) {
+            for symbol in [localSymbol(code), code.uppercased(), "$"] where !symbol.isEmpty && rest.hasPrefix(symbol) {
                 rest = rest.dropFirst(symbol.count)
                 skipSpaces()
                 break
@@ -633,7 +646,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         skipSpaces()
         // A symbol after the amount, where the locale writes it there ("1.234,50 €").
         if case .currency(let code) = style {
-            var symbol = Self.currencySymbol(code)
+            var symbol = localSymbol(code)
             while symbol.last == "\u{00A0}" || symbol.last == " " { symbol.removeLast() }
             for candidate in [symbol, code.uppercased()] where !candidate.isEmpty && rest.hasPrefix(candidate) {
                 rest = rest.dropFirst(candidate.count)
