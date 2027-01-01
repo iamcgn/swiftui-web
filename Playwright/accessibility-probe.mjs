@@ -129,6 +129,8 @@ const cmp = [...new Set(axFind(ax, n => /^cmp /.test(n.name || '')).map(n => n.n
 check(`German compact number from Intl (${cmp})`, cmp === 'cmp 1,2\u00A0Mio.');
 const sv = [...new Set(axFind(ax, n => /^sv /.test(n.name || '')).map(n => n.name))].join('|');
 check(`Swedish order from Intl.Collator (${sv})`, sv === 'sv a z ö');
+const el = [...new Set(axFind(ax, n => /^el /.test(n.name || '')).map(n => n.name))].join('|');
+check(`Greek uppercase from the browser (${el})`, el === 'el ΑΔΕΙΑ');
 check(`Russian dates from Intl (${ru})`, /^ru января\|январь\|.*1 января 2027/.test(ru));
 await browser.close();
 process.exit(ok ? 0 : 1);

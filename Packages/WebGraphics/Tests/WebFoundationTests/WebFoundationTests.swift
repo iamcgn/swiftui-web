@@ -593,6 +593,17 @@ import Foundation
 // own way.
 #if canImport(Darwin)
 @Suite struct CaseMappingTests {
+    /// Greek and Lithuanian go to the host, with the language and the direction; other
+    /// languages, and no locale, stay with the tables.
+    @Test func greekAndLithuanianGoToTheHost() {
+        let host: (String, String, Bool) -> String? = { text, language, upper in "\(language) \(upper) \(text)" }
+        #expect(_CaseMapping.throughHost("άδεια", Locale(identifier: "el_GR"), upper: true, host: host) == "el true άδεια")
+        #expect(_CaseMapping.throughHost("Ì", Locale(identifier: "lt"), upper: false, host: host) == "lt false Ì")
+        #expect(_CaseMapping.throughHost("a", Locale(identifier: "tr_TR"), upper: true, host: host) == nil)
+        #expect(_CaseMapping.throughHost("a", nil, upper: true, host: host) == nil)
+        #expect(_CaseMapping.throughHost("a", Locale(identifier: "el_GR"), upper: true, host: nil) == nil)
+    }
+
     static let words = ["ßeta", "123hello", "'hello", "1st place", "ΟΣ", "ΟΔΟΣ ΚΑΙ ΣΑΣ", "ΑΣ. Σ",
                         "i\u{0301}", "I\u{0301}", "I\u{0307}x", "Iİ", "istanbul ılık", "hello wORLD",
                         "straße", "ÉCOLE", "ǆemal ǄEMAL", "x-ray o'neil", "I\u{0323}\u{0307}", "I\u{0323}\u{0307}x"]

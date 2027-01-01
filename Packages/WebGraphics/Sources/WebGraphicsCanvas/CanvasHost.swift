@@ -2312,6 +2312,12 @@ enum IntlBridge {
                   let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
             return format.format?(time * 1000).string
         }
+        // Greek and Lithuanian case rules, from the browser's locale-aware case mapping.
+        _CaseMapping.hostMap = { text, language, upper in
+            guard let object = JSObject.global.Object.function?(text).object else { return nil }
+            let mapped = upper ? object.toLocaleUpperCase?(language) : object.toLocaleLowerCase?(language)
+            return mapped?.string
+        }
         // Other languages' sort orders ("ö" after "z" in Swedish).
         if let constructor = JSObject.global.Intl.Collator.function {
             _StringCompare.hostCollate = { lhs, rhs, locale, sensitivity, numeric in
