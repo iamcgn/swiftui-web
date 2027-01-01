@@ -292,6 +292,20 @@ if (launched) {
       const ok = !!diff && !diff.error && diff.changed >= 0.005 * diff.of && diff.changed >= 10 * Math.max(diff.control, 1);
       check(`the ${id} layer draws its own pixels`, ok, JSON.stringify(diff));
     }
+    // How long the app takes to answer each of GL JS's draw calls (its Metal frame, as JSON,
+    // from the release build), and how large the answers are, over three seconds of drawing.
+    const timing = await Promise.race([page.evaluate(() => new Promise((done) => {
+      const el = [...document.querySelectorAll('div')].find(d => d.__map), map = el.__map, ask = el.__ask, times = [];
+      el.__ask = (question) => { const t = performance.now(); const answer = ask(question); times.push([performance.now() - t, answer ? answer.length : 0]); return answer; };
+      const tick = setInterval(() => map.triggerRepaint(), 50);
+      setTimeout(() => {
+        clearInterval(tick); el.__ask = ask;
+        const ms = times.map(t => t[0]).sort((a, b) => a - b), bytes = times.reduce((n, t) => n + t[1], 0);
+        const at = (q) => ms.length ? +ms[Math.min(ms.length - 1, Math.floor(q * ms.length))].toFixed(2) : null;
+        done({ answers: ms.length, medianMs: at(0.5), p90Ms: at(0.9), maxMs: ms.length ? +ms[ms.length - 1].toFixed(2) : null, meanBytes: ms.length ? Math.round(bytes / ms.length) : 0 });
+      }, 3000);
+    })).catch(e => ({ error: String(e) })), new Promise((done) => setTimeout(() => done({ error: 'the page gave no answer in 30 s' }), 30000))]);
+    info('the app\'s draw answers (release build)', timing);
     // --moves-east <layer>: the made-up wind blows from the west, so what the layer draws should
     // move east. Two frames of the layer's own pixels (those that differ from the frame without
     // it) a second apart, compared two ways (see the check below).
