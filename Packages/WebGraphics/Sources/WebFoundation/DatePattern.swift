@@ -666,6 +666,10 @@ package enum _RelativeDateText {
     /// `Calendar.dateComponents(from:to:)` splits them (all the same sign).
     package struct Components: Hashable, Sendable {
         package var years = 0, months = 0, weeks = 0, days = 0, hours = 0, minutes = 0, seconds = 0
+        /// The calendar years between the two instants: the difference of their year numbers, which
+        /// is what a span told in years counts (2027-01-01 to 2028-12-31 is "next year", one day
+        /// short of two whole years but not two calendar years on). Nil when no instants were given.
+        package var calendarYears: Int?
         package init(years: Int = 0, months: Int = 0, weeks: Int = 0, days: Int = 0, hours: Int = 0, minutes: Int = 0, seconds: Int = 0) {
             self.years = years; self.months = months; self.weeks = weeks; self.days = days
             self.hours = hours; self.minutes = minutes; self.seconds = seconds
@@ -676,6 +680,7 @@ package enum _RelativeDateText {
             let difference = math.difference(from: start, to: end, units: units)
             years = difference[.year] ?? 0; months = difference[.month] ?? 0; weeks = difference[.weekOfYear] ?? 0
             days = difference[.day] ?? 0; hours = difference[.hour] ?? 0; minutes = difference[.minute] ?? 0; seconds = difference[.second] ?? 0
+            calendarYears = math.fields(end).year - math.fields(start).year
         }
         var isZero: Bool { years == 0 && months == 0 && weeks == 0 && days == 0 && hours == 0 && minutes == 0 && seconds == 0 }
         var isFuture: Bool { [years, months, weeks, days, hours, minutes, seconds].first { $0 != 0 }.map { $0 > 0 } ?? true }
@@ -708,7 +713,13 @@ package enum _RelativeDateText {
             if values[index + 1] * 2 >= half { values[index] += 1 }
             while index > 0, allowed.contains(index - 1), values[index] >= sizes[index - 1] { values[index - 1] += 1; index -= 1 }
         }
-        let count = values[index]
+        var count = values[index]
+        // A rounded span told in years counts calendar years, never fewer than one: Foundation
+        // says "in 1 year" from January 1 to December 31 of the next year, and "in 2 years" from
+        // December 31 to December 30 two years on, though both are one year, 11 months and 30 days.
+        if rounding, index == 0, let calendarYears = components.calendarYears {
+            count = max(1, abs(calendarYears))
+        }
         if presentation == .named, count == 1 {
             switch names[index] {
             case "day": return future ? "tomorrow" : "yesterday"
