@@ -102,6 +102,9 @@ for (const [device, viewport, scale] of [['wide', { width: 900, height: 600 }, 1
         check.draw(red); expect(`a texture with a frame: completed`, await until(() => check.handled() === 1));
         expect(`a texture with a frame: ${red}, not ${check.red()}`, check.red() === red);
       }
+      // Two shader files that include their own Shade.h, one of 3 and one of 7 (issue 1585).
+      expect('shades: the kernels are in the library', check.shades()); expect('shades: completed', await until(() => check.handled() === 1));
+      expect(`shades: 307, not ${check.value()}`, check.value() === 307);
       return wrong.concat(wrong.length ? globalThis.__swiftuiwebMetal.errors : []).join('; ');
     });
   } catch (e) { failed = String(e).slice(0, 400); }
