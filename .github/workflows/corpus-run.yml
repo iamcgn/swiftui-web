@@ -75,6 +75,63 @@ jobs:
           done
           echo "::notice::The laptop stayed busy for over five hours: this run is skipped; dispatch it again later."
           echo "clear=false" >> "$GITHUB_OUTPUT"
+  linux:
+    # The same run on GitHub's Linux machines with the Objective-C runtime SDK built for Linux
+    # hosts (swift-objc-wasm's linux-1), which takes no laptop time. Its compilers are built in
+    # the swift:6.4.4 container and need that container's C library (ubuntu-24.04's is older).
+    # The laptop job stays until this one has given the same answers.
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'claude/'))
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: OscarWeather
+            commit: b623929feaac4e9e1db5149793230f965502ebf7
+            flow: oscarweather.mjs
+            flow_args: --scene mapRadar --layers oscar-radar-layer
+    name: corpus run on Linux (${{ matrix.app }})
+    env:
+      LINUX_OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/linux-1/swift-6.4.4-RELEASE_wasm-objc-linux-x86_64.artifactbundle.tar.gz
+      LINUX_OBJC_SDK_CHECKSUM: e08233917eed43fb8cae1613331d1d6d8e1136bf53dc109aca2f77e59a5e342d
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Python, binaryen, brotli, and the Objective-C runtime wasm SDK for Linux hosts
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          scripts/apt-install.sh python3 binaryen brotli curl
+          scripts/swift-retry-crash.sh swift sdk install "$LINUX_OBJC_SDK_URL" --checksum "$LINUX_OBJC_SDK_CHECKSUM"
+          scripts/objc-sdk/add-api-notes.sh
+          swift sdk list
+          echo "LINUX_OBJC_SDK=$(swift sdk list | grep -x '.*wasm-objc[^ ]*' | grep -v int64 | head -1)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Playwright
+        run: cd Playwright && npm install && npx playwright install --with-deps chromium
+      - name: The WASI shim from npm, and software GL as the browser jobs use
+        run: |
+          real=$(command -v node)
+          mkdir -p "$RUNNER_TEMP/softgl-bin"
+          printf '#!/bin/bash\nexec "%s" --import="file://%s/Playwright/ci-local-shim.mjs" --import="file://%s/Playwright/ci-software-gl.mjs" "$@"\n' "$real" "$PWD" "$PWD" > "$RUNNER_TEMP/softgl-bin/node"
+          chmod +x "$RUNNER_TEMP/softgl-bin/node"
+          echo "$RUNNER_TEMP/softgl-bin" >> "$GITHUB_PATH"
+          echo "SWIFTUI_WEB_SOFTWARE_GL=1" >> "$GITHUB_ENV"
+      - name: Build ${{ matrix.app }} from its repository, as the scan lays it out
+        run: |
+          echo "SDK: $LINUX_OBJC_SDK"
+          scripts/run-corpus-app.sh "${{ matrix.app }}" "${{ matrix.commit }}" --ios --sdk "$LINUX_OBJC_SDK" --work "$RUNNER_TEMP/corpus-run" | tee "$RUNNER_TEMP/build.log"
+          echo "SERVE=$(tail -1 "$RUNNER_TEMP/build.log")" >> "$GITHUB_ENV"
+      - name: Run ${{ matrix.app }} in Chromium
+        run: |
+          python3 -m http.server 8790 --bind 127.0.0.1 --directory "$SERVE" >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/index.html >/dev/null && break; sleep 1; done
+          cd Playwright && node "corpus/${{ matrix.flow }}" http://127.0.0.1:8790/index.html ${{ matrix.flow_args }}
   run:
     needs: gate
     if: needs.gate.outputs.clear == 'true'
@@ -91,8 +148,9 @@ jobs:
             commit: b623929feaac4e9e1db5149793230f965502ebf7
             flow: oscarweather.mjs
             # Its own server refuses pages (no CORS header) and the test's own requests (403), so
-            # its data isn't relayed (--relay-live stays for a server that allows it).
-            flow_args: ''
+            # the run starts the app's own screenshot mode, whose made-up data stands in for it.
+            # The radar scene's layer, by the app's identifier; the wind layer has a scene of its own.
+            flow_args: --scene mapRadar --layers oscar-radar-layer
     name: corpus run (${{ matrix.app }})
     steps:
       - uses: actions/checkout@v4

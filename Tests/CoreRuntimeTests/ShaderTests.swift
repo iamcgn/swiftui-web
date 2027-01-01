@@ -54,6 +54,39 @@ import SwiftUIWebCore
         #expect(visibleFills(commands(Rectangle().fill(ShaderLibrary.sky(.float(1))).frame(width: 40, height: 40))) == 0)
     }
 
+    // #1291: a fill whose first uniform is a colour, as Apple's compile(as:) example precompiles,
+    // fits a fill with both arguments and a colour effect with only the second.
+    @Test func aColourAfterThePositionIsTheFillsFirstUniform() async throws {
+        let source = _ShaderSource(entry: "_swiftui_fn_uniformFill", parameters: [.position, .color, .float], returnsColor: true,
+                                   glsl: "\nvec4 _swiftui_fn_uniformFill(vec2 position, vec4 tint, float amount) { return tint * amount; }")
+        let function = ShaderFunction(library: .default, name: "uniformFill", _source: source)
+        try await Shader(function: function, arguments: [.color(.orange), .float(1)]).compile(as: .shapeStyle)
+        try await Shader(function: function, arguments: [.float(1)]).compile(as: .colorEffect)
+        await #expect(throws: _ShaderUnavailable.self) {
+            try await Shader(function: function, arguments: [.float(1)]).compile(as: .shapeStyle)
+        }
+        await #expect(throws: _ShaderUnavailable.self) {
+            try await Shader(function: function, arguments: [.color(.orange), .float(1)]).compile(as: .colorEffect)
+        }
+    }
+
+    // #1294: an array longer than the browser's uniform array doesn't fit, so the shader says so
+    // instead of seeing a shorter array; one that fits compiles.
+    @Test func anArrayLongerThanTheBrowserHoldsDoesntCompile() async throws {
+        let source = _ShaderSource(entry: "_swiftui_fn_lengthCheck", parameters: [.position, .color, .floatArray], returnsColor: true, glsl: "")
+        let function = ShaderFunction(library: .default, name: "lengthCheck", _source: source)
+        let capacity = _ShaderSource.arrayCapacity
+        try await Shader(function: function, arguments: [.floatArray(Array(repeating: 0, count: capacity))]).compile(as: .colorEffect)
+        await #expect(throws: _ShaderUnavailable.self) {
+            try await Shader(function: function, arguments: [.floatArray(Array(repeating: 0, count: capacity + 1))]).compile(as: .colorEffect)
+        }
+        let colors = _ShaderSource(entry: "_swiftui_fn_palette", parameters: [.position, .color, .colorArray], returnsColor: true, glsl: "")
+        let palette = ShaderFunction(library: .default, name: "palette", _source: colors)
+        await #expect(throws: _ShaderUnavailable.self) {
+            try await Shader(function: palette, arguments: [.colorArray(Array(repeating: .red, count: capacity + 1))]).compile(as: .colorEffect)
+        }
+    }
+
     @Test func compilingAShaderThrows() async {
         await #expect(throws: _ShaderUnavailable.self) {
             try await ShaderLibrary.memberCardPaper().compile(as: .colorEffect)
