@@ -82,6 +82,7 @@ if (relayLive) {
 // wind, 10 m/s everywhere (u 10, v 0), each with its own tile's bounds. The data is the test's.
 const madeUpWind = process.argv.includes('--made-up-wind');
 const windAsked = new Map();
+const declined = new Set();
 if (madeUpWind) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, OPTIONS' };
   const tileLatitude = (y, z) => { const n = Math.PI - 2 * Math.PI * y / 2 ** z; return 180 / Math.PI * Math.atan(Math.sinh(n)); };
@@ -102,6 +103,9 @@ if (madeUpWind) {
       const bounds = { north: tileLatitude(y, z), south: tileLatitude(y + 1, z), west: x / 2 ** z * 360 - 180, east: (x + 1) / 2 ** z * 360 - 180 };
       return json({ gridWidth: samples, gridHeight: samples, bounds, u: Array(samples * samples).fill(10), v: Array(samples * samples).fill(0) });
     }
+    // Value grids and colormaps aren't made up: the app takes an empty frame for the grid and
+    // draws the particles in its own colour. These 404s are the test's, not faults of the page.
+    declined.add(`${u.hostname}${u.pathname}`);
     return route.fulfill({ status: 404, headers: cors, body: '' });
   });
 }
@@ -288,6 +292,50 @@ if (launched) {
       const ok = !!diff && !diff.error && diff.changed >= 0.005 * diff.of && diff.changed >= 10 * Math.max(diff.control, 1);
       check(`the ${id} layer draws its own pixels`, ok, JSON.stringify(diff));
     }
+    // --moves-east <layer>: the made-up wind blows from the west, so what the layer draws should
+    // move east. Two frames of the layer's own pixels (those that differ from the frame without
+    // it) half a second apart, matched against each other at every shift up to 40 pixels: the
+    // best eastward shift has to match clearly better than the best westward one.
+    const eastArg = process.argv.indexOf('--moves-east');
+    const eastId = eastArg > 0 ? process.argv[eastArg + 1] : null;
+    if (eastId && state.present.includes(eastId)) {
+      const motion = await Promise.race([page.evaluate((id) => new Promise((done) => {
+        const el = [...document.querySelectorAll('div')].find(d => d.__map), map = el.__map;
+        const grab = () => new Promise((got, no) => {
+          const t = setTimeout(() => no(new Error('no frame drawn in 10 s')), 10000);
+          map.once('render', () => {
+            clearTimeout(t);
+            const gl = map.getCanvas().getContext('webgl2');
+            const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+            gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); got({ px, w, h });
+          }); map.triggerRepaint();
+        });
+        const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        (async () => {
+          el.__metalSkip = id; await wait(500);
+          const base = await grab();
+          el.__metalSkip = null; await wait(500);
+          const a = await grab(); await wait(500); const b = await grab();
+          const mask = (f) => { const m = new Uint8Array(f.w * f.h); for (let i = 0, j = 0; i < f.px.length; i += 4, j++) m[j] = Math.abs(f.px[i] - base.px[i]) + Math.abs(f.px[i + 1] - base.px[i + 1]) + Math.abs(f.px[i + 2] - base.px[i + 2]) > 12 ? 1 : 0; return m; };
+          const ma = mask(a), mb = mask(b), w = a.w, h = a.h;
+          const points = []; for (let j = 0; j < ma.length; j++) if (ma[j]) points.push(j);
+          const R = 40, score = (dx, dy) => { let n = 0; for (const j of points) { const x = j % w + dx, y = ((j / w) | 0) + dy; if (x >= 0 && x < w && y >= 0 && y < h && mb[y * w + x]) n++; } return n; };
+          let east = { n: -1 }, west = { n: -1 }, north = { n: -1 }, south = { n: -1 };
+          for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+            if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) continue;
+            const s = score(dx, dy);
+            // readPixels rows run bottom up, so a larger y is further north.
+            if (Math.abs(dy) < Math.abs(dx)) { if (dx > 0 && s > east.n) east = { n: s, dx, dy }; if (dx < 0 && s > west.n) west = { n: s, dx, dy }; }
+            else if (Math.abs(dx) < Math.abs(dy)) { if (dy > 0 && s > north.n) north = { n: s, dx, dy }; if (dy < 0 && s > south.n) south = { n: s, dx, dy }; }
+          }
+          done({ points: points.length, still: score(0, 0), east, west, north, south });
+        })().catch((e) => done({ error: String(e) }));
+      }), eastId).catch(e => ({ error: String(e) })),
+        new Promise((done) => setTimeout(() => done({ error: 'the page gave no answer in 90 s' }), 90000))]);
+      info(`motion of ${eastId}`, motion);
+      const others = motion && !motion.error ? Math.max(motion.west.n, motion.north.n, motion.south.n, 1) : 0;
+      check(`the ${eastId} layer moves east with a west wind`, !!motion && !motion.error && motion.points >= 100 && motion.east.n >= 1.2 * others, JSON.stringify(motion));
+    }
   }
 }
 info('network requests (host and path)', [...requests.entries()].map(([k, n]) => `${k} x${n}`).slice(0, 60));
@@ -301,8 +349,12 @@ if (madeUpWind) info('wind requests the test answered', Object.fromEntries(windA
 // them one for one, are reported apart.
 const corsRefusals = problems.filter(p => /blocked by CORS policy/.test(p));
 let failedLoads = corsRefusals.length;
+let declinedLoads = problems.filter(p => p.startsWith('HTTP 404: ') && declined.has(p.slice(10))).length;
+if (declined.size) info('requests the test answered with 404 on purpose', [...declined]);
 const otherProblems = problems.filter(p => {
   if (/blocked by CORS policy/.test(p)) return false;
+  if (p.startsWith('HTTP 404: ') && declined.has(p.slice(10))) return false;
+  if (/status of 404/.test(p) && declinedLoads > 0) { declinedLoads--; return false; }
   if (/Failed to load resource: net::ERR_FAILED/.test(p) && failedLoads > 0) { failedLoads--; return false; }
   return true;
 });
