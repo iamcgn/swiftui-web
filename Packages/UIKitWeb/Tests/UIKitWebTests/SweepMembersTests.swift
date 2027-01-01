@@ -23,6 +23,14 @@ import UIKit
         #expect(UIFont(descriptor: plain, size: 0).weight == .regular && !UIFont(descriptor: plain, size: 0).resolved.italic)
     }
 
+    /// MakeItSo's rounded titles start from a text style's descriptor.
+    @Test func aTextStylesDescriptorIsItsPreferredFonts() throws {
+        let title = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .largeTitle)
+        #expect(title.pointSize == UIFont.preferredFont(forTextStyle: .largeTitle).pointSize)
+        let bold = try #require(title.withSymbolicTraits(.traitBold))
+        #expect(bold.symbolicTraits.contains(.traitBold) && bold.pointSize == title.pointSize)
+    }
+
     /// Highlightr's theme fonts: a family and a face make a descriptor, and the face picks the
     /// weight and slant; the system font's family name stands for the system font.
     @Test func fontDescriptorsFromAttributes() {
