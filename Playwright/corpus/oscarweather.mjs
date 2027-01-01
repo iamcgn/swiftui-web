@@ -293,7 +293,7 @@ if (launched) {
       check(`the ${id} layer draws its own pixels`, ok, JSON.stringify(diff));
     }
     // How long the app takes to answer each of GL JS's draw calls (its Metal frame, as JSON,
-    // from the debug build the run makes, for the app's screenshot mode), and how large the answers are, over three seconds of drawing.
+    // in the build the run made: debug unless the run asked for release), and how large the answers are, over three seconds of drawing.
     const timing = await Promise.race([page.evaluate(() => new Promise((done) => {
       const el = [...document.querySelectorAll('div')].find(d => d.__map), map = el.__map, ask = el.__ask, times = [];
       let lastParts = null, lastBufferBytes = null;
@@ -319,7 +319,7 @@ if (launched) {
           medianDrawMs: median(2), medianWriteMs: median(3), medianParseMs: median(4), lastWriteParts: lastParts, lastBufferBytes });
       }, 3000);
     })).catch(e => ({ error: String(e) })), new Promise((done) => setTimeout(() => done({ error: 'the page gave no answer in 30 s' }), 30000))]);
-    info('the app\'s draw answers (debug build)', timing);
+    info('the app\'s draw answers', timing);
     // --moves-east <layer>: the made-up wind blows from the west, so what the layer draws should
     // move east. Two frames of the layer's own pixels (those that differ from the frame without
     // it) a second apart, compared two ways (see the check below).
