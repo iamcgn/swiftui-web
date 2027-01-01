@@ -583,6 +583,23 @@ def dependency_names(dep):
     return None, None, None
 
 
+def app_holding_library(root, local_targets, members):
+    """The repository's one local library whose files hold the Xcode app target's `@main`, when
+    the app's files are all in it and nothing else of the repository depends on it, or None."""
+    members = set(members)
+    if not members:
+        return None
+    holders = [t for t in local_targets if not t["executable"] and not t.get("macro") and members & set(t["files"])]
+    if len(holders) != 1 or not members <= set(holders[0]["files"]):
+        return None
+    holder = holders[0]
+    if any(holder["module"] in t.get("deps", []) for t in local_targets if t is not holder):
+        return None
+    if not any(re.search(r"^\s*@main\b", (root / f).read_text(errors="replace"), re.M) for f in members if (root / f).is_file()):
+        return None
+    return holder
+
+
 def claimed_package_dirs(packages):
     """The folders the repository's own packages take from the app target. A manifest that
     declares no targets takes none: CriticalMaps keeps an empty `iOS/Package.swift` only so that
@@ -1661,6 +1678,14 @@ def describe_app(entry, root: Path, work: Path = None):
         })
         notes.append(f"checked-in pod {p['source_root']}: module {p['module']}, {len(p['files'])} files")
     executable_locals = [t for t in targets[:local_count] if t["executable"]]
+    holder = app_holding_library(root, targets[:local_count], app_target[1] if app_target else set()) \
+        if not app_files and not executable_locals else None
+    if holder:
+        # CleanArchitecture's Xcode app compiles the folder its package builds as a library, @main
+        # included: that library is the app, built as an executable.
+        holder["executable"] = True
+        executable_locals = [holder]
+        notes.append(f"app target: {holder['module']}, the library whose files the Xcode app compiles, @main included")
     if not app_files and executable_locals:
         executable_locals[0]["app"] = True
     elif app_files:
