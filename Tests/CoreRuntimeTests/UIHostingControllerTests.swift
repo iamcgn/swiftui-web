@@ -98,6 +98,20 @@ import Foundation
 
     /// ios/representable/hostingcollection: list cells hosting 20, 60 and 100 pt colours size
     /// themselves to 56 (the floor), 90 and 130 (15 pt margins above and below) and stack.
+    /// A subclass written for a storyboard compiles and makes its controller through
+    /// `init?(coder:rootView:)`; `_disableSafeArea` empties the safe area regions.
+    @Test func aStoryboardSubclassAndTheSafeAreaSwitch() {
+        final class Hosted: UIHostingController<Text> {
+            required init?(coder: NSCoder) { super.init(coder: coder, rootView: Text("From a storyboard")) }
+        }
+        #expect(Hosted(coder: NSCoder()) != nil)
+        let controller = UIHostingController(rootView: Text("x"))
+        controller._disableSafeArea = true
+        #expect(controller.safeAreaRegions.isEmpty && controller._disableSafeArea)
+        controller._disableSafeArea = false
+        #expect(controller.safeAreaRegions == .all)
+    }
+
     @Test func hostedCollectionCellsSelfSize() {
         let scene = UIKitScene.shared
         scene.removeAllWindows()

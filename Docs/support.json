@@ -2014,8 +2014,8 @@
         },
         {
           "api": "UIHostingController",
-          "status": "partial",
-          "notes": "init(rootView:), rootView (animated under withAnimation), sizeThatFits(in:), sizingOptions (preferredContentSize kept current, intrinsicContentSize invalidated on change), safeAreaRegions (a navigation or tab bar's safe area is the content's; empty regions fill the view); navigationTitle and toolbar items become the navigation item's title and bar buttons; the SwiftUI runtime paints into the UIKit scene's display list, takes touches and joins the semantics tree through UIKitWeb's hosting SPI",
+          "status": "full",
+          "notes": "init(rootView:), init?(coder:rootView:) (a subclass's required init?(coder:) calls it; the web's coder holds nothing, so it makes the controller init(rootView:) does), _disableSafeArea (UIKit's private switch apps set, as empty safeAreaRegions), rootView (animated under withAnimation), sizeThatFits(in:), sizingOptions (preferredContentSize kept current, intrinsicContentSize invalidated on change), safeAreaRegions (a navigation or tab bar's safe area is the content's; empty regions fill the view); navigationTitle and toolbar items become the navigation item's title and bar buttons; the SwiftUI runtime paints into the UIKit scene's display list, takes touches and joins the semantics tree through UIKitWeb's hosting SPI",
           "fixtures": [
             "ios/representable/hostingnav",
             "ios/representable/hostingsizing",
@@ -2712,8 +2712,8 @@
         },
         {
           "api": "CALayer drawing (draw(in:), display(), setNeedsDisplay, needsDisplayOnBoundsChange, CALayerDelegate draw and display)",
-          "status": "partial",
-          "notes": "objc-bridging (2026-12-28): a layer that draws itself records draw(in:) (or its delegate's draw(_:in:)) before the next paint after setNeedsDisplay, unless its delegate implements display(_:), which then updates the layer itself and neither drawing callback runs (2026-12-29), painted as its content at its place; a new size draws again only with needsDisplayOnBoundsChange, otherwise the drawing is stretched by contentsGravity",
+          "status": "full",
+          "notes": "objc-bridging (2026-12-28): a layer that draws itself records draw(in:) (or its delegate's draw(_:in:)) before the next paint after setNeedsDisplay, unless its delegate implements display(_:), which then updates the layer itself and neither drawing callback runs (2026-12-29), painted as its content at its place; a new size draws again only with needsDisplayOnBoundsChange, otherwise the drawing is stretched by contentsGravity. Checked against Core Animation's whole drawing surface (2027-01-01): draw(in:)'s context is the bounds' size, so its clip box is the bounds; setNeedsDisplay(_:) draws only that rect again, with the context clipped to it and the earlier drawing kept everywhere else, as the backing store is (an app that adds one stroke at a time keeps its strokes); displayIfNeeded, needsDisplay(), needsDisplay(forKey:) for keys set by setValue(_:forKey:), layerWillDraw(_:), render(in:); drawsAsynchronously is accepted, as drawing here is recorded, not rasterized on a thread.",
           "noFixture": "Recorded drawing checked command by command: CustomLayerDrawingTests."
         },
         {
