@@ -7,26 +7,149 @@ import WebFoundation   // NSNumber (a shape layer's dash lengths)
 import Foundation
 #endif
 
-/// The timing curve a property animator plays.
+/// How a timing provider describes its curve.
+public enum UITimingCurveType: Int, Sendable { case builtin = 0, cubic, spring, composed }
+
+/// The timing curve a property animator plays: cubic, spring, or both (a composed provider,
+/// whose spring wins here). An app's own provider answers the same three questions.
 public protocol UITimingCurveProvider {
-    var animationCurve: AnimationCurveBox { get }
+    var timingCurveType: UITimingCurveType { get }
+    var cubicTimingParameters: UICubicTimingParameters? { get }
+    var springTimingParameters: UISpringTimingParameters? { get }
 }
 
+extension UITimingCurveProvider {
+    /// The curve the animator plays.
+    var _curve: AnimationCurve { springTimingParameters?.curve ?? cubicTimingParameters?.curve ?? .easeInOut }
+}
+
+/// A cubic Bézier timing curve: one of UIKit's named curves or two control points.
 public final class UICubicTimingParameters: UITimingCurveProvider {
-    public let animationCurve: AnimationCurveBox
-    public init(animationCurve curve: UIView.AnimationCurve) { animationCurve = AnimationCurveBox(curve.animationCurve) }
-    init(curve: AnimationCurve) { animationCurve = AnimationCurveBox(curve) }
+    let curve: AnimationCurve
+    public let animationCurve: UIView.AnimationCurve
+    public let controlPoint1: CGPoint
+    public let controlPoint2: CGPoint
+    public let timingCurveType: UITimingCurveType
+
+    /// UIKit's default curve, ease in and out.
+    public convenience init() { self.init(animationCurve: .easeInOut) }
+
+    public init(animationCurve curve: UIView.AnimationCurve) {
+        self.curve = curve.animationCurve
+        animationCurve = curve
+        let points = Self.points(curve)
+        controlPoint1 = points.0
+        controlPoint2 = points.1
+        timingCurveType = .builtin
+    }
+
     public init(controlPoint1 point1: CGPoint, controlPoint2 point2: CGPoint) {
-        animationCurve = AnimationCurveBox(.cubic(Double(point1.x), Double(point1.y), Double(point2.x), Double(point2.y)))
+        curve = .cubic(Double(point1.x), Double(point1.y), Double(point2.x), Double(point2.y))
+        animationCurve = .easeInOut
+        controlPoint1 = point1
+        controlPoint2 = point2
+        timingCurveType = .cubic
+    }
+
+    /// An animation option's curve (`runningPropertyAnimator(withDuration:delay:options:…)`).
+    convenience init(curve: AnimationCurve) {
+        switch curve {
+        case .easeIn: self.init(animationCurve: .easeIn)
+        case .easeOut: self.init(animationCurve: .easeOut)
+        case .linear: self.init(animationCurve: .linear)
+        case .cubic(let x1, let y1, let x2, let y2): self.init(controlPoint1: CGPoint(x: x1, y: y1), controlPoint2: CGPoint(x: x2, y: y2))
+        default: self.init(animationCurve: .easeInOut)
+        }
+    }
+
+    public var cubicTimingParameters: UICubicTimingParameters? { self }
+    public var springTimingParameters: UISpringTimingParameters? { nil }
+
+    /// The control points of UIKit's named curves, as Core Animation's timing functions have them.
+    private static func points(_ curve: UIView.AnimationCurve) -> (CGPoint, CGPoint) {
+        switch curve {
+        case .easeInOut: return (CGPoint(x: 0.42, y: 0), CGPoint(x: 0.58, y: 1))
+        case .easeIn: return (CGPoint(x: 0.42, y: 0), CGPoint(x: 1, y: 1))
+        case .easeOut: return (CGPoint(x: 0, y: 0), CGPoint(x: 0.58, y: 1))
+        case .linear: return (CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 1))
+        }
     }
 }
 
+/// A damped spring's timing: a damping ratio over the animator's duration, or a spring of its own
+/// (mass, stiffness and damping, or iOS 17's duration and bounce) whose settling time the
+/// animator plays instead, as UIKit does.
 public final class UISpringTimingParameters: UITimingCurveProvider {
-    public let animationCurve: AnimationCurveBox
-    public init(dampingRatio ratio: CGFloat, initialVelocity velocity: CGVector = .zero) {
-        animationCurve = AnimationCurveBox(.spring(damping: Double(ratio), velocity: Double(velocity.dy)))
+    let curve: AnimationCurve
+    public let initialVelocity: CGVector
+    /// The spring's own terms, when it has them: they set how long the run lasts.
+    let physics: (mass: Double, stiffness: Double, damping: Double)?
+
+    /// A critically damped spring.
+    public convenience init() { self.init(dampingRatio: 1, initialVelocity: .zero) }
+
+    public convenience init(dampingRatio ratio: CGFloat) { self.init(dampingRatio: ratio, initialVelocity: .zero) }
+
+    public init(dampingRatio ratio: CGFloat, initialVelocity velocity: CGVector) {
+        curve = .spring(damping: Double(ratio), velocity: Double(velocity.dy))
+        initialVelocity = velocity
+        physics = nil
     }
-    public init() { animationCurve = AnimationCurveBox(.spring(damping: 1, velocity: 0)) }
+
+    public init(mass: CGFloat, stiffness: CGFloat, damping: CGFloat, initialVelocity velocity: CGVector) {
+        let critical = 2 * (Double(stiffness) * Double(mass)).squareRoot()
+        curve = .spring(damping: critical > 0 ? min(1, Double(damping) / critical) : 1, velocity: Double(velocity.dy))
+        initialVelocity = velocity
+        physics = (Double(mass), Double(stiffness), Double(damping))
+    }
+
+    /// A spring that settles in about `duration` seconds (its perceptual duration), bouncing more
+    /// as `bounce` goes from 0 to 1, in SwiftUI's terms.
+    public init(duration: Double, bounce: CGFloat = 0, initialVelocity velocity: CGVector = .zero) {
+        let ratio = bounce >= 0 ? 1 - Double(bounce) : 1 / (1 + Double(bounce))
+        let omega = 2 * Double.pi / max(0.001, duration)
+        curve = .spring(damping: min(1, ratio), velocity: Double(velocity.dy))
+        initialVelocity = velocity
+        physics = (1, omega * omega, 2 * ratio * omega)
+    }
+
+    public var timingCurveType: UITimingCurveType { .spring }
+    public var cubicTimingParameters: UICubicTimingParameters? { nil }
+    public var springTimingParameters: UISpringTimingParameters? { self }
+
+    /// How long a spring of its own takes to come to rest (CASpringAnimation's settling time).
+    @MainActor var settlingDuration: Double? {
+        guard let physics else { return nil }
+        let spring = CASpringAnimation(keyPath: nil)
+        spring.mass = CGFloat(physics.mass)
+        spring.stiffness = CGFloat(physics.stiffness)
+        spring.damping = CGFloat(physics.damping)
+        spring.initialVelocity = initialVelocity.dy
+        return spring.settlingDuration
+    }
+}
+
+/// What an animator does: start, pause, stop, finish and scrub, as UIKit's protocols name it.
+@preconcurrency @MainActor
+public protocol UIViewAnimating: AnyObject {
+    var state: UIViewAnimatingState { get }
+    var isRunning: Bool { get }
+    var isReversed: Bool { get set }
+    var fractionComplete: CGFloat { get set }
+    func startAnimation()
+    func startAnimation(afterDelay delay: Double)
+    func pauseAnimation()
+    func stopAnimation(_ withoutFinishing: Bool)
+    func finishAnimation(at finalPosition: UIViewAnimatingPosition)
+}
+
+/// An animator that takes more animation blocks and completions while it exists.
+@preconcurrency @MainActor
+public protocol UIViewImplicitlyAnimating: UIViewAnimating {
+    func addAnimations(_ animation: @escaping () -> Void, delayFactor: CGFloat)
+    func addAnimations(_ animation: @escaping () -> Void)
+    func addCompletion(_ completion: @escaping (UIViewAnimatingPosition) -> Void)
+    func continueAnimation(withTimingParameters parameters: (any UITimingCurveProvider)?, durationFactor: CGFloat)
 }
 
 /// The animator's position at the end of a run, for completions.
@@ -35,7 +158,7 @@ public enum UIViewAnimatingState: Int, Sendable { case inactive = 0, active, sto
 
 /// A class that animates changes to views and allows the dynamic modification of those animations.
 @preconcurrency @MainActor
-open class UIViewPropertyAnimator {
+open class UIViewPropertyAnimator: UIViewImplicitlyAnimating {
     public let duration: Double
     public private(set) var timingParameters: (any UITimingCurveProvider)?
     open var delay: Double = 0
@@ -85,7 +208,9 @@ open class UIViewPropertyAnimator {
         return animator
     }
 
-    open func addAnimations(_ animation: @escaping () -> Void, delayFactor: CGFloat = 0) {
+    open func addAnimations(_ animation: @escaping () -> Void) { addAnimations(animation, delayFactor: 0) }
+
+    open func addAnimations(_ animation: @escaping () -> Void, delayFactor: CGFloat) {
         let factor = Double(min(1, max(0, delayFactor)))
         if factor > 0 { delayed.append((animation, factor)) } else { animations.append(animation) }
         // Added while running: the block joins the group from where it is, a delay factor
@@ -143,7 +268,7 @@ open class UIViewPropertyAnimator {
         if group == nil { makeGroup() }
         guard let group else { return }
         let remaining = durationFactor > 0 ? duration * Double(durationFactor) : max(0.001, duration * (1 - group.fraction))
-        group.restart(curve: parameters?.animationCurve.curve ?? group.curve, duration: remaining)
+        group.restart(curve: parameters?._curve ?? group.curve, duration: remaining)
         if let parameters { timingParameters = parameters }
         startAnimation()
     }
@@ -203,8 +328,11 @@ open class UIViewPropertyAnimator {
 
     /// Runs the blocks inside a fresh group (the models take the end values; painting interpolates).
     private func makeGroup() {
-        let curve = timingParameters?.animationCurve.curve ?? .easeInOut
-        let group = UIViewAnimationGroup(duration: duration, delay: delay, curve: curve)
+        let curve = timingParameters?._curve ?? .easeInOut
+        // A spring of its own (mass and stiffness, or duration and bounce) plays for as long as it
+        // takes to settle, whatever duration the animator was given.
+        let played = timingParameters?.springTimingParameters?.settlingDuration ?? duration
+        let group = UIViewAnimationGroup(duration: played, delay: delay, curve: curve)
         group.completion = { [weak self] _ in self?.didFinish() }
         group.hitTestsPresentation = !isManualHitTestingEnabled
         group.blocksInteraction = !isUserInteractionEnabled
