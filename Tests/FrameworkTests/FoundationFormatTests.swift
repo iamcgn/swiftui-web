@@ -681,3 +681,46 @@ extension Locale: CurrencyNaming {}
     }
 }
 #endif
+
+#if canImport(Darwin)
+/// What Apple's length, mass and energy formatters choose for a value in meters, kilograms or
+/// joules in four locales, printed as QPROBE lines so that the wasm formatters' unit thresholds
+/// can be set to Apple's (QuantityFormatters.swift says they are not yet measured).
+@Suite struct AppleQuantityFormatterProbe {
+    @Test func printApplesChoices() {
+        let locales = ["en_US", "en_GB", "de_DE", "fr_FR"]
+        let meters: [Double] = [0.005, 0.01, 0.05, 0.1, 0.3, 0.5, 0.9, 0.99, 1, 1.5, 10, 100, 160, 161, 500, 999, 1000, 1500, 5000, 16_093]
+        let kilograms: [Double] = [0.001, 0.01, 0.1, 0.25, 0.45, 0.46, 0.5, 0.99, 1, 5, 70, 1000, 2000]
+        let joules: [Double] = [1, 500, 999, 1000, 4184, 10_000, 1_046_000]
+        for identifier in locales {
+            let locale = Locale(identifier: identifier)
+            for style in [Formatter.UnitStyle.medium, .long] {
+                let length = LengthFormatter()
+                length.locale = locale
+                length.unitStyle = style
+                for value in meters { print("QPROBE length \(identifier) \(style.rawValue) \(value) => \(length.string(fromMeters: value))") }
+                length.isForPersonHeightUse = true
+                for value in [0.5, 1.0, 1.75, 2.1] { print("QPROBE height \(identifier) \(style.rawValue) \(value) => \(length.string(fromMeters: value))") }
+                let mass = MassFormatter()
+                mass.locale = locale
+                mass.unitStyle = style
+                for value in kilograms { print("QPROBE mass \(identifier) \(style.rawValue) \(value) => \(mass.string(fromKilograms: value))") }
+                mass.isForPersonMassUse = true
+                for value in [3.5, 70.0] { print("QPROBE personmass \(identifier) \(style.rawValue) \(value) => \(mass.string(fromKilograms: value))") }
+                let energy = EnergyFormatter()
+                energy.locale = locale
+                energy.unitStyle = style
+                for value in joules { print("QPROBE energy \(identifier) \(style.rawValue) \(value) => \(energy.string(fromJoules: value))") }
+                energy.isForFoodEnergyUse = true
+                for value in [4184.0, 1_046_000] { print("QPROBE food \(identifier) \(style.rawValue) \(value) => \(energy.string(fromJoules: value))") }
+            }
+        }
+        // The ISO lists, which the wasm Locale gives as ISO 639-1 and 3166-1 only.
+        let languages = Locale.isoLanguageCodes
+        print("LPROBE languages \(languages.count) two-letter \(languages.filter { $0.count == 2 }.count) others \(languages.filter { $0.count != 2 }.joined(separator: ","))")
+        let regions = Locale.isoRegionCodes
+        print("LPROBE regions \(regions.count) others \(regions.filter { $0.count != 2 }.joined(separator: ","))")
+        #expect(Bool(true))
+    }
+}
+#endif
