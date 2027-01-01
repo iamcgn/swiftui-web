@@ -620,7 +620,7 @@ public final class _WebGLRenderCommandEncoder: MTLRenderCommandEncoder {
                     data.open()
                     data.key("s"); data.string(stage)
                     data.key("u"); data.string(texture)
-                    data.key("o"); data.int(offset)
+                    data.key("o"); data.string(offset)
                     switch buffers[index] {
                     case .buffer(let buffer, let byteOffset)?:
                         frame.use(buffer)
