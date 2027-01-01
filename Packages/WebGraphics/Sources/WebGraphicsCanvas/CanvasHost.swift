@@ -2259,6 +2259,8 @@ enum IntlBridge {
     nonisolated(unsafe) private static var formatters: [String: JSObject] = [:]
     /// One `Intl.DisplayNames` per locale and kind of code, made on first use.
     nonisolated(unsafe) private static var displayNames: [String: JSObject] = [:]
+    /// One `TextDecoder` per legacy encoding, made on first use.
+    nonisolated(unsafe) private static var textDecoders: [String: JSObject] = [:]
     /// One `Intl.ListFormat` per locale, type and width, made on first use.
     nonisolated(unsafe) private static var listFormats: [String: JSObject] = [:]
 
@@ -2293,6 +2295,22 @@ enum IntlBridge {
                 // `of` throws a RangeError for a malformed code; an undefined answer is unknown.
                 guard code.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }), !code.isEmpty else { return nil }
                 return names.of?(code.replacingOccurrences(of: "_", with: "-")).string
+            }
+        }
+        if JSObject.global.TextDecoder.function != nil {
+            // Text in the East Asian legacy encodings, through the browser's WHATWG tables; a
+            // replacement character means bytes the encoding doesn't hold.
+            _TextEncoding.hostDecode = { bytes, label in
+                let decoder: JSObject
+                if let known = textDecoders[label] {
+                    decoder = known
+                } else {
+                    guard let made = JSObject.global.TextDecoder.function?.new(label) else { return nil }
+                    decoder = made
+                    textDecoders[label] = made
+                }
+                guard let text = decoder.decode?(JSTypedArray<UInt8>(bytes)).string else { return nil }
+                return text.contains("\u{FFFD}") ? nil : text
             }
         }
         if intl.ListFormat.function != nil {

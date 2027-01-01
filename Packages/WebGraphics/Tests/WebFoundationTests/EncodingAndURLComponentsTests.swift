@@ -12,6 +12,20 @@ import Foundation
         (.utf32BigEndian, .utf32BigEndian), (.utf32LittleEndian, .utf32LittleEndian),
     ]
 
+    /// The East Asian legacy encodings read through the host's decoder, by their WHATWG labels.
+    @Test func legacyEncodingsReadThroughTheHost() {
+        let saved = _TextEncoding.hostDecode
+        defer { _TextEncoding.hostDecode = saved }
+        _TextEncoding.hostDecode = { bytes, label in "\(label):\(bytes.count)" }
+        #expect(_TextEncoding.decodeThroughHost([0x82, 0xA0], rawValue: String.Encoding.shiftJIS.rawValue) == "shift_jis:2")
+        #expect(_TextEncoding.decodeThroughHost([1], rawValue: String.Encoding.japaneseEUC.rawValue) == "euc-jp:1")
+        #expect(_TextEncoding.decodeThroughHost([1], rawValue: String.Encoding.iso2022JP.rawValue) == "iso-2022-jp:1")
+        #expect(_TextEncoding.decodeThroughHost([1], rawValue: 0x8000_0632) == "gb18030:1")
+        #expect(_TextEncoding.decodeThroughHost([1], rawValue: String.Encoding.symbol.rawValue) == nil)
+        _TextEncoding.hostDecode = nil
+        #expect(_TextEncoding.decodeThroughHost([0x82, 0xA0], rawValue: String.Encoding.shiftJIS.rawValue) == nil)
+    }
+
     @Test(arguments: pairs) func encodingMatchesFoundation(_ pair: (_TextEncoding, String.Encoding)) {
         for text in Self.samples {
             let ours = _TextEncoding.encode(text, as: pair.0)

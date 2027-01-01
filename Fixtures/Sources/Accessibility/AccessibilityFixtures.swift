@@ -100,8 +100,14 @@ public enum AccessibilityFixtures {
             ForEach(["fi_FI", "tr_TR"], id: \.self) { identifier in
                 Text(AccessibilityFixtures.list(["a", "b", "c"], identifier))
             }
+            Text(AccessibilityFixtures.shiftJIS([0x82, 0xA0, 0x82, 0xA2, 0x82, 0xA4]))
         }
         .padding()
+    }
+
+    /// Shift JIS bytes read as text (the browser's TextDecoder on wasm).
+    static func shiftJIS(_ bytes: [UInt8]) -> String {
+        "sjis " + (String(data: Data(bytes), encoding: .shiftJIS) ?? "none")
     }
 
     static func list(_ items: [String], _ identifier: String) -> String {

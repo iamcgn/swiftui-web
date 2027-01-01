@@ -118,5 +118,8 @@ ax = await axTree();
 // A text can show as a node and its static text child: each list counted once.
 const lists = [...new Set(axFind(ax, n => /^a, b /.test(n.name || '')).map(n => n.name))].join('|');
 check(`lists in Finnish and Turkish from Intl (${lists})`, lists === 'a, b ja c|a, b ve c');
+// Shift JIS bytes read through the browser's TextDecoder.
+const sjis = [...new Set(axFind(ax, n => /^sjis /.test(n.name || '')).map(n => n.name))].join('|');
+check(`Shift JIS text through TextDecoder (${sjis})`, sjis === 'sjis あいう');
 await browser.close();
 process.exit(ok ? 0 : 1);
