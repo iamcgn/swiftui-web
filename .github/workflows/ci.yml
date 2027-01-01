@@ -470,7 +470,7 @@ jobs:
           python3 -m http.server ${PORT_8765} --bind 127.0.0.1 --directory Examples/Counter >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8765}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node counter.mjs http://127.0.0.1:${PORT_8765}/index.html --shot ../.build/counter.png)
-          scripts/size-gate.sh Examples/Counter
+          SIZE_GATE_NO_MODULES="WebFoundationFormats" scripts/size-gate.sh Examples/Counter
           # The WebGL painter (decision 0026): auto leaves software WebGL alone, forced WebGL
           # matches Canvas2D, auto switches on a slow frame, and the fallbacks paint.
           (cd Playwright && node webgl-painter-probe.mjs http://127.0.0.1:${PORT_8765}/index.html --out ../.build/apps/webgl-painter)
@@ -498,6 +498,14 @@ jobs:
           python3 -m http.server ${PORT_8788} --bind 127.0.0.1 --directory Examples/MetalMapDemo >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8788}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node metal-map-probe.mjs http://127.0.0.1:${PORT_8788}/index.html --out ../.build/apps/metal-map-probe)
+      - name: See-through Metal views (Examples/SeeThroughMetal) — what is painted behind a see-through MTKView shows through it, and an opaque one covers it (issue 1589)
+        if: matrix.part == 'examples'
+        run: |
+          . ~/.swiftly/env.sh
+          scripts/build-wasm.sh Examples/SeeThroughMetal
+          python3 -m http.server ${PORT_8785} --bind 127.0.0.1 --directory Examples/SeeThroughMetal >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8785}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node see-through-metal-probe.mjs http://127.0.0.1:${PORT_8785}/index.html --out ../.build/apps/see-through-metal-probe)
       - name: Metal on WebGPU (Examples/MetalDemo) — cubes from a .metal file, particles, a fractal and a glow from compute kernels, and draw calls, each read back from its MTKView on a software GPU (decision 0032)
         if: matrix.part == 'examples'
         run: |

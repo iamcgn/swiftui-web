@@ -78,8 +78,10 @@ package final class OffsetNode<Content: View>: UnaryLayoutModifierNode<Content, 
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
         let offset = hitTestOffset
+        var moved = context
+        moved.elementOffset = CGPoint(x: context.elementOffset.x + offset.x, y: context.elementOffset.y + offset.y)
         paintTransformed(CGAffineTransform(translationX: offset.x, y: offset.y), into: &list) { list in
-            super.paintTarget(target, in: node, into: &list, context: context)
+            super.paintTarget(target, in: node, into: &list, context: moved)
         }
     }
 

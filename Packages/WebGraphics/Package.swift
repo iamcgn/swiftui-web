@@ -71,11 +71,18 @@ let package = Package(
             name: "WebPNG",
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
+        // Code 128's code sets and modules, with no dependencies: Core Image's barcode generator
+        // draws them, and linking WebFoundationFormats for that put 0.85 MB (brotli) back into
+        // every app (Counter, #1577).
+        .target(
+            name: "WebBarcodes",
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
         // Foundation's less used formatting, calendar search and XMLParser on wasm, re-exported by
         // `import Foundation` only (Packages/Shadows), so an app that never uses them does not ship them.
         .target(
             name: "WebFoundationFormats",
-            dependencies: ["WebFoundation", "WebPNG"],
+            dependencies: ["WebFoundation", "WebPNG", "WebBarcodes"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         // `Decimal.FormatStyle` on wasm. Naming `Decimal` links Foundation's Decimal (3.4 MB), so
@@ -126,7 +133,7 @@ let package = Package(
         // UIKit's side). Here, below UIKit, so UIKit can bring it.
         .target(
             name: "WebCoreImage",
-            dependencies: ["WebFoundation", "WebFoundationFormats", "WebGraphics", .target(name: "WebImageIO", condition: .when(platforms: [.wasi]))],
+            dependencies: ["WebFoundation", "WebBarcodes", "WebGraphics", .target(name: "WebImageIO", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
@@ -165,7 +172,7 @@ let package = Package(
         ),
         .testTarget(
             name: "WebFoundationFormatsTests",
-            dependencies: ["WebFoundationFormats", "WebPNG"],
+            dependencies: ["WebFoundationFormats", "WebPNG", "WebBarcodes"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
