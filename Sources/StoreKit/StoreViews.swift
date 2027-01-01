@@ -2,11 +2,14 @@
 // review prompt action, entitlement tasks and the App Store sheets. With no products on the web,
 // a product view shows its product as unavailable (a custom `ProductViewStyle` gets that state),
 // a store lists its products that way, the subscription store shows its marketing content over
-// a note that subscriptions are unavailable, and the sheets close as soon as they open.
+// a note that subscriptions are unavailable, and the sheets close as soon as they open. They are
+// stubs only in a browser and the desktop app, since neither can reach the App Store: a view or
+// task that asks it warns once in the console (`_WebStub`) and shows or answers as above.
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import SwiftUI
 
@@ -15,7 +18,10 @@ import SwiftUI
 /// Asks for an App Store rating. The web has no rating prompt, so calling it shows nothing.
 public struct RequestReviewAction: Sendable {
     nonisolated init() {}
-    @MainActor public func callAsFunction() {}
+    @MainActor public func callAsFunction() {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("RequestReviewAction.callAsFunction()", "no rating prompt shows")
+    }
 }
 
 private struct RequestReviewKey: EnvironmentKey {
@@ -75,8 +81,14 @@ public struct ProductViewStyleConfiguration {
     public internal(set) var descriptionVisibility: Visibility = .automatic
 
     /// Starts buying the product. There is no product to buy on the web, so nothing happens.
-    public func purchase() {}
-    public func purchase(options: Set<Product.PurchaseOption>) {}
+    public func purchase() {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("ProductViewStyleConfiguration.purchase()", "nothing happens: there is no product to buy")
+    }
+    public func purchase(options: Set<Product.PurchaseOption>) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("ProductViewStyleConfiguration.purchase()", "nothing happens: there is no product to buy")
+    }
 }
 
 /// A type that sets the look of the product views in a view hierarchy.
@@ -229,6 +241,10 @@ public struct ProductView<Icon: View, PlaceholderIcon: View>: View {
     private var styled = true
 
     private init(id: Product.ID, product: Product?, icon: AnyView) {
+        if product == nil {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("ProductView(id:)", "the product never loads: the view shows it as unavailable")
+        }
         configuration = ProductViewStyleConfiguration(
             productID: id, product: product, state: product.map { .success($0) } ?? .unavailable,
             hasCurrentEntitlement: false, icon: ProductViewStyleConfiguration.Icon(icon))
@@ -312,6 +328,8 @@ public struct StoreView<Icon: View, PlaceholderIcon: View>: View {
 
     public init(ids: some Collection<Product.ID>, prefersPromotionalIcon: Bool = false,
                 @ViewBuilder icon: @escaping (Product) -> Icon, @ViewBuilder placeholderIcon: () -> PlaceholderIcon) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("StoreView(ids:)", "no product loads: each shows as unavailable")
         items = ids.map { Item(id: $0, product: nil) }
         self.icon = { product, _ in icon(product) }
         self.placeholderIcon = placeholderIcon()
@@ -327,6 +345,8 @@ public struct StoreView<Icon: View, PlaceholderIcon: View>: View {
     /// A store whose icons follow loading each product's promotional icon (none loads on the web).
     public init(ids: some Collection<Product.ID>, @ViewBuilder icon: @escaping (Product, ProductIconPhase) -> Icon,
                 @ViewBuilder placeholderIcon: () -> PlaceholderIcon) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("StoreView(ids:)", "no product loads: each shows as unavailable")
         items = ids.map { Item(id: $0, product: nil) }
         self.icon = icon
         self.placeholderIcon = placeholderIcon()
@@ -381,14 +401,20 @@ public struct SubscriptionStoreView<Content: View>: View {
     private let content: Content
 
     public init(groupID: String, visibleRelationships: Product.SubscriptionRelationship = .all, @ViewBuilder marketingContent: () -> Content) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SubscriptionStoreView(groupID:)", "no plan loads: the view shows that subscriptions are unavailable")
         content = marketingContent()
     }
 
     public init(productIDs: some Collection<Product.ID>, @ViewBuilder marketingContent: () -> Content) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SubscriptionStoreView(productIDs:)", "no plan loads: the view shows that subscriptions are unavailable")
         content = marketingContent()
     }
 
     public init(subscriptions: some Collection<Product>, @ViewBuilder marketingContent: () -> Content) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SubscriptionStoreView(subscriptions:)", "no plan can be bought: the view shows that subscriptions are unavailable")
         content = marketingContent()
     }
 
@@ -589,7 +615,11 @@ extension View {
         for groupID: String, priority: TaskPriority = .medium,
         action: @escaping @MainActor @Sendable (EntitlementTaskState<[Product.SubscriptionInfo.Status]>) async -> Void
     ) -> some View {
-        task(priority: priority) { await action(.success([])) }
+        task(priority: priority) {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("View.subscriptionStatusTask(for:priority:action:)", "the action gets .success([])")
+            await action(.success([]))
+        }
     }
 
     /// Loads the customer's entitlement to a product when the view appears. On the web there is
@@ -598,7 +628,11 @@ extension View {
         for productID: String, priority: TaskPriority = .medium,
         action: @escaping @MainActor @Sendable (EntitlementTaskState<VerificationResult<Transaction>?>) async -> Void
     ) -> some View {
-        task(priority: priority) { await action(.success(nil)) }
+        task(priority: priority) {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("View.currentEntitlementTask(for:priority:action:)", "the action gets .success(nil)")
+            await action(.success(nil))
+        }
     }
 
     /// Loads a product when the view appears. No product loads on the web: the action gets
@@ -607,7 +641,11 @@ extension View {
         for productID: Product.ID, priority: TaskPriority = .medium,
         action: @escaping @MainActor @Sendable (Product.TaskState) async -> Void
     ) -> some View {
-        task(priority: priority) { await action(.unavailable) }
+        task(priority: priority) {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("View.storeProductTask(for:priority:action:)", "the action gets .unavailable")
+            await action(.unavailable)
+        }
     }
 
     /// Loads products when the view appears. None loads on the web: the action gets
@@ -617,7 +655,11 @@ extension View {
         action: @escaping @MainActor @Sendable (Product.CollectionTaskState) async -> Void
     ) -> some View where Identifiers.Element == Product.ID {
         let unavailable = Array(productIDs)
-        return task(priority: priority) { await action(.success([], unavailable: unavailable)) }
+        return task(priority: priority) {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("View.storeProductsTask(for:priority:action:)", "the action gets .success([], unavailable:) with every identifier")
+            await action(.success([], unavailable: unavailable))
+        }
     }
 
     /// Chooses the purchase options of store views inside this view. No purchase starts on the
@@ -645,18 +687,28 @@ extension View {
     /// Shows the App Store's subscription management. There is none on the web, so the sheet
     /// closes as soon as it opens.
     nonisolated public func manageSubscriptionsSheet(isPresented: Binding<Bool>) -> some View {
-        modifier(_UnavailableStoreSheet(isPresented: isPresented, closed: {}))
+        modifier(_UnavailableStoreSheet(isPresented: isPresented, closed: {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("View.manageSubscriptionsSheet(isPresented:)", "the sheet closes as soon as it opens")
+        }))
     }
 
     nonisolated public func manageSubscriptionsSheet(isPresented: Binding<Bool>, subscriptionGroupID: String) -> some View {
-        modifier(_UnavailableStoreSheet(isPresented: isPresented, closed: {}))
+        modifier(_UnavailableStoreSheet(isPresented: isPresented, closed: {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("View.manageSubscriptionsSheet(isPresented:)", "the sheet closes as soon as it opens")
+        }))
     }
 
     /// Shows the App Store's offer code redemption. There is none on the web: the sheet closes
     /// as soon as it opens and the completion gets `StoreKitError.unsupported`.
     nonisolated public func offerCodeRedemption(isPresented: Binding<Bool>,
                                                 onCompletion: @escaping (Result<Void, any Error>) -> Void = { _ in }) -> some View {
-        modifier(_UnavailableStoreSheet(isPresented: isPresented, closed: { onCompletion(.failure(StoreKitError.unsupported)) }))
+        modifier(_UnavailableStoreSheet(isPresented: isPresented, closed: {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("View.offerCodeRedemption(isPresented:onCompletion:)", "the sheet closes as soon as it opens and the completion gets StoreKitError.unsupported")
+            onCompletion(.failure(StoreKitError.unsupported))
+        }))
     }
 
     /// Shows the App Store's refund request for a transaction. There is none on the web: the
@@ -665,7 +717,11 @@ extension View {
         for transactionID: Transaction.ID, isPresented: Binding<Bool>,
         onDismiss: ((Result<Transaction.RefundRequestStatus, Transaction.RefundRequestError>) -> Void)? = nil
     ) -> some View {
-        modifier(_UnavailableStoreSheet(isPresented: isPresented, closed: { onDismiss?(.failure(.failed)) }))
+        modifier(_UnavailableStoreSheet(isPresented: isPresented, closed: {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("View.refundRequestSheet(for:isPresented:onDismiss:)", "the sheet closes as soon as it opens and onDismiss gets .failed")
+            onDismiss?(.failure(.failed))
+        }))
     }
 }
 

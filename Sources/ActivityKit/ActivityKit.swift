@@ -3,7 +3,10 @@
 // person's settings read as activities not enabled, a request throws `unsupported`, and the app's
 // list of activities stays empty; the update streams never yield. The attribute and content types
 // are values an app declares and fills, so the code that starts, updates and ends an activity
-// compiles and runs the path it takes on such a device.
+// compiles and runs the path it takes on such a device. Starting and listing activities, their
+// push tokens and the person's settings are stubs only in a browser and the desktop app, which
+// have no Lock Screen or Dynamic Island: each warns once in the console (`_WebStub`) and answers
+// as above.
 // Apple's frameworks re-export Foundation: a file importing only this module names Date.
 @_exported import WebFoundation
 
@@ -139,13 +142,29 @@ public struct ActivityAuthorizationInfo: Sendable {
 
     public init() {}
     /// Whether the app may start activities: never in a browser.
-    public var areActivitiesEnabled: Bool { false }
+    public var areActivitiesEnabled: Bool {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("ActivityAuthorizationInfo.areActivitiesEnabled", "it is false")
+        return false
+    }
     /// Whether the activities may be updated often: never in a browser.
-    public var frequentPushesEnabled: Bool { false }
+    public var frequentPushesEnabled: Bool {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("ActivityAuthorizationInfo.frequentPushesEnabled", "it is false")
+        return false
+    }
     /// The changes of `areActivitiesEnabled` (none).
-    public var activityEnablementUpdates: ActivityEnablementUpdates { _quietStream() }
+    public var activityEnablementUpdates: ActivityEnablementUpdates {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("ActivityAuthorizationInfo.activityEnablementUpdates", "the stream never yields")
+        return _quietStream()
+    }
     /// The changes of `frequentPushesEnabled` (none).
-    public var frequentPushEnablementUpdates: FrequentPushEnablementUpdates { _quietStream() }
+    public var frequentPushEnablementUpdates: FrequentPushEnablementUpdates {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("ActivityAuthorizationInfo.frequentPushEnablementUpdates", "the stream never yields")
+        return _quietStream()
+    }
 }
 
 /// A stream with nothing to deliver: a loop over it waits, as it does on a device where nothing
@@ -186,21 +205,43 @@ public final class Activity<Attributes: ActivityAttributes>: Identifiable, @unch
     public var pushTokenUpdates: PushTokenUpdates { _quietStream() }
 
     /// The app's activities of this type: none.
-    public static var activities: [Activity<Attributes>] { [] }
+    public static var activities: [Activity<Attributes>] {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("Activity.activities", "it is empty")
+        return []
+    }
     /// Activities started for the app by push (none).
-    public static var activityUpdates: ActivityUpdates { _quietStream() }
-    public static var pushToStartToken: Data? { nil }
-    public static var pushToStartTokenUpdates: PushToStartTokenUpdates { _quietStream() }
+    public static var activityUpdates: ActivityUpdates {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("Activity.activityUpdates", "the stream never yields")
+        return _quietStream()
+    }
+    public static var pushToStartToken: Data? {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("Activity.pushToStartToken", "it is nil, as no push reaches a page")
+        return nil
+    }
+    public static var pushToStartTokenUpdates: PushToStartTokenUpdates {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("Activity.pushToStartTokenUpdates", "the stream never yields")
+        return _quietStream()
+    }
 
     /// Starts an activity: throws `unsupported`, as on a device without Live Activities.
     public static func request(attributes: Attributes, content: ActivityContent<Attributes.ContentState>, pushType: PushType? = nil) throws -> Activity<Attributes> {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("Activity.request(attributes:content:pushType:)", "it throws ActivityAuthorizationError.unsupported")
         throw ActivityAuthorizationError.unsupported
     }
     public static func request(attributes: Attributes, content: ActivityContent<Attributes.ContentState>, pushType: PushType? = nil, style: ActivityStyle) throws -> Activity<Attributes> {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("Activity.request(attributes:content:pushType:style:)", "it throws ActivityAuthorizationError.unsupported")
         throw ActivityAuthorizationError.unsupported
     }
     @available(*, deprecated, message: "Use request(attributes:content:pushType:) instead.")
     public static func request(attributes: Attributes, contentState: Attributes.ContentState, pushType: PushType? = nil) throws -> Activity<Attributes> {
+        // Stub only (SwiftUI Web): Live Activities show on the Lock Screen and in the Dynamic Island, which a page and the desktop app don't have.
+        _WebStub.used("Activity.request(attributes:contentState:pushType:)", "it throws ActivityAuthorizationError.unsupported")
         throw ActivityAuthorizationError.unsupported
     }
 

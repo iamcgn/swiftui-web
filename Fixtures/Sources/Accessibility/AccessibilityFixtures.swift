@@ -3,6 +3,9 @@
 // only; Playwright/accessibility-probe.mjs checks the DOM overlay's roles and labels.
 import SwiftUI
 import FixtureKit
+#if os(WASI)
+import WebFoundationFormats   // Measurement and Duration format styles
+#endif
 
 @Observable
 public final class AccessibilityModel {

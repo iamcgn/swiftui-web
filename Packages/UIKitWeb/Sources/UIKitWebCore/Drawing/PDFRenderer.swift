@@ -5,8 +5,11 @@
 //
 // The file is a real PDF any viewer opens: each page's recording is written as PDF operators
 // (paths, fills, strokes, clips, transforms and opacity, text in the standard Helvetica, Times
-// and Courier faces, gradients as their middle colour). Images, shadows, filters and blurs have
-// no operators here and are left out of the file. The process keeps each page's recording too,
+// and Courier faces), linear and radial gradients as PDF shadings, and images drawn from PNG or
+// JPEG data or from pixels as image objects (JPEG as it is, the rest compressed with their alpha
+// as a soft mask). Catalog images (whose files only the browser loads), shadows, filters and
+// blurs are left out of the file; angular gradients and gradient strokes are their middle colour.
+// The process keeps each page's recording too,
 // under a marker in the file's information, so a `PDFDocument` opened on that data draws the
 // pages exactly as they were recorded.
 #if os(WASI)
@@ -14,6 +17,7 @@ import WebFoundation
 #else
 import Foundation
 #endif
+import WebPNG
 
 /// The document information a PDF renderer writes (`kCGPDFContextTitle` and the rest: "Title",
 /// "Author", "Subject", "Keywords", "Creator").
@@ -166,6 +170,16 @@ public enum _PDFDrawings {
 
 // MARK: - Writing
 
+/// An image object of a PDF being written: its size, colour space and filter, its stream, and
+/// its alpha as a compressed grey soft mask when it has one.
+struct _PDFImage {
+    var width: Int
+    var height: Int
+    var format: String
+    var stream: [UInt8]
+    var mask: [UInt8]?
+}
+
 /// Writes pages of display commands as a PDF 1.4 file.
 struct PDFWriter {
     let pages: [_PDFPage]
@@ -173,6 +187,12 @@ struct PDFWriter {
 
     private var fonts: [String] = []
     private var alphas: [Int] = []
+    /// Shading dictionaries, written in the page resources as /Sh0, /Sh1 ...
+    private var shadings: [String] = []
+    /// Image objects, each with its stream and soft mask.
+    private var images: [_PDFImage] = []
+    /// An image already written, by its source, so a repeated draw reuses it.
+    private var imageIndex: [String: Int] = [:]
 
     init(pages: [_PDFPage], info: [String: String]) {
         self.pages = pages
@@ -186,38 +206,60 @@ struct PDFWriter {
     }
 
     private func assemble(_ streams: [String]) -> [UInt8] {
-        // 1 catalog, 2 page tree, 3 resources, then the fonts, each page and its contents, the information.
+        // 1 catalog, 2 page tree, 3 resources, then the fonts, the images (each followed by its
+        // soft mask when it has one), each page and its contents, the information.
         let firstFont = 4
-        let firstPage = firstFont + fonts.count
+        var imageObjects: [Int] = []
+        var next = firstFont + fonts.count
+        for image in images {
+            imageObjects.append(next)
+            next += image.mask == nil ? 1 : 2
+        }
+        let firstPage = next
         let infoObject = firstPage + 2 * pages.count
-        var objects: [String] = []
-        objects.append("<< /Type /Catalog /Pages 2 0 R >>")
+        var objects: [[UInt8]] = []
+        func add(_ text: String) { objects.append(Array(text.utf8)) }
+        add("<< /Type /Catalog /Pages 2 0 R >>")
         let kids = (0..<pages.count).map { "\(firstPage + 2 * $0) 0 R" }.joined(separator: " ")
-        objects.append("<< /Type /Pages /Kids [\(kids)] /Count \(pages.count) >>")
-        var resources = "<< /ProcSet [/PDF /Text]"
+        add("<< /Type /Pages /Kids [\(kids)] /Count \(pages.count) >>")
+        var resources = "<< /ProcSet [/PDF /Text /ImageB /ImageC]"
         if !fonts.isEmpty {
             resources += " /Font <<" + fonts.indices.map { " /F\($0) \(firstFont + $0) 0 R" }.joined() + " >>"
         }
         if !alphas.isEmpty {
             resources += " /ExtGState <<" + alphas.map { " /A\($0) << /ca \(pdfNumber(CGFloat($0) / 1000)) /CA \(pdfNumber(CGFloat($0) / 1000)) >>" }.joined() + " >>"
         }
-        objects.append(resources + " >>")
+        if !images.isEmpty {
+            resources += " /XObject <<" + imageObjects.indices.map { " /Im\($0) \(imageObjects[$0]) 0 R" }.joined() + " >>"
+        }
+        if !shadings.isEmpty {
+            resources += " /Shading <<" + shadings.indices.map { " /Sh\($0) \(shadings[$0])" }.joined() + " >>"
+        }
+        add(resources + " >>")
         for font in fonts {
-            objects.append("<< /Type /Font /Subtype /Type1 /BaseFont /\(font) /Encoding /WinAnsiEncoding >>")
+            add("<< /Type /Font /Subtype /Type1 /BaseFont /\(font) /Encoding /WinAnsiEncoding >>")
+        }
+        for (index, image) in images.enumerated() {
+            let size = "<< /Type /XObject /Subtype /Image /Width \(image.width) /Height \(image.height)"
+            let maskReference = image.mask == nil ? "" : " /SMask \(imageObjects[index] + 1) 0 R"
+            objects.append(Array("\(size) \(image.format)\(maskReference) /Length \(image.stream.count) >>\nstream\n".utf8) + image.stream + Array("\nendstream".utf8))
+            if let mask = image.mask {
+                objects.append(Array("\(size) /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length \(mask.count) >>\nstream\n".utf8) + mask + Array("\nendstream".utf8))
+            }
         }
         for (index, page) in pages.enumerated() {
-            objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 \(pdfNumber(page.size.width)) \(pdfNumber(page.size.height))] /Resources 3 0 R /Contents \(firstPage + 2 * index + 1) 0 R >>")
-            objects.append("<< /Length \(streams[index].utf8.count) >>\nstream\n\(streams[index])\nendstream")
+            add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 \(pdfNumber(page.size.width)) \(pdfNumber(page.size.height))] /Resources 3 0 R /Contents \(firstPage + 2 * index + 1) 0 R >>")
+            add("<< /Length \(streams[index].utf8.count) >>\nstream\n\(streams[index])\nendstream")
         }
         var entries = "<< /Producer (SwiftUI Web)"
         for key in info.keys.sorted() { entries += " /\(key) (\(pdfString(info[key] ?? "")))" }
-        objects.append(entries + " >>")
+        add(entries + " >>")
 
         var out: [UInt8] = Array("%PDF-1.4\n%\u{E2}\u{E3}\u{CF}\u{D3}\n".utf8)
         var offsets: [Int] = []
         for (index, object) in objects.enumerated() {
             offsets.append(out.count)
-            out += Array("\(index + 1) 0 obj\n\(object)\nendobj\n".utf8)
+            out += Array("\(index + 1) 0 obj\n".utf8) + object + Array("\nendobj\n".utf8)
         }
         let xref = out.count
         var table = "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
@@ -267,7 +309,11 @@ struct PDFWriter {
             case .fillPath(let path, let color, let eoFill):
                 out += paint(color, opacity, fill: true) { $0.pathOps(path) + (eoFill ? "f*\n" : "f\n") }
             case .fillGradient(let path, let gradient, let eoFill):
-                out += paint(middle(of: gradient), opacity, fill: true) { $0.pathOps(path) + (eoFill ? "f*\n" : "f\n") }
+                if let shading = shadingName(for: gradient) {
+                    out += shade(shading, alpha: averageAlpha(of: gradient) * opacity) { $0.pathOps(path) + (eoFill ? "W* n\n" : "W n\n") }
+                } else {
+                    out += paint(middle(of: gradient), opacity, fill: true) { $0.pathOps(path) + (eoFill ? "f*\n" : "f\n") }
+                }
             case .strokePath(let path, let style, let color):
                 out += paint(color, opacity, fill: false) { $0.strokeOps(style) + $0.pathOps(path) + "S\n" }
             case .strokeGradient(let path, let style, let gradient):
@@ -275,8 +321,17 @@ struct PDFWriter {
             case .drawText(let text, let font, let origin, let color):
                 out += paint(color, opacity, fill: true) { $0.textOps(text, font, origin) }
             case .drawTextGradient(let text, let font, let origin, let gradient):
-                out += paint(middle(of: gradient), opacity, fill: true) { $0.textOps(text, font, origin) }
-            default: break   // images, bitmaps and backdrop blurs have no operators here
+                if let shading = shadingName(for: gradient) {
+                    // The glyphs as the clip (render mode 7), then the shading through them.
+                    out += shade(shading, alpha: averageAlpha(of: gradient) * opacity) { $0.textOps(text, font, origin, renderMode: 7) }
+                } else {
+                    out += paint(middle(of: gradient), opacity, fill: true) { $0.textOps(text, font, origin) }
+                }
+            case .drawImage(let draw):
+                if let name = imageName(for: draw) { out += placeImage(name, in: draw.rect, opacity) }
+            case .drawBitmap(let bitmap, let rect):
+                if let name = imageName(for: bitmap) { out += placeImage(name, in: rect, opacity) }
+            default: break   // catalog images, meshes and backdrop blurs have no operators here
             }
         }
         return out
@@ -291,6 +346,164 @@ struct PDFWriter {
         guard alpha < 1000 else { return "q\n" + colour + body + "Q\n" }
         if !alphas.contains(alpha) { alphas.append(alpha) }
         return "q\n/A\(alpha) gs\n" + colour + body + "Q\n"
+    }
+
+    /// Painting through a clip with a shading, its alpha (the gradient's stops averaged, times
+    /// the groups' opacity) through an ExtGState when not opaque.
+    private mutating func shade(_ name: String, alpha: Double, _ clip: (inout PDFWriter) -> String) -> String {
+        let level = Int((alpha * 1000).rounded())
+        guard level > 0 else { return "" }
+        var out = "q\n"
+        if level < 1000 {
+            if !alphas.contains(level) { alphas.append(level) }
+            out += "/A\(level) gs\n"
+        }
+        return out + clip(&self) + "/\(name) sh\nQ\n"
+    }
+
+    /// A PDF shading for `gradient`: axial for linear ones, radial for the circle kinds and an
+    /// ellipse (in its own scaled space); nil for an angular gradient, which PDF has no shading
+    /// of, or one without stops. The stops become one colour function (stitched from the pairs).
+    private mutating func shadingName(for gradient: DisplayGradient) -> String? {
+        let stops = gradient.stops
+        guard let first = stops.first, let last = stops.last else { return nil }
+        func colour(_ c: RGBA) -> String { "[\(pdfNumber(CGFloat(c.red))) \(pdfNumber(CGFloat(c.green))) \(pdfNumber(CGFloat(c.blue)))]" }
+        let function: String
+        let start = first.location, end = last.location
+        if stops.count == 1 || end <= start {
+            function = "<< /FunctionType 2 /Domain [0 1] /C0 \(colour(first.color)) /C1 \(colour(last.color)) /N 1 >>"
+        } else {
+            var parts: [String] = [], encode: [String] = []
+            for (a, b) in zip(stops, stops.dropFirst()) {
+                parts.append("<< /FunctionType 2 /Domain [0 1] /C0 \(colour(a.color)) /C1 \(colour(b.color)) /N 1 >>")
+                encode.append("0 1")
+            }
+            // The inner stops bound the pieces; a repeated location bounds twice (a sharp step).
+            let bounds = stops.dropFirst().dropLast().map { pdfNumber(CGFloat($0.location)) }
+            function = "<< /FunctionType 3 /Domain [\(pdfNumber(CGFloat(start))) \(pdfNumber(CGFloat(end)))] /Functions [\(parts.joined(separator: " "))] /Bounds [\(bounds.joined(separator: " "))] /Encode [\(encode.joined(separator: " "))] >>"
+        }
+        // The function runs over [start, end] of the stops; the shading's own domain is 0 to 1 of
+        // its geometry, so stops inside it are placed by shrinking the geometry to them.
+        func along(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
+        let shading: String
+        switch gradient.kind {
+        case .linear(let from, let to):
+            let p0 = along(from, to, start), p1 = along(from, to, end)
+            shading = "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [\(pdfNumber(p0.x)) \(pdfNumber(p0.y)) \(pdfNumber(p1.x)) \(pdfNumber(p1.y))] /Domain [\(pdfNumber(CGFloat(start))) \(pdfNumber(CGFloat(end)))] /Function \(function) /Extend [true true] >>"
+        case .radial(let center, let r0, let r1):
+            let a = r0 + (r1 - r0) * start, b = r0 + (r1 - r0) * end
+            shading = "<< /ShadingType 3 /ColorSpace /DeviceRGB /Coords [\(pdfNumber(center.x)) \(pdfNumber(center.y)) \(pdfNumber(max(0, a))) \(pdfNumber(center.x)) \(pdfNumber(center.y)) \(pdfNumber(max(0, b)))] /Domain [\(pdfNumber(CGFloat(start))) \(pdfNumber(CGFloat(end)))] /Function \(function) /Extend [true true] >>"
+        case .focalRadial(let c0, let r0, let c1, let r1):
+            let p0 = along(c0, c1, start), p1 = along(c0, c1, end)
+            let a = r0 + (r1 - r0) * start, b = r0 + (r1 - r0) * end
+            shading = "<< /ShadingType 3 /ColorSpace /DeviceRGB /Coords [\(pdfNumber(p0.x)) \(pdfNumber(p0.y)) \(pdfNumber(max(0, a))) \(pdfNumber(p1.x)) \(pdfNumber(p1.y)) \(pdfNumber(max(0, b)))] /Domain [\(pdfNumber(CGFloat(start))) \(pdfNumber(CGFloat(end)))] /Function \(function) /Extend [true true] >>"
+        case .elliptical, .angular:
+            return nil
+        }
+        if let found = shadings.firstIndex(of: shading) { return "Sh\(found)" }
+        shadings.append(shading)
+        return "Sh\(shadings.count - 1)"
+    }
+
+    /// The mean of a gradient's stop alphas: PDF's shadings have no alpha of their own.
+    private func averageAlpha(of gradient: DisplayGradient) -> Double {
+        guard !gradient.stops.isEmpty else { return 0 }
+        return gradient.stops.reduce(0) { $0 + $1.color.alpha } / Double(gradient.stops.count)
+    }
+
+    /// Draws image `name` stretched over `rect` (its first row at the top), at the groups' opacity.
+    private mutating func placeImage(_ name: String, in rect: CGRect, _ opacity: Double) -> String {
+        let level = Int((opacity * 1000).rounded())
+        guard level > 0, rect.width > 0, rect.height > 0 else { return "" }
+        var out = "q\n"
+        if level < 1000 {
+            if !alphas.contains(level) { alphas.append(level) }
+            out += "/A\(level) gs\n"
+        }
+        // The image fills the unit square with its first row at y = 1; the page is flipped, so
+        // the square is flipped back onto the rectangle.
+        out += "\(pdfNumber(rect.width)) 0 0 \(pdfNumber(-rect.height)) \(pdfNumber(rect.minX)) \(pdfNumber(rect.maxY)) cm\n/\(name) Do\nQ\n"
+        return out
+    }
+
+    /// The image object for a draw of PNG or JPEG data (a data URL); nil for a catalog file,
+    /// which only the browser loads, or data this can't read.
+    private mutating func imageName(for draw: ImageDraw) -> String? {
+        let url = draw.file
+        let key = url + (draw.tint.map { "#\($0.red),\($0.green),\($0.blue),\($0.alpha)" } ?? "")
+        if let found = imageIndex[key] { return "Im\(found)" }
+        guard url.hasPrefix("data:image/"), let comma = url.firstIndex(of: ","),
+              let data = Data(base64Encoded: String(url[url.index(after: comma)...])) else { return nil }
+        let bytes = [UInt8](data)
+        let image: _PDFImage
+        if url.hasPrefix("data:image/jpeg"), draw.tint == nil, let components = Self.jpegComponents(bytes) {
+            // JPEG goes into the file as it is: PDF decodes it (DCTDecode).
+            guard let size = Self.jpegSize(bytes) else { return nil }
+            let space = components == 1 ? "/DeviceGray" : components == 4 ? "/DeviceCMYK" : "/DeviceRGB"
+            let decode = components == 4 ? " /Decode [1 0 1 0 1 0 1 0]" : ""
+            image = _PDFImage(width: size.width, height: size.height, format: "/ColorSpace \(space) /BitsPerComponent 8 /Filter /DCTDecode\(decode)", stream: bytes, mask: nil)
+        } else if url.hasPrefix("data:image/png"), let pixels = _PNGPixels(png: bytes) {
+            image = Self.compressed(width: pixels.width, height: pixels.height, rgba: pixels.rgba, premultiplied: true, tint: draw.tint)
+        } else {
+            return nil
+        }
+        images.append(image)
+        imageIndex[key] = images.count - 1
+        return "Im\(images.count - 1)"
+    }
+
+    /// The image object for a bitmap drawn by value (straight-alpha RGBA).
+    private mutating func imageName(for bitmap: DisplayBitmap) -> String? {
+        guard bitmap.width > 0, bitmap.height > 0, bitmap.pixels.count >= bitmap.width * bitmap.height * 4 else { return nil }
+        images.append(Self.compressed(width: bitmap.width, height: bitmap.height, rgba: bitmap.pixels, premultiplied: false, tint: nil))
+        return "Im\(images.count - 1)"
+    }
+
+    /// RGB pixels compressed (FlateDecode), with the alpha as a soft mask when any pixel isn't
+    /// opaque. Premultiplied colour is divided back by its alpha; a tint (a template image)
+    /// paints every pixel in its colour, the image's alpha times the tint's shaping it.
+    static func compressed(width: Int, height: Int, rgba: [UInt8], premultiplied: Bool, tint: RGBA?) -> _PDFImage {
+        let count = width * height
+        var rgb = [UInt8](repeating: 0, count: count * 3)
+        var alpha = [UInt8](repeating: 255, count: count)
+        var opaque = true
+        func byte(_ v: Double) -> UInt8 { UInt8(max(0, min(255, v.rounded()))) }
+        for i in 0..<count {
+            var a = Double(rgba[i * 4 + 3])
+            if let tint {
+                rgb[i * 3] = byte(tint.red * 255); rgb[i * 3 + 1] = byte(tint.green * 255); rgb[i * 3 + 2] = byte(tint.blue * 255)
+                a *= tint.alpha
+            } else if premultiplied, a > 0, a < 255 {
+                for c in 0..<3 { rgb[i * 3 + c] = byte(Double(rgba[i * 4 + c]) * 255 / a) }
+            } else {
+                for c in 0..<3 { rgb[i * 3 + c] = rgba[i * 4 + c] }
+            }
+            alpha[i] = byte(a)
+            if alpha[i] < 255 { opaque = false }
+        }
+        return _PDFImage(width: width, height: height, format: "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode",
+                         stream: _zlibEncode(rgb, wrapper: .zlib), mask: opaque ? nil : _zlibEncode(alpha, wrapper: .zlib))
+    }
+
+    /// A JPEG's number of colour components and its size, from its start-of-frame segment.
+    static func jpegComponents(_ bytes: [UInt8]) -> Int? { jpegFrame(bytes)?.components }
+    static func jpegSize(_ bytes: [UInt8]) -> (width: Int, height: Int)? { jpegFrame(bytes).map { ($0.width, $0.height) } }
+    private static func jpegFrame(_ b: [UInt8]) -> (width: Int, height: Int, components: Int)? {
+        guard b.count > 4, b[0] == 0xFF, b[1] == 0xD8 else { return nil }
+        var i = 2
+        while i + 9 < b.count {
+            guard b[i] == 0xFF else { return nil }
+            let marker = b[i + 1]
+            if marker == 0xFF { i += 1; continue }
+            let length = Int(b[i + 2]) << 8 | Int(b[i + 3])
+            // SOF0 to SOF15, less DHT (C4), JPG (C8) and DAC (CC).
+            if (0xC0...0xCF).contains(marker), ![0xC4, 0xC8, 0xCC].contains(marker) {
+                let height = Int(b[i + 5]) << 8 | Int(b[i + 6]), width = Int(b[i + 7]) << 8 | Int(b[i + 8])
+                return (width, height, Int(b[i + 9]))
+            }
+            i += 2 + length
+        }
+        return nil
     }
 
     private func rectOps(_ rect: CGRect) -> String {
@@ -323,12 +536,13 @@ struct PDFWriter {
         return out
     }
 
-    private mutating func textOps(_ text: String, _ font: DisplayFont, _ origin: CGPoint) -> String {
+    private mutating func textOps(_ text: String, _ font: DisplayFont, _ origin: CGPoint, renderMode: Int = 0) -> String {
         let name = Self.standardFace(font)
         let index: Int
         if let found = fonts.firstIndex(of: name) { index = found } else { index = fonts.count; fonts.append(name) }
         // The text matrix flips back so the glyphs stand upright on the flipped page.
-        return "BT\n/F\(index) \(pdfNumber(font.size)) Tf \(pdfNumber(font.letterSpacing)) Tc\n1 0 0 -1 \(pdfNumber(origin.x)) \(pdfNumber(origin.y)) Tm\n(\(pdfString(text))) Tj\nET\n"
+        let mode = renderMode == 0 ? "" : " \(renderMode) Tr"
+        return "BT\n/F\(index) \(pdfNumber(font.size)) Tf \(pdfNumber(font.letterSpacing)) Tc\(mode)\n1 0 0 -1 \(pdfNumber(origin.x)) \(pdfNumber(origin.y)) Tm\n(\(pdfString(text))) Tj\nET\n"
     }
 
     /// The standard face nearest `font`: Courier for monospaced families, Times for serif ones,

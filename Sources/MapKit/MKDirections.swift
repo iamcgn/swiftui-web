@@ -4,10 +4,13 @@
 // call returns, and an app's no-route path runs. A tile overlay keeps its URL template and
 // answers the URL of each tile, as Apple's does; the web map doesn't paint overlays yet. The
 // distance formatter writes distances in the locale's units, as Maps' search results do.
+// Directions and travel times are stubs only in a browser and the desktop app, since neither can
+// reach Apple's routing servers: each warns once in the console (`_WebStub`) and fails as above.
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import SwiftUI
 import CoreLocation
@@ -207,6 +210,8 @@ open class MKDirections: NSObject, @unchecked Sendable {
 
     /// Calls the handler with the routes, after the call returns: no route, as no server answers.
     open func calculate(completionHandler: @escaping DirectionsHandler) {
+        // Stub only (SwiftUI Web): routes come from Apple's servers, which a page and the desktop app can't reach.
+        _WebStub.used("MKDirections.calculate(completionHandler:)", "no route is found: every request fails with MKError.directionsNotFound")
         isCalculating = true
         let carried = _Carried((self, completionHandler))
         Task { @MainActor in
@@ -215,9 +220,15 @@ open class MKDirections: NSObject, @unchecked Sendable {
         }
     }
 
-    open func calculate() async throws -> Response { throw MKDirections.noRoute }
+    open func calculate() async throws -> Response {
+        // Stub only (SwiftUI Web): routes come from Apple's servers, which a page and the desktop app can't reach.
+        _WebStub.used("MKDirections.calculate(completionHandler:)", "no route is found: every request fails with MKError.directionsNotFound")
+        throw MKDirections.noRoute
+    }
 
     open func calculateETA(completionHandler: @escaping ETAHandler) {
+        // Stub only (SwiftUI Web): travel times come from Apple's servers, which a page and the desktop app can't reach.
+        _WebStub.used("MKDirections.calculateETA(completionHandler:)", "no route is found: every request fails with MKError.directionsNotFound")
         isCalculating = true
         let carried = _Carried((self, completionHandler))
         Task { @MainActor in
@@ -226,7 +237,11 @@ open class MKDirections: NSObject, @unchecked Sendable {
         }
     }
 
-    open func calculateETA() async throws -> ETAResponse { throw MKDirections.noRoute }
+    open func calculateETA() async throws -> ETAResponse {
+        // Stub only (SwiftUI Web): travel times come from Apple's servers, which a page and the desktop app can't reach.
+        _WebStub.used("MKDirections.calculateETA(completionHandler:)", "no route is found: every request fails with MKError.directionsNotFound")
+        throw MKDirections.noRoute
+    }
 
     open func cancel() { isCalculating = false }
 }

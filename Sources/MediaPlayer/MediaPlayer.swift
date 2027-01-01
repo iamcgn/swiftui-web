@@ -10,10 +10,15 @@
 // those controls' play, pause, stop, next and previous track, skip and seek with the commands
 // that have handlers (MediaPlayerHost). A Now Playing session keeps its players and its own
 // information centre and commands, which stay off the browser's controls.
+// The media library (`MPMediaLibrary`, `MPMediaQuery`, a library playlist) and the music
+// players (`MPMusicPlayerController`) are stubs only in a browser and the desktop app, which
+// have no device music library and no Music app: each warns once in the console (`_WebStub`) and
+// answers as above. The Now Playing centre and the remote command centre work and are not stubs.
 #if os(WASI)
 @_exported import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import UIKit
 import MediaPlayerHost
@@ -267,9 +272,13 @@ open class MPMediaPlaylist: MPMediaItemCollection, @unchecked Sendable {
     open var authorDisplayName: String? { _values[MPMediaPlaylistPropertyAuthorDisplayName] as? String }
     /// Playlists can't be written to: there is no library to add to.
     open func addItem(withProductID productID: String, completionHandler: ((Error?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to reach.
+        _WebStub.used("MPMediaPlaylist.addItem(withProductID:completionHandler:)", "the add fails with MPError.permissionDenied")
         completionHandler?(MPError(.permissionDenied))
     }
     open func add(_ mediaItems: [MPMediaItem], completionHandler: ((Error?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to reach.
+        _WebStub.used("MPMediaPlaylist.add(_:completionHandler:)", "the add fails with MPError.permissionDenied")
         completionHandler?(MPError(.permissionDenied))
     }
 }
@@ -372,11 +381,15 @@ open class MPMediaQuery: NSObject, @unchecked Sendable {
 
     /// The library's items that every predicate matches: none, as a page has no library.
     open var items: [MPMediaItem]? {
-        MPMediaLibrary._items.filter { item in (filterPredicates ?? []).allSatisfy { $0._matches(item) } }
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to reach.
+        _WebStub.used("MPMediaQuery.items", "the query finds no items")
+        return MPMediaLibrary._items.filter { item in (filterPredicates ?? []).allSatisfy { $0._matches(item) } }
     }
 
     /// The matching items grouped by the grouping type.
     open var collections: [MPMediaItemCollection]? {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to reach.
+        _WebStub.used("MPMediaQuery.collections", "the query finds no collections")
         guard let items else { return nil }
         let key = MPMediaItem.persistentIDProperty(forGroupingType: groupingType)
         var order: [String] = []
@@ -415,20 +428,37 @@ open class MPMediaLibrary: NSObject, @unchecked Sendable {
     static var _items: [MPMediaItem] { [] }
 
     open class func `default`() -> MPMediaLibrary { shared }
-    open class func authorizationStatus() -> MPMediaLibraryAuthorizationStatus { .denied }
+    open class func authorizationStatus() -> MPMediaLibraryAuthorizationStatus {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to reach.
+        _WebStub.used("MPMediaLibrary.authorizationStatus()", "access is denied (.denied)")
+        return .denied
+    }
     open class func requestAuthorization(_ handler: @escaping (MPMediaLibraryAuthorizationStatus) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to reach.
+        _WebStub.used("MPMediaLibrary.requestAuthorization(_:)", "the request is answered .denied")
         handler(.denied)
     }
-    open class func requestAuthorization() async -> MPMediaLibraryAuthorizationStatus { .denied }
+    open class func requestAuthorization() async -> MPMediaLibraryAuthorizationStatus {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to reach.
+        _WebStub.used("MPMediaLibrary.requestAuthorization(_:)", "the request is answered .denied")
+        return .denied
+    }
 
     open var lastModifiedDate: Date { Date(timeIntervalSince1970: 0) }
-    open func beginGeneratingLibraryChangeNotifications() {}
+    open func beginGeneratingLibraryChangeNotifications() {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to reach.
+        _WebStub.used("MPMediaLibrary.beginGeneratingLibraryChangeNotifications()", "the library never changes, so no notification is posted")
+    }
     open func endGeneratingLibraryChangeNotifications() {}
     open func addItem(withProductID productID: String, completionHandler: (([MPMediaEntity], Error?) -> Void)? = nil) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to reach.
+        _WebStub.used("MPMediaLibrary.addItem(withProductID:completionHandler:)", "the add fails with MPError.permissionDenied")
         completionHandler?([], MPError(.permissionDenied))
     }
     open func getPlaylist(with uuid: UUID, creationMetadata: MPMediaPlaylistCreationMetadata?,
                           completionHandler: @escaping (MPMediaPlaylist?, Error?) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to reach.
+        _WebStub.used("MPMediaLibrary.getPlaylist(with:creationMetadata:completionHandler:)", "the request fails with MPError.permissionDenied")
         completionHandler(nil, MPError(.permissionDenied))
     }
 }
@@ -510,11 +540,19 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
     private static let application = MPMusicPlayerController()
     private static let queue = MPMusicPlayerApplicationController()
 
-    open class var systemMusicPlayer: MPMusicPlayerController { system }
+    open class var systemMusicPlayer: MPMusicPlayerController {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Music app whose player this would be.
+        _WebStub.used("MPMusicPlayerController.systemMusicPlayer", "a player of the page's own that plays nothing")
+        return system
+    }
     open class var applicationMusicPlayer: MPMusicPlayerController { application }
     open class var applicationQueuePlayer: MPMusicPlayerApplicationController { queue }
     @available(*, deprecated, renamed: "systemMusicPlayer")
-    open class var iPodMusicPlayer: MPMusicPlayerController { system }
+    open class var iPodMusicPlayer: MPMusicPlayerController {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Music app whose player this would be.
+        _WebStub.used("MPMusicPlayerController.systemMusicPlayer", "a player of the page's own that plays nothing")
+        return system
+    }
 
     var _queue: [MPMediaItem] = []
     private var notifying = false
@@ -536,7 +574,11 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
 
     open func setQueue(with query: MPMediaQuery) { _setQueue(query.items ?? []) }
     open func setQueue(with itemCollection: MPMediaItemCollection) { _setQueue(itemCollection.items) }
-    open func setQueue(with storeIDs: [String]) { _setQueue([]) }
+    open func setQueue(with storeIDs: [String]) {
+        // Stub only (SwiftUI Web): a browser and the desktop app can't reach the Apple Music catalog the identifiers name.
+        _WebStub.used("MPMusicPlayerController.setQueue(with:)", "store identifiers give an empty queue")
+        _setQueue([])
+    }
     open func setQueue(with descriptor: MPMusicPlayerQueueDescriptor) {
         _setQueue(descriptor._items)
         if let start = (descriptor as? MPMusicPlayerMediaItemQueueDescriptor)?.startItem { nowPlayingItem = start }
@@ -572,10 +614,20 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
     }
 
     // MPMediaPlayback: nothing plays, so the player stays stopped.
-    open func prepareToPlay() {}
-    open func prepareToPlay(completionHandler: @escaping (Error?) -> Void) { completionHandler(MPError(.notSupported)) }
+    open func prepareToPlay() {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to play from.
+        _WebStub.used("MPMusicPlayerController.prepareToPlay()", "the player is never prepared")
+    }
+    open func prepareToPlay(completionHandler: @escaping (Error?) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to play from.
+        _WebStub.used("MPMusicPlayerController.prepareToPlay(completionHandler:)", "preparing fails with MPError.notSupported")
+        completionHandler(MPError(.notSupported))
+    }
     open var isPreparedToPlay: Bool { false }
-    open func play() {}
+    open func play() {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no device music library to play from.
+        _WebStub.used("MPMusicPlayerController.play()", "nothing plays and the player stays stopped")
+    }
     open func pause() { if playbackState == .playing { playbackState = .paused } }
     open func stop() {
         playbackState = .stopped

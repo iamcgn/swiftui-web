@@ -4,7 +4,9 @@
 // reached through the device with a token signed for the app, which a page has neither of, so
 // every request fails as Apple's does when it can't be reached (`WeatherError.unknown`), after
 // the call returns, and an app's no-weather path runs. Conditions, compass directions and UV
-// categories describe themselves in English, as Apple's do.
+// categories describe themselves in English, as Apple's do. The service's calls are stubs only in
+// a browser and the desktop app, since neither can reach Apple's weather service: each warns once
+// in the console (`_WebStub`) and fails as above.
 @_exported import WebFoundation
 import CoreLocation
 
@@ -17,33 +19,45 @@ public final class WeatherService: Sendable {
 
     /// Every data set for a place: current conditions, forecasts, alerts and availability.
     public func weather(for location: CLLocation) async throws -> Weather {
+        // Stub only (SwiftUI Web): Apple's weather service needs the device and a token signed for the app, which a page and the desktop app lack.
+        _WebStub.used("WeatherService.weather(for:)", "every request fails with WeatherError.unknown")
         throw WeatherError.unknown
     }
 
     /// One data set for a place, such as `.current` or `.hourly`.
     public func weather<T>(for location: CLLocation, including dataSet: WeatherQuery<T>) async throws -> T {
+        // Stub only (SwiftUI Web): Apple's weather service needs the device and a token signed for the app, which a page and the desktop app lack.
+        _WebStub.used("WeatherService.weather(for:including:)", "every request fails with WeatherError.unknown")
         throw WeatherError.unknown
     }
 
     public func weather<T1, T2>(for location: CLLocation, including dataSet1: WeatherQuery<T1>,
                                 _ dataSet2: WeatherQuery<T2>) async throws -> (T1, T2) {
+        // Stub only (SwiftUI Web): Apple's weather service needs the device and a token signed for the app, which a page and the desktop app lack.
+        _WebStub.used("WeatherService.weather(for:including:)", "every request fails with WeatherError.unknown")
         throw WeatherError.unknown
     }
 
     public func weather<T1, T2, T3>(for location: CLLocation, including dataSet1: WeatherQuery<T1>,
                                     _ dataSet2: WeatherQuery<T2>, _ dataSet3: WeatherQuery<T3>) async throws -> (T1, T2, T3) {
+        // Stub only (SwiftUI Web): Apple's weather service needs the device and a token signed for the app, which a page and the desktop app lack.
+        _WebStub.used("WeatherService.weather(for:including:)", "every request fails with WeatherError.unknown")
         throw WeatherError.unknown
     }
 
     public func weather<T1, T2, T3, T4>(for location: CLLocation, including dataSet1: WeatherQuery<T1>,
                                         _ dataSet2: WeatherQuery<T2>, _ dataSet3: WeatherQuery<T3>,
                                         _ dataSet4: WeatherQuery<T4>) async throws -> (T1, T2, T3, T4) {
+        // Stub only (SwiftUI Web): Apple's weather service needs the device and a token signed for the app, which a page and the desktop app lack.
+        _WebStub.used("WeatherService.weather(for:including:)", "every request fails with WeatherError.unknown")
         throw WeatherError.unknown
     }
 
     public func weather<T1, T2, T3, T4, T5>(for location: CLLocation, including dataSet1: WeatherQuery<T1>,
                                             _ dataSet2: WeatherQuery<T2>, _ dataSet3: WeatherQuery<T3>,
                                             _ dataSet4: WeatherQuery<T4>, _ dataSet5: WeatherQuery<T5>) async throws -> (T1, T2, T3, T4, T5) {
+        // Stub only (SwiftUI Web): Apple's weather service needs the device and a token signed for the app, which a page and the desktop app lack.
+        _WebStub.used("WeatherService.weather(for:including:)", "every request fails with WeatherError.unknown")
         throw WeatherError.unknown
     }
 
@@ -51,12 +65,18 @@ public final class WeatherService: Sendable {
                                                 _ dataSet2: WeatherQuery<T2>, _ dataSet3: WeatherQuery<T3>,
                                                 _ dataSet4: WeatherQuery<T4>, _ dataSet5: WeatherQuery<T5>,
                                                 _ dataSet6: WeatherQuery<T6>) async throws -> (T1, T2, T3, T4, T5, T6) {
+        // Stub only (SwiftUI Web): Apple's weather service needs the device and a token signed for the app, which a page and the desktop app lack.
+        _WebStub.used("WeatherService.weather(for:including:)", "every request fails with WeatherError.unknown")
         throw WeatherError.unknown
     }
 
     /// The attribution apps must show beside the weather, from the same service.
     public var attribution: WeatherAttribution {
-        get async throws { throw WeatherError.unknown }
+        get async throws {
+            // Stub only (SwiftUI Web): Apple's weather service needs the device and a token signed for the app, which a page and the desktop app lack.
+            _WebStub.used("WeatherService.attribution", "it fails with WeatherError.unknown")
+            throw WeatherError.unknown
+        }
     }
 }
 

@@ -8,11 +8,17 @@
 // on a device without them. The magnetometer, the altimeter, the pedometer and activity
 // recognition have nothing behind them in a browser and read unavailable everywhere, as does a
 // watch's fall detection.
+// Those are stubs only in a browser and the desktop app, which have no magnetometer, barometer,
+// step counter, activity recognition or fall detection to read: the magnetometer, a
+// north-referenced device motion frame, `CMAltimeter`, `CMPedometer`, `CMMotionActivityManager`
+// and `CMFallDetectionManager` each warn once in the console (`_WebStub`) and answer as above.
+// The accelerometer, the gyroscope and device motion work and are not stubs.
 #if os(WASI)
-import WebFoundation
+import WebFoundation   // also _WebStub
 import WASILibc
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import CoreMotionHost
 
@@ -294,7 +300,11 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
     open var isGyroAvailable: Bool { Self.sensors }
     open var isDeviceMotionAvailable: Bool { Self.sensors }
     /// A browser reports no magnetic field.
-    open var isMagnetometerAvailable: Bool { false }
+    open var isMagnetometerAvailable: Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app report no magnetic field.
+        _WebStub.used("CMMotionManager.isMagnetometerAvailable", "it answers false")
+        return false
+    }
 
     open var isAccelerometerActive: Bool { accelerometer != nil }
     open var isGyroActive: Bool { gyro != nil }
@@ -351,8 +361,13 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
 
     // Magnetometer (nothing behind it)
 
-    open func startMagnetometerUpdates() {}
+    open func startMagnetometerUpdates() {
+        // Stub only (SwiftUI Web): a browser and the desktop app report no magnetic field.
+        _WebStub.used("CMMotionManager.startMagnetometerUpdates(to:withHandler:)", "no readings arrive, and a handler gets CMErrorNotAvailable")
+    }
     open func startMagnetometerUpdates(to queue: OperationQueue, withHandler handler: @escaping CMMagnetometerHandler) {
+        // Stub only (SwiftUI Web): a browser and the desktop app report no magnetic field.
+        _WebStub.used("CMMotionManager.startMagnetometerUpdates(to:withHandler:)", "no readings arrive, and a handler gets CMErrorNotAvailable")
         Self.call(queue, handler, nil as CMMagnetometerData?, _notAvailable())
     }
     open func stopMagnetometerUpdates() {}
@@ -375,6 +390,9 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
         // needs a browser that reports it.
         let north = frame.contains(.xMagneticNorthZVertical) && !frame.contains(.xTrueNorthZVertical)
         if frame.contains(.xTrueNorthZVertical) || (north && _CoreMotionHost.northAvailable?() != true) {
+            // Stub only (SwiftUI Web): true north needs a declination a browser can't look up, and magnetic north a browser that reports it.
+            _WebStub.used("CMMotionManager.startDeviceMotionUpdates(using:to:withHandler:)",
+                          "a north-referenced frame the browser can't give gets no updates, and a handler gets CMErrorTrueNorthNotAvailable")
             if let handler {
                 Self.call(queue, handler, nil as CMDeviceMotion?,
                           NSError(domain: CMErrorDomain, code: Int(CMErrorTrueNorthNotAvailable.rawValue)))
@@ -507,10 +525,20 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
 /// Relative altitude and air pressure: unavailable in a browser.
 open class CMAltimeter: NSObject, @unchecked Sendable {
     public override init() { super.init() }
-    open class func isRelativeAltitudeAvailable() -> Bool { false }
-    open class func isAbsoluteAltitudeAvailable() -> Bool { false }
+    open class func isRelativeAltitudeAvailable() -> Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no barometer to read.
+        _WebStub.used("CMAltimeter.isRelativeAltitudeAvailable()", "it answers false")
+        return false
+    }
+    open class func isAbsoluteAltitudeAvailable() -> Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no barometer to read.
+        _WebStub.used("CMAltimeter.isAbsoluteAltitudeAvailable()", "it answers false")
+        return false
+    }
     open class func authorizationStatus() -> CMAuthorizationStatus { .restricted }
     open func startRelativeAltitudeUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMAltitudeData?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no barometer to read.
+        _WebStub.used("CMAltimeter.startRelativeAltitudeUpdates(to:withHandler:)", "the handler gets CMErrorNotAvailable")
         CMMotionManager.call(queue, handler, nil as CMAltitudeData?, _notAvailable())
     }
     open func stopRelativeAltitudeUpdates() {}
@@ -530,22 +558,52 @@ open class CMAltitudeData: CMLogItem, @unchecked Sendable {
 /// Steps and distance walked: unavailable in a browser.
 open class CMPedometer: NSObject, @unchecked Sendable {
     public override init() { super.init() }
-    open class func isStepCountingAvailable() -> Bool { false }
-    open class func isDistanceAvailable() -> Bool { false }
-    open class func isFloorCountingAvailable() -> Bool { false }
-    open class func isPaceAvailable() -> Bool { false }
-    open class func isCadenceAvailable() -> Bool { false }
+    open class func isStepCountingAvailable() -> Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no step counter to read.
+        _WebStub.used("CMPedometer.isStepCountingAvailable()", "it answers false")
+        return false
+    }
+    open class func isDistanceAvailable() -> Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no step counter to read.
+        _WebStub.used("CMPedometer.isDistanceAvailable()", "it answers false")
+        return false
+    }
+    open class func isFloorCountingAvailable() -> Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no step counter to read.
+        _WebStub.used("CMPedometer.isFloorCountingAvailable()", "it answers false")
+        return false
+    }
+    open class func isPaceAvailable() -> Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no step counter to read.
+        _WebStub.used("CMPedometer.isPaceAvailable()", "it answers false")
+        return false
+    }
+    open class func isCadenceAvailable() -> Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no step counter to read.
+        _WebStub.used("CMPedometer.isCadenceAvailable()", "it answers false")
+        return false
+    }
     open class func authorizationStatus() -> CMAuthorizationStatus { .restricted }
     open func queryPedometerData(from start: Date, to end: Date, withHandler handler: @escaping (CMPedometerData?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no step counter to read.
+        _WebStub.used("CMPedometer.queryPedometerData(from:to:withHandler:)", "the handler gets CMErrorNotAvailable")
         handler(nil, _notAvailable())
     }
     open func startUpdates(from start: Date, withHandler handler: @escaping (CMPedometerData?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no step counter to read.
+        _WebStub.used("CMPedometer.startUpdates(from:withHandler:)", "the handler gets CMErrorNotAvailable")
         handler(nil, _notAvailable())
     }
     open func stopUpdates() {}
     /// Whether the pedometer reports when walking pauses and resumes (never in a browser).
-    open class func isPedometerEventTrackingAvailable() -> Bool { false }
+    open class func isPedometerEventTrackingAvailable() -> Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no step counter to read.
+        _WebStub.used("CMPedometer.isPedometerEventTrackingAvailable()", "it answers false")
+        return false
+    }
     open func startEventUpdates(handler: @escaping CMPedometerEventHandler) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no step counter to read.
+        _WebStub.used("CMPedometer.startEventUpdates(handler:)", "the handler gets CMErrorNotAvailable")
         handler(nil, _notAvailable())
     }
     open func stopEventUpdates() {}
@@ -599,11 +657,17 @@ open class CMPedometerEvent: NSObject, @unchecked Sendable {
 open class CMFallDetectionManager: NSObject, @unchecked Sendable {
     public override init() { super.init() }
     /// Whether the device detects falls.
-    open class var isAvailable: Bool { false }
+    open class var isAvailable: Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no watch to detect falls.
+        _WebStub.used("CMFallDetectionManager.isAvailable", "it answers false")
+        return false
+    }
     open var authorizationStatus: CMAuthorizationStatus { .restricted }
     open weak var delegate: (any CMFallDetectionDelegate)?
     /// Asks the person to let the app hear of falls; answers with the status (restricted here).
     open func requestAuthorization(handler: @escaping (CMAuthorizationStatus) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no watch to detect falls.
+        _WebStub.used("CMFallDetectionManager.requestAuthorization(handler:)", "the request is answered .restricted")
         handler(authorizationStatus)
     }
 }
@@ -641,12 +705,21 @@ extension CMFallDetectionDelegate {
 /// Walking, running, driving: unavailable in a browser.
 open class CMMotionActivityManager: NSObject, @unchecked Sendable {
     public override init() { super.init() }
-    open class func isActivityAvailable() -> Bool { false }
+    open class func isActivityAvailable() -> Bool {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no motion coprocessor to recognise activity.
+        _WebStub.used("CMMotionActivityManager.isActivityAvailable()", "it answers false")
+        return false
+    }
     open class func authorizationStatus() -> CMAuthorizationStatus { .restricted }
-    open func startActivityUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMMotionActivity?) -> Void) {}
+    open func startActivityUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMMotionActivity?) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no motion coprocessor to recognise activity.
+        _WebStub.used("CMMotionActivityManager.startActivityUpdates(to:withHandler:)", "no activity arrives")
+    }
     open func stopActivityUpdates() {}
     open func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue,
                                     withHandler handler: @escaping ([CMMotionActivity]?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no motion coprocessor to recognise activity.
+        _WebStub.used("CMMotionActivityManager.queryActivityStarting(from:to:to:withHandler:)", "the handler gets CMErrorMotionActivityNotAvailable")
         CMMotionManager.call(queue, handler, nil as [CMMotionActivity]?,
                              NSError(domain: CMErrorDomain, code: Int(CMErrorMotionActivityNotAvailable.rawValue)))
     }

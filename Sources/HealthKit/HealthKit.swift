@@ -4,11 +4,14 @@
 // `HKError.errorHealthDataUnavailable`, and queries find nothing. The types, identifiers,
 // units and quantities are Apple's, so an app builds its samples as it does on a phone, and a
 // quantity converts between units of one kind (meters and miles, kilocalories and kilojoules).
+// The health store is a stub only in a browser and the desktop app, since neither has the Health
+// app's store: each call that asks it warns once in the console (`_WebStub`) and answers as above.
 #if os(WASI)
 @_exported import WebFoundation
 import WebCoreData   // NSPredicate and NSSortDescriptor, which Apple's Foundation declares
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 
 // MARK: - Errors
@@ -452,53 +455,85 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
     public override init() { super.init() }
 
     /// Whether this device keeps health data: never, on a page.
-    open class func isHealthDataAvailable() -> Bool { false }
+    open class func isHealthDataAvailable() -> Bool {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.isHealthDataAvailable()", "it is false")
+        return false
+    }
 
     /// Whether health records can be read: never, on a page.
-    open func supportsHealthRecords() -> Bool { false }
+    open func supportsHealthRecords() -> Bool {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.supportsHealthRecords()", "it is false")
+        return false
+    }
 
     /// Whether the app may write `type`: it hasn't been asked, and can't be.
-    open func authorizationStatus(for type: HKObjectType) -> HKAuthorizationStatus { .notDetermined }
+    open func authorizationStatus(for type: HKObjectType) -> HKAuthorizationStatus {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.authorizationStatus(for:)", "it is .notDetermined")
+        return .notDetermined
+    }
 
     /// Asks for permission to write and read the types; the handler hears that it failed, as
     /// health data is unavailable, after this returns.
     open func requestAuthorization(toShare typesToShare: Set<HKSampleType>?, read typesToRead: Set<HKObjectType>?,
                                    completion: @escaping (Bool, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.requestAuthorization(toShare:read:completion:)", "it fails with HKError.errorHealthDataUnavailable")
         later(completion)
     }
 
     /// Asks for permission to write and read the types: it throws, as health data is unavailable.
     open func requestAuthorization(toShare typesToShare: Set<HKSampleType>, read typesToRead: Set<HKObjectType>) async throws {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.requestAuthorization(toShare:read:completion:)", "it fails with HKError.errorHealthDataUnavailable")
         throw HKError(.errorHealthDataUnavailable)
     }
 
     /// Whether the app should ask for permission for the types: it can't tell.
     open func getRequestStatusForAuthorization(toShare typesToShare: Set<HKSampleType>, read typesToRead: Set<HKObjectType>,
                                                completion: @escaping (HKAuthorizationRequestStatus, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.getRequestStatusForAuthorization(toShare:read:completion:)", "the answer is .unknown with HKError.errorHealthDataUnavailable")
         let carried = _Carried(completion)
         Task { @MainActor in carried.value(.unknown, HKError(.errorHealthDataUnavailable)) }
     }
 
     /// Saves a sample; the handler hears that it failed, after this returns.
     open func save(_ object: HKObject, withCompletion completion: @escaping (Bool, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.save(_:withCompletion:)", "nothing is saved: it fails with HKError.errorHealthDataUnavailable")
         later(completion)
     }
 
     /// Saves samples; the handler hears that it failed, after this returns.
     open func save(_ objects: [HKObject], withCompletion completion: @escaping (Bool, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.save(_:withCompletion:)", "nothing is saved: it fails with HKError.errorHealthDataUnavailable")
         later(completion)
     }
 
     /// Saves a sample: it throws, as health data is unavailable.
-    open func save(_ object: HKObject) async throws { throw HKError(.errorHealthDataUnavailable) }
+    open func save(_ object: HKObject) async throws {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.save(_:withCompletion:)", "nothing is saved: it fails with HKError.errorHealthDataUnavailable")
+        throw HKError(.errorHealthDataUnavailable)
+    }
 
     /// Deletes a sample; the handler hears that it failed, after this returns.
     open func delete(_ object: HKObject, withCompletion completion: @escaping (Bool, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.delete(_:withCompletion:)", "nothing is deleted: it fails with HKError.errorHealthDataUnavailable")
         later(completion)
     }
 
     /// Runs a query: it finds nothing, and its handler hears that health data is unavailable.
-    open func execute(_ query: HKQuery) { query._fail() }
+    open func execute(_ query: HKQuery) {
+        // Stub only (SwiftUI Web): health data lives in the Health app's store on an iPhone or Apple Watch, which a page and the desktop app can't reach.
+        _WebStub.used("HKHealthStore.execute(_:)", "the query finds nothing and its handler gets HKError.errorHealthDataUnavailable")
+        query._fail()
+    }
 
     /// Stops a query; nothing runs.
     open func stop(_ query: HKQuery) {}

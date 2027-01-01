@@ -15,6 +15,7 @@
 // does with an `NSData`).
 #if os(WASI)
 @_exported import CoreFoundation
+import WebFoundation   // _WebStub
 
 // MARK: - Item classes and attribute keys (the CFString constants, by their C names)
 
@@ -213,6 +214,8 @@ public func SecCopyErrorMessageString(_ status: OSStatus, _ reserved: UnsafeMuta
 // `requestSharedWebCredential` and `setSharedPassword`). A web page has no associated domains
 // and no way to the browser's password store: a request finds no credential, saving one fails
 // as unimplemented, and only the password generator works (`SecCreateSharedWebCredentialPassword`).
+// Saving and requesting are stubs only in a browser and the desktop app: each warns once in the
+// console (`_WebStub`) and answers as above.
 
 /// The key of a shared credential's password in the dictionaries a request returns.
 public let kSecSharedPassword: CFString = "spwd"
@@ -221,6 +224,8 @@ public let kSecSharedPassword: CFString = "spwd"
 /// so the completion handler gets an `errSecUnimplemented` error.
 public func SecAddSharedWebCredential(_ fqdn: CFString, _ account: CFString, _ password: CFString?,
                                       _ completionHandler: @escaping (CFError?) -> Void) {
+    // Stub only (SwiftUI Web): Safari's shared web credentials need the app's associated domains and Safari's password store, which a page and the desktop app lack.
+    _WebStub.used("SecAddSharedWebCredential(_:_:_:_:)", "saving fails with errSecUnimplemented")
     completionHandler(NSError(domain: NSOSStatusErrorDomain, code: Int(errSecUnimplemented),
                               userInfo: [NSLocalizedDescriptionKey: "Shared web credentials are not available in a web page."]))
 }
@@ -230,6 +235,8 @@ public func SecAddSharedWebCredential(_ fqdn: CFString, _ account: CFString, _ p
 /// when nothing is saved.
 public func SecRequestSharedWebCredential(_ fqdn: CFString?, _ account: CFString?,
                                           _ completionHandler: @escaping (CFArray?, CFError?) -> Void) {
+    // Stub only (SwiftUI Web): Safari's shared web credentials need the app's associated domains and Safari's password store, which a page and the desktop app lack.
+    _WebStub.used("SecRequestSharedWebCredential(_:_:_:)", "no credential is found: it answers errSecItemNotFound")
     completionHandler(nil, NSError(domain: NSOSStatusErrorDomain, code: Int(errSecItemNotFound),
                                    userInfo: [NSLocalizedDescriptionKey: "No shared web credentials were found."]))
 }

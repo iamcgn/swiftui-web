@@ -4,8 +4,12 @@
 // Intents' `INVoiceShortcutCenter` for as long as the page is open, and the delegate calls are
 // Apple's, so the app's flow finishes and its button shows the phrase. Apple's framework
 // re-exports Intents and UIKit, so a file importing only it names `INShortcut` and `UIButton`.
+// The whole module is a stub only in a browser and the desktop app, since neither has Siri to
+// hear the phrase a sheet records: the button and the two sheets each warn once in the console
+// (`_WebStub`) and work as above, with the phrase kept for the page alone.
 @_exported import Intents
 @_exported import UIKit
+import WebFoundation   // _WebStub
 
 // MARK: - Add to Siri button
 
@@ -32,6 +36,8 @@ open class INUIAddVoiceShortcutButton: UIButton {
     public init(style: INUIAddVoiceShortcutButtonStyle) {
         self.style = style
         super.init(frame: .zero)   // a custom button
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so it never hears the phrase the button records.
+        _WebStub.used("INUIAddVoiceShortcutButton(style:)", "the button records and shows phrases kept for this page only, which Siri never hears")
         layer.cornerRadius = cornerRadius
         contentEdgeInsets = UIEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
         addAction(UIAction { [weak self] _ in self?._pressed() }, for: .primaryActionTriggered)
@@ -105,6 +111,8 @@ open class INUIAddVoiceShortcutViewController: UIViewController {
     public init(shortcut: INShortcut) {
         _shortcut = shortcut
         super.init(nibName: nil, bundle: nil)
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so it never hears the phrase the sheet records.
+        _WebStub.used("INUIAddVoiceShortcutViewController(shortcut:)", "the sheet keeps the phrase for this page only, and Siri never hears it")
         modalPresentationStyle = .formSheet
         _sheet.title = "Add to Siri"
         _sheet.phraseField.text = shortcut._suggestedPhrase
@@ -154,6 +162,8 @@ open class INUIEditVoiceShortcutViewController: UIViewController {
     public init(voiceShortcut: INVoiceShortcut) {
         _voiceShortcut = voiceShortcut
         super.init(nibName: nil, bundle: nil)
+        // Stub only (SwiftUI Web): a browser and the desktop app have no Siri, so it never hears the phrase the sheet changes.
+        _WebStub.used("INUIEditVoiceShortcutViewController(voiceShortcut:)", "the sheet changes or deletes the phrase for this page only, and Siri never hears it")
         modalPresentationStyle = .formSheet
         _sheet.title = "Edit Phrase"
         _sheet.phraseField.text = voiceShortcut.invocationPhrase

@@ -3,7 +3,7 @@
 // alpha too, an image without alpha is covered everywhere, what this can't read is nil, and the
 // covered runs are each row's opaque stretches.
 import Testing
-@testable import WebFoundationFormats
+@testable import WebPNG
 
 @Suite struct PNGAlphaTests {
     /// A PNG of `pixels` (rows of `channels`-byte pixels) in `colorType`, row `y` filtered with

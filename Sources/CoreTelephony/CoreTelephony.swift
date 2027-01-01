@@ -5,11 +5,15 @@
 // LTE; the browser names nothing faster, so 5G reads as LTE), and a change of it posts the radio
 // technology notifications and calls the notifier. Cellular data is reported as not restricted,
 // as the browser decides what the network allows.
+// The carrier information (`serviceSubscriberCellularProviders`, `subscriberCellularProvider`)
+// is a stub only in a browser and the desktop app, which have no SIM: each warns once in the
+// console (`_WebStub`) and answers nil. The radio technology is not marked, since a browser
+// reports its own link's.
 #if os(WASI)
 @_exported import WebFoundation
 #else
 import Foundation
-import WebFoundation
+import WebFoundation   // also _WebStub
 #endif
 
 /// The radio technologies Core Telephony names (`CTRadioAccessTechnologyLTE` and the rest).
@@ -95,7 +99,11 @@ open class CTTelephonyNetworkInfo: NSObject, @unchecked Sendable {
     }
 
     /// Each service's provider, by service identifier (nil: a page reads no SIM).
-    open var serviceSubscriberCellularProviders: [String: CTCarrier]? { nil }
+    open var serviceSubscriberCellularProviders: [String: CTCarrier]? {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no SIM, so no carrier to describe.
+        _WebStub.used("CTTelephonyNetworkInfo.serviceSubscriberCellularProviders", "nil, as on an iPhone with no SIM")
+        return nil
+    }
     /// Called with the service's identifier when its link changes.
     open var serviceSubscriberCellularProvidersDidUpdateNotifier: ((String) -> Void)?
     /// Each service's radio technology, by service identifier (nil off a cellular link).
@@ -104,7 +112,11 @@ open class CTTelephonyNetworkInfo: NSObject, @unchecked Sendable {
     open var dataServiceIdentifier: String? { technology == nil ? nil : Self.serviceIdentifier }
     open weak var delegate: (any CTTelephonyNetworkInfoDelegate)?
     /// The provider of the one service (deprecated on iOS for the per-service dictionary).
-    open var subscriberCellularProvider: CTCarrier? { nil }
+    open var subscriberCellularProvider: CTCarrier? {
+        // Stub only (SwiftUI Web): a browser and the desktop app have no SIM, so no carrier to describe.
+        _WebStub.used("CTTelephonyNetworkInfo.subscriberCellularProvider", "nil, as on an iPhone with no SIM")
+        return nil
+    }
     /// Called when the provider changes (never, here).
     open var subscriberCellularProviderDidUpdateNotifier: ((CTCarrier) -> Void)?
     /// The radio technology of the one service (deprecated on iOS for the per-service dictionary).

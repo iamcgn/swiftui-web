@@ -1,6 +1,8 @@
 // Fetching changes with async calls, the configured scope of a run of requests, web auth
 // tokens and sorting by distance. Every request still needs an iCloud account, so the fetches
-// throw `CKError.notAuthenticated` here, as the other database calls do.
+// throw `CKError.notAuthenticated` here, as the other database calls do. Those fetches are stubs
+// only in a browser and the desktop app, with no iCloud account to reach: each warns once in the
+// console (`_WebStub`).
 @_exported import WebFoundation
 @_exported import CoreLocation
 #if os(WASI)
@@ -64,6 +66,8 @@ extension CKDatabase {
     /// The zones that changed since a token: with no account, the request throws.
     public func databaseChanges(since changeToken: CKServerChangeToken?, resultsLimit: Int? = nil) async throws
         -> (modifications: [DatabaseChange.Modification], deletions: [DatabaseChange.Deletion], changeToken: CKServerChangeToken, moreComing: Bool) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKDatabase.databaseChanges(since:resultsLimit:)", "it throws CKError.notAuthenticated")
         throw CKError._signedOut
     }
 
@@ -72,6 +76,8 @@ extension CKDatabase {
                                   desiredKeys: [CKRecord.FieldKey]? = nil, resultsLimit: Int? = nil) async throws
         -> (modificationResultsByID: [CKRecord.ID: Result<RecordZoneChange.Modification, any Error>], deletions: [RecordZoneChange.Deletion],
             changeToken: CKServerChangeToken, moreComing: Bool) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKDatabase.recordZoneChanges(inZoneWith:since:desiredKeys:resultsLimit:)", "it throws CKError.notAuthenticated")
         throw CKError._signedOut
     }
 
@@ -109,6 +115,8 @@ open class CKFetchWebAuthTokenOperation: CKDatabaseOperation, @unchecked Sendabl
     }
 
     override func _finish(with error: CKError) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKFetchWebAuthTokenOperation", "it ends with CKError.notAuthenticated in its result and completion blocks")
         fetchWebAuthTokenResultBlock?(.failure(error))
         fetchWebAuthTokenCompletionBlock?(nil, error)
     }
