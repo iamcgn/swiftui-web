@@ -6,14 +6,15 @@
 // The page never reaches a network: every request that isn't to the local server (or the page's
 // own WASI shim, which CI serves locally) is refused and only its host is logged, so no app sends to a real service (a Sentry project, Firebase, an
 // account) and none needs one. Nothing of the app is written out: no screenshots, no bundle.
-//   node corpus/smoke.mjs <url> [--app Name] [--timeout 120000]
+//   node corpus/smoke.mjs <url> [--app Name] [--timeout 240000]
 import { chromium } from 'playwright';
 import { webglLaunch } from '../webgl-launch.mjs';
 const args = process.argv.slice(2);
 const url = args.find(a => !a.startsWith('--'));
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
 const app = opt('--app', 'app');
-const timeout = Number(opt('--timeout', 120000));
+// OscarWeather's first frame, with its Metal layers on software GL, took 104 s in one run and over 120 s in the next.
+const timeout = Number(opt('--timeout', 240000));
 
 const launch = await webglLaunch();
 const browser = await chromium.launch({ headless: launch.headless, args: launch.args });
