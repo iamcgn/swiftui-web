@@ -444,5 +444,18 @@ class AppHoldingLibrary(unittest.TestCase):
             self.assertIsNone(sweep.app_holding_library(root, [lib], members))
 
 
+class CxxExceptionStubs(unittest.TestCase):
+    def test_a_throwing_cxx_target_gets_the_weak_stubs(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "src").mkdir()
+            (root / "src/parser.c").write_text("int parse(void) { return 0; }\n")
+            self.assertFalse(sweep.throws_cxx_exceptions(root))
+            (root / "src/scanner.cc").write_text('void scan() { throw std::runtime_error("bad"); }\n')
+            self.assertTrue(sweep.throws_cxx_exceptions(root))
+        self.assertIn("__attribute__((weak, noreturn)) void __cxa_throw", sweep.CXX_EXCEPTION_STUBS)
+        self.assertIn("STUB ONLY", sweep.CXX_EXCEPTION_STUBS)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -541,6 +541,38 @@ def wasi_emulations(root: Path):
     return found
 
 
+CXX_SOURCES = {".cc", ".cpp", ".cxx", ".mm"}
+CXX_THROW = re.compile(r"\bthrow\b\s*[\w:(\"']")
+
+# WASI's C++ library has no exceptions: a C++ target that throws links against these instead,
+# which end the program with a message where a device would unwind (a tree-sitter scanner throws
+# only on a grammar it can't read). Weak, so several targets can each carry them.
+CXX_EXCEPTION_STUBS = """// Written by the coverage sweep (Tools/Coverage/sweep.py). STUB ONLY: WASI's C++ library has no
+// exceptions, so a `throw` ends the program with a message instead of unwinding.
+#include <stdio.h>
+#include <stdlib.h>
+__attribute__((weak)) void *__cxa_allocate_exception(unsigned long size) { return malloc(size ? size : 1); }
+__attribute__((weak)) void __cxa_free_exception(void *exception) { free(exception); }
+__attribute__((weak, noreturn)) void __cxa_throw(void *exception, void *type, void (*destructor)(void *)) {
+    (void)exception; (void)type; (void)destructor;
+    fputs("SwiftUIWeb stub: a C++ exception was thrown, and WASI can't unwind it; stopping\\n", stderr);
+    abort();
+}
+"""
+
+
+def throws_cxx_exceptions(root: Path) -> bool:
+    """Whether a C target's C++ sources throw, so it needs CXX_EXCEPTION_STUBS to link on WASI."""
+    for f in files_under(root):
+        if f.is_file() and f.suffix in CXX_SOURCES:
+            try:
+                if CXX_THROW.search(f.read_text(errors="replace")):
+                    return True
+            except OSError:
+                pass
+    return False
+
+
 def vendored_quote_dirs(root: Path, public_headers: str, settings):
     """Folders of a C target that hold a header its own quoted includes name but cannot reach.
 
@@ -2847,6 +2879,11 @@ def cmd_prepare(args):
                     flags += [f"-DSWIFTUIWEB_WASI_{name}" for name in sorted(missing) if name]
                     print(f"{t['module']}: WASI stand-ins for "
                           + ", ".join(sorted(n or "socket constants" for n in missing)), flush=True)
+                if not skip_objc and throws_cxx_exceptions(dest_root):
+                    (dest_root / "_sweep_cxx_exceptions.c").write_text(CXX_EXCEPTION_STUBS)
+                    if sources:
+                        sources.append("_sweep_cxx_exceptions.c")
+                    print(f"{t['module']}: C++ exception stubs (WASI can't unwind)", flush=True)
                 emulations = wasi_emulations(dest_root)
                 if emulations:
                     flags += [f"-D_WASI_EMULATED_{name.upper()}" for name in emulations]
