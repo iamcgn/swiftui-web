@@ -107,10 +107,12 @@ const controls = () => page.evaluate(() => [...document.querySelectorAll('[aria-
 // The controls a person can see and tap: on screen, in a screen that is showing (a tab view keeps
 // its other tabs' controls in the page, off to the side or covered).
 const visibleControls = () => page.evaluate(() => [...document.querySelectorAll('[aria-label], [data-testid]')].map(e => {
+  // The page paints on a canvas above these elements, so what is showing is read from their
+  // styles (a hidden tab is hidden or transparent, or aria-hidden), not from what is on top.
   const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
   const on = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && r.width > 0 && r.height > 0;
-  const top = on ? document.elementFromPoint(x, y) : null;
-  return { label: e.getAttribute('aria-label') || '', id: e.getAttribute('data-testid') || '', x, y, shown: !!top && (top === e || e.contains(top) || top.contains(e)) };
+  const styled = typeof e.checkVisibility !== 'function' || e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  return { label: e.getAttribute('aria-label') || '', id: e.getAttribute('data-testid') || '', x, y, shown: on && styled && !e.closest('[aria-hidden="true"], [inert]') };
 }).filter(b => b.shown && b.label !== 'SwiftUI content'));
 const mapState = () => page.evaluate(() => {
   const el = [...document.querySelectorAll('div')].find(d => d.__map);
