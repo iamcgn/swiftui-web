@@ -224,6 +224,27 @@ enum _BufferFull: @unchecked Sendable {
     case fail(() -> any Error)
 }
 
+// Policies compare by kind (and a buffer's size); two failing buffers are alike whatever their
+// errors.
+extension _DemandPolicy: Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.hold, .hold), (.drop, .drop), (.keepLatest, .keepLatest): return true
+        case let (.bounded(a, fullA), .bounded(b, fullB)): return a == b && fullA == fullB
+        default: return false
+        }
+    }
+}
+
+extension _BufferFull: Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.dropNewest, .dropNewest), (.dropOldest, .dropOldest), (.fail, .fail): return true
+        default: return false
+        }
+    }
+}
+
 /// A subject, whose values go to the subscribers that have asked for them as they are sent.
 protocol _SubjectDemand {
     var _keepsLatestWithoutDemand: Bool { get }
