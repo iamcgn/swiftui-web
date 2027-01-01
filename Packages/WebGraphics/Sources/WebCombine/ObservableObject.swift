@@ -97,6 +97,9 @@ final class _PublishedChanges<Value>: @unchecked Sendable {
     let subscribers = _Subscribers<Value, Never>()
     /// The property's value, kept here so `$property` doesn't hold the object (#1042).
     var current: Value
+    /// An upstream republished into the property (`assign(to: &$property)`), kept as long as
+    /// the property, as Combine ties that subscription to it.
+    var assignment: AnyCancellable?
     init(_ current: Value) { self.current = current }
 }
 
@@ -124,9 +127,12 @@ public struct Published<Value> {
         /// Reads the property's current value (set when the object is known).
         let read: (() -> Value)?
         let changes: _PublishedChanges<Value>?
-        init(read: (() -> Value)? = nil, changes: _PublishedChanges<Value>? = nil) {
+        /// Sets the property through its object, so `objectWillChange` is sent (`assign(to:)`).
+        let write: ((Value) -> Void)?
+        init(read: (() -> Value)? = nil, changes: _PublishedChanges<Value>? = nil, write: ((Value) -> Void)? = nil) {
             self.read = read
             self.changes = changes
+            self.write = write
         }
     }
 
@@ -141,13 +147,17 @@ public struct Published<Value> {
         storage storageKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Published<Value>>
     ) -> Value {
         get { object[keyPath: storageKeyPath].stored }
-        set {
-            nonisolated(unsafe) let target = object
-            MainActor.assumeIsolated { _publishedChanges(of: target).send() }
-            object[keyPath: storageKeyPath].changes.subscribers.send(newValue)
-            object[keyPath: storageKeyPath].stored = newValue
-            object[keyPath: storageKeyPath].changes.current = newValue
-        }
+        set { Self.set(newValue, in: object, storage: storageKeyPath) }
+    }
+
+    /// A write: the object's `objectWillChange`, then the property's subscribers, then the storage.
+    private static func set<EnclosingSelf: AnyObject>(_ newValue: Value, in object: EnclosingSelf,
+                                                      storage storageKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Published<Value>>) {
+        nonisolated(unsafe) let target = object
+        MainActor.assumeIsolated { _publishedChanges(of: target).send() }
+        object[keyPath: storageKeyPath].changes.subscribers.send(newValue)
+        object[keyPath: storageKeyPath].stored = newValue
+        object[keyPath: storageKeyPath].changes.current = newValue
     }
 
     public static subscript<EnclosingSelf: AnyObject>(
@@ -157,8 +167,11 @@ public struct Published<Value> {
     ) -> Publisher {
         get {
             // The projection holds the property's changes, not the object, which it outlives
-            // as Combine's does (#1042).
-            Publisher(changes: object[keyPath: storageKeyPath].changes)
+            // as Combine's does (#1042); its writer holds the object weakly.
+            nonisolated(unsafe) let storage = storageKeyPath
+            return Publisher(changes: object[keyPath: storageKeyPath].changes) { [weak object] value in
+                if let object { Self.set(value, in: object, storage: storage) }
+            }
         }
         set {}
     }

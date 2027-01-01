@@ -206,6 +206,41 @@ public struct Locale: Hashable, Sendable, Codable, CustomStringConvertible {
 }
 
 extension Locale {
+    /// The units a region measures in: metric, US customary, or the UK's mix (Foundation's
+    /// `Locale.MeasurementSystem`, from CLDR's measurementSystem data).
+    public struct MeasurementSystem: Hashable, Sendable, Codable, CustomDebugStringConvertible, ExpressibleByStringLiteral {
+        public let identifier: String
+        public init(_ identifier: String) { self.identifier = identifier }
+        public init(stringLiteral value: String) { self.init(value) }
+        public static let metric = MeasurementSystem("metric")
+        public static let us = MeasurementSystem("ussystem")
+        public static let uk = MeasurementSystem("uksystem")
+        public static var measurementSystems: [MeasurementSystem] { [.metric, .us, .uk] }
+        public var debugDescription: String { identifier }
+    }
+
+    /// The locale's measurement system: an `@measure=` keyword when it has one, else its region's
+    /// (US customary in the United States, Liberia and Myanmar, the UK's in the United Kingdom).
+    public var measurementSystem: MeasurementSystem {
+        if let keyword = identifier.split(separator: "@").dropFirst().first?.split(separator: ";")
+            .first(where: { $0.lowercased().hasPrefix("measure=") }) {
+            switch keyword.dropFirst("measure=".count).lowercased() {
+            case "ussystem": return .us
+            case "uksystem": return .uk
+            case "metric": return .metric
+            default: break
+            }
+        }
+        switch regionCode?.uppercased() {
+        case "US", "LR", "MM": return .us
+        case "GB": return .uk
+        default: return .metric
+        }
+    }
+    public var usesMetricSystem: Bool { measurementSystem != .us }
+}
+
+extension Locale {
     /// A numbering system: the digits numbers are written with, by its CLDR identifier ("latn",
     /// "arab", "deva" ...).
     public struct NumberingSystem: Hashable, Sendable, Codable, CustomDebugStringConvertible, ExpressibleByStringLiteral {

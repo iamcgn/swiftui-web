@@ -358,6 +358,12 @@ public final class UIFontDescriptor: UIObjectBase {
     /// The same description in another family.
     public func withFamily(_ newFamily: String) -> UIFontDescriptor { addingAttributes([.family: newFamily]) }
 
+    /// The descriptor of the text style's font at the current content size (MakeItSo's rounded
+    /// title, `.preferredFontDescriptor(withTextStyle: .largeTitle).withSymbolicTraits(.traitBold)`).
+    public static func preferredFontDescriptor(withTextStyle style: UIFont.TextStyle) -> UIFontDescriptor {
+        UIFont.preferredFont(forTextStyle: style).fontDescriptor
+    }
+
     private static func size(_ value: Any?) -> CGFloat? {
         if let size = value as? CGFloat { return size }
         if let size = value as? Double { return CGFloat(size) }
