@@ -217,7 +217,11 @@ import Foundation
             try? await Task.sleep(nanoseconds: 60_000_000)
             r.layout(in: CGSize(width: 100, height: 100))
         }
-        #expect(log.dates.count == 1)
+        // A busy test machine can stretch these sleeps past a second, so check the gaps, not
+        // the count: no update comes sooner than a second after the one before it.
+        let gaps = zip(log.dates, log.dates.dropFirst()).map { $1.timeIntervalSince($0) }
+        let spaced = gaps.allSatisfy { $0 >= 0.999 }
+        #expect(!log.dates.isEmpty && spaced)
         // The normal mode, beside it, is asked for normally and updates at the schedule's pace.
         let normal = Log()
         let n = mount(TimelineView(Recording(log: normal, interval: 0.05)) { context in

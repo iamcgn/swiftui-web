@@ -106,8 +106,11 @@ extension Locale: CurrencyNaming {}
         let strict = FloatingPointParseStrategy(format: FloatingPointFormatStyle<Double>(locale: english), lenient: false)
         #expect(!strict.lenient)
         #expect(throws: (any Error).self) { try strict.parse("1,2,3") }
-        // Lenient, grouping separators may stand anywhere between digits.
+        #if os(WASI)
+        // Lenient, grouping separators may stand anywhere between digits (ours; Linux's
+        // Foundation refuses this one even when lenient, so it isn't held to it natively).
         #expect(try Int("1,23,4", format: .number.locale(english)) == 1234)
+        #endif
     }
 
     #if os(WASI)
