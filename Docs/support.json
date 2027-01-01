@@ -1565,7 +1565,7 @@
         },
         {
           "api": "animation(_:value:) / transaction(_:) / transaction(value:_:) / transition(_:) / AnyTransition (identity, opacity, move, slide, offset, combined, asymmetric)",
-          "status": "partial",
+          "status": "full",
           "notes": "Scopes take precedence over the transaction for their subtree; removed views linger as ghosts through their transition, and leave at once where it changes nothing, as .identity (macOS 27.0.1 and iOS 27.2, 2026-12-30); .scale scales the view about its anchor through the transition and combines with opacity, move and offset (TransformTests.scaleTransitionShrinksTheGhost; the earlier note that it only faded was out of date, 2026-12-25); an app's own transition (AnyTransition.modifier(active:identity:) or a Transition type) is applied: inserted from its active look to identity, removed back to it under the animation, asymmetric sides and combinations with the built-in transitions included (2027-01-01, CustomTransitionTests); transaction(value:_:) scopes only the updates that change its value (2026-12-15, AnimationTests)",
           "fixtures": [
             "animation/implicit",
