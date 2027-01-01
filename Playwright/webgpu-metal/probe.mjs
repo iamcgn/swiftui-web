@@ -78,18 +78,29 @@ for (const [device, viewport, scale] of [['wide', { width: 900, height: 600 }, 1
       const expect = (what, is) => { if (!is) wrong.push(`${what} (status ${check.status()}, value ${check.value()}, handled ${check.handled()})`); };
       for (const handler of [false, true]) for (const looks of [true, false]) {
         const name = `${handler ? 'with' : 'without'} a handler, ${looks ? 'polled' : 'looked at late'}`;
-        __hold(); check.start(handler);
+        __hold(); check.start(handler, 4, false);
         if (looks) expect(`${name}: scheduled at once`, check.status() === scheduled);
         await wait(300);
         if (looks) expect(`${name}: still scheduled while the GPU works`, check.status() === scheduled);
         expect(`${name}: nothing written yet`, check.value() === 0 && check.handled() === 0);
         __answer(true); if (!looks) await wait(500);
         expect(`${name}: completed`, await until(() => check.status() === completed));
-        expect(`${name}: the copy is there`, check.value() === 7 && check.handled() === (handler ? 1 : 0));
+        expect(`${name}: the copy is there`, check.value() === 707 && check.handled() === (handler ? 1 : 0));
       }
       for (const handler of [false, true]) {
-        __hold(); check.start(handler); await wait(100); __answer(false);
+        __hold(); check.start(handler, 4, false); await wait(100); __answer(false);
         expect(`${handler ? 'with' : 'without'} a handler: a failed GPU is an error`, await until(() => check.status() === error) && check.handled() === (handler ? 1 : 0));
+      }
+      // What a frame's commands wrote in shared memory is there with it, however large (issue 1574).
+      for (const presents of [false, true]) for (const length of [65536, 65540, 4 << 20]) for (const handler of [true, false]) {
+        const name = `${length} bytes ${presents ? 'with a frame' : 'alone'}, ${handler ? 'handler' : 'polled'}`;
+        check.start(handler, length, presents); if (!handler) check.status();
+        expect(`${name}: completed`, await until(() => handler ? check.handled() === 1 : check.status() === completed));
+        expect(`${name}: both ends are there`, check.value() === 707);
+      }
+      for (const red of [200, 90, 30]) {
+        check.draw(red); expect(`a texture with a frame: completed`, await until(() => check.handled() === 1));
+        expect(`a texture with a frame: ${red}, not ${check.red()}`, check.red() === red);
       }
       return wrong.concat(wrong.length ? globalThis.__swiftuiwebMetal.errors : []).join('; ');
     });

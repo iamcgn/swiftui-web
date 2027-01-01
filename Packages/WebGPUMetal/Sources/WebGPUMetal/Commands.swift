@@ -107,8 +107,8 @@ public final class _WebGPUCommandBuffer: MTLCommandBuffer, @unchecked Sendable {
         for buffer in buffers { buffer.upload(into: &uploads) }
         for texture in textures { texture.upload(into: &uploads) }
         for object in written.values {
-            (object as? _WebGPUBuffer)?.isWrittenByGPU = true
-            (object as? _WebGPUTexture)?.isWrittenByGPU = true
+            (object as? _WebGPUBuffer)?.writes += 1
+            (object as? _WebGPUTexture)?.writes += 1
         }
         // Two blobs, so the commands' offsets stand as they were recorded.
         let token = gpu.identifier()
@@ -141,20 +141,22 @@ public final class _WebGPUCommandBuffer: MTLCommandBuffer, @unchecked Sendable {
     /// What the GPU wrote comes back, then the handlers run.
     private func collect() {
         for object in written.values {
-            // While frames are being shown only small results come back: each frame would wait for them.
-            if let buffer = object as? _WebGPUBuffer, buffer.isWrittenByGPU, buffer.storageMode != .private, !presents || buffer.length <= 65536 {
+            if let buffer = object as? _WebGPUBuffer, buffer.isWrittenByGPU, buffer.storageMode != .private {
                 coming += 1
+                let written = buffer.writes
                 read(0, buffer.id, buffer.capacity, 0, 0, 0) { [self] bytes in
-                    bytes.withUnsafeBytes { buffer.receive($0) }
+                    bytes.withUnsafeBytes { buffer.receive($0, written: written) }
                     arrived()
                 }
             }
-            if let texture = object as? _WebGPUTexture, texture.isWrittenByGPU, texture.storageMode != .private, texture.storageMode != .memoryless, !texture.isDrawable, !presents, texture.sampleCount == 1, texture.textureType == .type2D {
+            if let texture = object as? _WebGPUTexture, texture.isWrittenByGPU, texture.storageMode != .private, texture.storageMode != .memoryless, !texture.isDrawable, texture.sampleCount == 1, texture.textureType == .type2D {
                 let each = _WebGPUTexture.bytes(texture.pixelFormat)
                 guard each > 0, ![.depth24Unorm_stencil8, .depth32Float_stencil8, .stencil8].contains(texture.pixelFormat) else { continue }
+                guard !presents || texture.isWantedWithFrames else { texture.leave(); continue }
                 coming += 1
+                let written = texture.writes
                 read(1, texture.id, 0, texture.width, texture.height, each) { [self] bytes in
-                    texture.receive(bytes)
+                    texture.receive(bytes, written: written)
                     arrived()
                 }
             }

@@ -23,6 +23,24 @@ import UIKit
         func textFieldShouldClear(_ textField: UITextField) -> Bool { false }
     }
 
+    @Test func defaultTextAttributesReadAndSetTheFieldsLook() {
+        let field = UITextField(frame: CGRect(x: 0, y: 0, width: 200, height: 34))
+        field.font = .systemFont(ofSize: 20)
+        field.textAlignment = .center
+        var attributes = field.defaultTextAttributes
+        #expect((attributes[.font] as? UIFont)?.pointSize == 20)
+        #expect((attributes[.paragraphStyle] as? NSParagraphStyle)?.alignment == .center)
+        attributes[.kern] = 4.0
+        let red = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
+        attributes[.foregroundColor] = red
+        attributes[.font] = UIFont.systemFont(ofSize: 12)
+        field.defaultTextAttributes = attributes
+        #expect(field.textColor === red)
+        #expect(field.font?.pointSize == 12)
+        #expect(field.textAlignment == .center)
+        #expect(field.defaultTextAttributes[.kern] as? Double == 4.0)
+    }
+
     @Test func aMethodTheDelegateLeavesOutGetsUIKitsAnswer() {
         scene()
         let field = UITextField(frame: CGRect(x: 0, y: 0, width: 200, height: 34))
