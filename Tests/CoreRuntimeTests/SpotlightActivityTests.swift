@@ -109,6 +109,36 @@ private struct NavigationItem: Codable, Equatable {
         index.deleteAllSearchableItems()
     }
 
+    /// Dates compare with `$time` values and with seconds since 2001.
+    @Test func aQueryComparesDatesWithTimeValues() {
+        let index = CSSearchableIndex(name: "date-test")
+        func note(_ id: String, created: Date) -> CSSearchableItem {
+            let attributes = CSSearchableItemAttributeSet(contentType: .text)
+            attributes.contentCreationDate = created
+            return CSSearchableItem(uniqueIdentifier: id, domainIdentifier: "date-notes", attributeSet: attributes)
+        }
+        let now = Date()
+        index.indexSearchableItems([note("hour", created: now.addingTimeInterval(-600)),
+                                    note("week", created: now.addingTimeInterval(-5 * 86_400)),
+                                    note("old", created: Date(timeIntervalSinceReferenceDate: 0))])
+        func run(_ text: String) -> [String] {
+            var ids: [String] = []
+            let query = CSSearchQuery(queryString: "domainIdentifier == \"date-notes\" && (\(text))", attributes: [])
+            query.foundItemsHandler = { ids += $0.map(\.uniqueIdentifier) }
+            query.start()
+            return ids
+        }
+        #expect(run("contentCreationDate > $time.now(-3600)") == ["hour"])
+        #expect(run("contentCreationDate >= $time.today(-30)") == ["hour", "week"])
+        #expect(run("contentCreationDate < $time.iso(2001-01-02T00:00:00Z)") == ["old"])
+        #expect(run("contentCreationDate == $time.absolute(0)") == ["old"])
+        #expect(run("contentCreationDate < 86400") == ["old"])
+        #expect(run("contentCreationDate < $time.this_year(-10)") == ["old"])
+        index.deleteAllSearchableItems()
+        #expect(run("contentCreationDate > $time.iso(2001-01-01)") == ["hour", "week"])
+        #expect(run("contentCreationDate > $time.today(1.5)").isEmpty)
+    }
+
     @Test func continuationsMatchApplesActivityTypesAndKeys() {
         #expect(CSSearchableItemActionType == "com.apple.corespotlightitem")
         #expect(CSSearchableItemActivityIdentifier == "kCSSearchableItemActivityIdentifier")
