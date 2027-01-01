@@ -79,7 +79,7 @@ public struct _PNGAlphaMask: Sendable, Equatable {
     }
 
     /// PNG's Paeth predictor: whichever of left, up and up-left is nearest to left + up - up-left.
-    static func paeth(_ a: UInt8, _ b: UInt8, _ c: UInt8) -> UInt8 {
+    public static func paeth(_ a: UInt8, _ b: UInt8, _ c: UInt8) -> UInt8 {
         let p = Int(a) + Int(b) - Int(c)
         let pa = abs(p - Int(a)), pb = abs(p - Int(b)), pc = abs(p - Int(c))
         if pa <= pb && pa <= pc { return a }

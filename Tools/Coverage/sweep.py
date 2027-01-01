@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -55,6 +56,11 @@ OURS |= PORTS
 # one): the sweep builds SwiftUIWeb's sources, from this repository's folder, in the package
 # target's place, with the dependencies they import.
 SOURCE_PORTS = {"NIOSSL": "Packages/NIOSSLWeb/Sources/NIOSSL"}
+# A library an app vendors as source, with its own Package.swift (OldOS's mailcore2, whose target
+# `MailCore` is Objective-C++ over the C libraries ctemplate, libetpan and tidy): the target is
+# built from this repository's folder, which re-exports SwiftUIWeb's web version, and the
+# package's targets only it depends on are left out.
+LOCAL_PORTS = {"MailCore": "Tools/Coverage/ports/MailCore"}
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
@@ -289,6 +295,46 @@ def default_traits(dump):
     while todo:
         name = todo.pop()
         if name in enabled or name == "default":
+            continue
+        enabled.add(name)
+        todo.extend((traits.get(name) or {}).get("enabledTraits") or [])
+    return enabled
+
+
+def requested_traits(dumps):
+    """{identity: trait names} that the packages' own dependency declarations ask of each
+    package they depend on (`.package(url:..., traits: ["NIO"])`), as SwiftPM enables them: a
+    declaration that names none asks for the package's default set. `dumps` is a list of
+    (dump, the dumping package's enabled traits); a request conditioned on a trait of the asking
+    package counts when that trait is on."""
+    asked = {}
+    for dump, own in dumps:
+        for dep in dump.get("dependencies") or []:
+            for kind in ("sourceControl", "fileSystem", "registry"):
+                for entry in dep.get(kind) or []:
+                    if not isinstance(entry, dict) or not entry.get("identity"):
+                        continue
+                    names = set()
+                    for trait in entry.get("traits") or [{"name": "default"}]:
+                        if isinstance(trait, dict) and trait.get("name") and condition_allows_traits(trait.get("condition"), own):
+                            names.add(trait["name"])
+                    asked.setdefault(entry["identity"].lower(), set()).update(names)
+    return asked
+
+
+def enabled_traits(dump, asked=None):
+    """The traits a package builds with: those its dependents ask for (`default` standing for its
+    default set) and the traits those turn on, or its default set when no dependent asked."""
+    if not asked:
+        return default_traits(dump)
+    traits = {t.get("name"): t for t in dump.get("traits") or [] if isinstance(t, dict)}
+    enabled, todo = set(), list(asked)
+    while todo:
+        name = todo.pop()
+        if name == "default":
+            todo.extend(default_traits(dump) - enabled)
+            continue
+        if name in enabled:
             continue
         enabled.add(name)
         todo.extend((traits.get(name) or {}).get("enabledTraits") or [])
@@ -680,10 +726,12 @@ _FAILED_CLONES = set()
 # An app that keeps no Package.resolved (Thunderbird's local package asks for swift-nio's `main`;
 # Gem's and OnlineStoreTCA's Xcode projects leave theirs out of git) still names its packages and
 # the versions it takes: in each local Package.swift and in the project's package references.
-# Those it names with no pin are resolved the way Xcode would resolve them that day (a branch's
-# head, the newest release tag in range), and so are the packages those name in turn, so the
-# sweep builds them from source instead of counting every use as an error. The plan job resolves
-# them once, so every shard of a sweep builds the same revisions.
+# Those it names with no pin are resolved the way Xcode would resolve them that day (the newest
+# release tag in range; for a branch, its last commit on or before the app's own commit, since a
+# branch head moves on without the app: swift-nio-imap's `main` dropped the ByteBuffer API that
+# Thunderbird's IMAP target calls), and so are the packages those name in turn, so the sweep
+# builds them from source instead of counting every use as an error. The plan job resolves them
+# once, so every shard of a sweep builds the same revisions.
 
 SEMVER = re.compile(r"^v?(\d+)\.(\d+)(?:\.(\d+))?$")
 _REFS = {}
@@ -716,14 +764,36 @@ def remote_refs(repo):
     return _REFS[repo]
 
 
-def resolve_requirement(repo, req):
+_BRANCH_AT = {}
+
+
+def branch_commit_before(repo, branch, before):
+    """The last commit on `branch` of a public GitHub repository committed on or before `before`
+    (an ISO 8601 date), or None. It fetches the branch's commits only, with no trees or files."""
+    key = (repo.lower(), branch, before)
+    if key not in _BRANCH_AT:
+        sha = None
+        with tempfile.TemporaryDirectory() as tmp:
+            sh(["git", "init", "-q", "--bare", tmp])
+            r = sh(["git", "-C", tmp, "fetch", "-q", "--filter=tree:0", f"https://github.com/{repo}.git",
+                    f"refs/heads/{branch}"], check=False, timeout=300)
+            if r.returncode == 0:
+                r = sh(["git", "-C", tmp, "rev-list", "-1", f"--before={before}", "FETCH_HEAD"], check=False)
+                sha = r.stdout.strip() or None if r.returncode == 0 else None
+        _BRANCH_AT[key] = sha
+    return _BRANCH_AT[key]
+
+
+def resolve_requirement(repo, req, before=None):
     """The commit a requirement picks: ("branch", name), ("revision", sha), ("exact", version) or
-    ("range", lower, upper) with `upper` excluded; None when nothing matches."""
+    ("range", lower, upper) with `upper` excluded; None when nothing matches. With `before` (the
+    app's commit date), a branch picks its last commit by then, or its head if that can't be read."""
     if req[0] == "revision":
         return req[1] if re.fullmatch(r"[0-9a-f]{40}", req[1] or "") else None
     refs = remote_refs(repo)
     if req[0] == "branch":
-        return refs["heads"].get(req[1])
+        head = refs["heads"].get(req[1])
+        return (branch_commit_before(repo, req[1], before) if head and before else None) or head
     if req[0] == "exact":
         return refs["tags"].get(version_tuple(req[1]))
     lower, upper = version_tuple(req[1]), version_tuple(req[2]) if req[2] else None
@@ -821,14 +891,22 @@ def requirement_allows(version, req):
     return False
 
 
-def resolve_requirements(repo, reqs, excluded=()):
+def app_commit_date(root):
+    """The committer date of the app checkout's HEAD (ISO 8601), or None."""
+    if not root or not (Path(root) / ".git").exists():
+        return None
+    r = sh(["git", "-C", str(root), "log", "-1", "--format=%cI", "HEAD"], check=False)
+    return r.stdout.strip() or None if r.returncode == 0 else None
+
+
+def resolve_requirements(repo, reqs, excluded=(), before=None):
     """The commit that every requirement on one package allows, as SwiftPM picks it: a branch or
     revision when one is asked for (the first, the root's before its packages'), else the newest
     release, other than the `excluded` commits, that every version requirement allows; None when
     nothing does."""
     fixed = [r for r in reqs if r[0] in ("branch", "revision")]
     if fixed:
-        return resolve_requirement(repo, fixed[0])
+        return resolve_requirement(repo, fixed[0], before)
     tags = remote_refs(repo)["tags"]
     allowed = [v for v in tags if tags[v] not in excluded and all(requirement_allows(v, r) for r in reqs)]
     return tags[max(allowed)] if allowed else None
@@ -843,6 +921,7 @@ def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=2
     leaving out one picked package's requirements would, that package goes back to an older
     release (at most `backtracks` times), as SwiftPM would try before giving up."""
     pins = dict(pins)
+    before = app_commit_date(root)
     resolved_repos = {p["repo"].lower() for p in pins.values()}
     wanted = {}  # repo (lower) -> {"identity", "url", "repo", "by": {source: [requirement]}}
 
@@ -906,7 +985,7 @@ def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=2
                     for other in wanted.values():
                         other["by"].pop(key, None)
                 continue
-            revision = resolve_requirements(entry["repo"], reqs, excluded.get(key, ()))
+            revision = resolve_requirements(entry["repo"], reqs, excluded.get(key, ()), before)
             if not revision and backtracks and blame(entry):
                 backtracks -= 1
                 moved = True
@@ -936,7 +1015,8 @@ def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=2
             pins.pop(entry["identity"], None)  # left over when the passes ran out
             continue
         if revision:
-            notes.append(f"package {entry['identity']}: no Package.resolved pin; {reqs} resolve to {revision[:12]}")
+            on = f" as of the app's commit ({before[:10]})" if before and any(r[0] == "branch" for r in reqs) else ""
+            notes.append(f"package {entry['identity']}: no Package.resolved pin; {reqs} resolve{on} to {revision[:12]}")
         else:
             notes.append(f"package {entry['identity']}: nothing in {entry['repo']} satisfies all of {reqs}, not built")
     return pins
@@ -964,6 +1044,25 @@ def within(rel: str, prefixes) -> bool:
     return any(rel == p.rstrip("/") or rel.startswith(p.rstrip("/") + "/") for p in prefixes)
 
 
+def targets_behind_local_ports(dump):
+    """The targets of a local package that only its LOCAL_PORTS targets reach (mailcore2's
+    ctemplate, libetpan and tidy): with the port built in the target's place, nothing needs them."""
+    ported = {t["name"] for t in dump["targets"] if t["name"] in LOCAL_PORTS}
+    if not ported:
+        return set()
+    names = {t["name"] for t in dump["targets"]}
+    deps = {t["name"]: {dependency_names(d)[1] for d in t.get("dependencies", [])} & names for t in dump["targets"]}
+    needed = set()
+    todo = [n for n in names if n not in ported and not any(n in deps[o] for o in names)]
+    while todo:
+        n = todo.pop()
+        if n in needed or n in ported:
+            continue
+        needed.add(n)
+        todo.extend(deps[n])
+    return names - needed - ported
+
+
 def target_base(t, work: Path, root: Path) -> Path:
     """The folder a target's `files` are relative to: SwiftUIWeb's own checkout for a source port
     (its files are this repository's), the package's clone for another remote target, the app's
@@ -973,9 +1072,10 @@ def target_base(t, work: Path, root: Path) -> Path:
     return work / t["base"] if t.get("base") else root
 
 
-def describe_remote_packages(work: Path, keys, notes):
+def describe_remote_packages(work: Path, keys, notes, local_dumps=()):
     """The targets of the cloned packages, in the shape describe_app gives local ones, each with
-    `base` (its clone, relative to the work folder) and `remote` (its package key)."""
+    `base` (its clone, relative to the work folder) and `remote` (its package key). `local_dumps`
+    are the app's own packages, whose declarations ask traits of the cloned ones."""
     dumps = {}
     for identity, key in keys.items():
         dump, err = dump_package(work / PACKAGES_DIR / key)
@@ -983,6 +1083,13 @@ def describe_remote_packages(work: Path, keys, notes):
             notes.append(f"package {identity}: {err[0] if err else 'unreadable'}")
             continue
         dumps[identity] = dump
+    # Traits asked of a package by the packages that depend on it, local ones first, then each
+    # cloned one with the traits it builds with (one pass: a trait that turns on a dependency's
+    # request deeper down is rare enough to leave).
+    asked = requested_traits([(d, default_traits(d)) for d in local_dumps])
+    first = {i: enabled_traits(d, asked.get(i)) for i, d in dumps.items()}
+    for i, names in requested_traits([(d, first[i]) for i, d in dumps.items()]).items():
+        asked.setdefault(i, set()).update(names)
     products = {}  # product name -> (identity, target names)
     for identity, dump in dumps.items():
         kinds = {t["name"]: t["type"] for t in dump.get("targets", [])}
@@ -999,7 +1106,9 @@ def describe_remote_packages(work: Path, keys, notes):
         key = keys[identity]
         root = work / PACKAGES_DIR / key
         names = {t["name"] for t in dump["targets"]}
-        traits = default_traits(dump)
+        traits = enabled_traits(dump, asked.get(identity))
+        if traits != default_traits(dump):
+            notes.append(f"package {identity}: traits {', '.join(sorted(traits)) or 'none'}, as its dependents ask")
         for t in dump["targets"]:
             kind = t["type"]
             if t["name"] in SOURCE_PORTS and kind == "regular":
@@ -1314,7 +1423,8 @@ def describe_app(entry, root: Path, work: Path = None):
     if work and pins:
         print(f"  {entry['name']} pins: " + ", ".join(f"{i}@{p.get('version') or p['revision'][:10]}"
                                                      for i, p in sorted(pins.items())))
-    remote, remote_names_by_product = describe_remote_packages(work, fetch_packages(work, pins), remote_notes) if pins else ([], {})
+    remote, remote_names_by_product = describe_remote_packages(
+        work, fetch_packages(work, pins), remote_notes, [p["dump"] for p in packages if p["dump"]]) if pins else ([], {})
     pkg_dirs = [Path(p["dir"]) for p in packages]
     targets, notes = [], []
     product_targets = {}  # product name -> target names, across the local packages
@@ -1329,7 +1439,21 @@ def describe_app(entry, root: Path, work: Path = None):
         dump = p["dump"]
         local_names = {t["name"] for t in dump["targets"]}
         traits = default_traits(dump)
+        behind_ports = targets_behind_local_ports(dump)
         for t in dump["targets"]:
+            if t["name"] in behind_ports:
+                notes.append(f"{p['dir']}: target {t['name']} left out, only SwiftUIWeb's web version's stand-in depended on it")
+                continue
+            if t["name"] in LOCAL_PORTS and t["type"] == "regular":
+                port = LOCAL_PORTS[t["name"]]
+                notes.append(f"{p['dir']}: target {t['name']} is SwiftUIWeb's web version, {port} (decision 0029)")
+                targets.append({
+                    "module": t["name"], "source_root": port, "package_dir": p["dir"], "port": True,
+                    "files": sorted(str(f.relative_to(REPO_ROOT)) for f in (REPO_ROOT / port).rglob("*.swift")),
+                    "deps": [], "third_party": [], "mode": "v5", "settings": [], "resources": [],
+                    "models": [], "intents": [], "executable": False,
+                })
+                continue
             if t["type"] not in ("regular", "executable"):
                 if t["type"] == "macro":
                     notes.append(f"{p['dir']}: macro target {t['name']} not built")
@@ -1586,7 +1710,7 @@ def describe_app(entry, root: Path, work: Path = None):
         for t in targets[:local_count]:
             imported = set()
             for f in t["files"]:
-                for line in (root / f).read_text(errors="replace").splitlines():
+                for line in (target_base(t, None, root) / f).read_text(errors="replace").splitlines():
                     m = IMPORT.match(line)
                     if m:
                         imported.add(m.group(3))
@@ -1658,12 +1782,12 @@ def describe_app(entry, root: Path, work: Path = None):
                          | {p.stem for p in root.rglob("*.symbolset")})
     model_entities = sorted(set(re.findall(r'<entity name="([^"]+)"', "\n".join(
         c.read_text(errors="replace") for c in root.rglob("contents") if ".xcdatamodel" in str(c)))))
-    os_conditions = sum(1 for t in targets if not t.get("remote") for f in t["files"]
+    os_conditions = sum(1 for t in targets if not t.get("remote") and not t.get("port") for f in t["files"]
                         if re.search(r"#(?:else)?if\b[^\n]*\bos\((?:iOS|macOS|watchOS|tvOS|visionOS)\)", (root / f).read_text(errors="replace")))
     return {
         "targets": targets, "notes": notes, "missing_imports": missing,
         "asset_names": asset_names, "model_entities": model_entities, "os_condition_files": os_conditions,
-        "files": sum(len(t["files"]) for t in targets if not t.get("skip") and not t.get("remote")),
+        "files": sum(len(t["files"]) for t in targets if not t.get("skip") and not t.get("remote") and not t.get("port")),
         "packages": sorted({t["remote"] for t in targets if t.get("remote")}),
         "pins": pins,
     }
@@ -2825,6 +2949,9 @@ def cmd_prepare(args):
                 settings.append(IMPLICIT_CORE_TEXT)
             if t.get("app"):
                 settings += [implicit_import(m) for m in bridged_ports(clone_dir, app.get("exclude", ()))]
+                # A vendored library the app reaches through its bridging header (OldOS's
+                # `#import <MailCore/MailCore.h>`) is in scope with no `import`: its stand-in is too.
+                settings += [implicit_import(m) for m in sorted(set(t["deps"]) & set(LOCAL_PORTS))]
             extra = [json.dumps(d) for d in t["deps"]]
             if t.get("syntax"):
                 uses_syntax = True
@@ -3183,7 +3310,7 @@ def cmd_run(args):
                     print("  end of the build output:")
                     for line in status[-1]["tail"].splitlines():
                         print(f"    | {line}")
-        files = [f for t in app["targets"] if not t.get("skip") and not t.get("remote") for f in t["files"]]
+        files = [f for t in app["targets"] if not t.get("skip") and not t.get("remote") and not t.get("port") for f in t["files"]]
         results["apps"].append({
             **{k: app.get(k) for k in ("name", "repo", "sha", "control", "missing_imports", "asset_names",
                                        "model_entities", "os_condition_files", "files", "notes")},

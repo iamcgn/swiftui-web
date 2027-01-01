@@ -6,6 +6,7 @@ protocol declaring it, report.py says which branches of `#if os(iOS)` the shards
 sweep.py imports Core Text implicitly for a file that calls it importing only UIKit.
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -299,6 +300,79 @@ class SourcePorts(unittest.TestCase):
         clone = {k: v for k, v in where.items() if k != "port"}
         self.assertEqual(sweep.mapped_source(clone, work, "Thunderbird"), work / "_packages/swift-nio-ssl@x" / where["file"])
         self.assertEqual(sweep.mapped_source({"app": "Thunderbird", "file": "App.swift"}, work, "Thunderbird"), work / "Thunderbird/App.swift")
+
+    def test_a_vendored_mailcore2_is_swiftuiwebs_web_version(self):
+        # Scan 53098231006: OldOS vendors mailcore2 with its own Package.swift, whose target
+        # MailCore is Objective-C++ over ctemplate, libetpan and tidy. The sweep built it as an
+        # empty module, and the app's 108 uses of MCOIMAPSession and the rest found nothing.
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "mailcore2/src").mkdir(parents=True)
+            (root / "mailcore2/src/MCOIMAPSession.h").write_text("@interface MCOIMAPSession @end\n")
+            for lib in ("ctemplate", "libetpan", "tidy"):
+                (root / f"mailcore2/{lib}").mkdir()
+                (root / f"mailcore2/{lib}/a.c").write_text("int a;\n")
+            dump = {"name": "mailcore2", "products": [{"name": "MailCore", "targets": ["MailCore"]}],
+                    "targets": [{"name": "MailCore", "type": "regular", "path": "src",
+                                 "dependencies": [{"byName": [n, None]} for n in ("ctemplate", "libetpan", "tidy")]}]
+                    + [{"name": n, "type": "regular", "path": n, "dependencies": []} for n in ("ctemplate", "libetpan", "tidy")]}
+            self.assertEqual(sweep.targets_behind_local_ports(dump), {"ctemplate", "libetpan", "tidy"})
+            self.assertEqual(sweep.targets_behind_local_ports({"targets": dump["targets"][1:]}), set())
+            folder = sweep.REPO_ROOT / sweep.LOCAL_PORTS["MailCore"]
+            text = "\n".join(f.read_text() for f in folder.glob("*.swift"))
+            self.assertIn("@_exported import MailCore2", text)
+            self.assertIn("MailCore2", sweep.PORTS)
+            # PR 1608's sweep-graph check: describe_app read the stand-in's file from OldOS's clone.
+            port = {"module": "MailCore", "package_dir": "mailcore2", "port": True,
+                    "files": [str(f.relative_to(sweep.REPO_ROOT)) for f in folder.glob("*.swift")]}
+            self.assertTrue(all((sweep.target_base(port, None, root) / f).is_file() for f in port["files"]))
+
+    def test_an_unpinned_branch_resolves_as_of_the_apps_commit(self):
+        # Thunderbird keeps no Package.resolved and asks for swift-nio-imap's `main`, whose head
+        # has since dropped the API the app calls: the branch resolves to its commit on that day.
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp)
+            env = {"GIT_AUTHOR_DATE": "2026-11-02T10:00:00+00:00", "GIT_COMMITTER_DATE": "2026-11-02T10:00:00+00:00",
+                   "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                   "GIT_COMMITTER_EMAIL": "t@t", "PATH": os.environ["PATH"]}
+            subprocess.run(["git", "init", "-q", str(app)], check=True)
+            subprocess.run(["git", "-C", str(app), "commit", "-q", "--allow-empty", "-m", "app"], check=True, env=env)
+            self.assertTrue(sweep.app_commit_date(app).startswith("2026-11-02"))
+        self.assertIsNone(sweep.app_commit_date(None))
+        asked = []
+        real_refs, real_before = sweep.remote_refs, sweep.branch_commit_before
+        sweep.remote_refs = lambda repo: {"heads": {"main": "h" * 40}, "tags": {}}
+        sweep.branch_commit_before = lambda repo, branch, before: asked.append((repo, branch, before)) or "o" * 40
+        try:
+            self.assertEqual(sweep.resolve_requirements("apple/swift-nio-imap", [("branch", "main")],
+                                                        before="2026-11-02T10:00:00+00:00"), "o" * 40)
+            self.assertEqual(asked, [("apple/swift-nio-imap", "main", "2026-11-02T10:00:00+00:00")])
+            self.assertEqual(sweep.resolve_requirements("apple/swift-nio-imap", [("branch", "main")]), "h" * 40)
+            sweep.branch_commit_before = lambda repo, branch, before: None  # history unreadable: the head
+            self.assertEqual(sweep.resolve_requirements("apple/swift-nio-imap", [("branch", "main")],
+                                                        before="2026-11-02T10:00:00+00:00"), "h" * 40)
+        finally:
+            sweep.remote_refs, sweep.branch_commit_before = real_refs, real_before
+
+    def test_a_package_builds_with_the_traits_its_dependents_ask(self):
+        # Scan 53098231006: Thunderbird's IMAP asks swift-nio-imap for a trait its default set
+        # leaves off, and NIOIMAPCore built without NIOCore, so IMAP's ByteBuffers met [UInt8].
+        imap = {"traits": [{"name": "default", "enabledTraits": []}, {"name": "NIO", "enabledTraits": ["Extra"]},
+                           {"name": "Extra", "enabledTraits": []}]}
+        asker = {"dependencies": [{"sourceControl": [{"identity": "swift-nio-imap", "traits": [{"name": "NIO"}]}]},
+                                  {"sourceControl": [{"identity": "swift-nio"}]}]}
+        asked = sweep.requested_traits([(asker, set())])
+        self.assertEqual(asked, {"swift-nio-imap": {"NIO"}, "swift-nio": {"default"}})
+        self.assertEqual(sweep.enabled_traits(imap, asked["swift-nio-imap"]), {"NIO", "Extra"})
+        defaults = {"traits": [{"name": "default", "enabledTraits": ["A"]}, {"name": "A"}, {"name": "B"}]}
+        self.assertEqual(sweep.enabled_traits(defaults, {"default"}), {"A"})
+        self.assertEqual(sweep.enabled_traits(defaults, {"default", "B"}), {"A", "B"})
+        self.assertEqual(sweep.enabled_traits(defaults, None), {"A"})
+        conditional = {"dependencies": [{"sourceControl": [{"identity": "x", "traits": [
+            {"name": "B", "condition": {"traits": ["Mine"]}}]}]}]}
+        self.assertEqual(sweep.requested_traits([(conditional, set())]), {"x": set()})
+        self.assertEqual(sweep.requested_traits([(conditional, {"Mine"})]), {"x": {"B"}})
 
     def test_each_source_port_folder_exists(self):
         for module, folder in sweep.SOURCE_PORTS.items():

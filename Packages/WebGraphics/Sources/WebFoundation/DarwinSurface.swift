@@ -14,9 +14,17 @@ public let RTLD_LOCAL: Int32 = 0x4
 public let RTLD_GLOBAL: Int32 = 0x8
 
 /// Opens a dynamic library: a page has none to open, so nil.
-public func dlopen(_ path: UnsafePointer<CChar>?, _ mode: Int32) -> UnsafeMutableRawPointer? { nil }
+public func dlopen(_ path: UnsafePointer<CChar>?, _ mode: Int32) -> UnsafeMutableRawPointer? {
+    // Stub only (SwiftUI Web): a wasm app is one linked module, with no libraries to load at run time.
+    _WebStub.used("dlopen(_:_:)", "nil, as a page has no dynamic libraries")
+    return nil
+}
 /// Looks up a symbol: none can be found, so nil.
-public func dlsym(_ handle: UnsafeMutableRawPointer?, _ symbol: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? { nil }
+public func dlsym(_ handle: UnsafeMutableRawPointer?, _ symbol: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
+    // Stub only (SwiftUI Web): a wasm app has no symbol table to look names up in at run time.
+    _WebStub.used("dlsym(_:_:)", "nil, as no symbol can be looked up at run time")
+    return nil
+}
 public func dlclose(_ handle: UnsafeMutableRawPointer) -> Int32 { 0 }
 /// The last loader error: none is recorded, so nil.
 public func dlerror() -> UnsafeMutablePointer<CChar>? { nil }

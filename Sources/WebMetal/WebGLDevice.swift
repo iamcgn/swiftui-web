@@ -13,6 +13,147 @@ import MetalShaderTranslator
 public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
     public static let shared = _WebGLDevice()
 
+    /// The page's replay of a frame (`_endFrame`'s JSON) on a WebGL2 context, as
+    /// `globalThis.__swiftuiwebMetalGL(gl, state, frame)`: MapLibre's custom layers and an MTKView
+    /// on this device both draw through it, and whichever script the page runs first defines it.
+    public static let _pageReplayScript = """
+    globalThis.__swiftuiwebMetalGL = globalThis.__swiftuiwebMetalGL || (() => {
+      const bytes = (t) => { const b = atob(t || ''); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+      const typed = (gl, a, type) => type === gl.FLOAT ? new Float32Array(a.buffer, a.byteOffset, a.byteLength >> 2)
+        : type === gl.HALF_FLOAT ? new Uint16Array(a.buffer, a.byteOffset, a.byteLength >> 1) : a;
+      const formats = (gl) => ({ r8: [gl.R8, gl.RED, gl.UNSIGNED_BYTE], rg8: [gl.RG8, gl.RG, gl.UNSIGNED_BYTE], rgba8: [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE],
+        r16f: [gl.R16F, gl.RED, gl.HALF_FLOAT], rg16f: [gl.RG16F, gl.RG, gl.HALF_FLOAT], rgba16f: [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT],
+        r32f: [gl.R32F, gl.RED, gl.FLOAT], rg32f: [gl.RG32F, gl.RG, gl.FLOAT], rgba32f: [gl.RGBA32F, gl.RGBA, gl.FLOAT] });
+      const shader = (gl, type, source) => {
+        const sh = gl.createShader(type); gl.shaderSource(sh, source); gl.compileShader(sh);
+        if (gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return sh;
+        console.warn('Metal shader:', gl.getShaderInfoLog(sh)); return null;
+      };
+      const program = (gl, p) => {
+        const v = shader(gl, gl.VERTEX_SHADER, p.vs), f = shader(gl, gl.FRAGMENT_SHADER, p.fs);
+        if (!v || !f) return { failed: true };
+        const pr = gl.createProgram(); gl.attachShader(pr, v); gl.attachShader(pr, f); gl.linkProgram(pr);
+        if (gl.getProgramParameter(pr, gl.LINK_STATUS)) return { program: pr, at: {} };
+        console.warn('Metal program:', gl.getProgramInfoLog(pr)); return { failed: true };
+      };
+      const at = (gl, p, n) => (n in p.at) ? p.at[n] : (p.at[n] = gl.getUniformLocation(p.program, n));
+      const floats = (gl, tex, a) => {
+        const n = Math.max(1, a.byteLength >> 2), w = Math.min(n, 4096), h = Math.ceil(n / 4096);
+        const data = new Float32Array(w * h); data.set(new Float32Array(a.buffer, a.byteOffset, a.byteLength >> 2));
+        const t = tex || gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, w, h, 0, gl.RED, gl.FLOAT, data);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 0);
+        return t;
+      };
+      const sampler = (gl, st, p) => {
+        const k = p.join(',');
+        if (st.samplers[k]) return st.samplers[k];
+        const s = gl.createSampler();
+        gl.samplerParameteri(s, gl.TEXTURE_MIN_FILTER, p[0]); gl.samplerParameteri(s, gl.TEXTURE_MAG_FILTER, p[1]);
+        gl.samplerParameteri(s, gl.TEXTURE_WRAP_S, p[2]); gl.samplerParameteri(s, gl.TEXTURE_WRAP_T, p[3]);
+        return (st.samplers[k] = s);
+      };
+      const uniform = (gl, l, t, v) => {
+        if (l === null) return;
+        switch (t) {
+          case 'float': gl.uniform1f(l, v[0]); break;
+          case 'vec2': gl.uniform2fv(l, v); break;
+          case 'vec3': gl.uniform3fv(l, v); break;
+          case 'vec4': gl.uniform4fv(l, v); break;
+          case 'int': case 'bool': gl.uniform1i(l, v[0]); break;
+          case 'ivec2': gl.uniform2iv(l, v); break;
+          case 'ivec3': gl.uniform3iv(l, v); break;
+          case 'ivec4': gl.uniform4iv(l, v); break;
+          case 'mat2': gl.uniformMatrix2fv(l, false, v); break;
+          case 'mat3': gl.uniformMatrix3fv(l, false, v); break;
+          case 'mat4': gl.uniformMatrix4fv(l, false, v); break;
+        }
+      };
+      const replay = (gl, st, f) => {
+        const F = st.formats || (st.formats = formats(gl));
+        gl.activeTexture(gl.TEXTURE0);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        for (const p of f.programs) st.programs[p.id] = program(gl, p);
+        for (const t of f.textures) {
+          const fm = F[t.f]; if (!fm) continue;
+          const tex = st.textures[t.id] || (st.textures[t.id] = gl.createTexture());
+          gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+          if (st.debug) {
+            // For a run that asks why a layer shows nothing: how much of each texture is filled.
+            const b0 = bytes(t.levels[0] || ''); let nz = 0, mx = 0;
+            for (let i = 0; i < b0.length; i++) { if (b0[i]) nz++; if (b0[i] > mx) mx = b0[i]; }
+            (st.texStats || (st.texStats = {}))[t.id] = t.f + ' ' + t.w + 'x' + t.h + ' levels ' + t.levels.length + ' bytes ' + b0.length + ' nonzero ' + nz + ' max ' + mx;
+          }
+          t.levels.forEach((d, l) => gl.texImage2D(gl.TEXTURE_2D, l, fm[0], Math.max(1, t.w >> l), Math.max(1, t.h >> l), 0, fm[1], fm[2], typed(gl, bytes(d), fm[2])));
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, t.levels.length - 1);
+        }
+        for (const b of f.buffers) {
+          const old = st.buffers[b.id];
+          if (old && old.tex) gl.deleteTexture(old.tex);
+          if (old && old.ebo) gl.deleteBuffer(old.ebo);
+          st.buffers[b.id] = { bytes: bytes(b.d) };
+        }
+        if (st.query && gl.getQueryParameter(st.query, gl.QUERY_RESULT_AVAILABLE)) {
+          st.passed = gl.getQueryParameter(st.query, gl.QUERY_RESULT); gl.deleteQuery(st.query); st.query = null;
+        }
+        const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+        gl.bindVertexArray(st.vao || (st.vao = gl.createVertexArray()));
+        gl.disable(gl.STENCIL_TEST);
+        let scratch = 0;
+        for (const d of f.draws) {
+          const p = st.programs[d.p];
+          if (!p || p.failed) continue;
+          gl.useProgram(p.program);
+          let unit = 0;
+          const bind = (name, tex, params) => {
+            const l = at(gl, p, name); if (l === null || !tex) return;
+            gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.bindSampler(unit, sampler(gl, st, params)); gl.uniform1i(l, unit); unit++;
+          };
+          for (const b of d.data) {
+            let tex;
+            if (b.b !== undefined) { const e = st.buffers[b.b]; if (!e) continue; gl.activeTexture(gl.TEXTURE0 + unit); tex = e.tex || (e.tex = floats(gl, null, e.bytes)); }
+            else { gl.activeTexture(gl.TEXTURE0 + unit); tex = st.scratch[scratch] = floats(gl, st.scratch[scratch], bytes(b.d)); scratch++; }
+            bind(b.u, tex, [gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE]);
+            const ol = at(gl, p, b.o); if (ol !== null) gl.uniform1i(ol, b.off);
+          }
+          for (const t of d.tex) bind(t.u, st.textures[t.t], t.p);
+          for (const z of d.size) { const l = at(gl, p, z.u); if (l !== null) gl.uniform2i(l, z.v[0], z.v[1]); }
+          for (const u of d.uni) { const l = at(gl, p, u.n); if (l === null) st.unbound = u.n; uniform(gl, l, u.t, u.v); }
+          const vl = at(gl, p, '_mtl_viewport'); if (vl !== null) gl.uniform2f(vl, W, H);
+          if (d.vp) gl.viewport(d.vp[0], H - d.vp[1] - d.vp[3], d.vp[2], d.vp[3]); else gl.viewport(0, 0, W, H);
+          if (d.sc) { gl.enable(gl.SCISSOR_TEST); gl.scissor(d.sc[0], H - d.sc[1] - d.sc[3], d.sc[2], d.sc[3]); } else gl.disable(gl.SCISSOR_TEST);
+          if (d.blend) { gl.enable(gl.BLEND); gl.blendFuncSeparate(d.blend[0], d.blend[1], d.blend[2], d.blend[3]); gl.blendEquationSeparate(d.blend[4], d.blend[5]); }
+          else gl.disable(gl.BLEND);
+          gl.colorMask(d.mask[0], d.mask[1], d.mask[2], d.mask[3]);
+          if (d.depth) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(d.depth[0]); gl.depthMask(!!d.depth[1]); } else { gl.disable(gl.DEPTH_TEST); gl.depthMask(false); }
+          if (d.cull) { gl.enable(gl.CULL_FACE); gl.cullFace(d.cull); gl.frontFace(d.front); } else gl.disable(gl.CULL_FACE);
+          if (d.idx) {
+            const e = st.buffers[d.idx.b];
+            if (e) {
+              if (!e.ebo) { e.ebo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e.ebo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, e.bytes, gl.STATIC_DRAW); }
+              else gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e.ebo);
+              gl.drawElementsInstanced(d.prim, d.count, d.idx.t, d.idx.o, d.inst);
+            }
+          } else {
+            // For a run that asks why a layer shows nothing: whether any of its fragments passed.
+            const ask = st.debug && !st.query;
+            if (ask) { st.query = gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED, st.query); }
+            gl.drawArraysInstanced(d.prim, d.first, d.count, d.inst);
+            if (ask) gl.endQuery(gl.ANY_SAMPLES_PASSED);
+          }
+          st.drawn = (st.drawn || 0) + 1; st.units = unit; st.error = gl.getError();
+          for (let i = 0; i < unit; i++) gl.bindSampler(i, null);
+        }
+        gl.bindVertexArray(null); gl.useProgram(null); gl.activeTexture(gl.TEXTURE0); gl.disable(gl.SCISSOR_TEST);
+        gl.colorMask(true, true, true, true);
+      };
+      return replay;
+    })();
+    """
+
     /// Metal sources `makeDefaultLibrary()` adds to the app's own `.metal` files (which the
     /// build copies beside the assets, under `metal/`).
     public nonisolated(unsafe) static var defaultLibrarySources: [String] = []
@@ -135,10 +276,11 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
     public func _endFrame() -> String {
         guard let frame else { return "" }
         self.frame = nil
+        let clock = ContinuousClock(), started = clock.now
+        var marks: [ContinuousClock.Instant] = []
         var known = sent[frame.context] ?? [:]
         var programs: [[String: Any]] = []
         var textures: [[String: Any]] = []
-        var buffers: [[String: Any]] = []
         for pipeline in frame.pipelines where known[pipeline.id] == nil {
             programs.append(["id": pipeline.id, "vs": pipeline.vertex.glsl, "fs": pipeline.fragment.glsl])
             known[pipeline.id] = 0
@@ -147,19 +289,53 @@ public final class _WebGLDevice: MTLDevice, @unchecked Sendable {
             textures.append(texture.upload())
             known[texture.id] = texture.revision
         }
-        for buffer in frame.buffers where known[buffer.id] != buffer.revision() {
-            buffers.append(["id": buffer.id, "d": buffer.base64()])
-            known[buffer.id] = buffer.revision()
+        marks.append(clock.now)
+        // A buffer goes again only when its bytes changed, written straight into the text as
+        // base64: a particle layer rewrites a large buffer every frame (OscarWeather's wind).
+        var buffers = ""
+        for buffer in frame.buffers {
+            let revision = buffer.revision()
+            guard known[buffer.id] != revision else { continue }
+            known[buffer.id] = revision
+            if !buffers.isEmpty { buffers += "," }
+            buffers += "{\"id\":" + String(buffer.id) + ",\"d\":\""
+            buffers += _WebGLBase64.encode(buffer.bytes)
+            buffers += "\"}"
         }
         sent[frame.context] = known
-        let object: [String: Any] = ["programs": programs, "textures": textures, "buffers": buffers, "draws": frame.draws]
+        marks.append(clock.now)
         // Written straight from the Swift values: JSONSerialization bridged every draw through
-        // Foundation's objects, most of a frame's cost on a busy map.
+        // Foundation's objects, most of a frame's cost on a busy map. The draws are already text.
         var text = ""
-        text.reserveCapacity(256 + frame.draws.count * 256)
-        _WebGLJSON.append(object, to: &text)
+        text.reserveCapacity(256 + buffers.utf8.count + frame.draws.reduce(0) { $0 + $1.utf8.count + 1 })
+        text += "{\"programs\":"
+        _WebGLJSON.append(programs, to: &text)
+        text += ",\"textures\":"
+        _WebGLJSON.append(textures, to: &text)
+        text += ",\"buffers\":["
+        text += buffers
+        text += "],\"draws\":["
+        for (i, draw) in frame.draws.enumerated() {
+            if i > 0 { text += "," }
+            text += draw
+        }
+        text += "]}"
+        marks.append(clock.now)
+        // Where the frame's writing went, in milliseconds: programs and textures, buffers, JSON.
+        var last = started
+        _endFrameMilliseconds = marks.map { mark in
+            let d = mark - last
+            last = mark
+            return Double(d.components.seconds) * 1000 + Double(d.components.attoseconds) / 1e15
+        }
+        _endFrameBufferBytes = frame.buffers.reduce(0) { $0 + $1.length }
         return text
     }
+
+    /// How long the last `_endFrame` took in each of its parts (programs and textures, buffers,
+    /// JSON), in milliseconds, and the bytes of the buffers its frame used.
+    public private(set) var _endFrameMilliseconds: [Double] = []
+    public private(set) var _endFrameBufferBytes = 0
 
     /// A context was made afresh (or lost): it gets everything again.
     public func _resetContext(_ context: String) { sent[context] = nil }
@@ -170,7 +346,8 @@ final class _WebGLFrame {
     let context: String
     let width: Int
     let height: Int
-    var draws: [[String: Any]] = []
+    /// Each draw as JSON text, written as it was encoded (`_WebGLDrawWriter`).
+    var draws: [String] = []
     var pipelines: [_WebGLRenderPipelineState] = []
     var textures: [_WebGLTexture] = []
     var buffers: [_WebGLBuffer] = []
@@ -216,16 +393,24 @@ public final class _WebGLBuffer: MTLBuffer, @unchecked Sendable {
 
     var bytes: UnsafeRawBufferPointer { UnsafeRawBufferPointer(start: storage, count: length) }
 
-    /// The revision of the contents: it moves when they differ from what was last sent.
+    /// The revision of the contents: it moves when they differ from what was last sent. The
+    /// bytes are compared and kept eight at a time: a byte-by-byte sequence comparison took most
+    /// of a frame for a buffer a layer rewrites every frame.
     func revision() -> Int {
-        if !bytes.elementsEqual(sentBytes) {
+        if sentBytes.count != length {
             sentBytes = Array(bytes)
+            sentRevision += 1
+            return sentRevision
+        }
+        let same = sentBytes.withUnsafeBytes { kept in _WebGLBase64.equal(kept, bytes) }
+        if !same {
+            sentBytes.withUnsafeMutableBytes { kept in kept.copyMemory(from: bytes) }
             sentRevision += 1
         }
         return sentRevision
     }
 
-    func base64() -> String { Data(bytes).base64EncodedString() }
+    func base64() -> String { _WebGLBase64.encode(bytes) }
 }
 
 public final class _WebGLTexture: MTLTexture, @unchecked Sendable {
@@ -598,34 +783,41 @@ public final class _WebGLRenderCommandEncoder: MTLRenderCommandEncoder {
                       indices: (_WebGLBuffer, Int, MTLIndexType)?) {
         guard let frame = webDevice.frame, let pipeline, count > 0, instances > 0 else { return }
         frame.use(pipeline)
-        var data: [[String: Any]] = []
-        var uniforms: [[String: Any]] = []
-        var textures: [[String: Any]] = []
-        var sizes: [[String: Any]] = []
+        // Written as JSON text at once, with no dictionaries: a dictionary per part of every draw
+        // and the casts to write it out were most of a frame's cost (1,000 draws took 94 ms).
+        var data = _WebGLDrawWriter(), uniforms = _WebGLDrawWriter(), textures = _WebGLDrawWriter(), sizes = _WebGLDrawWriter()
         for (stage, function, buffers, stageTextures) in [("v", pipeline.vertex, vertexBuffers, vertexTextures),
                                                           ("f", pipeline.fragment, fragmentBuffers, fragmentTextures)] {
             for binding in function.bindings {
                 switch binding {
                 case .bufferData(let index, let texture, let offset):
-                    var entry: [String: Any] = ["s": stage, "u": texture, "o": offset]
+                    data.open()
+                    data.key("s"); data.string(stage)
+                    data.key("u"); data.string(texture)
+                    data.key("o"); data.string(offset)
                     switch buffers[index] {
                     case .buffer(let buffer, let byteOffset)?:
                         frame.use(buffer)
-                        entry["b"] = buffer.id
-                        entry["off"] = byteOffset / 4
+                        data.key("b"); data.int(buffer.id)
+                        data.key("off"); data.int(byteOffset / 4)
                     case .bytes(let bytes)?:
-                        entry["d"] = Data(bytes).base64EncodedString()
-                        entry["off"] = 0
+                        data.key("d"); data.string(Data(bytes).base64EncodedString())
+                        data.key("off"); data.int(0)
                     case nil:
-                        entry["d"] = ""
-                        entry["off"] = 0
+                        data.key("d"); data.string("")
+                        data.key("off"); data.int(0)
                     }
-                    data.append(entry)
+                    data.close()
                 case .bufferUniform(let index, _, let fields):
                     guard let source = buffers[index] else { continue }
                     source.withBytes { bytes in
                         for field in fields {
-                            uniforms.append(["s": stage, "n": field.name, "t": field.type, "v": _WebGLConstants.values(field, in: bytes)])
+                            uniforms.open()
+                            uniforms.key("s"); uniforms.string(stage)
+                            uniforms.key("n"); uniforms.string(field.name)
+                            uniforms.key("t"); uniforms.string(field.type)
+                            uniforms.key("v"); uniforms.numbers(_WebGLConstants.values(field, in: bytes))
+                            uniforms.close()
                         }
                     }
                 case .texture(let index, let uniform, let sampler):
@@ -638,30 +830,149 @@ public final class _WebGLRenderCommandEncoder: MTLRenderCommandEncoder {
                     case .argument(let samplerIndex):
                         parameters = (stage == "f" ? fragmentSamplers[samplerIndex]?.parameters : nil) ?? _WebGLConstants.sampler(MetalSamplerDescription())
                     }
-                    textures.append(["s": stage, "u": uniform, "t": texture.id, "p": parameters])
+                    textures.open()
+                    textures.key("s"); textures.string(stage)
+                    textures.key("u"); textures.string(uniform)
+                    textures.key("t"); textures.int(texture.id)
+                    textures.key("p"); textures.ints(parameters)
+                    textures.close()
                 case .textureSize(let index, let uniform):
                     let texture = stageTextures[index]
-                    sizes.append(["s": stage, "u": uniform, "v": [texture?.width ?? 0, texture?.height ?? 0]])
+                    sizes.open()
+                    sizes.key("s"); sizes.string(stage)
+                    sizes.key("u"); sizes.string(uniform)
+                    sizes.key("v"); sizes.ints([texture?.width ?? 0, texture?.height ?? 0])
+                    sizes.close()
                 }
             }
         }
-        var draw: [String: Any] = [
-            "p": pipeline.id, "prim": _WebGLConstants.primitive(primitive), "first": start, "count": count, "inst": instances,
-            "data": data, "uni": uniforms, "tex": textures, "size": sizes, "mask": pipeline.writeMask,
-            "cull": cull == .none ? 0 : (cull == .front ? 0x0404 : 0x0405), "front": winding == .clockwise ? 0x0900 : 0x0901,
-        ]
-        if let blend = pipeline.blend { draw["blend"] = blend }
+        var draw = _WebGLDrawWriter()
+        draw.open()
+        draw.key("p"); draw.int(pipeline.id)
+        draw.key("prim"); draw.int(_WebGLConstants.primitive(primitive))
+        draw.key("first"); draw.int(start)
+        draw.key("count"); draw.int(count)
+        draw.key("inst"); draw.int(instances)
+        draw.key("data"); draw.list(data)
+        draw.key("uni"); draw.list(uniforms)
+        draw.key("tex"); draw.list(textures)
+        draw.key("size"); draw.list(sizes)
+        draw.key("mask"); draw.bools(pipeline.writeMask)
+        draw.key("cull"); draw.int(cull == .none ? 0 : (cull == .front ? 0x0404 : 0x0405))
+        draw.key("front"); draw.int(winding == .clockwise ? 0x0900 : 0x0901)
+        if let blend = pipeline.blend { draw.key("blend"); draw.ints(blend) }
         if let depthState, depthState.compare != .always || depthState.writes {
-            draw["depth"] = [0x0200 + Int(depthState.compare.rawValue), depthState.writes ? 1 : 0]
+            draw.key("depth"); draw.ints([0x0200 + Int(depthState.compare.rawValue), depthState.writes ? 1 : 0])
         }
-        if let viewport { draw["vp"] = [viewport.originX, viewport.originY, viewport.width, viewport.height] }
-        if let scissor { draw["sc"] = [scissor.x, scissor.y, scissor.width, scissor.height] }
+        if let viewport { draw.key("vp"); draw.numbers([viewport.originX, viewport.originY, viewport.width, viewport.height]) }
+        if let scissor { draw.key("sc"); draw.ints([scissor.x, scissor.y, scissor.width, scissor.height]) }
         if case let (buffer, offset, type)? = indices {
             frame.use(buffer)
-            draw["idx"] = ["b": buffer.id, "o": offset, "t": type == .uint16 ? 0x1403 : 0x1405]
+            draw.key("idx")
+            var index = _WebGLDrawWriter()
+            index.open()
+            index.key("b"); index.int(buffer.id)
+            index.key("o"); index.int(offset)
+            index.key("t"); index.int(type == .uint16 ? 0x1403 : 0x1405)
+            index.close()
+            draw.raw(index.text)
         }
-        frame.draws.append(draw)
+        draw.close()
+        frame.draws.append(draw.text)
     }
+}
+
+/// Base64 for the bytes a frame sends, written through pointers into the string's own storage,
+/// and a comparison of two byte ranges eight bytes at a time.
+public enum _WebGLBase64 {
+    private static let alphabet: [UInt8] = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".utf8)
+
+    public static func encode(_ bytes: UnsafeRawBufferPointer) -> String {
+        let count = bytes.count
+        guard count > 0 else { return "" }
+        let length = (count + 2) / 3 * 4
+        return alphabet.withUnsafeBufferPointer { table in
+            String(unsafeUninitializedCapacity: length) { out in
+                let input = bytes
+                var i = 0, o = 0
+                while i + 3 <= count {
+                    let chunk = UInt32(input[i]) << 16 | UInt32(input[i + 1]) << 8 | UInt32(input[i + 2])
+                    out[o] = table[Int(chunk >> 18)]
+                    out[o + 1] = table[Int(chunk >> 12 & 63)]
+                    out[o + 2] = table[Int(chunk >> 6 & 63)]
+                    out[o + 3] = table[Int(chunk & 63)]
+                    i += 3
+                    o += 4
+                }
+                let rest = count - i
+                if rest > 0 {
+                    let chunk = UInt32(input[i]) << 16 | (rest == 2 ? UInt32(input[i + 1]) << 8 : 0)
+                    out[o] = table[Int(chunk >> 18)]
+                    out[o + 1] = table[Int(chunk >> 12 & 63)]
+                    out[o + 2] = rest == 2 ? table[Int(chunk >> 6 & 63)] : UInt8(ascii: "=")
+                    out[o + 3] = UInt8(ascii: "=")
+                    o += 4
+                }
+                return o
+            }
+        }
+    }
+
+    public static func equal(_ a: UnsafeRawBufferPointer, _ b: UnsafeRawBufferPointer) -> Bool {
+        guard a.count == b.count else { return false }
+        let count = a.count
+        var i = 0
+        while i + 8 <= count {
+            if a.loadUnaligned(fromByteOffset: i, as: UInt64.self) != b.loadUnaligned(fromByteOffset: i, as: UInt64.self) { return false }
+            i += 8
+        }
+        while i < count {
+            if a[i] != b[i] { return false }
+            i += 1
+        }
+        return true
+    }
+}
+
+/// A draw's JSON, or a list of its parts, written as it is recorded: `open` and `close` an
+/// object (each `open` after the first starts a new list item), `key` names the next value.
+struct _WebGLDrawWriter {
+    private(set) var text = ""
+    private var needsComma = false
+    private var items = 0
+
+    mutating func open() {
+        if items > 0 { text += "," }
+        items += 1
+        text += "{"
+        needsComma = false
+    }
+    mutating func close() { text += "}" }
+    mutating func key(_ key: String) {
+        if needsComma { text += "," }
+        needsComma = true
+        text += "\""; text += key; text += "\":"
+    }
+    mutating func string(_ value: String) { _WebGLJSON.appendString(value, to: &text) }
+    mutating func int(_ value: Int) { text += String(value) }
+    mutating func raw(_ json: String) { text += json }
+    mutating func ints(_ values: [Int]) {
+        text += "["
+        for (i, v) in values.enumerated() { if i > 0 { text += "," }; text += String(v) }
+        text += "]"
+    }
+    mutating func bools(_ values: [Bool]) {
+        text += "["
+        for (i, v) in values.enumerated() { if i > 0 { text += "," }; text += v ? "true" : "false" }
+        text += "]"
+    }
+    mutating func numbers(_ values: [Double]) {
+        text += "["
+        for (i, v) in values.enumerated() { if i > 0 { text += "," }; _WebGLJSON.appendNumber(v, to: &text) }
+        text += "]"
+    }
+    /// The items another writer wrote, as a JSON list.
+    mutating func list(_ other: _WebGLDrawWriter) { text += "["; text += other.text; text += "]" }
 }
 
 /// JSON text for the frames the page reads, written from the dictionaries, arrays, strings and

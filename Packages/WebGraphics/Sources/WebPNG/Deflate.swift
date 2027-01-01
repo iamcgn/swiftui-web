@@ -14,12 +14,13 @@ private let distanceExtra: [Int] = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6,
 
 /// Why bytes could not be inflated: `truncated` when they stopped before the stream's end (more
 /// may follow), otherwise they are not DEFLATE.
-struct _DeflateError: Error {
-    var truncated = false
+public struct _DeflateError: Error {
+    public var truncated = false
+    public init(truncated: Bool = false) { self.truncated = truncated }
 }
 
 /// Compresses `source` as raw DEFLATE.
-func _deflate(_ source: [UInt8]) -> [UInt8] {
+public func _deflate(_ source: [UInt8]) -> [UInt8] {
     var writer = BitWriter()
     writer.put(1, 1)   // the final block
     writer.put(1, 2)   // fixed Huffman codes
@@ -116,14 +117,14 @@ private struct BitWriter {
 }
 
 /// Decompresses raw DEFLATE, or throws when the bytes are not a whole, valid stream.
-func _inflate(_ source: [UInt8]) throws -> [UInt8] {
+public func _inflate(_ source: [UInt8]) throws -> [UInt8] {
     var consumed = 0
     return try _inflate(source, from: 0, consumed: &consumed)
 }
 
 /// Decompresses the raw DEFLATE stream that starts at `start`; `consumed` is where it ended (the
 /// byte after its last block), for a container's trailer.
-func _inflate(_ source: [UInt8], from start: Int, consumed: inout Int) throws -> [UInt8] {
+public func _inflate(_ source: [UInt8], from start: Int, consumed: inout Int) throws -> [UInt8] {
     var reader = BitReader(source: source, position: start)
     var out: [UInt8] = []
     out.reserveCapacity(source.count * 3)

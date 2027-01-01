@@ -55,7 +55,7 @@ package final class _HostElementNode: LeafNode<_HostElementAnchor> {
     /// Painting registers the element: a node a scroll view culled is not painted and so not
     /// shown, one inside a clip shows through the clip's visible rect.
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
-        let bounds = absoluteBounds(context)
+        let bounds = absoluteBounds(context).offsetBy(dx: context.elementOffset.x, dy: context.elementOffset.y)
         let visible = context.clipRect.map { bounds.intersection($0) } ?? bounds
         runtime.hostElementsThisFrame.append(HostElement(identifier: identifier, kind: view.kind, frame: bounds, visibleFrame: visible.isNull ? .zero : visible))
     }

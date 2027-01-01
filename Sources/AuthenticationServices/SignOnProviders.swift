@@ -3,8 +3,10 @@
 // makes an account and its passkey at once), and the settings a credential manager opens. Their
 // requests build as on iOS; a controller given only these ends with `.notHandled`, and the
 // settings helper's openers throw `.notHandled`, as a device without the extension or the
-// settings app would.
-import WebFoundation
+// settings app would. Single sign-on is a stub only in a browser and the desktop app, where no
+// identity provider's extension runs: asking whether one can answer warns once in the console
+// (`_WebStub`).
+import WebFoundation   // and _WebStub
 #if canImport(FoundationNetworking) && !os(WASI)
 import FoundationNetworking   // Linux keeps HTTPURLResponse here
 #endif
@@ -33,7 +35,11 @@ open class ASAuthorizationSingleSignOnProvider: NSObject, ASAuthorizationProvide
     }
 
     /// Whether an extension on the device handles the provider (a page has none).
-    open var canPerformAuthorization: Bool { false }
+    open var canPerformAuthorization: Bool {
+        // Stub only (SwiftUI Web): an identity provider's single sign-on extension runs on the device, never in a page or the desktop app.
+        _WebStub.used("ASAuthorizationSingleSignOnProvider.canPerformAuthorization", "it is false")
+        return false
+    }
 
     open func createRequest() -> ASAuthorizationSingleSignOnRequest { ASAuthorizationSingleSignOnRequest(provider: self) }
 }

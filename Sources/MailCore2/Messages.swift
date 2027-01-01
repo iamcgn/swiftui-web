@@ -432,12 +432,12 @@ open class MCOMessageParser: MCOAbstractMessage, @unchecked Sendable {
     open func data() -> Data { bytes }
 
     /// The message's text: its HTML part, else its plain text as HTML.
-    open func htmlBodyRendering() -> String {
+    open func htmlBodyRendering() -> String! {
         if let html = textParts().first(where: { $0.mimeType.lowercased() == "text/html" })?.decodedString() { return html }
         return _MIME.htmlFromText(plainTextBodyRendering())
     }
     /// The message as HTML: a block with its header, then its body.
-    open func htmlRendering(with delegate: Any? = nil) -> String {
+    open func htmlRendering(with delegate: Any? = nil) -> String! {
         var rows = ""
         func row(_ name: String, _ value: String?) {
             if let value, !value.isEmpty { rows += "<div><b>\(name):</b> \(_MIME.escapeHTML(value))</div>" }
@@ -447,22 +447,22 @@ open class MCOMessageParser: MCOAbstractMessage, @unchecked Sendable {
         row("Cc", header.cc?.map { $0.nonEncodedRFC822String() }.joined(separator: ", "))
         row("Subject", header.subject)
         row("Date", header.date.map(_MIME.formatDate))
-        return "<div class=\"header\">\(rows)</div><div class=\"body\">\(htmlBodyRendering())</div>"
+        return "<div class=\"header\">\(rows)</div><div class=\"body\">\(htmlBodyRendering()!)</div>"
     }
     /// The message's text: its plain text part, else its HTML with the tags taken out.
-    open func plainTextBodyRendering() -> String {
+    open func plainTextBodyRendering() -> String! {
         if let text = textParts().first(where: { $0.mimeType.lowercased() == "text/plain" })?.decodedString() { return text }
         if let html = textParts().first(where: { $0.mimeType.lowercased() == "text/html" })?.decodedString() {
             return _MIME.textFromHTML(html)
         }
         return ""
     }
-    open func plainTextBodyRenderingAndStripWhitespace(_ stripWhitespace: Bool) -> String {
-        let text = plainTextBodyRendering()
+    open func plainTextBodyRenderingAndStripWhitespace(_ stripWhitespace: Bool) -> String! {
+        let text: String = plainTextBodyRendering()
         guard stripWhitespace else { return text }
         return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
-    open func plainTextRendering() -> String {
+    open func plainTextRendering() -> String! {
         "From: \(header.from?.nonEncodedRFC822String() ?? "")\nSubject: \(header.subject ?? "")\n\n" + plainTextBodyRendering()
     }
 
@@ -533,8 +533,8 @@ open class MCOMessageBuilder: MCOAbstractMessage, @unchecked Sendable {
     open func openPGPEncryptedMessageData(withEncryptedData encrypted: Data) -> Data { data() }
 
     /// The message's text as HTML.
-    open func htmlRendering(with delegate: Any? = nil) -> String { htmlBody ?? _MIME.htmlFromText(textBody ?? "") }
-    open func htmlBodyRendering() -> String { htmlRendering() }
-    open func plainTextRendering() -> String { textBody ?? _MIME.textFromHTML(htmlBody ?? "") }
-    open func plainTextBodyRendering() -> String { plainTextRendering() }
+    open func htmlRendering(with delegate: Any? = nil) -> String! { htmlBody ?? _MIME.htmlFromText(textBody ?? "") }
+    open func htmlBodyRendering() -> String! { htmlRendering() }
+    open func plainTextRendering() -> String! { textBody ?? _MIME.textFromHTML(htmlBody ?? "") }
+    open func plainTextBodyRendering() -> String! { plainTextRendering() }
 }

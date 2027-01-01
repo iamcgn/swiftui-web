@@ -217,4 +217,74 @@ private final class LineTextEngine: TextEngine {
         let reopened = try #require(made.dataRepresentation().flatMap { PDFDocument(data: $0) })
         #expect(reopened.page(at: 0)?.bounds(for: .mediaBox).size == CGSize(width: 40, height: 30))
     }
+
+
+    /// A PNG of RGBA pixels (8-bit, no filter), its image data a stored DEFLATE block.
+    private func png(width: Int, height: Int, rgba: [UInt8]) -> Data {
+        func be(_ v: Int) -> [UInt8] { [UInt8(v >> 24 & 255), UInt8(v >> 16 & 255), UInt8(v >> 8 & 255), UInt8(v & 255)] }
+        func chunk(_ type: String, _ body: [UInt8]) -> [UInt8] { be(body.count) + Array(type.utf8) + body + [0, 0, 0, 0] }
+        var raw: [UInt8] = []
+        for y in 0..<height { raw.append(0); raw += rgba[(y * width * 4)..<((y + 1) * width * 4)] }
+        var a = 1, b = 0
+        for byte in raw { a = (a + Int(byte)) % 65521; b = (b + a) % 65521 }
+        let n = raw.count
+        let zlib: [UInt8] = [0x78, 0x01, 0x01, UInt8(n & 255), UInt8(n >> 8), UInt8(~n & 255), UInt8(~n >> 8 & 255)] + raw + be(b << 16 | a)
+        let header = be(width) + be(height) + [8, 6, 0, 0, 0]
+        return Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] + chunk("IHDR", header) + chunk("IDAT", zlib) + chunk("IEND", []))
+    }
+
+    // Images drawn from data go into the file as image objects: a PNG's pixels compressed with
+    // its alpha as a soft mask, a JPEG as it is, each stretched over where it was drawn.
+    @Test func imagesFromDataAreInTheFile() throws {
+        let pixels = try #require(UIImage(data: png(width: 2, height: 1, rgba: [255, 0, 0, 255, 0, 0, 255, 128])))
+        // A JPEG's markers up to its frame header (3 components, 4 by 3); PDF decodes the rest.
+        let jpegBytes: [UInt8] = [0xFF, 0xD8, 0xFF, 0xE0, 0, 16] + Array("JFIF".utf8) + [0, 1, 1, 0, 0, 1, 0, 1, 0, 0]
+            + [0xFF, 0xC0, 0, 17, 8, 0, 3, 0, 4, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1] + [0xFF, 0xD9]
+        let photo = try #require(UIImage(data: Data(jpegBytes)))
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 100)).pdfData { context in
+            context.beginPage()
+            pixels.draw(in: CGRect(x: 10, y: 20, width: 40, height: 20))
+            photo.draw(in: CGRect(x: 100, y: 10, width: 80, height: 60))
+        }
+        let pdf = text(data)
+        #expect(pdf.contains("/Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /SMask "), "\(pdf.prefix(2000))")
+        #expect(pdf.contains("/Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode"))
+        #expect(pdf.contains("/Subtype /Image /Width 4 /Height 3 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode"))
+        #expect(pdf.contains("/XObject << /Im0 ") && pdf.contains(" /Im1 "))
+        // The unit square flipped onto the rectangle: its first row at the rectangle's top.
+        #expect(pdf.contains("40 0 0 -20 10 40 cm\n/Im0 Do\n"), "\(pdf.prefix(2000))")
+        #expect(pdf.contains("80 0 0 -60 100 70 cm\n/Im1 Do\n"))
+        // The JPEG is in the file byte for byte.
+        let bytes = [UInt8](data)
+        #expect(bytes.indices.contains { i in i + jpegBytes.count <= bytes.count && Array(bytes[i..<(i + jpegBytes.count)]) == jpegBytes })
+    }
+
+    // Linear and radial gradients are PDF shadings through their region, with the stops as
+    // one stitched colour function; a gradient's alpha goes through an ExtGState.
+    /// `UIKit.CGGradient`'s init is failable on macOS and not on Linux, where no other
+    /// CGGradient is in scope; either reads as an optional here.
+    private func maybe<T>(_ value: T?) -> T? { value }
+
+    @Test func gradientsAreShadings() throws {
+        let colours = [UIColor.red.cgColor, UIColor.green.cgColor, UIColor.blue.cgColor] as CFArray
+        let locations: [CGFloat] = [0, 0.25, 1]
+        let gradient = try #require(maybe(UIKit.CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: locations)))
+        let faint = try #require(maybe(UIKit.CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor.red.withAlphaComponent(0.5).cgColor, UIColor.blue.withAlphaComponent(0.5).cgColor] as CFArray, locations: nil)))
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 100)).pdfData { context in
+            context.beginPage()
+            let cg = context.cgContext
+            cg.saveGState()
+            cg.clip(to: CGRect(x: 0, y: 0, width: 100, height: 50))
+            cg.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 100, y: 0), options: [])
+            cg.restoreGState()
+            cg.drawRadialGradient(faint, startCenter: CGPoint(x: 150, y: 50), startRadius: 0, endCenter: CGPoint(x: 150, y: 50), endRadius: 40, options: [])
+        }
+        let pdf = text(data)
+        #expect(pdf.contains("/ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Domain [0 1] /Function << /FunctionType 3 /Domain [0 1]"), "\(pdf.prefix(3000))")
+        #expect(pdf.contains("/Bounds [0.25] /Encode [0 1 0 1] >>"))
+        #expect(pdf.contains("/C0 [1 0 0] /C1 [0 1 0] /N 1"))
+        #expect(pdf.contains("/ShadingType 3 /ColorSpace /DeviceRGB /Coords [150 50 0 150 50 40]"), "\(pdf.prefix(3000))")
+        #expect(pdf.contains("W n\n/Sh0 sh\nQ\n") && pdf.contains("/Sh1 sh\nQ\n"))
+        #expect(pdf.contains("/A500 gs\n"))
+    }
 }

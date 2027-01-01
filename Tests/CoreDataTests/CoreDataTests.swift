@@ -21,6 +21,7 @@ import SwiftUI
 import SwiftUIWebCore
 import SwiftUIWebHeadless
 @testable import WebCoreData
+import WebFoundation
 
 // Foundation (re-exported natively) has its own classes by these names; the tests and the
 // generated code mean Core Data's.
@@ -959,6 +960,19 @@ struct CoreDataTests {
         #expect(read?.endDate == start.addingTimeInterval(2))
         #expect(read?.error == nil)
         #expect(event.description.contains("type: Export"))
+    }
+
+    /// A CloudKit container's stores load as any container's do; its sync is a stub only, which
+    /// warns once in the console, as does making its CloudKit schema.
+    @Test func aCloudKitContainersSyncIsAStub() throws {
+        let container = NSPersistentCloudKitContainer(name: "Library", managedObjectModel: _SwiftUIWebCoreDataModel_Library.model)
+        container.persistentStoreDescriptions.first?.url = URL(fileURLWithPath: "/dev/null")
+        var failure: (any Error)?
+        container.loadPersistentStores { _, error in failure = error }
+        #expect(failure == nil)
+        #expect(_WebStub.hasWarned("NSPersistentCloudKitContainer"))
+        try container.initializeCloudKitSchema(options: [.dryRun])
+        #expect(_WebStub.hasWarned("NSPersistentCloudKitContainer.initializeCloudKitSchema(options:)"))
     }
 
     /// The schema options take Apple's raw values and Hipstapaper's `[.printSchema]` call.

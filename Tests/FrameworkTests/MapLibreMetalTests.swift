@@ -91,6 +91,8 @@ private func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as?
         let draws = try #require(first["draws"] as? [[String: Any]])
         let draw = try #require(draws.first)
         #expect(number(draw["prim"]) == 5 && number(draw["count"]) == 4 && number(draw["inst"]) == 1)
+        #expect((draw["mask"] as? [Any])?.count == 4, "\(String(describing: draw["mask"]))")
+        #expect(number(draw["cull"]) == 0 && number(draw["front"]) == 0x0900, "\(String(describing: draw["cull"])) \(String(describing: draw["front"]))")
         // One-minus-source-alpha (0x0303) as the colour's destination factor.
         #expect((draw["blend"] as? [Any])?.compactMap(number) == [1, 0x0303, 1, 0, 0x8006, 0x8006])
         let uniforms = try #require(draw["uni"] as? [[String: Any]])
@@ -161,6 +163,90 @@ private func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as?
         #expect((back["doubles"] as? [Any])?.compactMap(number) == [0.5, -1.0])
         let nested = try #require(back["nested"] as? [[String: Any]])
         #expect(nested.first?["k"] as? String == "v" && (nested.last?["k"] as? [Any])?.first is NSNull)
+    }
+
+    // A busy map's frame: a thousand draws, each with its own bytes and uniforms, read back whole
+    // and in order. Each draw is written as JSON text as it's encoded, with no dictionaries.
+    @Test func aThousandDrawsMakeOneFrame() throws {
+        let device = _WebGLDevice()
+        let library = try device.makeLibrary(source: source, options: nil)
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = library.makeFunction(name: "spot_vertex")
+        descriptor.fragmentFunction = library.makeFunction(name: "spot_fragment")
+        let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        let mask = try #require(device.makeTexture(descriptor: .texture2DDescriptor(pixelFormat: .r8Unorm, width: 1, height: 1, mipmapped: false)))
+        let started = ContinuousClock.now
+        device._beginFrame(context: "busy", width: 600, height: 400)
+        let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+        let encoder = try #require(buffer.makeRenderCommandEncoder(descriptor: MTLRenderPassDescriptor()))
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setFragmentTexture(mask, index: 0)
+        for i in 0..<1000 {
+            var corners: [SIMD4<Float>] = [SIMD4(-1, 1, 0, 1), SIMD4(1, 1, 0, 1), SIMD4(-1, -1, 0, 1), SIMD4(1, -1, 0, 1)]
+            var paint: (SIMD4<Float>, SIMD2<Float>, Float, Float) = (SIMD4(1, 0.5, 0, 1), SIMD2(0.5, 0.5), Float(i) / 1000, 0)
+            encoder.setVertexBytes(&corners, length: 64, index: 0)
+            encoder.setFragmentBytes(&paint, length: 32, index: 0)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
+        encoder.endEncoding()
+        buffer.commit()
+        let text = device._endFrame()
+        let elapsed = ContinuousClock.now - started
+        print("a thousand draws: \(elapsed), \(text.utf8.count) bytes")
+        let draws = try #require(json(text)["draws"] as? [[String: Any]])
+        #expect(draws.count == 1000)
+        let radii: [Double] = draws.compactMap { draw in
+            let uniforms = draw["uni"] as? [[String: Any]] ?? []
+            guard let radius = uniforms.first(where: { $0["n"] as? String == "_mtl_fu0.radius" }), let values = radius["v"] as? [Any] else { return nil }
+            return values.first.flatMap(number)
+        }
+        #expect(radii.count == 1000, "\(String(describing: draws.first?["uni"]))")
+        #expect(radii.first == 0 && abs((radii.last ?? 0) - 0.999) < 1e-6, "\(radii.prefix(3)) \(radii.suffix(3))")
+    }
+
+    // A frame's buffers go as base64 written through pointers: the same text as Foundation's,
+    // for every length's padding, and the comparison that says a buffer changed.
+    @Test func buffersGoAsFoundationsBase64() {
+        for count in [0, 1, 2, 3, 4, 5, 63, 64, 1000] {
+            let bytes = (0..<count).map { UInt8(truncatingIfNeeded: $0 &* 37 &+ 11) }
+            let ours = bytes.withUnsafeBytes { _WebGLBase64.encode($0) }
+            #expect(ours == Data(bytes).base64EncodedString(), "\(count) bytes")
+            var other = bytes
+            #expect(bytes.withUnsafeBytes { a in other.withUnsafeBytes { b in _WebGLBase64.equal(a, b) } })
+            if count > 0 {
+                other[count - 1] ^= 1
+                #expect(!bytes.withUnsafeBytes { a in other.withUnsafeBytes { b in _WebGLBase64.equal(a, b) } }, "\(count) bytes")
+            }
+        }
+    }
+
+    // A buffer the app rewrites goes again, and one it left alone doesn't.
+    @Test func aRewrittenBufferGoesAgain() throws {
+        let device = _WebGLDevice()
+        let library = try device.makeLibrary(source: source, options: nil)
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = library.makeFunction(name: "spot_vertex")
+        descriptor.fragmentFunction = library.makeFunction(name: "spot_fragment")
+        let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        let corners = try #require(device.makeBuffer(length: 64, options: []))
+        func frame() throws -> [String: Any] {
+            device._beginFrame(context: "buffers", width: 10, height: 10)
+            let buffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+            let encoder = try #require(buffer.makeRenderCommandEncoder(descriptor: MTLRenderPassDescriptor()))
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setVertexBuffer(corners, offset: 0, index: 0)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            encoder.endEncoding()
+            buffer.commit()
+            return json(device._endFrame())
+        }
+        let first = try #require(try frame()["buffers"] as? [[String: Any]])
+        #expect(first.count == 1 && first.first?["d"] as? String == Data(count: 64).base64EncodedString())
+        #expect((try frame()["buffers"] as? [Any])?.isEmpty == true)
+        corners.contents().storeBytes(of: 1, toByteOffset: 60, as: UInt8.self)
+        let third = try #require(try frame()["buffers"] as? [[String: Any]])
+        var expected = [UInt8](repeating: 0, count: 64); expected[60] = 1
+        #expect(third.first?["d"] as? String == Data(expected).base64EncodedString())
     }
 
     @Test func drawsOutsideAFrameAreDropped() throws {

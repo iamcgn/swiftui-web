@@ -1,7 +1,7 @@
 // Metal drawing in MTKViews in the browser (decision 0032): ordinary MetalKit code and shaders,
 // written for this demo. The page's address picks what opens: `?scene=cubes`, `particles`,
 // `fractal`, `glow` or `swarm`; `count=` how many; `gpu=webgl` draws `swarm` with the WebGL2
-// device instead, for comparing the two.
+// device instead, for comparing the two. `over` draws the scene see-through over orange.
 import SwiftUI
 import MetalKit
 import JavaScriptKit
@@ -22,6 +22,7 @@ enum Options {
         return nil
     }
     static var count: Int? { value("count").flatMap { Int($0) } }
+    static var isSeeThrough: Bool { value("over") != nil }
     static var usesWebGL: Bool { value("gpu") == "webgl" }
 }
 
@@ -45,6 +46,7 @@ struct ContentView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             if let device = Self.device {
+                if Options.isSeeThrough { Color.orange.ignoresSafeArea() }
                 MetalView(demo: demo, device: device).id(demo).ignoresSafeArea()
             } else {
                 VStack(spacing: 8) {
@@ -98,6 +100,10 @@ struct MetalView: UIViewRepresentable {
         if Options.value("check") == "completion" { CompletionCheck.offer(device) }
         let view = MTKView(frame: .zero, device: device)
         context.coordinator.prepare(view)
+        if Options.isSeeThrough {
+            view.isOpaque = false
+            view.clearColor.alpha = 0
+        }
         view.delegate = context.coordinator
         return view
     }

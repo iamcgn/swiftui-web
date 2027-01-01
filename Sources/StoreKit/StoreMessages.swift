@@ -1,11 +1,14 @@
 // StoreKit's messages: notices the App Store has for the customer (a subscription's price
 // increase to consent to, a billing issue, a win-back offer), which an app defers and then
 // displays in a window scene (RevenueCat's `StoreMessagesHelper`). The web has no App Store to
-// send any, so the sequence of messages ends without one.
+// send any, so the sequence of messages ends without one. The messages are a stub only in a
+// browser and the desktop app, since neither can reach the App Store: they warn once in the
+// console (`_WebStub`).
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import SwiftUI
 
@@ -35,7 +38,11 @@ public struct Message: Hashable, Sendable {
 
     /// The messages the App Store sends while the app runs: none on the web, so iterating
     /// them ends at once.
-    public static var messages: Messages { Messages() }
+    public static var messages: Messages {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("Message.messages", "the sequence ends without a message")
+        return Messages()
+    }
 
     /// An asynchronous sequence of the App Store's messages.
     public struct Messages: AsyncSequence, Sendable {

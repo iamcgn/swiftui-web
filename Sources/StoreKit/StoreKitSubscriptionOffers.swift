@@ -2,11 +2,14 @@
 // the option groups and sections that arrange a subscription store's plans (iOS 18), and the
 // subscribe button, picker and picker option that a custom control style builds from (iOS 18).
 // No subscription loads on the web, so an offer view shows its subscription as unavailable,
-// groups and sections list no plan, and a picker has no option to show.
+// groups and sections list no plan, and a picker has no option to show. The offer view is a
+// stub only in a browser and the desktop app, since neither can reach the App Store: it warns
+// once in the console (`_WebStub`) and shows as above.
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import SwiftUI
 
@@ -57,7 +60,10 @@ public struct SubscriptionOfferViewStyleConfiguration {
     }
 
     /// Starts subscribing. There is no subscription to buy on the web, so nothing happens.
-    @MainActor public func subscribe() {}
+    @MainActor public func subscribe() {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SubscriptionOfferViewStyleConfiguration.subscribe()", "nothing happens: there is no subscription to buy")
+    }
 
     /// Shows the subscription's details: runs the view's `subscriptionOfferViewDetailAction`.
     @MainActor public func displayDetails() { detailAction?() }
@@ -190,6 +196,10 @@ public struct SubscriptionOfferView<Icon: View, PlaceholderIcon: View>: View {
     private var styled = true
 
     private init(product: Product?, icon: AnyView) {
+        if product == nil {
+            // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+            _WebStub.used("SubscriptionOfferView", "the subscription never loads: the view shows it as unavailable")
+        }
         configuration = SubscriptionOfferViewStyleConfiguration(
             state: product.map { .success($0) } ?? .unavailable, visibleSubscription: product,
             subscriptions: product.map { [$0] } ?? [], icon: .init(icon))
