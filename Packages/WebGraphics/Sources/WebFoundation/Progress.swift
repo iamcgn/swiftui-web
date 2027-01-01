@@ -2,7 +2,10 @@
 // observable: its sets report through Observation, so `observe(\.fractionCompleted)` and a
 // progress view follow it. A child added with `addChild(_:withPendingUnitCount:)` counts toward
 // its parent's fraction, and adds its pending units to the parent's completed count once it
-// finishes. `Progress.current()` and implicit children are not kept: nothing becomes current.
+// finishes. A progress becomes current for the one thread a page has: the next progress made
+// with `Progress(totalUnitCount:)` or `init(parent:userInfo:)` while it is current becomes its
+// child with the pending units, and a current progress that gets no child completes those units
+// when it resigns, as Foundation's does.
 #if os(WASI)
 import Observation
 
@@ -59,31 +62,66 @@ open class Progress: NSObject, Observation.Observable, @unchecked Sendable {
     open var throughput: Int?
     open private(set) var userInfo: [ProgressUserInfoKey: Any] = [:]
 
-    public init(totalUnitCount: Int64) {
+    /// A progress with no parent, whatever is current.
+    private init(_unattachedTotal totalUnitCount: Int64) {
         _total = totalUnitCount
         super.init()
     }
 
-    public convenience override init() { self.init(totalUnitCount: 0) }
-
-    /// A progress with no parent (nothing becomes current here, so every progress is one).
-    public convenience init(parent: Progress?, userInfo: [ProgressUserInfoKey: Any]? = nil) {
-        self.init(totalUnitCount: 0)
-        self.userInfo = userInfo ?? [:]
+    /// A progress that becomes the current progress's child, if one is current.
+    public convenience init(totalUnitCount: Int64) {
+        self.init(parent: Progress.current(), userInfo: nil)
+        _total = totalUnitCount
     }
 
-    public static func discreteProgress(totalUnitCount: Int64) -> Progress { Progress(totalUnitCount: totalUnitCount) }
+    public convenience override init() { self.init(parent: Progress.current(), userInfo: nil) }
+
+    /// A progress that becomes `parent`'s child with the units `parent` has pending as the
+    /// current progress; `parent` is `Progress.current()` or nil.
+    public init(parent: Progress?, userInfo: [ProgressUserInfoKey: Any]? = nil) {
+        _total = 0
+        super.init()
+        self.userInfo = userInfo ?? [:]
+        if let parent, let top = Progress._current.last, top.progress === parent, let pending = top.pending {
+            Progress._current[Progress._current.count - 1].pending = nil
+            parent.addChild(self, withPendingUnitCount: pending)
+        }
+    }
+
+    /// A progress that doesn't become the current progress's child.
+    public static func discreteProgress(totalUnitCount: Int64) -> Progress { Progress(_unattachedTotal: totalUnitCount) }
 
     /// A progress whose units count toward `parent`'s pending units.
     public convenience init(totalUnitCount: Int64, parent: Progress, pendingUnitCount: Int64) {
-        self.init(totalUnitCount: totalUnitCount)
+        self.init(_unattachedTotal: totalUnitCount)
         parent.addChild(self, withPendingUnitCount: pendingUnitCount)
     }
 
-    /// No progress is ever current here.
-    open class func current() -> Progress? { nil }
-    open func becomeCurrent(withPendingUnitCount unitCount: Int64) {}
-    open func resignCurrent() {}
+    /// The progresses made current, innermost last, with the units each has left to give the
+    /// next progress made (nil once a child took them). The page has one thread.
+    nonisolated(unsafe) private static var _current: [(progress: Progress, pending: Int64?)] = []
+
+    /// The progress current on this thread, if any.
+    open class func current() -> Progress? { _current.last?.progress }
+
+    /// Makes this progress current, giving `unitCount` units to the next progress made.
+    open func becomeCurrent(withPendingUnitCount unitCount: Int64) {
+        Progress._current.append((self, unitCount))
+    }
+
+    /// Stops this progress being current; the pending units complete if no child took them.
+    open func resignCurrent() {
+        guard let index = Progress._current.lastIndex(where: { $0.progress === self }) else { return }
+        let entry = Progress._current.remove(at: index)
+        if let pending = entry.pending { completedUnitCount += pending }
+    }
+
+    /// Runs `work` with this progress current, giving `unitCount` units to a progress it makes.
+    public func performAsCurrent<ReturnType>(withPendingUnitCount unitCount: Int64, using work: () throws -> ReturnType) rethrows -> ReturnType {
+        becomeCurrent(withPendingUnitCount: unitCount)
+        defer { resignCurrent() }
+        return try work()
+    }
 
     open var totalUnitCount: Int64 {
         get { _registrar.access(self, keyPath: \.totalUnitCount); return _total }
