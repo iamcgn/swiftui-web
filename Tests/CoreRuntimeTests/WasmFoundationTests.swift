@@ -35,6 +35,42 @@ import WebCombine
         #expect(Array(mutable) == [1, 2, 30, 40, 60])
     }
 
+    private func regionCount<D: DataProtocol>(_ data: D) -> Int { data.regions.count }
+    private func firstByte<C: ContiguousBytes>(_ bytes: C) -> UInt8? { bytes.withUnsafeBytes { $0.first } }
+    private func zeroed<M: MutableDataProtocol>(_ data: M) -> M where M.Index == Int {
+        var data = data
+        data.resetBytes(in: data.startIndex..<(data.startIndex + 1))
+        return data
+    }
+
+    @Test func dataIsFoundationsByteProtocolsAndTheirForms() {
+        let data = Data([10, 20, 10, 20])
+        // DataProtocol, ContiguousBytes and MutableDataProtocol, as generic code reaches them.
+        #expect(regionCount(data) == 1 && firstByte(data) == 10 && Array(zeroed(data)) == [0, 20, 10, 20])
+        // An anchored search only matches at the range's start, or its end going backwards.
+        #expect(data.range(of: Data([20]), options: .anchored) == nil && data.range(of: Data([10]), options: .anchored) == 0..<1)
+        #expect(data.range(of: Data([20]), options: [.anchored, .backwards]) == 3..<4)
+        #expect(data.range(of: Data([10]), options: [.anchored, .backwards]) == nil)
+        // copyBytes into a buffer of any values, from a range in the value's own indices.
+        var words = [UInt16](repeating: 0, count: 2)
+        let copied = words.withUnsafeMutableBufferPointer { data.copyBytes(to: $0) }
+        #expect(copied == 4 && words == [UInt16(20) << 8 | 10, UInt16(20) << 8 | 10])
+        var two = [UInt8](repeating: 0, count: 8)
+        let slice = data[1..<4]
+        #expect(two.withUnsafeMutableBufferPointer { slice.copyBytes(to: $0, from: 2..<4) } == 2 && two[0..<2] == [10, 20])
+        // Appends and replacements from buffers of any values, in memory order.
+        var built = Data()
+        let wide: [UInt16] = [0x0102]
+        wide.withUnsafeBufferPointer { built.append($0) }
+        built.append(contentsOf: [3] as [UInt8])
+        #expect(Array(built) == [2, 1, 3])
+        built.replaceSubrange(0..<1, with: Data([7, 8]))
+        let raw: [UInt8] = [9]
+        raw.withUnsafeBytes { built.replaceSubrange(3..<4, with: $0.baseAddress!, count: 1) }
+        wide.withUnsafeBufferPointer { built.replaceSubrange(0..<0, with: $0) }
+        #expect(Array(built) == [2, 1, 7, 8, 1, 9])
+    }
+
     @Test func stringEncodings() {
         let text = "café ü 日本 🙂"
         // `data(using:)` is also FoundationEssentials' (returning its Data): the result's type picks ours.

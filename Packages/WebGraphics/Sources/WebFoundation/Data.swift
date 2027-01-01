@@ -90,6 +90,21 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
     public mutating func append(_ pointer: UnsafePointer<UInt8>, count: Int) {
         bytes.append(contentsOf: UnsafeBufferPointer(start: pointer, count: count))
     }
+    /// Appends the bytes of a buffer of any values, in memory order.
+    public mutating func append<SourceType>(_ buffer: UnsafeBufferPointer<SourceType>) {
+        bytes.append(contentsOf: UnsafeRawBufferPointer(buffer))
+    }
+    public mutating func append(contentsOf bytes: [UInt8]) { self.bytes.append(contentsOf: bytes) }
+    public mutating func replaceSubrange(_ subrange: Range<Int>, with data: Data) {
+        replaceSubrange(subrange, with: data.bytes)
+    }
+    /// Replaces a range with the bytes of a buffer of any values, in memory order.
+    public mutating func replaceSubrange<SourceType>(_ subrange: Range<Int>, with buffer: UnsafeBufferPointer<SourceType>) {
+        replaceSubrange(subrange, with: UnsafeRawBufferPointer(buffer))
+    }
+    public mutating func replaceSubrange(_ subrange: Range<Int>, with bytes: UnsafeRawPointer, count cnt: Int) {
+        replaceSubrange(subrange, with: UnsafeRawBufferPointer(start: bytes, count: cnt))
+    }
     public mutating func reserveCapacity(_ minimumCapacity: Int) { bytes.reserveCapacity(minimumCapacity) }
     public mutating func resetBytes(in range: Range<Int>) {
         for i in range { bytes[i - startIndex] = 0 }
@@ -106,6 +121,25 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
     public mutating func withUnsafeMutableBytes<R>(_ body: (UnsafeMutableRawBufferPointer) throws -> R) rethrows -> R {
         try bytes.withUnsafeMutableBytes(body)
     }
+    /// The older typed-pointer form, deprecated as Foundation's is.
+    @available(swift, deprecated: 5, message: "use `withUnsafeBytes<R>(_: (UnsafeRawBufferPointer) throws -> R) rethrows -> R` instead")
+    public func withUnsafeBytes<ResultType, ContentType>(_ body: (UnsafePointer<ContentType>) throws -> ResultType) rethrows -> ResultType {
+        try bytes.withUnsafeBytes { raw in
+            try body((raw.baseAddress ?? UnsafeRawPointer(bitPattern: MemoryLayout<ContentType>.alignment)!).assumingMemoryBound(to: ContentType.self))
+        }
+    }
+    @available(swift, deprecated: 5, message: "use `withUnsafeMutableBytes<R>(_: (UnsafeMutableRawBufferPointer) throws -> R) rethrows -> R` instead")
+    public mutating func withUnsafeMutableBytes<ResultType, ContentType>(_ body: (UnsafeMutablePointer<ContentType>) throws -> ResultType) rethrows -> ResultType {
+        try bytes.withUnsafeMutableBytes { raw in
+            try body((raw.baseAddress ?? UnsafeMutableRawPointer(bitPattern: MemoryLayout<ContentType>.alignment)!).assumingMemoryBound(to: ContentType.self))
+        }
+    }
+    /// Calls `block` with the bytes as one region, from `startIndex`.
+    @available(swift, deprecated: 5, message: "use `regions` or `for-in` instead")
+    public func enumerateBytes(_ block: (_ buffer: UnsafeBufferPointer<UInt8>, _ byteIndex: Int, _ stop: inout Bool) -> Void) {
+        var stop = false
+        bytes.withUnsafeBufferPointer { block($0, startIndex, &stop) }
+    }
     public func copyBytes(to pointer: UnsafeMutablePointer<UInt8>, count: Int) {
         for i in 0..<Swift.min(count, bytes.count) { pointer[i] = bytes[i] }
     }
@@ -117,8 +151,11 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
         let bounds = range ?? startIndex..<endIndex
         let needle = other.bytes
         guard !needle.isEmpty, bounds.count >= needle.count else { return nil }
-        let indices = Array(bounds.lowerBound...(bounds.upperBound - needle.count))
-        for start in options.contains(.backwards) ? indices.reversed() : indices {
+        var indices = Array(bounds.lowerBound...(bounds.upperBound - needle.count))
+        if options.contains(.backwards) { indices.reverse() }
+        // Anchored: only at the start of the range, or its end when searching backwards.
+        if options.contains(.anchored) { indices = [indices[0]] }
+        for start in indices {
             if bytes[(start - startIndex)..<(start - startIndex + needle.count)].elementsEqual(needle) { return start..<(start + needle.count) }
         }
         return nil
@@ -133,11 +170,17 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
     // Foundation compares and hashes the bytes alone, whatever a slice's indices.
     public static func == (lhs: Data, rhs: Data) -> Bool { lhs.bytes == rhs.bytes }
     public func hash(into hasher: inout Hasher) { hasher.combine(bytes) }
+    /// Copies the bytes in `range` (this value's indices; all of them by default) into a buffer
+    /// of any values, as many as fit, and returns how many bytes it copied.
     @discardableResult
-    public func copyBytes(to buffer: UnsafeMutableBufferPointer<UInt8>) -> Int {
-        let count = Swift.min(buffer.count, bytes.count)
-        guard let base = buffer.baseAddress else { return 0 }
-        copyBytes(to: base, count: count)
+    public func copyBytes<DestinationType>(to buffer: UnsafeMutableBufferPointer<DestinationType>, from range: Range<Int>? = nil) -> Int {
+        let range = range ?? startIndex..<endIndex
+        let destination = UnsafeMutableRawBufferPointer(buffer)
+        let count = Swift.min(destination.count, range.count)
+        guard count > 0 else { return 0 }
+        bytes.withUnsafeBytes { source in
+            destination.baseAddress!.copyMemory(from: source.baseAddress! + (range.lowerBound - startIndex), byteCount: count)
+        }
         return count
     }
 
@@ -402,6 +445,11 @@ extension Data {
 }
 
 /// The no-copy initialiser (SwiftNIO's `ByteBuffer` hands its storage to `Data` this way). A
+/// Foundation's byte protocols: `Data` is one contiguous region.
+extension Data: DataProtocol, MutableDataProtocol, ContiguousBytes {
+    public var regions: CollectionOfOne<Data> { CollectionOfOne(self) }
+}
+
 /// `Data` here is one array, so it copies the bytes in; the caller's buffer is released as
 /// Foundation releases it, once the last copy of the value is gone (at once when it is empty):
 /// `free` frees it, a custom deallocator runs, and `none`, `unmap` and `virtualMemory` leave it,

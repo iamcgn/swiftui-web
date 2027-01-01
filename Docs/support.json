@@ -2820,8 +2820,8 @@
       "entries": [
         {
           "api": "Data (slices, base64, ranges)",
-          "status": "partial",
-          "notes": "A byte array with Foundation's surface; a slice keeps its indices (data[2..<4].startIndex is 2, Data(slice) starts at zero), range(of:), base64 with line options; bytes compare and hash alone (2026-10-09). A slice takes a range of any integer type, as data[offset...] with an Int64 offset (Mlem's Nuke video assets, 2026-11-28). Data(buffer:) takes a buffer of any values and keeps its bytes in memory order (OscarWeather's Int16 radar samples, 2026-12-01)",
+          "status": "full",
+          "notes": "A byte array with Foundation's surface; a slice keeps its indices (data[2..<4].startIndex is 2, Data(slice) starts at zero), range(of:), base64 with line options; bytes compare and hash alone (2026-10-09). A slice takes a range of any integer type, as data[offset...] with an Int64 offset (Mlem's Nuke video assets, 2026-11-28). Data(buffer:) takes a buffer of any values and keeps its bytes in memory order (OscarWeather's Int16 radar samples, 2026-12-01). 2027-01-01: Data is Foundation's DataProtocol, MutableDataProtocol and ContiguousBytes (one region), so generic byte code takes it; copyBytes into a buffer of any values from a range, append and replaceSubrange from typed and raw buffers, the deprecated typed-pointer withUnsafeBytes, withUnsafeMutableBytes and enumerateBytes, and anchored searches (WasmFoundationTests). Full: Foundation's Data surface, less the Objective-C NSData bridging that decision 0006 leaves out; `bytes` is the value's byte array here, where the iOS 26 SDK's is a RawSpan (code that reads it as a span is the one difference)",
           "noFixture": "Bytes are not a screen; WasmFoundationTests holds the slices under Node."
         },
         {
