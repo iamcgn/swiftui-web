@@ -455,5 +455,12 @@ class UnbuiltProjectFiles(unittest.TestCase):
         self.assertEqual(data["unbuilt_files"], {"CriticalMaps": ["iOS/App.swift", "iOS/AppConfiguration.swift"]})
 
 
+class DecimalTraitFromPow(unittest.TestCase):
+    def test_a_decimal_made_by_pow_with_an_integer_exponent_needs_the_trait(self):
+        # SocketIO's backoff: Foundation's only integer-exponent pow is Decimal's, bridged `as NSNumber`.
+        self.assertIn("DecimalFormatting", sweep.app_traits.needed_in_text("let backoffFactor = pow(1.5, attempts)"))
+        self.assertNotIn("DecimalFormatting", sweep.app_traits.needed_in_text("let area = pow(radius, 2)"))
+
+
 if __name__ == "__main__":
     unittest.main()
