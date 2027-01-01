@@ -4,6 +4,9 @@
 // `<title>`. The browser only lets a page read another site's markup when that site allows it
 // (CORS), so a fetch of most sites fails, as Apple's does offline: with `LPError`'s
 // `metadataFetchFailed`. No icon, image or video is loaded, so those providers stay `nil`.
+// The fetch is a stub only in a page (a desktop app could fetch any site later): the browser
+// reports a CORS refusal as a plain network failure, which the code can't tell apart, so every
+// fetch warns once in the console (`_WebStub.pageOnly`) when it starts.
 // Apple's framework re-exports Foundation: a file importing only this module names `URL`.
 @_exported import WebFoundation
 // Not on wasm, where WebFoundation has URLSession and `FoundationNetworking` is the shadow module,
@@ -93,6 +96,8 @@ open class LPMetadataProvider: NSObject, @unchecked Sendable {
     open func startFetchingMetadata(for url: URL) async throws -> LPLinkMetadata {
         guard !started else { throw LPError(.metadataFetchNotAllowed) }
         started = true
+        // Stub only (SwiftUI Web): a page may read only sites that allow it (CORS), and the failure can't be told from others
+        _WebStub.pageOnly("LPMetadataProvider.startFetchingMetadata(for:)", "most sites fail with LPError.metadataFetchFailed, and no icon or image is loaded")
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
             throw LPError(.metadataFetchNotAllowed)
         }

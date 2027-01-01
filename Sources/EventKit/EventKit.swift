@@ -2,6 +2,9 @@
 // every access request as a person who declined it would (not granted, no error) and reports the
 // access as denied. The entity types are values an app fills and hands to the store, so the code
 // that writes an event compiles and runs; saving without access throws, as it does on a device.
+// The store is a stub only in a page (a desktop app could reach the calendars later): asking for
+// access, reading events, calendars and reminders, and saving or removing them each warn once in
+// the console (`_WebStub.pageOnly`).
 // Apple's frameworks re-export Foundation: a file importing only this module names Date.
 @_exported import WebFoundation
 #if os(WASI)
@@ -320,23 +323,59 @@ open class EKEventStore: @unchecked Sendable {
     open class func authorizationStatus(for entityType: EKEntityType) -> EKAuthorizationStatus { .denied }
 
     /// Asks for access to read and write events: not granted.
-    open func requestFullAccessToEvents(completion: @escaping EKEventStoreRequestAccessCompletionHandler) { completion(false, nil) }
+    open func requestFullAccessToEvents(completion: @escaping EKEventStoreRequestAccessCompletionHandler) {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.requestFullAccessToEvents(completion:)", "access is never granted")
+        completion(false, nil)
+    }
     /// Asks for access to add events: not granted.
-    open func requestWriteOnlyAccessToEvents(completion: @escaping EKEventStoreRequestAccessCompletionHandler) { completion(false, nil) }
+    open func requestWriteOnlyAccessToEvents(completion: @escaping EKEventStoreRequestAccessCompletionHandler) {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.requestWriteOnlyAccessToEvents(completion:)", "access is never granted")
+        completion(false, nil)
+    }
     /// Asks for access to reminders: not granted.
-    open func requestFullAccessToReminders(completion: @escaping EKEventStoreRequestAccessCompletionHandler) { completion(false, nil) }
+    open func requestFullAccessToReminders(completion: @escaping EKEventStoreRequestAccessCompletionHandler) {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.requestFullAccessToReminders(completion:)", "access is never granted")
+        completion(false, nil)
+    }
     /// Asks for access to the entities of a type: not granted.
-    open func requestAccess(to entityType: EKEntityType, completion: @escaping EKEventStoreRequestAccessCompletionHandler) { completion(false, nil) }
+    open func requestAccess(to entityType: EKEntityType, completion: @escaping EKEventStoreRequestAccessCompletionHandler) {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.requestAccess(to:completion:)", "access is never granted")
+        completion(false, nil)
+    }
 
-    open func requestFullAccessToEvents() async throws -> Bool { false }
-    open func requestWriteOnlyAccessToEvents() async throws -> Bool { false }
-    open func requestFullAccessToReminders() async throws -> Bool { false }
-    open func requestAccess(to entityType: EKEntityType) async throws -> Bool { false }
+    open func requestFullAccessToEvents() async throws -> Bool {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.requestFullAccessToEvents(completion:)", "access is never granted")
+        return false
+    }
+    open func requestWriteOnlyAccessToEvents() async throws -> Bool {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.requestWriteOnlyAccessToEvents(completion:)", "access is never granted")
+        return false
+    }
+    open func requestFullAccessToReminders() async throws -> Bool {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.requestFullAccessToReminders(completion:)", "access is never granted")
+        return false
+    }
+    open func requestAccess(to entityType: EKEntityType) async throws -> Bool {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.requestAccess(to:completion:)", "access is never granted")
+        return false
+    }
 
     /// The calendar new events go to: none without access.
     open var defaultCalendarForNewEvents: EKCalendar? { nil }
     /// The calendars holding entities of a type: none without access.
-    open func calendars(for entityType: EKEntityType) -> [EKCalendar] { [] }
+    open func calendars(for entityType: EKEntityType) -> [EKCalendar] {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.calendars(for:)", "it returns no calendars")
+        return []
+    }
     /// The calendar with this identifier: none without access.
     open func calendar(withIdentifier identifier: String) -> EKCalendar? { nil }
     /// The accounts holding calendars: none a page can reach.
@@ -345,16 +384,40 @@ open class EKEventStore: @unchecked Sendable {
     open func source(withIdentifier identifier: String) -> EKSource? { nil }
 
     /// Saves a calendar: without access it throws, as the store does on a device.
-    open func saveCalendar(_ calendar: EKCalendar, commit: Bool) throws { throw EKError(.eventStoreNotAuthorized) }
+    open func saveCalendar(_ calendar: EKCalendar, commit: Bool) throws {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.saveCalendar(_:commit:)", "it throws EKError.eventStoreNotAuthorized")
+        throw EKError(.eventStoreNotAuthorized)
+    }
     /// Removes a calendar: without access it throws.
-    open func removeCalendar(_ calendar: EKCalendar, commit: Bool) throws { throw EKError(.eventStoreNotAuthorized) }
+    open func removeCalendar(_ calendar: EKCalendar, commit: Bool) throws {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.removeCalendar(_:commit:)", "it throws EKError.eventStoreNotAuthorized")
+        throw EKError(.eventStoreNotAuthorized)
+    }
 
     /// Saves an event: without access it throws, as the store does on a device.
-    open func save(_ event: EKEvent, span: EKSpan) throws { throw EKError(.eventStoreNotAuthorized) }
-    open func save(_ event: EKEvent, span: EKSpan, commit: Bool) throws { throw EKError(.eventStoreNotAuthorized) }
+    open func save(_ event: EKEvent, span: EKSpan) throws {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.save(_:span:commit:)", "it throws EKError.eventStoreNotAuthorized")
+        throw EKError(.eventStoreNotAuthorized)
+    }
+    open func save(_ event: EKEvent, span: EKSpan, commit: Bool) throws {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.save(_:span:commit:)", "it throws EKError.eventStoreNotAuthorized")
+        throw EKError(.eventStoreNotAuthorized)
+    }
     /// Removes an event: without access it throws.
-    open func remove(_ event: EKEvent, span: EKSpan) throws { throw EKError(.eventStoreNotAuthorized) }
-    open func remove(_ event: EKEvent, span: EKSpan, commit: Bool) throws { throw EKError(.eventStoreNotAuthorized) }
+    open func remove(_ event: EKEvent, span: EKSpan) throws {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.remove(_:span:commit:)", "it throws EKError.eventStoreNotAuthorized")
+        throw EKError(.eventStoreNotAuthorized)
+    }
+    open func remove(_ event: EKEvent, span: EKSpan, commit: Bool) throws {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.remove(_:span:commit:)", "it throws EKError.eventStoreNotAuthorized")
+        throw EKError(.eventStoreNotAuthorized)
+    }
     /// Writes pending changes: there are none.
     open func commit() throws {}
 
@@ -367,18 +430,33 @@ open class EKEventStore: @unchecked Sendable {
         NSPredicate(value: false)
     }
     /// The events a query matches: none without access, as a device answers a denied app.
-    open func events(matching predicate: NSPredicate) -> [EKEvent] { [] }
+    open func events(matching predicate: NSPredicate) -> [EKEvent] {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.events(matching:)", "it returns no events")
+        return []
+    }
     /// Calls `block` for each event a query matches: never without access.
-    open func enumerateEvents(matching predicate: NSPredicate, using block: (EKEvent, UnsafeMutablePointer<ObjCBool>) -> Void) {}
+    open func enumerateEvents(matching predicate: NSPredicate, using block: (EKEvent, UnsafeMutablePointer<ObjCBool>) -> Void) {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.enumerateEvents(matching:using:)", "the block never runs")
+    }
 
     // MARK: Reminders
 
     /// The calendar new reminders go to: none without access.
     open func defaultCalendarForNewReminders() -> EKCalendar? { nil }
     /// Saves a reminder: without access it throws, as the store does on a device.
-    open func save(_ reminder: EKReminder, commit: Bool) throws { throw EKError(.eventStoreNotAuthorized) }
+    open func save(_ reminder: EKReminder, commit: Bool) throws {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.save(_:commit:)", "it throws EKError.eventStoreNotAuthorized")
+        throw EKError(.eventStoreNotAuthorized)
+    }
     /// Removes a reminder: without access it throws.
-    open func remove(_ reminder: EKReminder, commit: Bool) throws { throw EKError(.eventStoreNotAuthorized) }
+    open func remove(_ reminder: EKReminder, commit: Bool) throws {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.remove(_:commit:)", "it throws EKError.eventStoreNotAuthorized")
+        throw EKError(.eventStoreNotAuthorized)
+    }
     /// A query for the reminders in some calendars (all of them when nil): it matches nothing here.
     open func predicateForReminders(in calendars: [EKCalendar]?) -> NSPredicate { NSPredicate(value: false) }
     /// A query for the reminders not yet done that fall due between two dates (either end open when nil).
@@ -391,6 +469,8 @@ open class EKEventStore: @unchecked Sendable {
     /// Returns a token `cancelFetchRequest(_:)` takes.
     @discardableResult
     open func fetchReminders(matching predicate: NSPredicate, completion: @escaping ([EKReminder]?) -> Void) -> Any {
+        // Stub only (SwiftUI Web): a page can't reach the person's calendars
+        _WebStub.pageOnly("EKEventStore.fetchReminders(matching:completion:)", "the completion gets no reminders")
         completion([])
         return UUID().uuidString
     }

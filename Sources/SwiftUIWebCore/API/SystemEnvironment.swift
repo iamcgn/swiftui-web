@@ -2,11 +2,14 @@
 // page has no source for (VoiceOver, Switch Control, button shapes, Always On, screen capture),
 // with the values an iPhone reports when those settings are off, and the styling values the
 // matching modifiers set (`badgeProminence`, `buttonRepeatBehavior`, `menuOrder` and the rest),
-// which views here store but draw the standard way.
+// which views here store but draw the standard way. Reading one of the system settings is a stub
+// only in a page, which can't ask the system: it warns once in the console (`_WebStub`) and reads
+// as off; the desktop app could read the real setting.
 #if os(WASI)
 import WebFoundation   // never full Foundation on wasm: it links ICU (decisions 0006, 0017)
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 
 /// The font weight the system prefers for legibility (the Bold Text setting).
@@ -156,12 +159,20 @@ extension EnvironmentValues {
     }
     /// Whether the display is dimmed for Always On (never in a browser).
     public var isLuminanceReduced: Bool {
-        get { self[IsLuminanceReducedKey.self] }
+        get {
+            // Stub only (SwiftUI Web): a page can't read this system setting; the desktop app could.
+            _WebStub.pageOnly("EnvironmentValues.isLuminanceReduced", "it reads false, as Always On never dims a page")
+            return self[IsLuminanceReducedKey.self]
+        }
         set { self[IsLuminanceReducedKey.self] = newValue }
     }
     /// Whether the scene is being recorded or mirrored (a page cannot tell).
     public var isSceneCaptured: Bool {
-        get { self[IsSceneCapturedKey.self] }
+        get {
+            // Stub only (SwiftUI Web): a page can't read this system setting; the desktop app could.
+            _WebStub.pageOnly("EnvironmentValues.isSceneCaptured", "it reads false, as a page is never told it is being recorded or mirrored")
+            return self[IsSceneCapturedKey.self]
+        }
         set { self[IsSceneCapturedKey.self] = newValue }
     }
     /// Whether the view's window is active.
@@ -171,17 +182,29 @@ extension EnvironmentValues {
     }
     /// Whether VoiceOver is running (a page cannot tell, so false).
     public var accessibilityVoiceOverEnabled: Bool {
-        get { self[VoiceOverEnabledKey.self] }
+        get {
+            // Stub only (SwiftUI Web): a page can't read this system setting; the desktop app could.
+            _WebStub.pageOnly("EnvironmentValues.accessibilityVoiceOverEnabled", "it reads false, as a page is never told a screen reader is on")
+            return self[VoiceOverEnabledKey.self]
+        }
         set { self[VoiceOverEnabledKey.self] = newValue }
     }
     /// Whether Switch Control is running (a page cannot tell, so false).
     public var accessibilitySwitchControlEnabled: Bool {
-        get { self[SwitchControlEnabledKey.self] }
+        get {
+            // Stub only (SwiftUI Web): a page can't read this system setting; the desktop app could.
+            _WebStub.pageOnly("EnvironmentValues.accessibilitySwitchControlEnabled", "it reads false, as a page is never told Switch Control is on")
+            return self[SwitchControlEnabledKey.self]
+        }
         set { self[SwitchControlEnabledKey.self] = newValue }
     }
     /// Whether the system shows button shapes (no browser reports it, so false).
     public var accessibilityShowButtonShapes: Bool {
-        get { self[ShowButtonShapesKey.self] }
+        get {
+            // Stub only (SwiftUI Web): a page can't read this system setting; the desktop app could.
+            _WebStub.pageOnly("EnvironmentValues.accessibilityShowButtonShapes", "it reads false, as a page is never told Button Shapes is on")
+            return self[ShowButtonShapesKey.self]
+        }
         set { self[ShowButtonShapesKey.self] = newValue }
     }
     /// Whether the system dims flashing lights in video (no browser reports it, so false).

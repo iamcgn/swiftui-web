@@ -5,7 +5,8 @@
 // A message is real here: it is built from a method, URL and headers or a status line, parsed
 // from bytes as they arrive (the header is complete at the blank line, and later bytes are the
 // body), and serialized back to HTTP/1.1 text. A page has no sockets, so a socket stream pair
-// opens into an error (`ENETDOWN`), as streams on a device with no network do.
+// opens into an error (`ENETDOWN`), as streams on a device with no network do. That socket pair
+// is a stub only in a page, and warns once; the desktop app could open real sockets later.
 #if os(WASI)
 
 /// A value a Core Foundation Create or Copy function hands back. Apple's is an `Unmanaged`
@@ -373,6 +374,8 @@ public func CFReadStreamCreateForHTTPRequest(_ alloc: CFAllocator?, _ request: C
 public func CFStreamCreatePairWithSocketToHost(_ alloc: CFAllocator?, _ host: CFString, _ port: UInt32,
                                                _ readStream: UnsafeMutablePointer<Unmanaged<CFReadStream>?>?,
                                                _ writeStream: UnsafeMutablePointer<Unmanaged<CFWriteStream>?>?) {
+    // Stub only (SwiftUI Web): a page can't open a TCP socket, so neither stream ever connects.
+    _WebStub.pageOnly("CFStreamCreatePairWithSocketToHost(_:_:_:_:_:)", "both streams open into an ENETDOWN error")
     let failure = NSError(domain: NSPOSIXErrorDomain, code: 50, userInfo: [NSLocalizedDescriptionKey: "Network is down"])
     let input = InputStream(data: Data())
     input._openFailure = failure

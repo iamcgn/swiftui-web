@@ -4,10 +4,12 @@
 // Starscream), and they behave as on a device with no route to anywhere: a started connection
 // moves to preparing and then waits with `ENETDOWN` until it is cancelled, and a started listener
 // fails with the same error. Pending receives and sends complete with `ECANCELED` when the
-// connection is cancelled, as Apple's do.
+// connection is cancelled, as Apple's do. Starting a connection or a listener is a stub only in a
+// page, and warns once; the desktop app could open real sockets later.
 #if os(WASI)
 @_exported import Security
 @_exported import WASILibc
+import WebFoundation
 
 // MARK: - Errors
 
@@ -644,6 +646,8 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     /// Starts the connection on `queue`; it prepares, then waits, as there is no route.
     public func start(queue: DispatchQueue) {
         guard self.queue == nil, state == .setup else { return }
+        // Stub only (SwiftUI Web): a page can't open a TCP or UDP socket, so there is no route to connect over.
+        _WebStub.pageOnly("NWConnection.start(queue:)", "it never connects and the state becomes .waiting(ENETDOWN)")
         self.queue = queue
         move(to: .preparing)
         move(to: .waiting(.noSockets))
@@ -804,6 +808,8 @@ public final class NWListener: @unchecked Sendable, CustomDebugStringConvertible
     /// Starts the listener on `queue`; it fails, as a page cannot accept connections.
     public func start(queue: DispatchQueue) {
         guard self.queue == nil, state == .setup else { return }
+        // Stub only (SwiftUI Web): a page can't listen on a port or accept a connection.
+        _WebStub.pageOnly("NWListener.start(queue:)", "it accepts no connection and the state becomes .failed(ENETDOWN)")
         self.queue = queue
         move(to: .failed(.noSockets))
     }

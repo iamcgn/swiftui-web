@@ -8,10 +8,14 @@
 // back to a page, ends as a cancelled sign-in when the window is closed. The browser shares
 // its cookies with every window, so an ephemeral session is not private here, and a window
 // cannot be opened with extra header fields, so `additionalHeaderFields` is kept, not sent.
+// Those three (a custom-scheme callback, an ephemeral session and extra header fields) are stubs
+// only in a page, though a desktop app could do them later: `start()` warns once for each one a
+// session asks for (`_WebStub.pageOnly`). The https callback on the app's own site stays silent.
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import SwiftUI            // UIWindow, the presentation anchor
 import AuthenticationServicesHost
@@ -137,6 +141,20 @@ open class ASWebAuthenticationSession: NSObject, @unchecked Sendable {
         }
         started = true
         let callback = callback
+        var customScheme = callback == nil
+        if case .scheme? = callback?.kind { customScheme = true }
+        if customScheme {
+            // Stub only (SwiftUI Web): a browser can't hand a custom-scheme address (myapp://) back to the page.
+            _WebStub.pageOnly("ASWebAuthenticationSession.Callback.customScheme(_:)", "the sign-in never returns to the app and ends as .canceledLogin when the window is closed")
+        }
+        if prefersEphemeralWebBrowserSession {
+            // Stub only (SwiftUI Web): a page's windows share the browser's cookies, so none is private.
+            _WebStub.pageOnly("ASWebAuthenticationSession.prefersEphemeralWebBrowserSession", "the sign-in window shares the browser's cookies")
+        }
+        if let additionalHeaderFields, !additionalHeaderFields.isEmpty {
+            // Stub only (SwiftUI Web): a page can't open a window with header fields of its own.
+            _WebStub.pageOnly("ASWebAuthenticationSession.additionalHeaderFields", "the header fields are kept and not sent")
+        }
         weak let session = self
         let close = open(url.absoluteString, { address in
             guard let reached = URL(string: address) else { return false }
