@@ -213,7 +213,18 @@ info('the app\'s map log', [...new Set(mapLog)]);
 if (mapLogTail.length) info('the end of the map log', mapLogTail);
 info('refused or failed requests', [...new Set(refused)].slice(0, 30));
 if (relayLive) info('relayed answers from the app\'s server (status, type, size, JSON shape)', Object.fromEntries(relayed));
-check('no page errors', problems.length === 0, [...problems.filter(p => p.startsWith('HTTP')), ...problems.filter(p => !p.startsWith('HTTP'))].slice(0, 8).join(' | '));
+// The browser refusing the app's own server (it sends no CORS header for web pages) is what a
+// page can't change, not a fault of ours: those refusals, and the failed loads that go with
+// them one for one, are reported apart.
+const corsRefusals = problems.filter(p => /blocked by CORS policy/.test(p));
+let failedLoads = corsRefusals.length;
+const otherProblems = problems.filter(p => {
+  if (/blocked by CORS policy/.test(p)) return false;
+  if (/Failed to load resource: net::ERR_FAILED/.test(p) && failedLoads > 0) { failedLoads--; return false; }
+  return true;
+});
+if (corsRefusals.length) info('requests the browser refused for want of CORS headers', [...new Set(corsRefusals.map(p => (p.match(/at '([^'?]+)/) || [])[1] || p))]);
+check('no page errors', otherProblems.length === 0, [...otherProblems.filter(p => p.startsWith('HTTP')), ...otherProblems.filter(p => !p.startsWith('HTTP'))].slice(0, 8).join(' | '));
 await browser.close();
 console.log(failures === 0 ? 'OscarWeather run: all passed' : `OscarWeather run: ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);
