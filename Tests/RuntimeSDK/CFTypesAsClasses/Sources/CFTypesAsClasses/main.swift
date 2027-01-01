@@ -45,6 +45,13 @@ let query: [String: Any] = [SecClass: kSecClassGenericPassword, SecAttrService: 
                             SecReturnData: kCFBooleanTrue!, SecMatchLimit: kSecMatchLimitOne]
 check(SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, "the item is found by its string-object class")
 check((found as? Data) == secret, "its data comes back")
+var attributes: AnyObject?
+var attributeQuery = query
+attributeQuery[kSecReturnAttributes as String] = kCFBooleanTrue!
+attributeQuery[kSecReturnData as String] = nil
+check(SecItemCopyMatching(attributeQuery as CFDictionary, &attributes) == errSecSuccess, "the item's attributes are found")
+let group = (attributes as? [AnyHashable: Any])?[kSecAttrAccessGroup as String] as? String
+check(group?.split(separator: ".").count ?? 0 >= 2, "an item named no access group joins the app's, team prefix first (MakeItSo)")
 
 check(deleteKeychainSecClass(kSecClassGenericPassword), "the generic passwords wipe")
 check(deleteKeychainSecClass(kSecClassInternetPassword), "the internet passwords wipe")
