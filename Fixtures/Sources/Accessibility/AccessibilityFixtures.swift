@@ -138,11 +138,16 @@ public enum AccessibilityFixtures {
 
     /// German relative dates, numeric and named (the browser's Intl on wasm).
     static func germanRelative() -> String {
+        #if os(Linux)
+        // Linux's Foundation has no RelativeDateTimeFormatter here; the probe reads the wasm build.
+        return "rel"
+        #else
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = Locale(identifier: "de_DE")
         let numeric = formatter.localizedString(fromTimeInterval: -3 * 86_400)
         formatter.dateTimeStyle = .named
         return "rel " + numeric + "|" + formatter.localizedString(fromTimeInterval: 86_400)
+        #endif
     }
 
     static func list(_ items: [String], _ identifier: String) -> String {
