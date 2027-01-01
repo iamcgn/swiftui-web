@@ -71,9 +71,15 @@ import SwiftUIWebHeadless
 
     @Test func upThroughADetentFollowsWhereTheSheetRests() {
         let model = Model()
-        #expect(runtime(.enabled(upThrough: .medium), model: model).presentations.first?.passesPressesBehind == true)
-        #expect(runtime(.enabled(upThrough: .height(100)), model: model).presentations.first?.passesPressesBehind == false)
-        #expect(runtime(.disabled, model: model).presentations.first?.passesPressesBehind == false)
+        // Each runtime is kept while its sheet is asked: a presentation reads its runtime's size.
+        let medium = runtime(.enabled(upThrough: .medium), model: model)
+        let short = runtime(.enabled(upThrough: .height(100)), model: model)
+        let disabled = runtime(.disabled, model: model)
+        withExtendedLifetime((medium, short, disabled)) {
+            #expect(medium.presentations.first?.passesPressesBehind == true)
+            #expect(short.presentations.first?.passesPressesBehind == false)
+            #expect(disabled.presentations.first?.passesPressesBehind == false)
+        }
     }
 }
 #endif
