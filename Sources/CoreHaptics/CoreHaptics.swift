@@ -283,7 +283,7 @@ public protocol CHHapticAdvancedPatternPlayer: CHHapticPatternPlayer {
 /// A player that plays its pattern on the device's motor when it starts, and stops the motor
 /// when it stops or is cancelled. Pausing stops it too; parameters sent while it plays are kept
 /// by nothing, as the motor has one strength.
-final class _MotorPlayer: CHHapticAdvancedPatternPlayer {
+final class _MotorPlayer: CHHapticAdvancedPatternPlayer, @unchecked Sendable {
     let pattern: CHHapticPattern
     weak var engine: CHHapticEngine?
     var isMuted = false
@@ -291,18 +291,47 @@ final class _MotorPlayer: CHHapticAdvancedPatternPlayer {
     var loopEnd: TimeInterval = 0
     var playbackRate: Float = 1
     var completionHandler: CHHapticAdvancedPatternPlayerCompletionHandler?
+    /// The start or stop waiting for its time (the engine's clock), which a cancel drops.
+    private var pending: Task<Void, Never>?
 
     init(_ pattern: CHHapticPattern, engine: CHHapticEngine?) {
         self.pattern = pattern
         self.engine = engine
     }
 
-    func start(atTime time: TimeInterval) throws {
-        _vibrate(pattern, engine: engine, muted: isMuted)
-        completionHandler?(nil)
+    /// Seconds until `time` on the engine's clock; 0 for now (`CHHapticTimeImmediate`) or the past.
+    private func delay(until time: TimeInterval) -> TimeInterval {
+        guard time > 0, let now = engine?.currentTime else { return 0 }
+        return max(0, time - now)
     }
-    func stop(atTime time: TimeInterval) throws { _AVAudioHost.vibrate?([0]) }
-    func cancel() throws { _AVAudioHost.vibrate?([0]) }
+
+    /// Runs `body` now, or once `time` comes.
+    private func at(_ time: TimeInterval, _ body: @escaping @Sendable () -> Void) {
+        let wait = delay(until: time)
+        guard wait > 0 else {
+            body()
+            return
+        }
+        pending?.cancel()
+        pending = Task {
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            body()
+        }
+    }
+
+    func start(atTime time: TimeInterval) throws {
+        at(time) { [self] in
+            _vibrate(pattern, engine: engine, muted: isMuted)
+            completionHandler?(nil)
+        }
+    }
+    func stop(atTime time: TimeInterval) throws { at(time) { _AVAudioHost.vibrate?([0]) } }
+    func cancel() throws {
+        pending?.cancel()
+        pending = nil
+        _AVAudioHost.vibrate?([0])
+    }
     func sendParameters(_ parameters: [CHHapticDynamicParameter], atTime time: TimeInterval) throws {}
     func scheduleParameterCurve(_ parameterCurve: CHHapticParameterCurve, atTime time: TimeInterval) throws {}
     func pause(atTime time: TimeInterval) throws { _AVAudioHost.vibrate?([0]) }

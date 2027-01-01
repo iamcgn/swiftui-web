@@ -4,6 +4,7 @@
 // parameters and curves under Apple's names.
 import Testing
 @testable import CoreHaptics
+import AVFAudioHost
 import WebFoundation
 
 @Suite struct CoreHapticsTests {
@@ -110,6 +111,35 @@ import WebFoundation
         let options: [AnyHashable: Any] = [CHHapticAudioResourceKeyLoopEnabled: true, CHHapticAudioResourceKeyUseVolumeEnvelope: false]
         _ = try engine.registerAudioResource(url(), options: options)
         try await engine.stop()
+    }
+
+    /// A player started at a time ahead on the engine's clock buzzes then, and a cancel before
+    /// it comes drops it.
+    @Test func aStartAheadWaitsForItsTime() async throws {
+        final class Motor: @unchecked Sendable { var buzzes: [[Int]] = [] }
+        let motor = Motor()
+        let saved = (_AVAudioHost.vibrate, _AVAudioHost.canVibrate)
+        _AVAudioHost.vibrate = { motor.buzzes.append($0) }
+        _AVAudioHost.canVibrate = { true }
+        defer { (_AVAudioHost.vibrate, _AVAudioHost.canVibrate) = saved }
+        let engine = try CHHapticEngine()
+        try engine.start()
+        let tap = CHHapticEvent(eventType: .hapticTransient, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: 1)], relativeTime: 0)
+        let pattern = try CHHapticPattern(events: [tap], parameters: [])
+        let player = try engine.makePlayer(with: pattern)
+        try player.start(atTime: engine.currentTime + 0.1)
+        #expect(motor.buzzes.isEmpty)
+        try await Task.sleep(nanoseconds: 400_000_000)
+        #expect(motor.buzzes.first == [30])
+        let dropped = try engine.makePlayer(with: pattern)
+        try dropped.start(atTime: engine.currentTime + 0.1)
+        try dropped.cancel()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        // The cancel's own stop is the only buzz after the first.
+        let after: [[Int]] = Array(motor.buzzes.dropFirst())
+        #expect(after == [[0]])
+        try player.start(atTime: CHHapticTimeImmediate)
+        #expect(motor.buzzes.last == [30])
     }
 
     /// A pattern plays on a phone's motor as on and off steps (navigator.vibrate's pattern).
