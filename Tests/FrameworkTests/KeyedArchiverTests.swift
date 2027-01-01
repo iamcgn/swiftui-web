@@ -230,6 +230,9 @@ final class RenamingDelegate: NSObject, NSKeyedUnarchiverDelegate {
         #expect(throws: (any Error).self) { try NSKeyedUnarchiver(forReadingFrom: Data([1, 2, 3])) }
     }
 
+    // Linux's Foundation writes conditional objects as nil and doesn't call an archiver's
+    // delegate, unlike Apple's, which these hold the web's archiver to.
+    #if os(WASI) || canImport(Darwin)
     /// A conditional object is archived only when something encodes it outright too, and then
     /// as the same object.
     @Test func conditionalObjectsNeedAnOutrightReference() throws {
@@ -253,6 +256,7 @@ final class RenamingDelegate: NSObject, NSKeyedUnarchiverDelegate {
         #expect(delegate.finished && delegate.replaced >= 1)
         #expect((try unarchived(archiver.encodedData) as? ArchivedNote)?.title == "public")
     }
+    #endif
 
     /// An unarchiver's delegate names a class for an archived one the app no longer has.
     @Test func unarchiverDelegatesFindRenamedClasses() throws {
