@@ -75,7 +75,8 @@ final class ConditionalHolder: NSObject, NSCoding {
     init(_ item: ArchivedNote?) { self.item = item; super.init() }
     func encode(with coder: NSCoder) { coder.encodeConditionalObject(item, forKey: "item") }
     init?(coder: NSCoder) {
-        item = coder.decodeObject(forKey: "item") as? ArchivedNote
+        // Linux's Foundation leaves the key out and stops on reading a missing one.
+        item = coder.containsValue(forKey: "item") ? coder.decodeObject(forKey: "item") as? ArchivedNote : nil
         super.init()
     }
 }
