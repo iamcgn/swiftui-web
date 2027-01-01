@@ -162,11 +162,14 @@ import WebFoundationFormats
         func at(_ offset: Int) -> String.Index { text.utf16.index(text.startIndex, offsetBy: offset) }
         var start = text.startIndex, end = text.startIndex, contentsEnd = text.startIndex
         text.getLineStart(&start, end: &end, contentsEnd: &contentsEnd, for: at(1)..<at(1))
-        #expect([offset(start), offset(end), offset(contentsEnd)] == [0, 4, 2])
+        let bounds1: [Int] = [offset(start), offset(end), offset(contentsEnd)]
+        #expect(bounds1 == [0, 4, 2])
         text.getLineStart(&start, end: &end, contentsEnd: &contentsEnd, for: at(5)..<at(5))
-        #expect([offset(start), offset(end), offset(contentsEnd)] == [4, 7, 6])
+        let bounds2: [Int] = [offset(start), offset(end), offset(contentsEnd)]
+        #expect(bounds2 == [4, 7, 6])
         text.getParagraphStart(&start, end: &end, contentsEnd: &contentsEnd, for: at(5)..<at(5))
-        #expect([offset(start), offset(end), offset(contentsEnd)] == [4, 9, 9])
+        let bounds3: [Int] = [offset(start), offset(end), offset(contentsEnd)]
+        #expect(bounds3 == [4, 9, 9])
         #if !os(WASI)
         let line = text.lineRange(for: at(1)..<at(1))
         #expect(offset(line.lowerBound) == 0 && offset(line.upperBound) == 4)
