@@ -63,10 +63,14 @@ extension NSError.UserInfoKey {
         // URLError names each code too.
         let named: [(URLError.Code, Int)] = [
             (.appTransportSecurityRequiresSecureConnection, NSURLErrorAppTransportSecurityRequiresSecureConnection),
-            (.fileOutsideSafeArea, NSURLErrorFileOutsideSafeArea), (.downloadDecodingFailedToComplete, NSURLErrorDownloadDecodingFailedToComplete),
+            (.downloadDecodingFailedToComplete, NSURLErrorDownloadDecodingFailedToComplete),
             (.backgroundSessionWasDisconnected, NSURLErrorBackgroundSessionWasDisconnected), (.clientCertificateRequired, NSURLErrorClientCertificateRequired),
         ]
         for pair in named { #expect(pair.0.rawValue == pair.1) }
+        #if os(WASI)
+        // An iOS code that macOS's URLError doesn't name.
+        #expect(URLError.Code.fileOutsideSafeArea.rawValue == NSURLErrorFileOutsideSafeArea)
+        #endif
     }
     #endif
 
