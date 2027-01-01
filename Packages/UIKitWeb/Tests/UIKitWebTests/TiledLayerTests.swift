@@ -158,7 +158,8 @@ private final class UnfadedTiledLayer: CATiledLayer {
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.125)
         #expect(fadeGroups(tiled.drawnContent?.commands) == [0.5])
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.125)
-        #expect(fadeGroups(tiled.drawnContent?.commands).isEmpty, "fully shown, no group")
+        let shown = fadeGroups(tiled.drawnContent?.commands)
+        #expect(shown.isEmpty, "fully shown, no group")
         host.bounds = CGRect(x: 0, y: 100, width: 200, height: 200)   // a new row comes into view
         render()
         #expect(fadeGroups(tiled.drawnContent?.commands) == [0], "only the new row fades")
@@ -174,7 +175,8 @@ private final class UnfadedTiledLayer: CATiledLayer {
         host.layer.addSublayer(tiled)
         render()
         #expect(tiled.drawnContent != nil)
-        #expect(fadeGroups(tiled.drawnContent?.commands).isEmpty)
+        let groups = fadeGroups(tiled.drawnContent?.commands)
+        #expect(groups.isEmpty)
         #expect(!tiled.isFadingIn)
     }
 
@@ -187,7 +189,8 @@ private final class UnfadedTiledLayer: CATiledLayer {
         #expect(fadeGroups(view.drawingCache?.commands) == [0])
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.3)
         render()
-        #expect(fadeGroups(view.drawingCache?.commands).isEmpty)
+        let faded = fadeGroups(view.drawingCache?.commands)
+        #expect(faded.isEmpty)
     }
 
     /// Zoomed in four times, a layer with no magnified levels keeps its own tiles (100 points
