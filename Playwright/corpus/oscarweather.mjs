@@ -100,6 +100,30 @@ check('the app launches and draws a frame', launched);
 
 const texts = async () => (await page.evaluate(() => window.__swiftuiwebDebug.displayList())).filter(c => c.startsWith('drawText'))
   .map(c => c.match(/"([^"]*)"/)?.[1] ?? '').filter(Boolean);
+// Where a text is drawn on screen, from the display list (its transforms followed through saves
+// and restores): for a control the page draws but gives no accessibility element (a chip).
+const drawnText = (label) => page.evaluate((label) => {
+  const commands = window.__swiftuiwebDebug.displayList();
+  let m = [1, 0, 0, 1, 0, 0], found = null; const stack = [];
+  const apply = (t, x, y) => [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]];
+  for (const c of commands) {
+    if (c === 'save') stack.push(m.slice());
+    else if (c === 'restore') m = stack.pop() || [1, 0, 0, 1, 0, 0];
+    else if (c.startsWith('concat(')) {
+      const t = c.slice(7, -1).split(',').map(Number);
+      // The new transform applies first, then the current one.
+      m = [m[0] * t[0] + m[2] * t[1], m[1] * t[0] + m[3] * t[1], m[0] * t[2] + m[2] * t[3], m[1] * t[2] + m[3] * t[3],
+           m[0] * t[4] + m[2] * t[5] + m[4], m[1] * t[4] + m[3] * t[5] + m[5]];
+    } else if (c.startsWith('drawText("' + label + '"')) {
+      const at = c.match(/ ([-0-9.]+) w[0-9]+ at ([-0-9.]+),([-0-9.]+)/);
+      if (!at) continue;
+      const size = +at[1], [x, y] = apply(m, +at[2], +at[3]);
+      // The last one drawn is the one on top.
+      found = { label, x: x + size * 0.8, y: y - size * 0.35 };
+    }
+  }
+  return found;
+}, label);
 const controls = () => page.evaluate(() => [...document.querySelectorAll('[aria-label], [data-testid]')].map(e => {
   const r = e.getBoundingClientRect();
   return { label: e.getAttribute('aria-label') || '', id: e.getAttribute('data-testid') || '', x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height };
@@ -165,7 +189,8 @@ if (launched) {
     }
     for (const label of taps) {
       const pattern = new RegExp('^(' + label + ')$', 'i');
-      const target = (await visibleControls()).find(c => pattern.test(c.label));
+      let target = (await visibleControls()).find(c => pattern.test(c.label));
+      if (!target) for (const text of label.split('|')) { target = await drawnText(text); if (target) { target.label += ' (drawn text at ' + Math.round(target.x) + ',' + Math.round(target.y) + ')'; break; } }
       info('tapping', target ? target.label : 'nothing labelled ' + label);
       if (target) { await page.touchscreen.tap(target.x, target.y); await page.waitForTimeout(3000); info('controls now', (await visibleControls()).map(c => (c.label || '#' + c.id).slice(0, 40)).slice(0, 120)); }
     }
