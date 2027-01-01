@@ -12,6 +12,16 @@ import AVFAudioHost
         var count = 0
     }
 
+    struct Counter: View {
+        let model: Model
+        var body: some View {
+            Text("Count \(model.count)")
+                .sensoryFeedback(.success, trigger: model.count)
+                .sensoryFeedback(.impact(weight: .heavy), trigger: model.count) { _, newValue in newValue > 1 }
+                .sensoryFeedback(trigger: model.count) { oldValue, newValue in newValue > oldValue ? .increase : .decrease }
+        }
+    }
+
     final class Motor: @unchecked Sendable {
         var buzzes: [[Int]] = []
         var present = true
@@ -40,10 +50,7 @@ import AVFAudioHost
         let model = Model()
         let r = Runtime()
         r.textEngine = MetricsTextEngine()
-        r.mount(Text("Count")
-            .sensoryFeedback(.success, trigger: model.count)
-            .sensoryFeedback(.impact(weight: .heavy), trigger: model.count) { _, newValue in newValue > 1 }
-            .sensoryFeedback(trigger: model.count) { oldValue, newValue in newValue > oldValue ? .increase : .decrease })
+        r.mount(Counter(model: model))
         let size = CGSize(width: 200, height: 100)
         r.layout(in: size)
         #expect(motor.buzzes.isEmpty)
