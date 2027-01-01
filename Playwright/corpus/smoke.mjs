@@ -3,8 +3,8 @@
 // BLANK (frames came, with nothing in them), NO FRAME (no frame within the time), or CRASH (a wasm
 // trap or a fatal error), with the first problems the page reported.
 //
-// The page never reaches a network: every request that isn't to the local server is refused and
-// only its host is logged, so no app sends to a real service (a Sentry project, Firebase, an
+// The page never reaches a network: every request that isn't to the local server (or the page's
+// own WASI shim, which CI serves locally) is refused and only its host is logged, so no app sends to a real service (a Sentry project, Firebase, an
 // account) and none needs one. Nothing of the app is written out: no screenshots, no bundle.
 //   node corpus/smoke.mjs <url> [--app Name] [--timeout 120000]
 import { chromium } from 'playwright';
@@ -34,6 +34,9 @@ const refused = new Map();
 await context.route('**/*', route => {
   const u = new URL(route.request().url());
   if (u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.protocol === 'data:' || u.protocol === 'blob:') return route.continue();
+  // The page's own runtime: PackageToJS's pages import the WASI shim from jsdelivr, which CI's
+  // preload (ci-local-shim.mjs) answers from the copy npm installed here.
+  if (u.hostname === 'cdn.jsdelivr.net' && u.pathname.startsWith('/npm/@bjorn3/browser_wasi_shim@')) return route.fallback();
   refused.set(u.hostname, (refused.get(u.hostname) || 0) + 1);
   return route.abort('internetdisconnected');
 });
