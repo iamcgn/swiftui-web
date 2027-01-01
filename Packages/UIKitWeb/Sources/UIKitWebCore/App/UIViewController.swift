@@ -30,6 +30,20 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
         super.init()
     }
 
+    // MARK: State restoration (App/ControllerStateRestoration.swift)
+
+    /// The controller's name in its restoration path; nil keeps it, and what it holds, out of
+    /// state restoration.
+    open var restorationIdentifier: String?
+    /// The class that makes the controller again when the app restores.
+    open var restorationClass: UIViewControllerRestoration.Type?
+    /// Writes what the controller shows to `coder` as the app goes to the background.
+    open func encodeRestorableState(with coder: NSCoder) {}
+    /// Reads back what `encodeRestorableState(with:)` wrote, as the app restores.
+    open func decodeRestorableState(with coder: NSCoder) {}
+    /// Every restored object has decoded.
+    open func applicationFinishedRestoringState() {}
+
     // MARK: The view
 
     private var _view: UIView?

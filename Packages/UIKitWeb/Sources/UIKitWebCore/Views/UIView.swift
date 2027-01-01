@@ -13,6 +13,13 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     /// The view's Core Animation layer.
     public let layer: CALayer
 
+    /// The view's name for state restoration within its controller (App/ControllerStateRestoration.swift).
+    open var restorationIdentifier: String?
+    /// Writes the view's state as the app goes to the background.
+    open func encodeRestorableState(with coder: NSCoder) {}
+    /// Reads back what `encodeRestorableState(with:)` wrote.
+    open func decodeRestorableState(with coder: NSCoder) {}
+
     public init(frame: CGRect) {
         layer = (Self.layerClass as? CALayer.Type)?.init() ?? CALayer()
         super.init()
