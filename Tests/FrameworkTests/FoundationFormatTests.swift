@@ -696,19 +696,19 @@ extension Locale: CurrencyNaming {}
             let locale = Locale(identifier: identifier)
             for style in [Formatter.UnitStyle.medium, .long] {
                 let length = LengthFormatter()
-                length.locale = locale
+                length.numberFormatter.locale = locale
                 length.unitStyle = style
                 for value in meters { print("QPROBE length \(identifier) \(style.rawValue) \(value) => \(length.string(fromMeters: value))") }
                 length.isForPersonHeightUse = true
                 for value in [0.5, 1.0, 1.75, 2.1] { print("QPROBE height \(identifier) \(style.rawValue) \(value) => \(length.string(fromMeters: value))") }
                 let mass = MassFormatter()
-                mass.locale = locale
+                mass.numberFormatter.locale = locale
                 mass.unitStyle = style
                 for value in kilograms { print("QPROBE mass \(identifier) \(style.rawValue) \(value) => \(mass.string(fromKilograms: value))") }
                 mass.isForPersonMassUse = true
                 for value in [3.5, 70.0] { print("QPROBE personmass \(identifier) \(style.rawValue) \(value) => \(mass.string(fromKilograms: value))") }
                 let energy = EnergyFormatter()
-                energy.locale = locale
+                energy.numberFormatter.locale = locale
                 energy.unitStyle = style
                 for value in joules { print("QPROBE energy \(identifier) \(style.rawValue) \(value) => \(energy.string(fromJoules: value))") }
                 energy.isForFoodEnergyUse = true
@@ -716,9 +716,9 @@ extension Locale: CurrencyNaming {}
             }
         }
         // The ISO lists, which the wasm Locale gives as ISO 639-1 and 3166-1 only.
-        let languages = Locale.isoLanguageCodes
+        let languages = Locale.LanguageCode.isoLanguageCodes.map(\.identifier)
         print("LPROBE languages \(languages.count) two-letter \(languages.filter { $0.count == 2 }.count) others \(languages.filter { $0.count != 2 }.joined(separator: ","))")
-        let regions = Locale.isoRegionCodes
+        let regions = Locale.Region.isoRegions.map(\.identifier)
         print("LPROBE regions \(regions.count) others \(regions.filter { $0.count != 2 }.joined(separator: ","))")
         // Date ranges across days, months and years with times, which the wasm formatter writes
         // with each end whole.
