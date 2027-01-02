@@ -60,9 +60,12 @@ final class TouchRouter {
             hit?.touchesBegan([touch], with: event)
         }
         // A press outside the first responder ends its editing (one on its input accessory,
-        // the toolbar above the keyboard, does not).
+        // the toolbar above the keyboard, or on a custom input view in place of the keyboard,
+        // does not).
         let scene = UIKitScene.shared
-        let onAccessory = hit.map { view in scene.dockedInputAccessory.map { view.isDescendant(of: $0) } ?? false } ?? false
+        let onAccessory = hit.map { view in
+            [scene.dockedInputAccessory, scene.dockedInputView].contains { docked in docked.map { view.isDescendant(of: $0) } ?? false }
+        } ?? false
         if let responder = scene.firstResponder as? UIView, responder.window === window, !onAccessory,
            hit !== responder, !(hit?.isDescendant(of: responder) ?? false) {
             _ = responder.resignFirstResponder()

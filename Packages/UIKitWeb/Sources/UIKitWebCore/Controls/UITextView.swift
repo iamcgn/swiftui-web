@@ -244,7 +244,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
     override open var canBecomeFirstResponder: Bool { isEditable }
 
     // The views shown for editing (Controls/UIInputView.swift): the accessory along the
-    // bottom of the window while editing; a custom input view is kept but not shown.
+    // bottom of the window while editing, and a custom input view in place of the keyboard.
     private var storedInputView: UIView?
     private var storedInputAccessoryView: UIView?
     override open var inputView: UIView? {
@@ -1144,7 +1144,8 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         info.isMultiline = true
         info.lineHeight = linePitch
         info.firstBaseline = firstBaseline - textContainerInset.top
-        info.inputMode = keyboardType.inputMode
+        // A custom input view shows in place of the keyboard: the browser shows none of its own.
+        info.inputMode = shownInputView != nil ? "none" : keyboardType.inputMode
         info.autocomplete = textContentType?.rawValue
         info.autocapitalize = autocapitalizationType.token
         info.enterKeyHint = returnKeyType.enterKeyHint

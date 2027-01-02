@@ -472,6 +472,8 @@ extension UIKitScene {
             info.autocorrect = traits.autocorrectionType != .no
             info.autocomplete = traits.textContentType?.rawValue
         }
+        // A custom input view shows in place of the keyboard: the browser shows none of its own.
+        if view.shownInputView != nil { info.inputMode = "none" }
         return info
     }
 }

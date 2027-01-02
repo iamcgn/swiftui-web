@@ -2321,9 +2321,10 @@
         },
         {
           "api": "UIInputView / UIInputViewAudioFeedback / inputView / inputAccessoryView (UITextField, UITextView, UISearchBar) / reloadInputViews()",
-          "status": "partial",
-          "notes": "The first responder's input accessory docks along the bottom of the window while it edits, on top of the keyboard when the browser reports one, moves with the keyboard frame and goes when editing ends; a press on the accessory keeps editing (GistHub's KeyboardToolbar, 2026-11-14). An inputView is kept but not shown in place of the browser's keyboard; playInputClick() makes no sound.",
-          "noFixture": "Nothing new to measure: InputViewTests mount a KeyboardToolbar-style toolbar on a text view, a text field and a search bar and check where it docks."
+          "status": "full",
+          "stubbed": "the keyboard's input click, a recording of Apple's that a page has none of",
+          "notes": "The first responder's input accessory docks along the bottom of the window while it edits, on top of the keyboard when the browser reports one, moves with the keyboard frame and goes when editing ends; a press on the accessory keeps editing (GistHub's KeyboardToolbar, 2026-11-14). A custom inputView, or an input view controller's view (a keyboard-style UIInputView, 216 pt without a height of its own), shows in place of the keyboard (2027-01-02): the browser is asked for no keyboard of its own (inputmode none), the view docks along the bottom of the window reaching under the home indicator (modelled, not measured), the accessory sits on top of it, the keyboard notifications report its frame, a press on it keeps editing, reloadInputViews() swaps it and dismissKeyboard() ends the editing; a hardware keyboard still types, as on iOS. Stub only: playInputClick() is silent, warning once, when a shown input view or accessory enables input clicks (Apple's click is a recording a page has none of). Switching input modes does nothing, and clearTextInputContextIdentifier(_:) has nothing to forget.",
+          "noFixture": "Nothing new to measure: InputViewTests mount a KeyboardToolbar-style toolbar and custom input views on a text view, a text field and a search bar and check where they dock, the keyboard notifications and the input mode."
         }
       ]
     },

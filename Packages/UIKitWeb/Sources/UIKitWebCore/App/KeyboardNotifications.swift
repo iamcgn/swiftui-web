@@ -34,36 +34,44 @@ extension UIResponder {
 }
 
 extension UIKitScene {
-    /// The on-screen keyboard's frame in the screen's space, or nil while it is away. A host
-    /// sets it (the browser's keyboard shrinks the visual viewport; `nil` on a desktop); the
-    /// notifications go out as UIKit posts them, with the begin and end frames (the hidden
-    /// keyboard sits just below the screen), a 0.25 s duration and the ease-in-out curve.
+    /// The on-screen keyboard's frame in the screen's space, or nil while it is away: a custom
+    /// input view's frame while one shows in place of the keyboard (Controls/UIInputView.swift),
+    /// else what the host sets (the browser's keyboard shrinks the visual viewport; `nil` on a
+    /// desktop). The notifications go out as UIKit posts them, with the begin and end frames
+    /// (the hidden keyboard sits just below the screen), a 0.25 s duration and the ease-in-out
+    /// curve.
     public var keyboardFrame: CGRect? {
-        get { storedKeyboardFrame }
+        get { inputViewFrame ?? storedKeyboardFrame }
         set {
-            let previous = storedKeyboardFrame
-            guard previous != newValue else { return }
+            guard storedKeyboardFrame != newValue else { return }
+            let previous = keyboardFrame
             storedKeyboardFrame = newValue
             updateInputAccessory()
-            let screen = UIScreen.main.bounds
-            let hidden = CGRect(x: 0, y: screen.maxY, width: screen.width, height: previous?.height ?? newValue?.height ?? 0)
-            let begin = previous ?? hidden
-            let end = newValue ?? hidden
-            let info: [AnyHashable: Any] = [
-                UIResponder.keyboardFrameBeginUserInfoKey: NSValue(cgRect: begin),
-                UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: end),
-                UIResponder.keyboardAnimationDurationUserInfoKey: NSNumber(value: 0.25),
-                UIResponder.keyboardAnimationCurveUserInfoKey: NSNumber(value: 7),
-                UIResponder.keyboardIsLocalUserInfoKey: NSNumber(value: true),
-            ]
-            let center = NotificationCenter.default
-            let showing = newValue != nil && previous == nil, hiding = newValue == nil
-            center.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil, userInfo: info)
-            if showing { center.post(name: UIResponder.keyboardWillShowNotification, object: nil, userInfo: info) }
-            if hiding { center.post(name: UIResponder.keyboardWillHideNotification, object: nil, userInfo: info) }
-            if showing { center.post(name: UIResponder.keyboardDidShowNotification, object: nil, userInfo: info) }
-            if hiding { center.post(name: UIResponder.keyboardDidHideNotification, object: nil, userInfo: info) }
-            center.post(name: UIResponder.keyboardDidChangeFrameNotification, object: nil, userInfo: info)
+            postKeyboardChange(from: previous, to: keyboardFrame)
         }
+    }
+
+    /// Posts the keyboard notifications for a change of its frame, when it changed.
+    func postKeyboardChange(from previous: CGRect?, to newValue: CGRect?) {
+        guard previous != newValue else { return }
+        let screen = UIScreen.main.bounds
+        let hidden = CGRect(x: 0, y: screen.maxY, width: screen.width, height: previous?.height ?? newValue?.height ?? 0)
+        let begin = previous ?? hidden
+        let end = newValue ?? hidden
+        let info: [AnyHashable: Any] = [
+            UIResponder.keyboardFrameBeginUserInfoKey: NSValue(cgRect: begin),
+            UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: end),
+            UIResponder.keyboardAnimationDurationUserInfoKey: NSNumber(value: 0.25),
+            UIResponder.keyboardAnimationCurveUserInfoKey: NSNumber(value: 7),
+            UIResponder.keyboardIsLocalUserInfoKey: NSNumber(value: true),
+        ]
+        let center = NotificationCenter.default
+        let showing = newValue != nil && previous == nil, hiding = newValue == nil
+        center.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil, userInfo: info)
+        if showing { center.post(name: UIResponder.keyboardWillShowNotification, object: nil, userInfo: info) }
+        if hiding { center.post(name: UIResponder.keyboardWillHideNotification, object: nil, userInfo: info) }
+        if showing { center.post(name: UIResponder.keyboardDidShowNotification, object: nil, userInfo: info) }
+        if hiding { center.post(name: UIResponder.keyboardDidHideNotification, object: nil, userInfo: info) }
+        center.post(name: UIResponder.keyboardDidChangeFrameNotification, object: nil, userInfo: info)
     }
 }

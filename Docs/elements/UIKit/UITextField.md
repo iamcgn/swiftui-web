@@ -71,17 +71,28 @@ Tier C within 2.3 % (glyph anti-aliasing, the simulator's caret). `adjustsFontSi
 too wide for its line down to `minimumFontSize` (2026-12-29, modelled, not measured). Open: the
 caret over runs in other fonts, the dark clear button, truncated centred text.
 
-## Input views (2026-11-14)
+## Input views (2026-11-14, custom input views 2027-01-02)
 
-`UIInputViewController` (its `inputView` kept; switching input modes and dismissing do nothing,
-and no keyboard has full access), `inputViewController` and `inputAccessoryViewController` on
-`UIResponder` (nil unless a subclass returns one), `UIInputView` (`.default` with no background, `.keyboard` with the keyboard's 209/212/217
-gray, 43/43/43 dark), `UIInputViewAudioFeedback`, and `inputView` / `inputAccessoryView` on
-`UIResponder`, settable on `UITextField`, `UITextView` and `UISearchBar` (KeyboardToolbar's
-toolbar above Runestone's editor in GistHub). While a responder with an accessory is first
-responder, its window shows the accessory along the bottom at its frame's height (or its
-intrinsic or fitting height): above the home indicator, or on top of the keyboard when the
-host reports one, moving as the keyboard frame changes. A press on the accessory does not end
-the editing; a press elsewhere does, and the accessory goes. `reloadInputViews()` shows a
-changed accessory. Checked by UIKitWeb's `InputViewTests`. Open: a custom `inputView` is kept
-but not shown (the browser keeps its own keyboard), `UIInputViewController`, input clicks.
+`UIInputViewController` (its `inputView` is its own view, a `.keyboard` `UIInputView`, unless one
+is set; `dismissKeyboard()` ends the editing of the responder showing it; switching input modes
+does nothing, and no keyboard has full access), `inputViewController` and
+`inputAccessoryViewController` on `UIResponder` (nil unless a subclass returns one; a controller's
+view wins over `inputView`, as in UIKit), `UIInputView` (`.default` with no background,
+`.keyboard` with the keyboard's 209/212/217 gray, 43/43/43 dark), `UIInputViewAudioFeedback`, and
+`inputView` / `inputAccessoryView` on `UIResponder`, settable on `UITextField`, `UITextView` and
+`UISearchBar` (KeyboardToolbar's toolbar above Runestone's editor in GistHub). While a responder
+with an accessory is first responder, its window shows the accessory along the bottom at its
+frame's height (or its intrinsic or fitting height): above the home indicator, or on top of the
+keyboard when the host reports one, moving as the keyboard frame changes. A press on the
+accessory does not end the editing; a press elsewhere does, and the accessory goes.
+`reloadInputViews()` shows a changed accessory or input view.
+
+A custom input view shows in place of the keyboard: the host's element gets `inputmode="none"`,
+so the browser raises no keyboard of its own, and the view docks along the bottom of the window
+at its own height (216 pt without one, or its fitting height when `allowsSelfSizing`), reaching
+under the home indicator (modelled, not measured). The accessory sits on top of it, and the
+keyboard notifications report the input view's frame as the keyboard's. A press on it keeps the
+editing. A hardware keyboard still types into the field, as on iOS. Stub only:
+`UIDevice.playInputClick()` plays nothing (Apple's click is a recording a page does not have) and
+warns once, when a shown input view or accessory enables input clicks; otherwise it does
+nothing, as on iOS. Checked by UIKitWeb's `InputViewTests`.

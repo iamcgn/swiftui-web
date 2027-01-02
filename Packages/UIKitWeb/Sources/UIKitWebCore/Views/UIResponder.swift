@@ -101,6 +101,8 @@ open class UIResponder: UIResponderBase {
     open var textInputMode: UITextInputMode? { nil }
     /// The identifier under which the keyboard remembers its mode for this responder.
     open var textInputContextIdentifier: String? { nil }
+    /// Forgets the keyboard mode remembered under `identifier`: a page keeps none to forget.
+    open class func clearTextInputContextIdentifier(_ identifier: String) {}
     /// The shortcut bar items above the keyboard (iPad). The web shows no shortcut bar; the
     /// groups an app sets are kept.
     open var inputAssistantItem: UITextInputAssistantItem { _inputAssistantItem }
@@ -152,7 +154,7 @@ open class UIResponder: UIResponderBase {
     // MARK: Input views (Controls/UIInputView.swift)
 
     /// The view shown in place of the keyboard while this responder is first responder (none:
-    /// the system keyboard). Text fields and text views take one; the web shows none.
+    /// the system keyboard). Text fields and text views take one.
     open var inputView: UIView? { nil }
     /// The view shown above the keyboard while this responder is first responder, along the
     /// bottom of the window. Text fields and text views take one.
