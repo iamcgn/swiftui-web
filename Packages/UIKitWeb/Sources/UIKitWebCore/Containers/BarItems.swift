@@ -48,7 +48,18 @@ open class UIBarItem: UIResponderBase {
 /// A specialized button for placement on a toolbar, navigation bar, or shortcuts bar.
 @preconcurrency @MainActor
 open class UIBarButtonItem: UIBarItem {
-    public enum Style: Int, Sendable { case plain = 0, done = 2 }
+    /// `prominent` is iOS 26's filled, tinted item, drawn as `done` is (Dime's Done button).
+    public enum Style: Int, Sendable { case plain = 0, done = 2, prominent = 3 }
+    /// Which items a bar keeps when it is too narrow for all of them (iOS 27.1); every item
+    /// fits a page's bar, so it changes nothing there.
+    public struct VisibilityPriority: Hashable, Sendable, RawRepresentable {
+        public let rawValue: Int
+        public init(rawValue: Int) { self.rawValue = rawValue }
+        public static let low = VisibilityPriority(rawValue: 250)
+        public static let `default` = VisibilityPriority(rawValue: 500)
+        public static let high = VisibilityPriority(rawValue: 750)
+    }
+    open var visibilityPriority: VisibilityPriority = .default
     public enum SystemItem: Int, Sendable {
         case done = 0, cancel, edit, save, add, flexibleSpace, fixedSpace, compose, reply, action, organize, bookmarks, search, refresh, stop, camera, trash, play, pause, rewind, fastForward, undo, redo, close
     }

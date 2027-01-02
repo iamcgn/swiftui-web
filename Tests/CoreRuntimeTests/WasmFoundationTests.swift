@@ -43,6 +43,16 @@ import WebCombine
         return data
     }
 
+    // The run loop reads as tracking while a scroll view is dragged, else default (Dime's tab
+    // pager waits for `currentMode != .tracking`).
+    @Test func theRunLoopTracksDrags() {
+        #expect(RunLoop.main.currentMode == .default)
+        RunLoop._trackingDrags = 1
+        #expect(RunLoop.main.currentMode == .tracking && RunLoop.current.currentMode != .default)
+        RunLoop._trackingDrags = 0
+        #expect(RunLoop.main.currentMode == .default)
+    }
+
     @Test func dataIsFoundationsByteProtocolsAndTheirForms() {
         let data = Data([10, 20, 10, 20])
         // DataProtocol, ContiguousBytes and MutableDataProtocol, as generic code reaches them.

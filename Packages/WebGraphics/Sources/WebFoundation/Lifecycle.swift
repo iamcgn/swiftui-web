@@ -108,9 +108,18 @@ public final class RunLoop: _WebObjectBase, @unchecked Sendable {
         public init(rawValue: String) { self.rawValue = rawValue }
         public static let `default` = Mode(rawValue: "default")
         public static let common = Mode(rawValue: "common")
+        /// The mode while a scroll view is being dragged (UIKit's, which apps compare
+        /// `currentMode` with to hold work until a drag ends: Dime's tab pager).
+        public static let tracking = Mode(rawValue: "UITrackingRunLoopMode")
     }
     public static let main = RunLoop()
     public static var current: RunLoop { main }
+
+    /// How many scroll views are being dragged now (UIKit's scroll view counts its drags).
+    nonisolated(unsafe) public static var _trackingDrags = 0
+    /// The mode the loop is running in: `tracking` while a scroll view is being dragged, else
+    /// `default`, as UIKit's run loop switches modes during a drag.
+    public var currentMode: Mode? { RunLoop._trackingDrags > 0 ? .tracking : .default }
 
     /// Schedules `timer` (one made with an initialiser rather than `scheduledTimer`); every
     /// mode is the browser's loop, and a timer added twice runs once.
