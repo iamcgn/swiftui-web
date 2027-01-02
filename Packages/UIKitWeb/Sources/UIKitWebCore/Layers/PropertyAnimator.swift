@@ -411,6 +411,14 @@ extension CALayer {
         case .contentsRect: return .rect(contentsRect)
         case .shadowPath: return .path(_shadowPath)
         case .transitionProgress: return .scalar(1)
+        case .instanceDelay: return .scalar((self as? CAReplicatorLayer)?.instanceDelay ?? 0)
+        case .instanceTransform: return .layerTransform((self as? CAReplicatorLayer)?.instanceTransform ?? CATransform3DIdentity)
+        case .instanceColor:
+            return .color((self as? CAReplicatorLayer)?.instanceColor.flatMap { RGBA(cgColor: $0) } ?? RGBA(red: 1, green: 1, blue: 1))
+        case .instanceRedOffset: return .scalar(Double((self as? CAReplicatorLayer)?.instanceRedOffset ?? 0))
+        case .instanceGreenOffset: return .scalar(Double((self as? CAReplicatorLayer)?.instanceGreenOffset ?? 0))
+        case .instanceBlueOffset: return .scalar(Double((self as? CAReplicatorLayer)?.instanceBlueOffset ?? 0))
+        case .instanceAlphaOffset: return .scalar(Double((self as? CAReplicatorLayer)?.instanceAlphaOffset ?? 0))
         }
     }
 
@@ -449,6 +457,13 @@ extension CALayer {
         case .contentsRect: contentsRect = value.rect
         case .shadowPath: _shadowPath = value.pathValue
         case .transitionProgress: break
+        case .instanceDelay: (self as? CAReplicatorLayer)?.instanceDelay = value.scalar
+        case .instanceTransform: (self as? CAReplicatorLayer)?.instanceTransform = value.transform3D
+        case .instanceColor: (self as? CAReplicatorLayer)?.instanceColor = value.color.map { $0.cgColor }
+        case .instanceRedOffset: (self as? CAReplicatorLayer)?.instanceRedOffset = Float(value.scalar)
+        case .instanceGreenOffset: (self as? CAReplicatorLayer)?.instanceGreenOffset = Float(value.scalar)
+        case .instanceBlueOffset: (self as? CAReplicatorLayer)?.instanceBlueOffset = Float(value.scalar)
+        case .instanceAlphaOffset: (self as? CAReplicatorLayer)?.instanceAlphaOffset = Float(value.scalar)
         }
     }
 }
