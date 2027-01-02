@@ -33,8 +33,14 @@ if (drawing === 'gpu') {
 }
 const extraArgs = drawing === 'cpu' ? ['--disable-accelerated-2d-canvas'] : [];
 const browser = await chromium.launch({ headless: launch.headless, args: [...launch.args, ...extraArgs] });
+browser.on('disconnected', () => console.log('  the browser closed (its GPU process or the browser itself ended)'));
+// The context comes first, and the GPU probe is a page in it that stays open until the app's page
+// is: on the laptop's GPU job, closing the browser's only page let Chromium end before the app's
+// context was made ("Target page, context or browser has been closed").
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+let probe = null;
 if (drawing === 'gpu') {
-  const probe = await browser.newPage();
+  probe = await context.newPage();
   await probe.setContent('<canvas></canvas>');
   launch.renderer = await probe.evaluate(() => {
     const gl = document.querySelector('canvas').getContext('webgl2');
@@ -42,12 +48,11 @@ if (drawing === 'gpu') {
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     return String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
   });
-  await probe.close();
 }
 const drawnOn = drawing === 'cpu' ? 'canvas on the CPU' : `canvas on ${drawing === 'gpu' ? 'the GPU' : 'SwiftShader'} (${launch.renderer})`;
 console.log(`drawing: ${drawnOn}`);
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 const page = await context.newPage();
+if (probe) await probe.close();
 const problems = [];
 let crashed = null;
 const fatal = /RuntimeError|unreachable|Fatal error|fatalError|Precondition failed|Assertion failed|out of bounds|stack overflow/i;
