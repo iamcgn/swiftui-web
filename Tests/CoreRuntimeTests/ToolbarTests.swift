@@ -28,7 +28,7 @@ private struct ServerTitle: ToolbarContent {
     @Environment(ServerModel.self) private var model
     @Environment(\.locale) private var locale
     var body: some ToolbarContent {
-        ToolbarItem(placement: .principal) { Text("\(model.server) \(locale.identifier)") }
+        ToolbarItem(placement: .primaryAction) { Button("\(model.server) \(locale.identifier)") {} }
     }
 }
 
@@ -95,11 +95,9 @@ private struct GroupedItems: ToolbarContent {
 
     @Test func aCustomContentReadsTheEnvironmentOfTheViewItIsIn() {
         let runtime = runtime(TimelineScreen().environment(ServerModel()).environment(\.locale, Locale(identifier: "fr_FR")))
-        let texts = runtime.render(scale: 1).commands.compactMap { command -> String? in
-            guard case .drawText(let text, _, _, _) = command else { return nil }
-            return text
-        }
-        #expect(texts.contains("mastodon.example fr_FR"))
+        // The item reads the view's observable object and locale, not the defaults (which trap
+        // for an object no ancestor stored).
+        #expect(runtime.semanticsTree().contains { $0.label == "mastodon.example fr_FR" })
     }
 
     @Test func groupedItemsJoinTheBar() {
