@@ -88,6 +88,13 @@ let error = CFErrorCreate(nil, "example.domain" as CFString, 7, info as CFDictio
 check(error?.domain == "example.domain" && error?.code == 7, "an error takes a CF string domain")
 check((CFErrorCopyUserInfo(error) as? [String: Any])?["reason"] as? String == "test", "its user info comes back as a dictionary")
 
+// A file's size is an NSNumber, as Foundation's: SwiftyBeaver forces it to UInt64 (EhPanda).
+let sizedFile = FileManager.default.temporaryDirectory.appendingPathComponent("sized.txt")
+try? Data("12345".utf8).write(to: sizedFile)
+let sizeAttributes = (try? FileManager.default.attributesOfItem(atPath: sizedFile.path)) ?? [:]
+check(sizeAttributes[.size] as? UInt64 == 5, "a file's size reads as UInt64")
+check(sizeAttributes[.size] as? Int == 5 && (sizeAttributes[.size] as? NSNumber)?.intValue == 5, "and as Int and NSNumber")
+
 if failures > 0 {
     print("\(failures) check(s) failed")
     fatalError("CF types as classes")
