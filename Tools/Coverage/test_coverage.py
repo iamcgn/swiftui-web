@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE))
 import report  # noqa: E402
 import surface  # noqa: E402
 import sweep  # noqa: E402
+import xcodeproj  # noqa: E402
 
 
 def symbol(pid, path, kind):
@@ -181,6 +182,48 @@ class FailedWithoutCountedErrors(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0]["file"], "macro expansion @_ModelProperty")
         self.assertEqual(found[0]["line"], 1)
+
+
+class AppStringTables(unittest.TestCase):
+    """The app's string tables go with its resources, so a page shows its text, not its keys
+    (Thunderbird's welcome screen read "onboarding_welcome_text")."""
+    PBX = """// !$*UTF8*$!
+{ archiveVersion = 1; objectVersion = 77; rootObject = R;
+  objects = {
+    R = { isa = PBXProject; mainGroup = G; targets = ( T ); buildConfigurationList = L; };
+    G = { isa = PBXGroup; children = ( S, V ); sourceTree = "<group>"; };
+    S = { isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+    V = { isa = PBXVariantGroup; children = ( VE, VD ); name = Legacy.strings; sourceTree = "<group>"; };
+    VE = { isa = PBXFileReference; path = Old/en.lproj/Legacy.strings; sourceTree = "<group>"; };
+    VD = { isa = PBXFileReference; path = Old/de.lproj/Legacy.strings; sourceTree = "<group>"; };
+    VB = { isa = PBXBuildFile; fileRef = V; };
+    P = { isa = PBXResourcesBuildPhase; files = ( VB ); };
+    T = { isa = PBXNativeTarget; name = App; productType = "com.apple.product-type.application";
+          buildPhases = ( P ); fileSystemSynchronizedGroups = ( S ); buildConfigurationList = L; };
+    L = { isa = XCConfigurationList; buildConfigurations = ( C ); };
+    C = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; }; };
+  };
+}
+"""
+
+    def test_lproj_tables_and_catalogs_are_resources(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "App.xcodeproj").mkdir()
+            (root / "App.xcodeproj" / "project.pbxproj").write_text(self.PBX)
+            for rel, text in [("App/Main.swift", "@main struct A {}"), ("App/Localization/en.lproj/Localizable.strings", '"k" = "v";'),
+                              ("App/Localization/fr.lproj/Localizable.strings", '"k" = "w";'), ("App/Localizable.xcstrings", "{}"),
+                              ("App/Settings.bundle/en.lproj/Root.strings", '"t" = "T";'), ("App/data.json", "{}"),
+                              ("Old/en.lproj/Legacy.strings", '"a" = "b";'), ("Old/de.lproj/Legacy.strings", '"a" = "c";')]:
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(text)
+            bundle = xcodeproj.app_bundle(root, [root / "App.xcodeproj" / "project.pbxproj"])
+        dests = {d for _, d in bundle["resources"]}
+        for expected in ["en.lproj/Localizable.strings", "fr.lproj/Localizable.strings", "Localizable.xcstrings",
+                         "en.lproj/Legacy.strings", "de.lproj/Legacy.strings", "data.json"]:
+            self.assertIn(expected, dests)
+        self.assertNotIn("en.lproj/Root.strings", dests)   # a Settings.bundle's table stays in it
+        self.assertNotIn("Main.swift", dests)
 
 
 class ImplicitCoreText(unittest.TestCase):

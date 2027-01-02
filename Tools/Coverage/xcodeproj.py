@@ -303,7 +303,11 @@ def app_bundle(root: Path, pbx_files):
     with the `$(...)` build settings filled in, and the `INFOPLIST_KEY_` settings Xcode generates
     keys from) and its bundle resources (the files of its Resources build phase and of the folders
     it synchronises), as (source path, path in the bundle) pairs, less what scripts/assets.py
-    reads itself (catalogs, string catalogs, `.lproj`) and sources. None when no project says."""
+    reads itself (catalogs) and sources. Its string tables are resources too: a `<lang>.lproj`
+    folder's `.strings` and `.stringsdict` at `<lang>.lproj/` in the bundle, as Xcode flattens
+    them, and a string catalog at the top, which the page reads as it is (Thunderbird's welcome
+    screen showed its keys, "onboarding_welcome_text", with no table in the bundle). None when no
+    project says."""
     import plistlib
     found = _app_target(root, pbx_files, ios_only=False)
     if not found:
@@ -363,13 +367,34 @@ def app_bundle(root: Path, pbx_files):
                 info[key] = value
 
     resources = []
+    def table(path: Path):
+        """Where a string table goes in the bundle, or None for any other file."""
+        if path.suffix == ".xcstrings":
+            return path.name
+        if path.suffix in (".strings", ".stringsdict") and path.parent.suffix == ".lproj":
+            return f"{path.parent.name}/{path.name}"
+        return None
+    def add_tables(folder: Path):
+        for f in sorted((root / folder).rglob("*")):
+            dest = table(f)
+            if f.is_file() and dest:
+                resources.append((f.relative_to(root).as_posix(), dest))
     def add(path: Path, inside=""):
+        if table(path) and (root / path).is_file():
+            resources.append((path.as_posix(), table(path)))
+            return
+        if path.suffix == ".lproj" and (root / path).is_dir():
+            add_tables(path)
+            return
         if path.suffix in _NOT_COPIED or path.name == "Info.plist" or path.name.startswith(".") or not (root / path).exists():
             return
         if (root / path).is_dir():
             for f in sorted((root / path).rglob("*")):
                 rel = f.relative_to(root / path)
                 if f.is_file() and not any(p.suffix in _NOT_COPIED for p in [rel, *rel.parents]) and not f.name.startswith("."):
+                    resources.append((f.relative_to(root).as_posix(), f"{inside}{path.name}/{rel.as_posix()}"))
+                elif f.is_file() and table(f):
+                    # Inside a folder that is copied whole (a Settings.bundle), where it stays.
                     resources.append((f.relative_to(root).as_posix(), f"{inside}{path.name}/{rel.as_posix()}"))
         else:
             resources.append((path.as_posix(), f"{inside}{path.name}"))
@@ -385,7 +410,12 @@ def app_bundle(root: Path, pbx_files):
             if path is None:
                 continue
             if kind == "PBXVariantGroup":
-                continue   # a localised file (`.lproj`): scripts/assets.py's
+                # A localised file: one child per language, each in its `.lproj` folder.
+                for child in project.obj(ref).get("children", []):
+                    child_path = project.path_of(child)
+                    if child_path is not None and table(child_path) and (root / child_path).is_file():
+                        resources.append((child_path.as_posix(), table(child_path)))
+                continue
             if kind == "PBXGroup":
                 for child in project.obj(ref).get("children", []):
                     child_path = project.path_of(child)
@@ -410,6 +440,9 @@ def app_bundle(root: Path, pbx_files):
             if (f.is_file() and rel.as_posix() not in listed and f.name != "Info.plist" and not f.name.startswith(".")
                     and not any(p.suffix in _NOT_COPIED for p in [rel, *rel.parents])):
                 resources.append((f.relative_to(root).as_posix(), f.name))
+            elif (f.is_file() and rel.as_posix() not in listed and table(f)
+                    and not any(p.suffix == ".bundle" for p in rel.parents)):
+                resources.append((f.relative_to(root).as_posix(), table(f)))
     seen, unique = set(), []
     for source, dest in resources:
         if dest not in seen:

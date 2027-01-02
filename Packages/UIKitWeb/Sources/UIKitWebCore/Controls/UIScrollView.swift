@@ -442,7 +442,14 @@ open class UIScrollView: UIView {
         get { verticalScrollIndicatorInsets }
         set { verticalScrollIndicatorInsets = newValue; horizontalScrollIndicatorInsets = newValue }
     }
-    public private(set) var isDragging = false
+    public private(set) var isDragging = false {
+        // The run loop reads as in its tracking mode while any scroll view is dragged.
+        didSet {
+            #if os(WASI)
+            if isDragging != oldValue { RunLoop._trackingDrags = Swift.max(0, RunLoop._trackingDrags + (isDragging ? 1 : -1)) }
+            #endif
+        }
+    }
     /// Whether a finger is down on the scroll view (from the touch, before a drag starts, to its end).
     public var isTracking: Bool { _touchDown || isDragging }
     private var _touchDown = false
@@ -969,3 +976,11 @@ final class ScrollIndicatorView: UIView {
         list.append(.fillRRect(rect, cornerRadius: 1.5, color))
     }
 }
+
+#if !os(WASI)
+/// The run loop's mode during a scroll view's drag, which UIKit declares (Foundation's own run
+/// loop runs natively here; on wasm WebFoundation's declares it and switches to it).
+extension RunLoop.Mode {
+    public static let tracking = RunLoop.Mode(rawValue: "UITrackingRunLoopMode")
+}
+#endif

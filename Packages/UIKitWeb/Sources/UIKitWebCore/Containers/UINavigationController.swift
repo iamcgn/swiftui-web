@@ -754,7 +754,7 @@ final class BarPlatterButton: UIControl {
     init(item: UIBarButtonItem, platterHeight: CGFloat = 44) {
         self.item = item
         self.platterHeight = platterHeight
-        isProminent = item.style == .done && item.customView == nil
+        isProminent = (item.style == .done || item.style == .prominent) && item.customView == nil
         if let view = item.customView {
             kind = .custom(view)
         } else if let name = item.image?.name, item.image?.isSystemSymbol == true {
@@ -839,7 +839,7 @@ final class BarPlatterButton: UIControl {
     /// The title attributes for `item` in a bar whose appearance gives `plain` and `done`
     /// button looks: the look for its style in its state, then the item's own.
     static func titleAttributes(for item: UIBarButtonItem, plain: UIBarButtonItemAppearance, done: UIBarButtonItemAppearance) -> [NSAttributedString.Key: Any] {
-        let look = item.style == .done ? done : plain
+        let look = item.style == .done || item.style == .prominent ? done : plain
         return look.state(enabled: item.isEnabled).titleTextAttributes.overlaid(with: item.shownTitleAttributes)
     }
 

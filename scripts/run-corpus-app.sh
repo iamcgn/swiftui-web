@@ -75,8 +75,8 @@ PY
 fi
 # What the app's bundle holds on iOS, from its Xcode project: its Info.plist as Xcode writes it
 # (for `Bundle.main`'s version and identifier) and its resource files (a GoogleService-Info.plist,
-# sample data, fonts), which scripts/build-wasm.sh adds to the page's assets; its asset catalogs
-# and localisations come from the app's own folder, not the scan's skeletons of them.
+# sample data, fonts, and its string tables in `.lproj` folders and string catalogs), which
+# scripts/build-wasm.sh adds to the page's assets; its asset catalogs come from the app's own folder.
 APP_DIR=$(python3 -I - "$ROOT/Tools/Coverage" "$WORK/src/$APP" "$WORK/pkg" <<'PY'
 import json, shutil, sys
 from pathlib import Path

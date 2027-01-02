@@ -19,6 +19,16 @@ import UIKit
         #expect(UIFont(descriptor: try #require(rounded.withDesign(.default)), size: 0).resolved.family == "system")
     }
 
+    // iOS 26's prominent item is filled with the tint as a done item is, and iOS 27.1's priority
+    // is kept (Dime's tab pager sets both).
+    @Test func prominentBarItemsAreFilledAndKeepTheirPriority() {
+        let done = UIBarButtonItem(title: "Done", style: .prominent, target: nil, action: nil)
+        #expect(BarPlatterButton(item: done).isProminent)
+        #expect(!BarPlatterButton(item: UIBarButtonItem(title: "Edit", style: .plain, target: nil, action: nil)).isProminent)
+        done.visibilityPriority = .high
+        #expect(done.visibilityPriority == .high && UIBarButtonItem().visibilityPriority == .default)
+    }
+
     @Test func shortcutItemsAreKept() {
         let item = UIApplicationShortcutItem(type: "add", localizedTitle: "New Event", localizedSubtitle: nil,
                                              icon: UIApplicationShortcutIcon(type: .compose), userInfo: nil)
