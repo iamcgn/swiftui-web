@@ -959,7 +959,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         guard environment.platformProfile.isIOS else {
             let view = AnyView(HStack(spacing: 0) { ForEach(Array(sets.enumerated()), id: \.offset) { $0.element.content } }
                 .buttonStyle(_SwipeActionButtonStyle()).font(.body))
-            return mountStrip(view, key: key, edge: edge)
+            return mountStrip(view, key: key, edge: edge, environment: sets.first?.environment)
         }
         func view(_ look: _SwipeStripLook) -> AnyView {
             AnyView(HStack(spacing: PlatformMetrics.swipePillGap) { ForEach(Array(sets.enumerated()), id: \.offset) { $0.element.content } }
@@ -969,17 +969,20 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         }
         // The buttons decide the look together, once they are mounted.
         var look = _SwipeStripLook(rowHeight: element.frame.height)
-        var node = mountStrip(view(look), key: key, edge: edge)
+        let declared = sets.first?.environment
+        var node = mountStrip(view(look), key: key, edge: edge, environment: declared)
         for _ in 0..<2 {
             let next = stripLook(of: node, rowHeight: element.frame.height)
             if next == look { break }
             look = next
-            node = mountStrip(view(look), key: key, edge: edge)
+            node = mountStrip(view(look), key: key, edge: edge, environment: declared)
         }
         return node
     }
 
-    private func mountStrip(_ view: AnyView, key: ObjectIdentifier, edge: HorizontalEdge) -> TypedNode<AnyView> {
+    /// A strip takes the environment its row declared the actions in, else the list's.
+    private func mountStrip(_ view: AnyView, key: ObjectIdentifier, edge: HorizontalEdge, environment declared: EnvironmentValues?) -> TypedNode<AnyView> {
+        let environment = declared ?? environment
         if let node = strips[key]?[edge] {
             node.update(view: view, environment: environment, force: false)
             return node
@@ -1549,7 +1552,11 @@ extension _ForEachNodeProviding {
 @MainActor
 package final class SwipeActionsNode<Content: View>: UnaryLayoutModifierNode<Content, _SwipeActionsModifier> {
     override package func layoutValue<K: LayoutValueKey>(for key: K.Type) -> K.Value {
-        if key == SwipeActionsKey.self, let sets = (super.layoutValue(for: SwipeActionsKey.self) + [modifier.set]) as? K.Value { return sets }
+        if key == SwipeActionsKey.self {
+            var set = modifier.set
+            set.environment = environment
+            if let sets = (super.layoutValue(for: SwipeActionsKey.self) + [set]) as? K.Value { return sets }
+        }
         return super.layoutValue(for: key)
     }
 }
