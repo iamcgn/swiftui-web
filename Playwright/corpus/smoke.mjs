@@ -82,8 +82,33 @@ setTimeout(() => {
   report('HANGS', `the page stopped answering ${((Date.now() - answered) / 1000).toFixed(0)} s before the ${((Date.now() - started) / 1000).toFixed(0)} s limit`);
   process.exit(1);
 }, timeout + 90000).unref?.();
+// Where the time to the first screen goes: the module's download (the resource timing of the
+// .wasm), its compile and instantiation (the page's WebAssembly calls, timed here), the app's
+// own start on the main thread (a CPU profile, summarised for a slow app), and refused network
+// calls (each counted, with when the last one was refused).
+await context.addInitScript(() => {
+  const times = (window.__smokeTimes = {});
+  const wrap = (name) => {
+    const original = WebAssembly[name];
+    if (!original) return;
+    WebAssembly[name] = async function (...args) {
+      if (times.compileStart === undefined) times.compileStart = performance.now();
+      const result = await original.apply(this, args);
+      times.compileEnd = performance.now();
+      return result;
+    };
+  };
+  wrap('instantiateStreaming'); wrap('instantiate'); wrap('compileStreaming'); wrap('compile');
+});
+let lastRefused = 0;
+page.on('requestfailed', () => { lastRefused = Date.now() - started; });
+await cdp.send('Profiler.enable');
+await cdp.send('Profiler.setSamplingInterval', { interval: 2000 });
+await cdp.send('Profiler.start');
+let profiling = true;
 await page.goto(url, { waitUntil: 'commit' });
 answered = Date.now();
+let firstFrameAt = null;
 let frames = 0, ops = [];
 const read = () => Promise.race([
   page.evaluate(() => {
@@ -96,6 +121,7 @@ const read = () => Promise.race([
 const hanging = () => Date.now() - answered > 60000;
 while (Date.now() - started < timeout && !crashed && !hanging()) {
   ({ frames, ops } = await read());
+  if (frames > 0 && firstFrameAt === null) firstFrameAt = Date.now() - started;
   if (frames > 0 && content(ops).length > 0) break;
   await page.waitForTimeout(500);
 }
@@ -105,7 +131,54 @@ const drawn = content(ops);
 const texts = ops.filter(op => op.startsWith('drawText')).map(op => (op.match(/"([^"]*)"/) || [])[1]).filter(Boolean);
 const verdict = crashed ? 'CRASH' : hanging() ? 'HANGS' : frames === 0 ? 'NO FRAME' : drawn.length === 0 ? 'BLANK' : 'STARTS';
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
-console.log(`SMOKE ${app}: ${verdict} (${frames} frames, ${drawn.length} draw operations, ${seconds} s)`);
+const SLOW_MS = 20000;
+const slow = firstFrameAt === null || firstFrameAt > SLOW_MS;
+const firstFrame = firstFrameAt === null ? 'no first frame' : `first frame ${(firstFrameAt / 1000).toFixed(1)} s${firstFrameAt > SLOW_MS ? ', SLOW' : ''}`;
+console.log(`SMOKE ${app}: ${verdict} (${frames} frames, ${drawn.length} draw operations, ${firstFrame}, ${seconds} s)`);
+// The timing of the start, for every app; a CPU profile summary for a slow one.
+const timing = verdict === 'HANGS' ? null : await Promise.race([
+  page.evaluate(() => {
+    const wasm = performance.getEntriesByType('resource').filter(e => e.name.endsWith('.wasm'));
+    const t = window.__smokeTimes || {};
+    return { fetched: wasm.length ? Math.max(...wasm.map(e => e.responseEnd)) : null,
+             bytes: wasm.reduce((n, e) => n + (e.encodedBodySize || 0), 0),
+             compileStart: t.compileStart ?? null, compileEnd: t.compileEnd ?? null,
+             navigation: performance.timeOrigin };
+  }),
+  new Promise(resolve => setTimeout(() => resolve(null), 10000)),
+]).catch(() => null);
+if (timing) {
+  const s = (ms) => ms == null ? '?' : `${(ms / 1000).toFixed(1)} s`;
+  const compile = timing.compileStart != null && timing.compileEnd != null ? timing.compileEnd - timing.compileStart : null;
+  const launch = firstFrameAt != null && timing.compileEnd != null ? Math.max(0, firstFrameAt - timing.compileEnd) : null;
+  console.log(`  timing: module ${(timing.bytes / 1048576).toFixed(1)} MB fetched by ${s(timing.fetched)}, compiled and instantiated in ${s(compile)} (done at ${s(timing.compileEnd)}), `
+    + `app start to first frame ${s(launch)}` + (refused.size ? `, last refused network call at ${s(lastRefused)}` : ''));
+}
+if (profiling && (slow || verdict !== 'STARTS')) {
+  profiling = false;
+  try {
+    const { profile } = await Promise.race([cdp.send('Profiler.stop'), new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 20000))]);
+    const byId = new Map(profile.nodes.map(n => [n.id, n]));
+    const self = new Map();
+    const deltas = profile.timeDeltas || [];
+    profile.samples.forEach((id, i) => {
+      const node = byId.get(id); const name = node?.callFrame?.functionName || `(${node?.callFrame?.url ? 'anonymous' : 'program'})`;
+      self.set(name, (self.get(name) || 0) + (deltas[i] || 0));
+    });
+    const total = [...self.values()].reduce((a, b) => a + b, 0) || 1;
+    const group = (name) => name === '(idle)' ? 'idle' : name === '(garbage collector)' ? 'garbage collection'
+      : name === '(program)' ? 'browser (compiling, layout, GL)' : /^\$s|^\$S|^\$ss|wasm-function/.test(name) ? 'app wasm (Swift)' : 'JavaScript and other wasm';
+    const groups = new Map();
+    for (const [name, us] of self) groups.set(group(name), (groups.get(group(name)) || 0) + us);
+    console.log(`  main thread from load until the report: ${[...groups].sort((a, b) => b[1] - a[1]).map(([g, us]) => `${g} ${(us / 1e6).toFixed(1)} s (${Math.round(100 * us / total)}%)`).join(', ')}`);
+    console.log('  busiest functions:');
+    for (const [name, us] of [...self].filter(([n]) => n !== '(idle)').sort((a, b) => b[1] - a[1]).slice(0, 12)) {
+      console.log(`      ${(us / 1e6).toFixed(2)} s  ${name.slice(0, 150)}`);
+    }
+  } catch (error) {
+    console.log(`  main thread: no profile (${String(error.message || error).slice(0, 100)})`);
+  }
+}
 if (verdict === 'HANGS') for (const line of await stuckAt()) console.log(line);
 if (texts.length) console.log(`  first texts: ${texts.slice(0, 6).map(t => JSON.stringify(t.slice(0, 40))).join(', ')}`);
 if (crashed) console.log(`  crash: ${crashed}`);
