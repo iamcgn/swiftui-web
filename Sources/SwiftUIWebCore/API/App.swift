@@ -4,6 +4,7 @@ import WebCombine
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 /// A part of an app's user interface with a life cycle managed by the system.
 @MainActor @preconcurrency
@@ -325,7 +326,11 @@ extension MenuBarExtra where Label == Text {
 extension MenuBarExtra: Scene {
     public typealias Body = Never
     public var body: Never { fatalError("MenuBarExtra has no body") }
-    public static func _windows(of scene: MenuBarExtra<Label, Content>) -> [_WindowDescriptor] { [scene.descriptor] }
+    public static func _windows(of scene: MenuBarExtra<Label, Content>) -> [_WindowDescriptor] {
+        // Stub only (SwiftUI Web): a page has no menu bar to put the item in; the desktop app could show it in the system's menu bar.
+        _WebStub.pageOnly("MenuBarExtra", "the item is not shown and its content is never drawn")
+        return [scene.descriptor]
+    }
 }
 
 /// A scene with a modifier applied (default size; the others are accepted and ignored).

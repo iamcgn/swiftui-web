@@ -410,7 +410,7 @@ jobs:
       # Servers outside CI on the runner (a local checkout's own) can hold the usual ports too:
       # each step's server takes its usual port when it is free, else a free one ($PORT_<usual>).
       - name: Pick this job's local ports
-        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787 8788 8789
+        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8774 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787 8788 8789
       - name: Swift, the wasm SDK, binaryen and brotli (and Inter as the system font for the apps)
         run: |
           scripts/ci-linux-browser-setup.sh ${{ matrix.part == 'apps' && '--inter' || '' }}
@@ -474,6 +474,10 @@ jobs:
           python3 -m http.server ${PORT_8765} --bind 127.0.0.1 --directory Examples/Counter >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8765}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node counter.mjs http://127.0.0.1:${PORT_8765}/index.html --shot ../.build/counter.png)
+          # A started thread that sleeps on for ever is stopped and the page goes on; one that
+          # sleeps and ends finishes; the stopped thread's locks can be taken (WebFoundation's
+          # _PageThreads, Dime's hang watchdog).
+          (cd Playwright && node threads-probe.mjs http://127.0.0.1:${PORT_8765}/index.html)
           SIZE_GATE_NO_MODULES="WebFoundationFormats" scripts/size-gate.sh Examples/Counter
           # The WebGL painter (decision 0026): auto leaves software WebGL alone, forced WebGL
           # matches Canvas2D, auto switches on a slow frame, and the fallbacks paint.
@@ -542,6 +546,14 @@ jobs:
           (cd Playwright && node coredata-notes.mjs http://127.0.0.1:${PORT_8771}/index.html --shot ../.build/coredata-notes.png)
           # Not gated (Core Data is the app's choice): the size, for the record.
           scripts/size-gate.sh Examples/CoreDataNotes 99999999
+      - name: Shadows' page-only stubs (Examples/ShadowStubs) — an app calling Network's connection and listener, dnssd, LocalAuthentication, Vision and a user-presence keychain item builds, runs, gets each stub's answer, and each stub warns once
+        if: matrix.part == 'examples'
+        run: |
+          . ~/.swiftly/env.sh
+          scripts/build-wasm.sh Examples/ShadowStubs
+          python3 -m http.server ${PORT_8774} --bind 127.0.0.1 --directory Examples/ShadowStubs >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8774}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node shadow-stubs-probe.mjs http://127.0.0.1:${PORT_8774}/index.html)
       - name: UIKit counter smoke test and size gate
         if: matrix.part == 'uikit'
         run: |
