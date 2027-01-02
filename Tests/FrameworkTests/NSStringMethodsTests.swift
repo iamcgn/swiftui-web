@@ -170,15 +170,48 @@ import WebFoundationFormats
         text.getParagraphStart(&start, end: &end, contentsEnd: &contentsEnd, for: at(5)..<at(5))
         let bounds3: [Int] = [offset(start), offset(end), offset(contentsEnd)]
         #expect(bounds3 == [4, 9, 9])
-        #if !os(WASI)
         let line = text.lineRange(for: at(1)..<at(1))
         #expect(offset(line.lowerBound) == 0 && offset(line.upperBound) == 4)
         let paragraph = text.paragraphRange(for: at(5)..<at(5))
         #expect(offset(paragraph.lowerBound) == 4 && offset(paragraph.upperBound) == 9)
-        #endif
 
         #expect("abc".padding(toLength: 6, withPad: "xy", startingAt: 1) == "abcyxy")
         #expect("abcdef".padding(toLength: 2, withPad: " ", startingAt: 0) == "ab")
+    }
+
+    /// String's `lineRange(for:)` and `paragraphRange(for:)` over every terminator, with any range
+    /// expression, and on a substring, whose lines stop at its own start (WebFoundation's forms on
+    /// wasm, Foundation's on macOS and Linux).
+    @Test func stringLineAndParagraphRanges() {
+        // Offsets: a0 LF1 b2 CR3 c4 CR5 LF6 d7 LS8 e9 NEL10 f11 PS12 g13, 14 in all.
+        let text = "a\nb\rc\r\nd\u{2028}e\u{85}f\u{2029}g"
+        func at(_ offset: Int) -> String.Index { text.utf16.index(text.startIndex, offsetBy: offset) }
+        func offsets(_ range: Range<String.Index>) -> [Int] {
+            [text.utf16.distance(from: text.startIndex, to: range.lowerBound), text.utf16.distance(from: text.startIndex, to: range.upperBound)]
+        }
+        let lines = [0, 2, 4, 7, 9, 11, 13, 14].map { offsets(text.lineRange(for: at($0)..<at($0))) }
+        #expect(lines == [[0, 2], [2, 4], [4, 7], [7, 9], [9, 11], [11, 13], [13, 14], [13, 14]])
+        // A line separator and NEL end a line but not a paragraph.
+        let paragraphs = [0, 2, 4, 7, 9, 11, 13].map { offsets(text.paragraphRange(for: at($0)..<at($0))) }
+        #expect(paragraphs == [[0, 2], [2, 4], [4, 7], [7, 13], [7, 13], [7, 13], [13, 14]])
+        // A range takes in every line it touches, with the last one's terminator.
+        #expect(offsets(text.lineRange(for: at(1)..<at(3))) == [0, 4])
+        #expect(offsets(text.lineRange(for: at(0)..<at(2))) == [0, 2])
+        #expect(offsets(text.lineRange(for: at(2)...at(2))) == [2, 4])
+        #expect(offsets(text.lineRange(for: at(9)...)) == [9, 14])
+        #expect(offsets(text.paragraphRange(for: at(3)..<at(8))) == [2, 13])
+        // Past a final terminator is the empty last line.
+        let ended = "x\n"
+        #expect(ended.lineRange(for: ended.endIndex..<ended.endIndex) == ended.endIndex..<ended.endIndex)
+        #expect(ended.paragraphRange(for: ended.startIndex..<ended.startIndex) == ended.startIndex..<ended.endIndex)
+        // A substring's first line starts where the substring does.
+        let whole = "one two\nthree"
+        let tail = whole.dropFirst(4)
+        let first = tail.lineRange(for: tail.startIndex..<tail.startIndex)
+        #expect(whole.utf16.distance(from: whole.startIndex, to: first.lowerBound) == 4)
+        #expect(whole.utf16.distance(from: whole.startIndex, to: first.upperBound) == 8)
+        let last = tail.paragraphRange(for: tail.index(tail.endIndex, offsetBy: -1)..<tail.endIndex)
+        #expect(String(tail[last]) == "three")
     }
 
     @Test func fileSystemRepresentations() {

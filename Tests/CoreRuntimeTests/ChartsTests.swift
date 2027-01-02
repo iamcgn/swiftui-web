@@ -344,6 +344,56 @@ import Charts
         #expect(all.x.categoryWindow == nil)
     }
 
+    @Observable final class ScrollPick: @unchecked Sendable { var category = "C" }
+
+    /// A chart of six categories, two in view, whose scroll position binding holds a category.
+    struct CategoryScroller: View {
+        let pick: ScrollPick
+        var body: some View {
+            let current = pick.category
+            Chart {
+                ForEach(["A", "B", "C", "D", "E", "F"], id: \.self) { name in BarMark(x: .value("Name", name), y: .value("Amount", 1.0)) }
+            }
+            .chartYAxis(.hidden).chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 2)
+            .chartScrollPosition(x: Binding(get: { current }, set: { pick.category = $0 }))
+            .frame(width: 160, height: 100)
+            ._probe("chart")
+        }
+    }
+
+    /// `chartScrollPosition(x:)` with a category binding on a scrollable axis of categories:
+    /// the window starts at the binding's category, setting the binding scrolls there, and a
+    /// drag sets the binding to the category the window then starts at.
+    @Test func aCategoryScrollPositionBindingIsFollowed() throws {
+        let pick = ScrollPick()
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(CategoryScroller(pick: pick))
+        let size = CGSize(width: 160, height: 100)
+        runtime.layout(in: size)
+        #expect(drawn(runtime.render(scale: 2).commands) == ["C", "D"])
+        pick.category = "E"
+        runtime.layout(in: size)
+        #expect(drawn(runtime.render(scale: 2).commands) == ["E", "F"])
+        // Dragging right by about half the plot's width shows the category before.
+        let chart = try #require(runtime.probeFrames["chart"])
+        let start = CGPoint(x: chart.midX - 40, y: chart.minY + 20)
+        runtime.pointerDown(at: start)
+        runtime.pointerMoved(to: CGPoint(x: start.x + 10, y: start.y))
+        runtime.pointerMoved(to: CGPoint(x: start.x + 80, y: start.y))
+        runtime.pointerUp(at: CGPoint(x: start.x + 80, y: start.y))
+        #expect(pick.category == "D")
+        runtime.layout(in: size)
+        // A long drag right stops at the first category.
+        runtime.pointerDown(at: start)
+        runtime.pointerMoved(to: CGPoint(x: start.x + 10, y: start.y))
+        runtime.pointerMoved(to: CGPoint(x: start.x + 150, y: start.y))
+        runtime.pointerUp(at: CGPoint(x: start.x + 150, y: start.y))
+        #expect(pick.category == "A")
+        runtime.layout(in: size)
+        #expect(drawn(runtime.render(scale: 2).commands) == ["A", "B"])
+    }
+
     /// `chartScrollPosition(initialY:)` on a scrollable axis of dates with a visible length,
     /// which runs down the axis: the window starts at the date, and at rest (no start) at the
     /// earliest date, the top. Without a visible length the axis shows its whole domain.

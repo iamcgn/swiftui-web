@@ -974,6 +974,18 @@ import WebCombine
         }
     }
 
+    /// The tz release behind the zones: the host's when it reports one; a browser's `Intl` has no
+    /// way to say, and the bundle carries no zone data of its own, so otherwise the release
+    /// current browsers carry, "2025b".
+    @Test func timeZoneDataVersionIsTheHostsOrTheFallback() {
+        let saved = TimeZone._hostDataVersion
+        defer { TimeZone._hostDataVersion = saved }
+        TimeZone._hostDataVersion = nil
+        #expect(TimeZone.timeZoneDataVersion == "2025b")
+        TimeZone._hostDataVersion = "2024a"
+        #expect(TimeZone.timeZoneDataVersion == "2024a")
+    }
+
     /// The string object's format members and the one every string type has, filled as
     /// `String(format:)` fills a format.
     @Test func stringObjectsAndSubstringsFormat() {

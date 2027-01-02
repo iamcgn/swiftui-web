@@ -283,9 +283,10 @@ open class ViewNode {
         frame = CGRect(origin: origin, size: size)
         if let previous, frame != oldTarget {
             if let animation = runtime.effectiveLayoutAnimation(for: self) {
-                beginFrameTween(from: previous, animation: animation)
+                beginFrameTween(from: previous, animation: animation, velocity: runtime.takeVelocity(of: self, .frame))
             } else {
                 presentation?.frame = nil
+                runtime.trackVelocity(of: self, .frame, value: [frame.minX, frame.minY, frame.width, frame.height])
             }
         }
         hasBeenPlaced = true

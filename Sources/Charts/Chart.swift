@@ -207,13 +207,28 @@ extension _ChartBody {
         if dragOrigin == nil { dragOrigin = origin }
         if let x, area.width > 0 {
             let start = min(max(Double(origin.x) - Double(translation.width) / Double(area.width) * x.length, x.low), x.high - x.length)
-            if let binding = configuration.xScrollBinding, !model.x.isNominal { binding.write(start) } else { scrolledX = start }
+            if let binding = configuration.xScrollBinding, !model.x.isNominal { binding.write(start) } else {
+                scrolledX = start
+                if let binding = configuration.xScrollBinding { Self.writeCategory(nearest: start, of: model.x, to: binding) }
+            }
         }
         if let y, area.height > 0 {
             let moved = Double(translation.height) / Double(area.height) * y.length
             let start = min(max(Double(origin.y) + (yRunsUp ? moved : -moved), y.low), y.high - y.length)
-            if let binding = configuration.yScrollBinding, !model.y.isNominal { binding.write(start) } else { scrolledY = start }
+            if let binding = configuration.yScrollBinding, !model.y.isNominal { binding.write(start) } else {
+                scrolledY = start
+                if let binding = configuration.yScrollBinding { Self.writeCategory(nearest: start, of: model.y, to: binding) }
+            }
         }
+    }
+
+    /// A scroll along an axis of categories sets the binding to the category its window starts
+    /// nearest (the start is an index into the categories, fractional while the drag moves).
+    private static func writeCategory(nearest start: Double, of scale: _Scale, to binding: _ChartScrollBinding) {
+        let categories = scale.categories
+        guard !categories.isEmpty, start.isFinite else { return }
+        let category = categories[min(max(Int(start.rounded()), 0), categories.count - 1)]
+        if binding.readCategory() != category { binding.writeCategory(category) }
     }
 }
 
@@ -238,6 +253,10 @@ struct _ChartBody: View {
         // the initial category any more.
         if scrolledX != nil { configuration.xScrollCategory = nil }
         if scrolledY != nil { configuration.yScrollCategory = nil }
+        // On an axis of categories a binding holds a category: the window starts there, unless
+        // a drag's finer start is the one that wrote it (`_ChartModel.categoryWindow`).
+        if let category = configuration.xScrollBinding?.readCategory() { configuration.xScrollCategory = category }
+        if let category = configuration.yScrollBinding?.readCategory() { configuration.yScrollCategory = category }
         let marks = records.filter { $0.kind != .sector }
         // Only rules are measured; the other marks keep both axes.
         guard !marks.isEmpty, marks.allSatisfy({ $0.kind == .rule }) else { return configuration }

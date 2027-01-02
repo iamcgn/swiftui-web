@@ -33,6 +33,27 @@ private struct Step: Layout {
     }
 }
 
+/// A column that indents each row 10 pt more than the one above and answers no guide itself,
+/// so its guides are the protocol's default: the subviews' guides merged.
+private struct Staircase: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        var size = CGSize.zero
+        for (index, subview) in subviews.enumerated() {
+            let fit = subview.sizeThatFits(.unspecified)
+            size = CGSize(width: max(size.width, CGFloat(index) * 10 + fit.width), height: size.height + fit.height)
+        }
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX + CGFloat(index) * 10, y: y), anchor: .topLeading, proposal: .unspecified)
+            y += subview.sizeThatFits(.unspecified).height
+        }
+    }
+}
+
 #if !os(WASI)
 @Suite @MainActor struct GuideCrossingTests {
     private func frames<V: View>(_ view: V) -> [String: CGRect] {
@@ -111,6 +132,50 @@ private struct Step: Layout {
         #expect(try offset { HStack(spacing: 2) { green; blue._probe("blue").alignmentGuide(.column) { _ in 10 } } } == 10)
         #expect(try offset { ZStack { green; blue._probe("blue").alignmentGuide(.column) { _ in 10 } } } == 10)
         #expect(try offset { GroupBox { blue._probe("blue").alignmentGuide(.column) { _ in 10 }; green } } == 10)
+    }
+
+    /// A custom layout that doesn't answer for a guide merges its subviews' guides, as Apple
+    /// documents the protocol's default: each where the layout places it, the mean of several.
+    @Test func aCustomLayoutsDefaultGuideMergesItsSubviews() throws {
+        func offset<V: View>(@ViewBuilder _ rows: () -> V) throws -> CGFloat {
+            let f = frames(VStack(alignment: .column, spacing: 2) {
+                Color.red.frame(width: 4, height: 4)._probe("mark")
+                Staircase { rows() }._probe("stairs")
+            })
+            return try #require(f["mark"]).minX - (try #require(f["stairs"])).minX
+        }
+        // The second row sits 10 in, its guide 5 into it.
+        let second = try offset { Color.red.frame(width: 40, height: 10); blue.alignmentGuide(.column) { _ in 5 } }
+        #expect(abs(second - 15) < 0.01, "\(second)")
+        // Guides of 4 (first row, at 0) and 5 (second row, at 10) meet at their mean.
+        let both = try offset { blue.alignmentGuide(.column) { _ in 4 }; blue.alignmentGuide(.column) { _ in 5 } }
+        #expect(abs(both - 9.5) < 0.01, "\(both)")
+        // No subview with the guide: none explicit, so the layout's leading edge stands for it.
+        #expect(try offset { blue; green } == 0)
+    }
+
+    /// The text baselines merge by their own rule: the topmost first baseline where its row sits.
+    @Test func aCustomLayoutsDefaultFirstBaselineIsItsTopmostSubviews() throws {
+        let f = frames(HStack(alignment: .firstTextBaseline, spacing: 0) {
+            green.alignmentGuide(.firstTextBaseline) { _ in 16 }._probe("green")
+            Staircase {
+                Color.red.frame(width: 40, height: 10)
+                Color.red.frame(width: 40, height: 10).alignmentGuide(.firstTextBaseline) { _ in 4 }
+                Color.red.frame(width: 40, height: 10).alignmentGuide(.firstTextBaseline) { _ in 2 }
+            }._probe("stairs")
+        })
+        // Baselines at 14 and 22 in the staircase: 14 meets the green box's 16.
+        let drop = try #require(f["stairs"]).minY - (try #require(f["green"])).minY
+        #expect(abs(drop - 2) < 0.01, "\(drop)")
+    }
+
+    /// An edge guide stops at a custom layout as at a stack.
+    @Test func anEdgeGuideDoesNotReachThroughACustomLayoutsDefault() throws {
+        let f = frames(VStack(alignment: .leading, spacing: 2) {
+            Color.red.frame(width: 4, height: 4)._probe("mark")
+            Staircase { green; blue.alignmentGuide(.leading) { _ in -6 } }._probe("stairs")
+        })
+        #expect(try #require(f["mark"]).minX == (try #require(f["stairs"])).minX)
     }
 
     /// Two children with the guide: the stack's value is their mean, where each sits.

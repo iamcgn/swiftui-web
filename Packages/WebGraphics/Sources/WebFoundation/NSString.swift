@@ -411,6 +411,22 @@ extension StringProtocol {
         contentsEnd.pointee = bounds.contentsEnd
     }
 
+    /// The whole lines `range` touches, from the start of the first to past the terminator of the
+    /// last, in the string's own indices (Foundation's String form of NSString's `lineRange(for:)`:
+    /// a line ends at a line feed, a carriage return or the pair, NEL, or the line or paragraph
+    /// separator). An empty range past a final terminator is the empty last line.
+    public func lineRange<R: RangeExpression>(for range: R) -> Range<Index> where R.Bound == Index {
+        let bounds = _blockBounds(around: range, paragraphs: false)
+        return bounds.start..<bounds.end
+    }
+
+    /// As `lineRange(for:)`, by paragraphs: only a line feed, a carriage return or the pair, or the
+    /// paragraph separator ends one.
+    public func paragraphRange<R: RangeExpression>(for range: R) -> Range<Index> where R.Bound == Index {
+        let bounds = _blockBounds(around: range, paragraphs: true)
+        return bounds.start..<bounds.end
+    }
+
     /// The lines (paragraphs) around `range`, a scalar at a time, as NSString's `lineRange(for:)`
     /// finds them in UTF-16 units (NSStringMethods.swift).
     private func _blockBounds<R: RangeExpression>(around range: R, paragraphs: Bool) -> (start: Index, end: Index, contentsEnd: Index) where R.Bound == Index {

@@ -474,10 +474,21 @@ package struct _ChartConfiguration {
     package init() {}
 }
 
-/// A scroll position binding as a number along its axis (a date's seconds).
+/// A scroll position binding as a number along its axis (a date's seconds), or on an axis of
+/// categories as the category at the window's leading edge.
 package struct _ChartScrollBinding {
     let read: @MainActor () -> Double?
     let write: @MainActor (Double) -> Void
+    let readCategory: @MainActor () -> String?
+    let writeCategory: @MainActor (String) -> Void
+}
+
+/// A scroll position binding's reads and writes, as a number and as a category.
+@MainActor func _chartScrollBinding<V: Plottable>(_ binding: Binding<V>) -> _ChartScrollBinding {
+    _ChartScrollBinding(read: { _chartNumber(binding.wrappedValue) },
+                        write: { n in if let v = _scrollValue(V.self, n) { binding.wrappedValue = v } },
+                        readCategory: { _chartCategory(binding.wrappedValue) },
+                        writeCategory: { c in if let v = _plottable(V.self, from: .category(c)) { binding.wrappedValue = v } })
 }
 
 /// A scroll position as the binding's type: the number, the nearest whole number for an
@@ -672,14 +683,14 @@ extension View {
         let value = _chartLength(length)
         return _chart { $0.xVisibleLength = value }
     }
-    /// The start of a scrollable x axis's window, which a drag in the plot area moves.
+    /// The start of a scrollable x axis's window, which a drag in the plot area moves. On an
+    /// axis of categories the binding holds the category at the window's leading edge: setting
+    /// it scrolls there, and a scroll sets it.
     public func chartScrollPosition<V: Plottable>(x: Binding<V>) -> some View {
-        _chart { $0.xScrollBinding = _ChartScrollBinding(read: { _chartNumber(x.wrappedValue) },
-                                                         write: { n in if let v = _scrollValue(V.self, n) { x.wrappedValue = v } }) }
+        _chart { $0.xScrollBinding = _chartScrollBinding(x) }
     }
     public func chartScrollPosition<V: Plottable>(y: Binding<V>) -> some View {
-        _chart { $0.yScrollBinding = _ChartScrollBinding(read: { _chartNumber(y.wrappedValue) },
-                                                         write: { n in if let v = _scrollValue(V.self, n) { y.wrappedValue = v } }) }
+        _chart { $0.yScrollBinding = _chartScrollBinding(y) }
     }
     /// Where a scrollable axis's window starts before any scroll: a number or a date on a
     /// continuous axis, the category at the leading edge (the top of a vertical axis) on an

@@ -293,7 +293,12 @@ package struct _ChartModel {
         let total = Double(scale.categories.count)
         guard total > 0, let length, length > 0 else { return nil }
         let shown = min(length, total)
-        let from = category.flatMap { scale.categories.firstIndex(of: $0) }.map(Double.init) ?? start ?? 0
+        let index = category.flatMap { scale.categories.firstIndex(of: $0) }.map(Double.init)
+        // A drag keeps its own, finer start while the category given is the one nearest it (the
+        // one the drag wrote to a scroll position binding); a category given any other way (set
+        // on the binding, or the initial one) moves the window to it.
+        let from: Double
+        if let start, let index, start.rounded() == index { from = start } else { from = index ?? start ?? 0 }
         return (min(max(from, 0), total - shown), shown)
     }
 

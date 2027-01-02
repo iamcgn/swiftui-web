@@ -315,6 +315,9 @@ public final class Runtime {
     package var upcomingLayoutPass: UInt64 { inLayoutPass ? fullLayoutCount : fullLayoutCount + 1 }
     package var activeAnimationScopes = 0
     package var animatingNodes: [WeakNode] = []
+    /// The values of frames and geometry effects changed under a transaction that tracks
+    /// velocity, with the velocity between the last two (`trackVelocity`, `takeVelocity`).
+    package var velocityTracks: [_VelocityKey: _VelocityTrack] = [:]
     /// Paint-only animations in flight (a navigation stack's slide): frames keep coming through
     /// the frame subscribers, sizes stay valid.
     package var paintAnimations = 0

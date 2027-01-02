@@ -328,6 +328,11 @@ public func simd_fast_recip<T: BinaryFloatingPoint>(_ x: T) -> T { simd_recip(x)
 public func simd_precise_recip<T: BinaryFloatingPoint>(_ x: T) -> T { simd_recip(x) }
 public func simd_fast_rsqrt<T: BinaryFloatingPoint>(_ x: T) -> T { simd_rsqrt(x) }
 public func simd_precise_rsqrt<T: BinaryFloatingPoint>(_ x: T) -> T { simd_rsqrt(x) }
+public func simd_fast_project<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar: BinaryFloatingPoint { simd_project(x, y) }
+public func simd_precise_project<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar: BinaryFloatingPoint { simd_project(x, y) }
+/// Whether every lane of `x` equals `y`'s (so a NaN lane never does, and -0 equals 0), as simd's
+/// vector `simd_equal` answers for each element type.
+public func simd_equal<V: SIMD>(_ x: V, _ y: V) -> Bool { x == y }
 /// `x × y + z`, rounded once.
 public func simd_muladd<V: SIMD>(_ x: V, _ y: V, _ z: V) -> V where V.Scalar: BinaryFloatingPoint {
     V(x.indices.map { z[$0].addingProduct(x[$0], y[$0]) })

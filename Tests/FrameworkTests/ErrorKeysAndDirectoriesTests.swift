@@ -184,11 +184,32 @@ private func bridge(_ error: any Error) -> NSError {
         let signed = [NSNumber(value: Int8(1)), NSNumber(value: Int16(1)), NSNumber(value: Int32(1)), NSNumber(value: Int64(1)), NSNumber(value: Float(1))]
         let signedCodes = signed.map { String(cString: $0.objCType) }
         #expect(signedCodes == ["c", "s", "i", "q", "f"])
+        #endif
+        #if os(WASI)
+        // The unsigned encodings await Apple's answers, which objCTypeProbe prints on macOS.
         let unsigned = [NSNumber(value: UInt8(1)), NSNumber(value: UInt16(1)), NSNumber(value: UInt32(1)), NSNumber(value: UInt64(1)), NSNumber(value: UInt64.max)]
         let unsignedCodes = unsigned.map { String(cString: $0.objCType) }
         #expect(unsignedCodes == ["s", "i", "q", "q", "Q"])
         #endif
     }
+
+    #if canImport(Darwin)
+    /// Foundation's objCType for each unsigned width, small and large, printed as OPROBE lines so
+    /// that the wasm encodings (NSNumber.swift) can be set to Apple's.
+    @Test func objCTypeProbe() {
+        let numbers: [(String, NSNumber)] = [
+            ("UInt8 1", NSNumber(value: UInt8(1))), ("UInt8 200", NSNumber(value: UInt8(200))),
+            ("UInt16 1", NSNumber(value: UInt16(1))), ("UInt16 60000", NSNumber(value: UInt16(60_000))),
+            ("UInt32 1", NSNumber(value: UInt32(1))), ("UInt32 4000000000", NSNumber(value: UInt32(4_000_000_000))),
+            ("UInt64 1", NSNumber(value: UInt64(1))), ("UInt64 2^63", NSNumber(value: UInt64(1) << 63)), ("UInt64 max", NSNumber(value: UInt64.max)),
+            ("UInt 1", NSNumber(value: UInt(1))), ("UInt max", NSNumber(value: UInt.max)),
+        ]
+        for (label, number) in numbers {
+            print("OPROBE objCType \(label) => \(String(cString: number.objCType)) \(number.stringValue)")
+        }
+        #expect(numbers.count == 11)
+    }
+    #endif
 
     @Test func currency() {
         #expect(Locale(identifier: "en_US").currency?.identifier == "USD")

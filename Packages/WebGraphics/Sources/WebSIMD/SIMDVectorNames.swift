@@ -1,13 +1,14 @@
 // The rest of simd's vector vocabulary, over the standard library's SIMD types: the older
 // `vector_` names of the vector types, the `simd_make_<type><n>` constructors with Apple's set of
 // overloads (lanes, smaller vectors and lanes, and any other width, which is truncated or filled
-// with zeros), `simd_select` and `simd_bitselect` with the signed integer masks simd pairs with
-// each type, and the lane-by-lane conversions `simd_float`, `simd_int`, ... and their saturating
-// `_sat` forms. Generated from one table of element types and widths: the 512-bit vectors are the
-// widest (64 chars, 32 shorts, 16 ints or floats, 8 longs or doubles), as in Apple's headers.
+// with zeros) and their `_undef` forms (the extra lanes zero), `simd_select` and `simd_bitselect`
+// with the signed integer masks simd pairs with each type, and the lane-by-lane conversions
+// `simd_float`, `simd_int`, ... and their saturating `_sat` forms. Generated from one table of
+// element types and widths: the 512-bit vectors are the widest (64 chars, 32 shorts, 16 ints or
+// floats, 8 longs or doubles), as in Apple's headers.
 // A floating-point lane out of an integer type's range converts to the nearest end of it (NaN to
 // 0), which is what Apple's saturating forms promise and what its plain ones do on Apple silicon
-// (the headers leave it undefined). The half-precision forms are left out here.
+// (the headers leave it undefined). The half-precision forms are in SIMDHalfVectors.swift.
 
 // MARK: - The vector_ names
 
@@ -629,6 +630,204 @@ public func simd_make_double8(_ other: SIMD2<Double>) -> SIMD8<Double> { _simd_r
 public func simd_make_double8(_ other: SIMD3<Double>) -> SIMD8<Double> { _simd_resized(other) }
 public func simd_make_double8(_ other: SIMD4<Double>) -> SIMD8<Double> { _simd_resized(other) }
 public func simd_make_double8(_ other: SIMD8<Double>) -> SIMD8<Double> { other }
+
+// MARK: - simd_make _undef
+
+// The given lanes, in a wider vector whose other lanes Apple leaves undefined; zero here. One
+// from the scalar and from each narrower vector, as Apple's documentation lists them.
+
+// char
+public func simd_make_char2_undef(_ other: Int8) -> SIMD2<Int8> { _simd_first(other) }
+public func simd_make_char3_undef(_ other: Int8) -> SIMD3<Int8> { _simd_first(other) }
+public func simd_make_char3_undef(_ other: SIMD2<Int8>) -> SIMD3<Int8> { _simd_resized(other) }
+public func simd_make_char4_undef(_ other: Int8) -> SIMD4<Int8> { _simd_first(other) }
+public func simd_make_char4_undef(_ other: SIMD2<Int8>) -> SIMD4<Int8> { _simd_resized(other) }
+public func simd_make_char4_undef(_ other: SIMD3<Int8>) -> SIMD4<Int8> { _simd_resized(other) }
+public func simd_make_char8_undef(_ other: Int8) -> SIMD8<Int8> { _simd_first(other) }
+public func simd_make_char8_undef(_ other: SIMD2<Int8>) -> SIMD8<Int8> { _simd_resized(other) }
+public func simd_make_char8_undef(_ other: SIMD3<Int8>) -> SIMD8<Int8> { _simd_resized(other) }
+public func simd_make_char8_undef(_ other: SIMD4<Int8>) -> SIMD8<Int8> { _simd_resized(other) }
+public func simd_make_char16_undef(_ other: Int8) -> SIMD16<Int8> { _simd_first(other) }
+public func simd_make_char16_undef(_ other: SIMD2<Int8>) -> SIMD16<Int8> { _simd_resized(other) }
+public func simd_make_char16_undef(_ other: SIMD3<Int8>) -> SIMD16<Int8> { _simd_resized(other) }
+public func simd_make_char16_undef(_ other: SIMD4<Int8>) -> SIMD16<Int8> { _simd_resized(other) }
+public func simd_make_char16_undef(_ other: SIMD8<Int8>) -> SIMD16<Int8> { _simd_resized(other) }
+public func simd_make_char32_undef(_ other: Int8) -> SIMD32<Int8> { _simd_first(other) }
+public func simd_make_char32_undef(_ other: SIMD2<Int8>) -> SIMD32<Int8> { _simd_resized(other) }
+public func simd_make_char32_undef(_ other: SIMD3<Int8>) -> SIMD32<Int8> { _simd_resized(other) }
+public func simd_make_char32_undef(_ other: SIMD4<Int8>) -> SIMD32<Int8> { _simd_resized(other) }
+public func simd_make_char32_undef(_ other: SIMD8<Int8>) -> SIMD32<Int8> { _simd_resized(other) }
+public func simd_make_char32_undef(_ other: SIMD16<Int8>) -> SIMD32<Int8> { _simd_resized(other) }
+public func simd_make_char64_undef(_ other: Int8) -> SIMD64<Int8> { _simd_first(other) }
+public func simd_make_char64_undef(_ other: SIMD2<Int8>) -> SIMD64<Int8> { _simd_resized(other) }
+public func simd_make_char64_undef(_ other: SIMD3<Int8>) -> SIMD64<Int8> { _simd_resized(other) }
+public func simd_make_char64_undef(_ other: SIMD4<Int8>) -> SIMD64<Int8> { _simd_resized(other) }
+public func simd_make_char64_undef(_ other: SIMD8<Int8>) -> SIMD64<Int8> { _simd_resized(other) }
+public func simd_make_char64_undef(_ other: SIMD16<Int8>) -> SIMD64<Int8> { _simd_resized(other) }
+public func simd_make_char64_undef(_ other: SIMD32<Int8>) -> SIMD64<Int8> { _simd_resized(other) }
+
+// uchar
+public func simd_make_uchar2_undef(_ other: UInt8) -> SIMD2<UInt8> { _simd_first(other) }
+public func simd_make_uchar3_undef(_ other: UInt8) -> SIMD3<UInt8> { _simd_first(other) }
+public func simd_make_uchar3_undef(_ other: SIMD2<UInt8>) -> SIMD3<UInt8> { _simd_resized(other) }
+public func simd_make_uchar4_undef(_ other: UInt8) -> SIMD4<UInt8> { _simd_first(other) }
+public func simd_make_uchar4_undef(_ other: SIMD2<UInt8>) -> SIMD4<UInt8> { _simd_resized(other) }
+public func simd_make_uchar4_undef(_ other: SIMD3<UInt8>) -> SIMD4<UInt8> { _simd_resized(other) }
+public func simd_make_uchar8_undef(_ other: UInt8) -> SIMD8<UInt8> { _simd_first(other) }
+public func simd_make_uchar8_undef(_ other: SIMD2<UInt8>) -> SIMD8<UInt8> { _simd_resized(other) }
+public func simd_make_uchar8_undef(_ other: SIMD3<UInt8>) -> SIMD8<UInt8> { _simd_resized(other) }
+public func simd_make_uchar8_undef(_ other: SIMD4<UInt8>) -> SIMD8<UInt8> { _simd_resized(other) }
+public func simd_make_uchar16_undef(_ other: UInt8) -> SIMD16<UInt8> { _simd_first(other) }
+public func simd_make_uchar16_undef(_ other: SIMD2<UInt8>) -> SIMD16<UInt8> { _simd_resized(other) }
+public func simd_make_uchar16_undef(_ other: SIMD3<UInt8>) -> SIMD16<UInt8> { _simd_resized(other) }
+public func simd_make_uchar16_undef(_ other: SIMD4<UInt8>) -> SIMD16<UInt8> { _simd_resized(other) }
+public func simd_make_uchar16_undef(_ other: SIMD8<UInt8>) -> SIMD16<UInt8> { _simd_resized(other) }
+public func simd_make_uchar32_undef(_ other: UInt8) -> SIMD32<UInt8> { _simd_first(other) }
+public func simd_make_uchar32_undef(_ other: SIMD2<UInt8>) -> SIMD32<UInt8> { _simd_resized(other) }
+public func simd_make_uchar32_undef(_ other: SIMD3<UInt8>) -> SIMD32<UInt8> { _simd_resized(other) }
+public func simd_make_uchar32_undef(_ other: SIMD4<UInt8>) -> SIMD32<UInt8> { _simd_resized(other) }
+public func simd_make_uchar32_undef(_ other: SIMD8<UInt8>) -> SIMD32<UInt8> { _simd_resized(other) }
+public func simd_make_uchar32_undef(_ other: SIMD16<UInt8>) -> SIMD32<UInt8> { _simd_resized(other) }
+public func simd_make_uchar64_undef(_ other: UInt8) -> SIMD64<UInt8> { _simd_first(other) }
+public func simd_make_uchar64_undef(_ other: SIMD2<UInt8>) -> SIMD64<UInt8> { _simd_resized(other) }
+public func simd_make_uchar64_undef(_ other: SIMD3<UInt8>) -> SIMD64<UInt8> { _simd_resized(other) }
+public func simd_make_uchar64_undef(_ other: SIMD4<UInt8>) -> SIMD64<UInt8> { _simd_resized(other) }
+public func simd_make_uchar64_undef(_ other: SIMD8<UInt8>) -> SIMD64<UInt8> { _simd_resized(other) }
+public func simd_make_uchar64_undef(_ other: SIMD16<UInt8>) -> SIMD64<UInt8> { _simd_resized(other) }
+public func simd_make_uchar64_undef(_ other: SIMD32<UInt8>) -> SIMD64<UInt8> { _simd_resized(other) }
+
+// short
+public func simd_make_short2_undef(_ other: Int16) -> SIMD2<Int16> { _simd_first(other) }
+public func simd_make_short3_undef(_ other: Int16) -> SIMD3<Int16> { _simd_first(other) }
+public func simd_make_short3_undef(_ other: SIMD2<Int16>) -> SIMD3<Int16> { _simd_resized(other) }
+public func simd_make_short4_undef(_ other: Int16) -> SIMD4<Int16> { _simd_first(other) }
+public func simd_make_short4_undef(_ other: SIMD2<Int16>) -> SIMD4<Int16> { _simd_resized(other) }
+public func simd_make_short4_undef(_ other: SIMD3<Int16>) -> SIMD4<Int16> { _simd_resized(other) }
+public func simd_make_short8_undef(_ other: Int16) -> SIMD8<Int16> { _simd_first(other) }
+public func simd_make_short8_undef(_ other: SIMD2<Int16>) -> SIMD8<Int16> { _simd_resized(other) }
+public func simd_make_short8_undef(_ other: SIMD3<Int16>) -> SIMD8<Int16> { _simd_resized(other) }
+public func simd_make_short8_undef(_ other: SIMD4<Int16>) -> SIMD8<Int16> { _simd_resized(other) }
+public func simd_make_short16_undef(_ other: Int16) -> SIMD16<Int16> { _simd_first(other) }
+public func simd_make_short16_undef(_ other: SIMD2<Int16>) -> SIMD16<Int16> { _simd_resized(other) }
+public func simd_make_short16_undef(_ other: SIMD3<Int16>) -> SIMD16<Int16> { _simd_resized(other) }
+public func simd_make_short16_undef(_ other: SIMD4<Int16>) -> SIMD16<Int16> { _simd_resized(other) }
+public func simd_make_short16_undef(_ other: SIMD8<Int16>) -> SIMD16<Int16> { _simd_resized(other) }
+public func simd_make_short32_undef(_ other: Int16) -> SIMD32<Int16> { _simd_first(other) }
+public func simd_make_short32_undef(_ other: SIMD2<Int16>) -> SIMD32<Int16> { _simd_resized(other) }
+public func simd_make_short32_undef(_ other: SIMD3<Int16>) -> SIMD32<Int16> { _simd_resized(other) }
+public func simd_make_short32_undef(_ other: SIMD4<Int16>) -> SIMD32<Int16> { _simd_resized(other) }
+public func simd_make_short32_undef(_ other: SIMD8<Int16>) -> SIMD32<Int16> { _simd_resized(other) }
+public func simd_make_short32_undef(_ other: SIMD16<Int16>) -> SIMD32<Int16> { _simd_resized(other) }
+
+// ushort
+public func simd_make_ushort2_undef(_ other: UInt16) -> SIMD2<UInt16> { _simd_first(other) }
+public func simd_make_ushort3_undef(_ other: UInt16) -> SIMD3<UInt16> { _simd_first(other) }
+public func simd_make_ushort3_undef(_ other: SIMD2<UInt16>) -> SIMD3<UInt16> { _simd_resized(other) }
+public func simd_make_ushort4_undef(_ other: UInt16) -> SIMD4<UInt16> { _simd_first(other) }
+public func simd_make_ushort4_undef(_ other: SIMD2<UInt16>) -> SIMD4<UInt16> { _simd_resized(other) }
+public func simd_make_ushort4_undef(_ other: SIMD3<UInt16>) -> SIMD4<UInt16> { _simd_resized(other) }
+public func simd_make_ushort8_undef(_ other: UInt16) -> SIMD8<UInt16> { _simd_first(other) }
+public func simd_make_ushort8_undef(_ other: SIMD2<UInt16>) -> SIMD8<UInt16> { _simd_resized(other) }
+public func simd_make_ushort8_undef(_ other: SIMD3<UInt16>) -> SIMD8<UInt16> { _simd_resized(other) }
+public func simd_make_ushort8_undef(_ other: SIMD4<UInt16>) -> SIMD8<UInt16> { _simd_resized(other) }
+public func simd_make_ushort16_undef(_ other: UInt16) -> SIMD16<UInt16> { _simd_first(other) }
+public func simd_make_ushort16_undef(_ other: SIMD2<UInt16>) -> SIMD16<UInt16> { _simd_resized(other) }
+public func simd_make_ushort16_undef(_ other: SIMD3<UInt16>) -> SIMD16<UInt16> { _simd_resized(other) }
+public func simd_make_ushort16_undef(_ other: SIMD4<UInt16>) -> SIMD16<UInt16> { _simd_resized(other) }
+public func simd_make_ushort16_undef(_ other: SIMD8<UInt16>) -> SIMD16<UInt16> { _simd_resized(other) }
+public func simd_make_ushort32_undef(_ other: UInt16) -> SIMD32<UInt16> { _simd_first(other) }
+public func simd_make_ushort32_undef(_ other: SIMD2<UInt16>) -> SIMD32<UInt16> { _simd_resized(other) }
+public func simd_make_ushort32_undef(_ other: SIMD3<UInt16>) -> SIMD32<UInt16> { _simd_resized(other) }
+public func simd_make_ushort32_undef(_ other: SIMD4<UInt16>) -> SIMD32<UInt16> { _simd_resized(other) }
+public func simd_make_ushort32_undef(_ other: SIMD8<UInt16>) -> SIMD32<UInt16> { _simd_resized(other) }
+public func simd_make_ushort32_undef(_ other: SIMD16<UInt16>) -> SIMD32<UInt16> { _simd_resized(other) }
+
+// int
+public func simd_make_int2_undef(_ other: Int32) -> SIMD2<Int32> { _simd_first(other) }
+public func simd_make_int3_undef(_ other: Int32) -> SIMD3<Int32> { _simd_first(other) }
+public func simd_make_int3_undef(_ other: SIMD2<Int32>) -> SIMD3<Int32> { _simd_resized(other) }
+public func simd_make_int4_undef(_ other: Int32) -> SIMD4<Int32> { _simd_first(other) }
+public func simd_make_int4_undef(_ other: SIMD2<Int32>) -> SIMD4<Int32> { _simd_resized(other) }
+public func simd_make_int4_undef(_ other: SIMD3<Int32>) -> SIMD4<Int32> { _simd_resized(other) }
+public func simd_make_int8_undef(_ other: Int32) -> SIMD8<Int32> { _simd_first(other) }
+public func simd_make_int8_undef(_ other: SIMD2<Int32>) -> SIMD8<Int32> { _simd_resized(other) }
+public func simd_make_int8_undef(_ other: SIMD3<Int32>) -> SIMD8<Int32> { _simd_resized(other) }
+public func simd_make_int8_undef(_ other: SIMD4<Int32>) -> SIMD8<Int32> { _simd_resized(other) }
+public func simd_make_int16_undef(_ other: Int32) -> SIMD16<Int32> { _simd_first(other) }
+public func simd_make_int16_undef(_ other: SIMD2<Int32>) -> SIMD16<Int32> { _simd_resized(other) }
+public func simd_make_int16_undef(_ other: SIMD3<Int32>) -> SIMD16<Int32> { _simd_resized(other) }
+public func simd_make_int16_undef(_ other: SIMD4<Int32>) -> SIMD16<Int32> { _simd_resized(other) }
+public func simd_make_int16_undef(_ other: SIMD8<Int32>) -> SIMD16<Int32> { _simd_resized(other) }
+
+// uint
+public func simd_make_uint2_undef(_ other: UInt32) -> SIMD2<UInt32> { _simd_first(other) }
+public func simd_make_uint3_undef(_ other: UInt32) -> SIMD3<UInt32> { _simd_first(other) }
+public func simd_make_uint3_undef(_ other: SIMD2<UInt32>) -> SIMD3<UInt32> { _simd_resized(other) }
+public func simd_make_uint4_undef(_ other: UInt32) -> SIMD4<UInt32> { _simd_first(other) }
+public func simd_make_uint4_undef(_ other: SIMD2<UInt32>) -> SIMD4<UInt32> { _simd_resized(other) }
+public func simd_make_uint4_undef(_ other: SIMD3<UInt32>) -> SIMD4<UInt32> { _simd_resized(other) }
+public func simd_make_uint8_undef(_ other: UInt32) -> SIMD8<UInt32> { _simd_first(other) }
+public func simd_make_uint8_undef(_ other: SIMD2<UInt32>) -> SIMD8<UInt32> { _simd_resized(other) }
+public func simd_make_uint8_undef(_ other: SIMD3<UInt32>) -> SIMD8<UInt32> { _simd_resized(other) }
+public func simd_make_uint8_undef(_ other: SIMD4<UInt32>) -> SIMD8<UInt32> { _simd_resized(other) }
+public func simd_make_uint16_undef(_ other: UInt32) -> SIMD16<UInt32> { _simd_first(other) }
+public func simd_make_uint16_undef(_ other: SIMD2<UInt32>) -> SIMD16<UInt32> { _simd_resized(other) }
+public func simd_make_uint16_undef(_ other: SIMD3<UInt32>) -> SIMD16<UInt32> { _simd_resized(other) }
+public func simd_make_uint16_undef(_ other: SIMD4<UInt32>) -> SIMD16<UInt32> { _simd_resized(other) }
+public func simd_make_uint16_undef(_ other: SIMD8<UInt32>) -> SIMD16<UInt32> { _simd_resized(other) }
+
+// float
+public func simd_make_float2_undef(_ other: Float) -> SIMD2<Float> { _simd_first(other) }
+public func simd_make_float3_undef(_ other: Float) -> SIMD3<Float> { _simd_first(other) }
+public func simd_make_float3_undef(_ other: SIMD2<Float>) -> SIMD3<Float> { _simd_resized(other) }
+public func simd_make_float4_undef(_ other: Float) -> SIMD4<Float> { _simd_first(other) }
+public func simd_make_float4_undef(_ other: SIMD2<Float>) -> SIMD4<Float> { _simd_resized(other) }
+public func simd_make_float4_undef(_ other: SIMD3<Float>) -> SIMD4<Float> { _simd_resized(other) }
+public func simd_make_float8_undef(_ other: Float) -> SIMD8<Float> { _simd_first(other) }
+public func simd_make_float8_undef(_ other: SIMD2<Float>) -> SIMD8<Float> { _simd_resized(other) }
+public func simd_make_float8_undef(_ other: SIMD3<Float>) -> SIMD8<Float> { _simd_resized(other) }
+public func simd_make_float8_undef(_ other: SIMD4<Float>) -> SIMD8<Float> { _simd_resized(other) }
+public func simd_make_float16_undef(_ other: Float) -> SIMD16<Float> { _simd_first(other) }
+public func simd_make_float16_undef(_ other: SIMD2<Float>) -> SIMD16<Float> { _simd_resized(other) }
+public func simd_make_float16_undef(_ other: SIMD3<Float>) -> SIMD16<Float> { _simd_resized(other) }
+public func simd_make_float16_undef(_ other: SIMD4<Float>) -> SIMD16<Float> { _simd_resized(other) }
+public func simd_make_float16_undef(_ other: SIMD8<Float>) -> SIMD16<Float> { _simd_resized(other) }
+
+// long
+public func simd_make_long2_undef(_ other: Int) -> SIMD2<Int> { _simd_first(other) }
+public func simd_make_long3_undef(_ other: Int) -> SIMD3<Int> { _simd_first(other) }
+public func simd_make_long3_undef(_ other: SIMD2<Int>) -> SIMD3<Int> { _simd_resized(other) }
+public func simd_make_long4_undef(_ other: Int) -> SIMD4<Int> { _simd_first(other) }
+public func simd_make_long4_undef(_ other: SIMD2<Int>) -> SIMD4<Int> { _simd_resized(other) }
+public func simd_make_long4_undef(_ other: SIMD3<Int>) -> SIMD4<Int> { _simd_resized(other) }
+public func simd_make_long8_undef(_ other: Int) -> SIMD8<Int> { _simd_first(other) }
+public func simd_make_long8_undef(_ other: SIMD2<Int>) -> SIMD8<Int> { _simd_resized(other) }
+public func simd_make_long8_undef(_ other: SIMD3<Int>) -> SIMD8<Int> { _simd_resized(other) }
+public func simd_make_long8_undef(_ other: SIMD4<Int>) -> SIMD8<Int> { _simd_resized(other) }
+
+// ulong
+public func simd_make_ulong2_undef(_ other: UInt) -> SIMD2<UInt> { _simd_first(other) }
+public func simd_make_ulong3_undef(_ other: UInt) -> SIMD3<UInt> { _simd_first(other) }
+public func simd_make_ulong3_undef(_ other: SIMD2<UInt>) -> SIMD3<UInt> { _simd_resized(other) }
+public func simd_make_ulong4_undef(_ other: UInt) -> SIMD4<UInt> { _simd_first(other) }
+public func simd_make_ulong4_undef(_ other: SIMD2<UInt>) -> SIMD4<UInt> { _simd_resized(other) }
+public func simd_make_ulong4_undef(_ other: SIMD3<UInt>) -> SIMD4<UInt> { _simd_resized(other) }
+public func simd_make_ulong8_undef(_ other: UInt) -> SIMD8<UInt> { _simd_first(other) }
+public func simd_make_ulong8_undef(_ other: SIMD2<UInt>) -> SIMD8<UInt> { _simd_resized(other) }
+public func simd_make_ulong8_undef(_ other: SIMD3<UInt>) -> SIMD8<UInt> { _simd_resized(other) }
+public func simd_make_ulong8_undef(_ other: SIMD4<UInt>) -> SIMD8<UInt> { _simd_resized(other) }
+
+// double
+public func simd_make_double2_undef(_ other: Double) -> SIMD2<Double> { _simd_first(other) }
+public func simd_make_double3_undef(_ other: Double) -> SIMD3<Double> { _simd_first(other) }
+public func simd_make_double3_undef(_ other: SIMD2<Double>) -> SIMD3<Double> { _simd_resized(other) }
+public func simd_make_double4_undef(_ other: Double) -> SIMD4<Double> { _simd_first(other) }
+public func simd_make_double4_undef(_ other: SIMD2<Double>) -> SIMD4<Double> { _simd_resized(other) }
+public func simd_make_double4_undef(_ other: SIMD3<Double>) -> SIMD4<Double> { _simd_resized(other) }
+public func simd_make_double8_undef(_ other: Double) -> SIMD8<Double> { _simd_first(other) }
+public func simd_make_double8_undef(_ other: SIMD2<Double>) -> SIMD8<Double> { _simd_resized(other) }
+public func simd_make_double8_undef(_ other: SIMD3<Double>) -> SIMD8<Double> { _simd_resized(other) }
+public func simd_make_double8_undef(_ other: SIMD4<Double>) -> SIMD8<Double> { _simd_resized(other) }
 
 // MARK: - simd_select and simd_bitselect
 

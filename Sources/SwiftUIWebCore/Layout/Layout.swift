@@ -63,14 +63,48 @@ extension Layout {
         return spacing
     }
 
+    /// Apple documents the default as merging the subviews' guides (`_mergedSubviewGuide`).
     public func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
                                   subviews: Self.Subviews, cache: inout Self.Cache) -> CGFloat? {
-        nil
+        _mergedSubviewGuide(guide.key, in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
     }
 
     public func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
                                   subviews: Self.Subviews, cache: inout Self.Cache) -> CGFloat? {
-        nil
+        _mergedSubviewGuide(guide.key, in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
+    }
+
+    /// The default guide of a layout that doesn't answer for it: "the protocol's default
+    /// implementation merges the subviews' guides" (Apple's documentation of
+    /// `explicitAlignment`). The subviews that have an explicit value for the guide (an
+    /// `alignmentGuide`, a text's baseline, a nested layout's answer) give it where the layout
+    /// would place them in `bounds`, found by running `placeSubviews` with the placements
+    /// recorded rather than made; the values merge by the guide's rule (the mean, the topmost
+    /// first baseline, the bottommost last one), and with none the guide has no explicit value
+    /// and behaves as any view's. An edge or centre guide stops at the container, as it does at
+    /// a stack (layout/guide-crossing, macOS 27.0.1).
+    package func _mergedSubviewGuide(_ guide: AlignmentKey, in bounds: CGRect, proposal: ProposedViewSize,
+                                     subviews: Self.Subviews, cache: inout Self.Cache) -> CGFloat? {
+        guard let first = subviews.first, !guide.isEdgeOrCentre else { return nil }
+        let container = ObjectIdentifier(first.container)
+        // A layout that asks for its own guides while placing gets none.
+        guard LayoutSubview._recordedPlacements[container] == nil else { return nil }
+        LayoutSubview._recordedPlacements[container] = [:]
+        placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
+        let placements = LayoutSubview._recordedPlacements.removeValue(forKey: container) ?? [:]
+        var values: [CGFloat] = []
+        for subview in subviews {
+            guard let placed = placements[subview.index] else { continue }
+            let dimensions = subview.dimensions(in: placed.proposal)
+            guard let value = dimensions.explicitValue(guide) else { continue }
+            let origin = guide.axis == .horizontal
+                ? placed.position.x - dimensions.width * placed.anchor.x
+                : placed.position.y - dimensions.height * placed.anchor.y
+            values.append(origin + value)
+        }
+        if guide == VerticalAlignment.firstTextBaseline.key { return values.min() }
+        if guide == VerticalAlignment.lastTextBaseline.key { return values.max() }
+        return guide.merged(values)
     }
 }
 
@@ -142,12 +176,29 @@ public struct LayoutSubview: Equatable, Sendable {
 
     /// Assigns a position and proposed size to the subview.
     public func place(at position: CGPoint, anchor: UnitPoint = .topLeading, proposal: ProposedViewSize) {
+        let key = ObjectIdentifier(container)
+        if Self._recordedPlacements[key] != nil {
+            // The container's default guides are finding where its layout puts this subview.
+            Self._recordedPlacements[key]?[index] = _RecordedPlacement(position: position, anchor: anchor, proposal: proposal)
+            return
+        }
         onMain { node.place(at: position, anchor: anchor, proposal: proposal, by: container) }
     }
+
+    /// Where a layout placed its subviews while its default guides were being found, by
+    /// container and subview index; layout runs on the main actor only.
+    nonisolated(unsafe) package static var _recordedPlacements: [ObjectIdentifier: [Int: _RecordedPlacement]] = [:]
 
     public static func == (lhs: LayoutSubview, rhs: LayoutSubview) -> Bool {
         lhs.node === rhs.node
     }
+}
+
+/// A placement recorded instead of made (`Layout._mergedSubviewGuide`).
+package struct _RecordedPlacement {
+    package let position: CGPoint
+    package let anchor: UnitPoint
+    package let proposal: ProposedViewSize
 }
 
 /// A collection of proxy values that represent the subviews of a layout view.

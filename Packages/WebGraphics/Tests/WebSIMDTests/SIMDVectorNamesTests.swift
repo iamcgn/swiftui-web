@@ -35,6 +35,10 @@ import simd
         #expect(WebSIMD.simd_make_double8(SIMD4<Double>(1, 2, 3, 4), SIMD4<Double>(5, 6, 7, 8)) == SIMD8(1, 2, 3, 4, 5, 6, 7, 8))
         #expect(WebSIMD.simd_make_uchar64(SIMD16<UInt8>(repeating: 1)).wrappedSum() == 16)
         #expect(WebSIMD.simd_make_short2(SIMD32<Int16>(repeating: 3)) == SIMD2(3, 3))
+        // The _undef forms keep the given lanes; Apple leaves the rest undefined.
+        #expect(WebSIMD.simd_make_float4_undef(SIMD2<Float>(1, 2)).lowHalf == SIMD2(1, 2))
+        #expect(WebSIMD.simd_make_char64_undef(SIMD32<Int8>(repeating: 1)).lowHalf == SIMD32(repeating: 1))
+        #expect(WebSIMD.simd_make_double8_undef(Double(4))[0] == 4 && WebSIMD.simd_make_ulong3_undef(SIMD2<UInt>(5, 6)).x == 5)
     }
 
     @Test func selectionByTheMasksTopBit() {
