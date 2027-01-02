@@ -270,7 +270,11 @@ public struct ModelPropertyMacro: AccessorMacro, PeerMacro {
         // implicitly unwrapped optional so `init(_uninitialized:)` can leave it for `_make` (the
         // app's own initializer always assigns it before a read).
         if let initializer = binding.initializer { return ["internal var _\(raw: name): \(raw: type) = \(raw: initializer.value.trimmedDescription)"] }
-        if type.hasSuffix("?") || type.hasSuffix("!") { return ["internal var _\(raw: name): \(raw: type) = nil"] }
+        if type.hasSuffix("?") { return ["internal var _\(raw: name): \(raw: type) = nil"] }
+        // A property declared implicitly unwrapped (Thunderbird's `var attachments: [Data]!`) is
+        // backed by a plain optional: the compiler refused the `!` copied into the expansion
+        // ("using '!' is not allowed here"), and the property's own accessors still unwrap it.
+        if type.hasSuffix("!") { return ["internal var _\(raw: name): Optional<\(raw: String(type.dropLast()))> = nil"] }
         return ["internal var _\(raw: name): \(raw: type)!"]
     }
 }
