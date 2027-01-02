@@ -83,8 +83,13 @@ public protocol UIViewControllerTransitionCoordinator: UIViewControllerTransitio
     func notifyWhenInteractionChanges(_ handler: @escaping (any UIViewControllerTransitionCoordinatorContext) -> Void)
 }
 
-/// A window resize as a size transition: immediate (a browser resize is not animated), never
-/// interactive or cancelled. The scene makes one per resize (`UIKitScene.layout(in:)`).
+/// A window resize as a size transition, never interactive or cancelled. The scene makes one per
+/// resize (`UIKitScene.layout(in:)`). A rotation, where the screen turns between wider and
+/// taller, animates for `rotationDuration` as an iPhone's does: the new layout, the trait change
+/// and the alongside blocks run in one animation, and the completions when it ends. The
+/// direction of the turn isn't known on a page, so `targetTransform` turns a quarter clockwise
+/// into landscape (UIDevice reports `.landscapeLeft`) and back the other way. Any other resize
+/// (a browser window dragged wider) follows the window at once, not animated.
 @preconcurrency @MainActor
 final class _UISizeTransitionCoordinator: UIViewControllerTransitionCoordinator {
     /// The coordinator of the resize under way (`UIViewController.transitionCoordinator`).
@@ -94,18 +99,26 @@ final class _UISizeTransitionCoordinator: UIViewControllerTransitionCoordinator 
     private var alongside: [(any UIViewControllerTransitionCoordinatorContext) -> Void] = []
     private var completions: [(any UIViewControllerTransitionCoordinatorContext) -> Void] = []
 
-    init(containerView: UIView) { self.containerView = containerView }
+    /// How long a rotation's size transition lasts, as on an iPhone.
+    static let rotationDuration: TimeInterval = 0.3
 
-    var isAnimated: Bool { false }
+    let transitionDuration: TimeInterval
+    let targetTransform: CGAffineTransform
+
+    init(containerView: UIView, duration: TimeInterval = 0, targetTransform: CGAffineTransform = .identity) {
+        self.containerView = containerView
+        self.transitionDuration = duration
+        self.targetTransform = targetTransform
+    }
+
+    var isAnimated: Bool { transitionDuration > 0 }
     var presentationStyle: UIModalPresentationStyle { .none }
     var initiallyInteractive: Bool { false }
     var isInterruptible: Bool { false }
     var isInteractive: Bool { false }
     var isCancelled: Bool { false }
-    var transitionDuration: TimeInterval { 0 }
     var percentComplete: CGFloat { 0 }
     var completionVelocity: CGFloat { 1 }
-    var targetTransform: CGAffineTransform { .identity }
     func viewController(forKey key: UITransitionContextViewControllerKey) -> UIViewController? { nil }
     func view(forKey key: UITransitionContextViewKey) -> UIView? { nil }
 
@@ -126,8 +139,8 @@ final class _UISizeTransitionCoordinator: UIViewControllerTransitionCoordinator 
 
     func notifyWhenInteractionChanges(_ handler: @escaping (any UIViewControllerTransitionCoordinatorContext) -> Void) {}
 
-    /// The new size is set: the alongside blocks run (each may add more), then the completions.
-    func finish() {
+    /// The new size is set: the alongside blocks run (each may add more).
+    func runAlongside() {
         Self.current = self
         defer { Self.current = nil }
         while !alongside.isEmpty {
@@ -135,8 +148,20 @@ final class _UISizeTransitionCoordinator: UIViewControllerTransitionCoordinator 
             alongside = []
             for block in blocks { block(self) }
         }
+    }
+
+    /// The transition is over: the completions run.
+    func runCompletions() {
+        Self.current = self
+        defer { Self.current = nil }
         let blocks = completions
         completions = []
         for block in blocks { block(self) }
+    }
+
+    /// The alongside blocks, then the completions, for a transition that isn't animated.
+    func finish() {
+        runAlongside()
+        runCompletions()
     }
 }

@@ -50,6 +50,8 @@ public struct UIGestureRecognizerRepresentableContext<Representable: UIGestureRe
     public let coordinator: Representable.Coordinator
     /// Converts the recognizer's points into SwiftUI coordinate spaces.
     public let converter: UIGestureRecognizerRepresentableCoordinateSpaceConverter
+    /// The environment of the view the gesture is on.
+    public let environment: EnvironmentValues
 }
 
 /// The recognizer's location, translation and velocity in a SwiftUI coordinate space: the
@@ -115,6 +117,7 @@ extension View {
 struct _UIGestureRecognizerRepresentableModifier<Representable: UIGestureRecognizerRepresentable>: ViewModifier {
     nonisolated(unsafe) let representable: Representable
     @State private var box = _HostedRecognizerBox()
+    @Environment(\.self) private var environment
 
     /// Made where `gesture(_:)` is, outside the main actor, as Apple's modifiers are.
     nonisolated init(representable: Representable) {
@@ -130,6 +133,7 @@ struct _UIGestureRecognizerRepresentableModifier<Representable: UIGestureRecogni
             box.host = host
         }
         host.representable = representable
+        host.environment = environment
         return content.gesture(_HostedRecognizerGesture(host: host))
     }
 }
@@ -145,6 +149,8 @@ final class _HostedRecognizerBox: @unchecked Sendable {
 @MainActor
 final class _HostedRecognizer<Representable: UIGestureRecognizerRepresentable> {
     var representable: Representable?
+    /// The view's environment at its last update, which the context hands on.
+    var environment = EnvironmentValues()
     let frame = _HostedRecognizerFrame()
     private var coordinator: Representable.Coordinator?
     private var recognizer: Representable.UIGestureRecognizerType?
@@ -154,7 +160,8 @@ final class _HostedRecognizer<Representable: UIGestureRecognizerRepresentable> {
     var driver: HostedGestureRecognizerDriver? { frame.driver }
 
     private func context(_ coordinator: Representable.Coordinator) -> Representable.Context {
-        Representable.Context(coordinator: coordinator, converter: UIGestureRecognizerRepresentableCoordinateSpaceConverter(frame: frame))
+        Representable.Context(coordinator: coordinator, converter: UIGestureRecognizerRepresentableCoordinateSpaceConverter(frame: frame),
+                              environment: environment)
     }
 
     /// Makes the coordinator and recognizer the first time, then updates the recognizer.

@@ -240,3 +240,78 @@ private enum ColorLevelTrait: UITraitDefinition {
     static let defaultValue = 0
     static let affectsColorAppearance = true
 }
+
+@Suite @MainActor struct SystemTraitTests {
+    /// UIKit's other system traits, with a page's values: the base level, an active window, a
+    /// P3 display, no force touch, standard images, no capture, outside any list.
+    @Test func aPagesSystemTraits() {
+        let traits = UIScreen.main.traitCollection
+        #expect(traits.userInterfaceLevel == .base)
+        #expect(traits.activeAppearance == .active)
+        #expect(traits.displayGamut == .P3)
+        #expect(traits.forceTouchCapability == .unavailable)
+        #expect(traits.imageDynamicRange == .standard)
+        #expect(traits.sceneCaptureState == .inactive)
+        #expect(traits.listEnvironment == .none)
+        #expect(traits[UITraitUserInterfaceLevel.self] == .base)
+    }
+
+    /// Single-trait collections leave every other trait unspecified, merge, and say whether
+    /// another collection's specified traits are contained.
+    @Test func singleTraitCollectionsMergeAndContain() {
+        let elevated = UITraitCollection(userInterfaceLevel: .elevated)
+        #expect(elevated.userInterfaceStyle == .unspecified)
+        #expect(elevated.displayGamut == .unspecified)
+        let merged = UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceStyle: .dark), elevated, UITraitCollection(displayGamut: .SRGB)])
+        #expect(merged.userInterfaceStyle == .dark && merged.userInterfaceLevel == .elevated && merged.displayGamut == .SRGB)
+        #expect(merged.containsTraits(in: elevated))
+        #expect(!merged.containsTraits(in: UITraitCollection(userInterfaceLevel: .base)))
+        #expect(merged.containsTraits(in: nil))
+        #expect(UITraitCollection(userInterfaceIdiom: .phone).userInterfaceIdiom == .phone)
+        let mutated = UITraitCollection { $0.userInterfaceLevel = .elevated; $0.listEnvironment = .insetGrouped }
+        #expect(mutated.userInterfaceLevel == .elevated && mutated.listEnvironment == .insetGrouped)
+        #expect(merged.hasDifferentColorAppearance(comparedTo: UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceStyle: .dark)])))
+        #expect(UITraitCollection.systemTraitsAffectingColorAppearance.contains { ObjectIdentifier($0) == ObjectIdentifier(UITraitUserInterfaceLevel.self) })
+    }
+
+    /// The grounds are a step lighter at the elevated level in the dark, and a dynamic colour
+    /// can tell the levels apart.
+    @Test func elevatedDarkGroundsAreLighter() {
+        let elevatedDark = UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceStyle: .dark), UITraitCollection(userInterfaceLevel: .elevated)])
+        let baseDark = UITraitCollection(userInterfaceStyle: .dark)
+        #expect(UIColor.systemBackground.resolvedColor(with: baseDark).light == RGBA(r: 0, g: 0, b: 0, a: 1))
+        #expect(UIColor.systemBackground.resolvedColor(with: elevatedDark).light == RGBA(r: 28, g: 28, b: 30))
+        #expect(UIColor.secondarySystemGroupedBackground.resolvedColor(with: elevatedDark).light == RGBA(r: 44, g: 44, b: 46))
+        #expect(UIColor.systemBackground.resolvedColor(with: UITraitCollection(userInterfaceLevel: .elevated)).light == RGBA(r: 255, g: 255, b: 255, a: 1))
+        let dynamic = UIColor { $0.userInterfaceLevel == .elevated ? .red : .blue }
+        #expect(dynamic.resolvedColor(with: elevatedDark).light == UIColor.red.light)
+        #expect(dynamic.resolvedColor(with: baseDark).light == UIColor.blue.dark)
+    }
+
+    /// A page sheet's views are at the elevated level; the presenter stays at the base, and an
+    /// override sets the level as any trait.
+    @Test func aSheetIsElevated() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.configureScreen(size: CGSize(width: 320, height: 500), scale: 2)
+        let root = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 500))
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 320, height: 500))
+        let sheet = UIViewController()
+        let label = UILabel()
+        sheet.view.addSubview(label)
+        root.present(sheet, animated: false)
+        scene.layout(in: CGSize(width: 320, height: 500))
+        #expect(label.traitCollection.userInterfaceLevel == .elevated)
+        #expect(root.view.traitCollection.userInterfaceLevel == .base)
+        let full = UIViewController()
+        full.modalPresentationStyle = .fullScreen
+        sheet.present(full, animated: false)
+        scene.layout(in: CGSize(width: 320, height: 500))
+        #expect(full.view.traitCollection.userInterfaceLevel == .base, "a full-screen cover is not elevated")
+        root.view.traitOverrides.userInterfaceLevel = .elevated
+        #expect(root.view.traitCollection.userInterfaceLevel == .elevated)
+    }
+}

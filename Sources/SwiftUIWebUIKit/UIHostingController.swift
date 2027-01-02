@@ -53,6 +53,21 @@ open class UIHostingController<Content: View>: UIViewController {
         super.init(nibName: nil, bundle: nil)
     }
 
+    /// A hosting controller a storyboard would make, as a subclass's `init?(coder:)` calls it
+    /// (`super.init(coder: coder, rootView: ContentView())`): the coder holds nothing on the web,
+    /// so it is the controller `init(rootView:)` makes.
+    public init?(coder: NSCoder, rootView: Content) {
+        self.rootView = rootView
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    /// Whether the content ignores the view's safe area: UIKit's private switch, which apps set
+    /// for a hosting controller that fills its container. True is `safeAreaRegions` empty.
+    public var _disableSafeArea: Bool {
+        get { safeAreaRegions.isEmpty }
+        set { safeAreaRegions = newValue ? [] : .all }
+    }
+
     open override func loadView() {
         let view = _UIHostingView(rootView: rootView)
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

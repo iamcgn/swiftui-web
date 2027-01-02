@@ -7,12 +7,14 @@
 // a controller's awakeFromNib override chains to UIKit's, which does nothing.
 import Testing
 import UIKit
+import Foundation
 @testable import UIKitWebCore
 
 @MainActor private final class FruitList: UITableViewController {
     let fruits = ["Apple", "Banana", "Cherry"]
     var picked: [IndexPath] = []
     var transitions: [String] = []
+    var onTransition: ((UIViewControllerTransitionCoordinator) -> Void)?
 
     init() { super.init(style: .grouped) }
     required init?(coder: NSCoder) { nil }
@@ -41,6 +43,7 @@ import UIKit
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
+        onTransition?(coordinator)
         transitions.append("will \(Int(size.width))x\(Int(size.height)) from \(Int(view.bounds.width))")
         #expect(transitionCoordinator != nil)
         coordinator.animate(alongsideTransition: { [unowned self] context in
@@ -98,12 +101,38 @@ import UIKit
         let list = FruitList()
         let scene = host(list)
         #expect(list.transitions.isEmpty)
+        // Turning from taller to wider is a rotation: it animates, and its completion waits for the end.
         scene.layout(in: CGSize(width: 480, height: 320))
-        #expect(list.transitions == ["will 480x320 from 320", "alongside at 480 animated false", "done cancelled false"])
+        #expect(list.transitions == ["will 480x320 from 320", "alongside at 480 animated true"])
         #expect(list.transitionCoordinator == nil)
+        #expect(scene.isAnimating)
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(list.transitions.count == 2)
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(list.transitions == ["will 480x320 from 320", "alongside at 480 animated true", "done cancelled false"])
         // The same size again is no transition.
         scene.layout(in: CGSize(width: 480, height: 320))
         #expect(list.transitions.count == 3)
+        // A resize that keeps the shape follows the window at once, not animated.
+        scene.layout(in: CGSize(width: 600, height: 320))
+        #expect(list.transitions.suffix(3) == ["will 600x320 from 480", "alongside at 600 animated false", "done cancelled false"])
+    }
+
+    @Test func aRotationsCoordinatorSaysHowItTurns() {
+        let list = FruitList()
+        let scene = host(list)
+        var seen: [(Bool, Double, Double)] = []
+        list.onTransition = { coordinator in
+            seen.append((coordinator.isAnimated, coordinator.transitionDuration,
+                         Double(atan2(coordinator.targetTransform.b, coordinator.targetTransform.a))))
+        }
+        scene.layout(in: CGSize(width: 480, height: 320))
+        _ = scene.advanceFrame(elapsed: 0.5)
+        scene.layout(in: CGSize(width: 320, height: 480))
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(seen.count == 2)
+        #expect(seen.allSatisfy { $0.0 && $0.1 == 0.3 })
+        #expect(abs(seen[0].2 - Double.pi / 2) < 0.001 && abs(seen[1].2 + Double.pi / 2) < 0.001)
     }
 
     @Test func statusBarAndOpenURL() {
