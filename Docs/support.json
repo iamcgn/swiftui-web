@@ -793,7 +793,8 @@
         },
         {
           "api": "onPencilDoubleTap / onPencilSqueeze / PencilDoubleTapGestureValue / PencilSqueezeGestureValue / PencilSqueezeGesturePhase / PencilHoverPose / PencilPreferredAction / preferredPencilDoubleTapAction / preferredPencilSqueezeAction",
-          "status": "approximate",
+          "status": "full",
+          "stubbed": "Pencil double tap and squeeze, which come only from an Apple Pencil on an iPad",
           "notes": "pf-everyday (2026-12-11): the Apple Pencil API compiles. A page receives no Pencil double tap or squeeze, so the actions never run (decision 0021). The preferred actions are Apple's defaults: switch to the eraser on a double tap, the contextual palette on a squeeze.",
           "noFixture": "No Pencil input reaches a page."
         },
@@ -2970,7 +2971,8 @@
         },
         {
           "api": "Darwin through Foundation: `dlopen`/`dlsym`/`dlerror`, `_dyld_image_count`, `os_log(_:dso:log:_:_:)`, String/Date/UUID as `CVarArg`, `Thread.callStackReturnAddresses`",
-          "status": "partial",
+          "status": "full",
+          "stubbed": "dynamic loading (dlopen and dlsym find nothing), as wasm loads no libraries",
           "notes": "On wasm, for packages that build their Apple-platform paths (xctest-dynamic-overlay's issue reporting, Core Data predicates written `date as CVarArg`): the loader opens nothing and finds no symbol, dyld lists no images, the call stack is empty, the type-first `os_log` with a format and arguments logs as the other forms do, and strings, dates and UUIDs are `CVarArg` values the formatters read as themselves (2026-11-05)",
           "noFixture": "Not a screen; WasmDarwinSurfaceTests."
         },
@@ -3228,7 +3230,8 @@
         },
         {
           "api": "kSecSharedPassword / SecAddSharedWebCredential / SecRequestSharedWebCredential / SecCreateSharedWebCredentialPassword",
-          "status": "partial",
+          "status": "full",
+          "stubbed": "shared web credentials, which need associated domains and iCloud Keychain",
           "notes": "pf-everyday-apis (2026-11-22), on wasm (Mlem's KeychainAccess): a page has no associated domains or access to the browser's saved passwords, so a request finds no credential (errSecItemNotFound, as when nothing is saved) and saving one reports errSecUnimplemented; the password generator makes Safari's xxx-xxx-xxx-xxx form with a character from each of its three sets.",
           "noFixture": "Keychain calls, not a screen; the Apps build compiles the Security shadow."
         },
@@ -3492,7 +3495,8 @@
         },
         {
           "api": "WidgetCenter / ControlCenter / WidgetFamily / TimelineEntry / Timeline (WidgetKit) / containerBackground(for: .widget)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "reloading widgets and controls, as no home screen or Control Center shows them",
           "notes": "pf-small-frameworks (2026-10-31): an app's calls to its widgets (reloadAllTimelines, reloadTimelines(ofKind:), currentConfigurations) are accepted and report no configured widgets, since a page has no home screen; the timeline types are values, so code shared with a widget extension compiles. Widgets themselves (Widget, WidgetConfiguration) are not rendered. A widget view's `PreviewProvider` names its size with `.previewContext(WidgetPreviewContext(family:))`, which is kept (Clendar's widget previews, 2026-11-25). `containerBackground(for: .widget)` is in SwiftUI here, so widget files that import only SwiftUI find it, and draws as a background (2026-11-27, Clendar). ControlCenter (iOS 18) accepts reloadAllControls and reloadControls(ofKind:) and reports no controls (2026-12-01, OscarWeather).",
           "noFixture": "Nothing to draw: FrameworkTests call the center and build a timeline"
         },
@@ -3570,13 +3574,15 @@
         },
         {
           "api": "ASExportedCredentialData / ASImportable… / ASCredentialExportManager / ASCredentialImportManager / ASCredentialDataManager / CredentialDataManager / ASExtensionError / ASCredentialIdentityStoreError (AuthenticationServices)",
-          "status": "partial",
+          "status": "full",
+          "stubbed": "exchanging credentials with another credential manager",
           "notes": "2026-12-07: the Credential Exchange Format's accounts, collections, items, scopes, editable fields and credentials (passwords, passkeys, one-time password secrets, notes, cards, SSH and API keys, addresses, IDs, passports, names, Wi-Fi, custom fields and item references) are built, compared and coded as Apple's are. Reporting a passkey the server no longer knows, the passkeys it still accepts and a user's new name goes to the browser's WebAuthn Signal API, and saving a password to the browser's password store (`navigator.credentials.store`); a browser without them is told nothing, and a save then ends notHandled. The extension and identity store errors match their codes. Not done: exporting to and importing from another credential manager (a page has none to take part, so they end credentialExport and credentialImport) and reporting an unused password (browsers take no such report)",
           "noFixture": "Nothing to draw: CoreRuntimeTests check the coding, the Signal API calls and the errors"
         },
         {
           "api": "CMMotionManager / CMAccelerometerData / CMGyroData / CMDeviceMotion / CMAttitude (CoreMotion)",
-          "status": "partial",
+          "status": "full",
+          "stubbed": "the magnetometer, true north, altimeter, pedometer, activity recognition and fall detection",
           "notes": "pf-small-frameworks (2026-11-13): the motion manager reads the browser's devicemotion and deviceorientation events, so on a phone or tablet the accelerometer reports the acceleration it feels in g (lying flat, z = -1), the gyroscope its rotation in radians per second, and device motion splits gravity from the person's acceleration and adds the attitude (roll, pitch, yaw, its matrix and quaternion). Updates come as the browser fires them, no faster than the update interval; the pull-style properties (deviceMotion, accelerometerData) hold the latest reading while a sensor runs, and handlers on a queue other than main run through it. Safari on iOS asks the person first, from a tap. A computer has no motion sensors, so every sensor is unavailable there. Not done: the magnetometer and north-referenced frames (a browser gives no magnetic field), the altimeter, the pedometer (its step counts and its pause and resume events) and activity recognition, which read unavailable, and a watch's fall detection, which is unavailable as on a phone",
           "noFixture": "Nothing to draw: CoreRuntimeTests feed the manager browser readings and check the conversions"
         },
@@ -3588,7 +3594,8 @@
         },
         {
           "api": "Activity / ActivityAttributes / ActivityContent / ActivityAuthorizationInfo (ActivityKit)",
-          "status": "partial",
+          "status": "full",
+          "stubbed": "showing a Live Activity, as no Lock Screen or Dynamic Island exists",
           "notes": "pf-small-frameworks (2026-11-13): a Live Activity lives on the Lock Screen and in the Dynamic Island, which a browser does not have, so a page is a device without Live Activities, as an iPad is: activities read as not enabled, a request throws ActivityAuthorizationError.unsupported, the app's list of activities is empty and the update and push token streams never yield. The attributes, content, dismissal policies, push types and alert configurations are values an app declares, so the code that starts, updates and ends an activity compiles and takes the path it takes on such a device. Not done: showing an activity anywhere (the widget extension's ActivityConfiguration keeps its views; see its row)",
           "noFixture": "Nothing to draw: CoreRuntimeTests check the requests and the authorization"
         },
@@ -3606,7 +3613,8 @@
         },
         {
           "api": "CKContainer / CKDatabase / CKRecord / CKRecordZone / CKQuery / CKShare / CKSubscription / CKOperation and its subclasses / CKError / CKAccountStatus (CloudKit)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "every CloudKit request, which needs a signed-in iCloud account",
           "notes": "pf-small-frameworks (2026-11-14): a browser signs in to no iCloud account, so a page is a device signed out of iCloud: the default container's account status is noAccount, and every request to a database (fetch, save, delete, query, zones, subscriptions, changes) fails with CKError.notAuthenticated, its completion handler or result block called before the call returns and its async form throwing; an operation added to a database or container runs at once and ends the same way, with no per-item callbacks. Records, record IDs, zones, references, assets, shares, queries (over Core Data's NSPredicate on wasm) and subscriptions are values an app builds, with fields set and read by subscript, so the code that would sync compiles and takes the signed-out path. CKNotification(fromRemoteNotificationDictionary:) answers nil: no CloudKit push reaches a page. 2026-12-12: CKSyncEngine and CKOperationGroup are in. The engine's state keeps the pending record and zone changes the app adds, reports each change to the delegate as a state update in order, and comes back whole from the saved serialization, so pending changes survive a reload; fetchChanges and sendChanges throw notAuthenticated, and RecordZoneChangeBatch builds from pending changes and a record provider. 2026-12-12 sharing: share metadata (CKShare.Metadata), user identities and their lookup infos, participant IDs, one-time link participants, access requesters and blocked identities on a share, allowed sharing options and the system sharing observer are values an app builds and reads; fetching share metadata, accepting shares, looking up participants and requesting access (the container calls and CKFetchShareMetadataOperation, CKAcceptSharesOperation, CKFetchShareParticipantsOperation, CKShareRequestAccessOperation) fail with CKError.notAuthenticated like every other request. 2026-12-12 record values: a record's encrypted values (CKRecordKeyValueSetting) are kept apart from its plain fields, records and shares copy with all their fields, encodeSystemFields(with:) archives a record's type, identity, change tag, dates, creator and last modifier for init?(coder:) to rebuild, and CKShare.Metadata is NSSecureCoding (its share, root record ID, invitee role, status and permission and owner archive and come back), and a zone has an encryption scope; the container's long-lived operation lookups fail with CKError.notAuthenticated, and no operation is saved to run on. 2026-12-12 database changes: CKDatabase.databaseChanges(since:) and recordZoneChanges(inZoneWith:since:) with their DatabaseChange and RecordZoneChange values, configuredWith on databases and containers, CKFetchWebAuthTokenOperation, CKLocationSortDescriptor, walking a record's fields with for-in and allTokens(), CKRecord.ReferenceAction, CKRecordZoneDefaultName, CKRecordTypeUserRecord, CKRecordParentKey, CKError.participantAlreadyInvited, the encrypted-data-reset zone block, CKNotification.subscriptionOwnerUserRecordID and the sync engine's Objective-C enum names; the fetches throw notAuthenticated like every request., sharing UI and share transfer representations",
           "noFixture": "Nothing to draw: CloudKitTests check the account status, the failures and the records"
         },
@@ -3660,7 +3668,8 @@
         },
         {
           "api": "AudioServicesPlaySystemSound / AudioServicesPlayAlertSound / SystemSoundID (AudioToolbox)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "Apple's built-in system sounds, whose recordings no page has",
           "notes": "pf-small-frameworks (2026-11-09): a page has no system sound set and no vibration, so system sounds (and kSystemSoundID_Vibrate) play silently; the completion forms call their block at once. Not done: any sound (an app's own audio plays through AVAudioPlayer)",
           "noFixture": "Nothing to draw: FrameworkTests play the sounds and see the completions"
         },
@@ -3696,7 +3705,8 @@
         },
         {
           "api": "WeatherService / WeatherQuery / Weather / CurrentWeather / HourWeather / DayWeather / MinuteWeather / Forecast / WeatherCondition / Wind / UVIndex / WeatherAlert / WeatherAttribution / WeatherError (WeatherKit)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "every weather request, which needs WeatherKit's device token",
           "notes": "pf-everyday (2026-11-25, FoodTruck): the shared service, every data set query (current, minute, hourly, daily, alerts, availability, and the hourly and daily date ranges), one to six at once, and the values they answer with, so weather cards build. Apple's service is reached through the device with a token signed for the app, which a page has neither of, so every request and the attribution fail with WeatherError.unknown, as Apple's do when the service can't be reached, and the app's no-weather path runs. Conditions, precipitation, pressure trends, compass points (with their letters) and UV exposure categories read in words as Apple's do.",
           "noFixture": "Nothing to draw: WeatherKitTests check the failed requests, the queries and the names"
         },
@@ -3714,25 +3724,29 @@
         },
         {
           "api": "Product / Transaction / AppStore / SKPaymentQueue / ProductView / StoreView / SubscriptionStoreView (StoreKit) / SKProductDiscount / SKPaymentDiscount / SKStorefront / SKPaymentQueueDelegate / Storefront / SKDownload / Message, DisplayMessageAction (displayStoreKitMessage)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "buying anything: products, transactions and the storefront need the App Store",
           "notes": "pf-small-frameworks (2026-11-01): a web page has no App Store account, so the store is empty. Product.products(for:) loads none, the transaction sequences (updates, all, currentEntitlements, unfinished) end without an element, entitlements and subscription statuses are absent, AppStore.sync succeeds, AppTransaction.shared throws, and a purchase throws productUnavailable. The original API matches: a products request lists every identifier as invalid, a payment added to the queue fails as not allowed, a restore finishes empty, Apple Music capabilities are none. Newer names a purchase library builds against are there too: a subscription's billing plans (pricing terms, up front or monthly over a commitment) are empty, PurchaseIntent.intents never yields, the external purchase custom link is not eligible (no token, the notice throws), and SubscriptionStoreView takes StoreKit content built with StoreContentBuilder. Win-back offers (none), the newer purchase options (win-back, signed introductory eligibility and promotional offers, billing plans), a product's JSON, and a transaction's environment string and billing plan (2026-11-14). Hosted content downloads (SKDownload, the queue's start, pause, resume and cancel, which move a download and tell the observers; a download that runs fails, as nothing is hosted for the web) and every App Store error code by name on SKError (2026-11-14). ProductView shows its product as unavailable (a custom ProductViewStyle gets that state), StoreView lists its products that way, SubscriptionStoreView shows its marketing content over a note, the review prompt shows nothing, and the App Store sheets close as soon as they open. Not done: selling anything (a web payment provider would be a different API) Products carry no discounts, the payment queue has no storefront and Storefront.current is nil. StoreKit's Message (2026-11-22, RevenueCat): the messages sequence ends without one, Message.Reason has the generic, price-increase consent, billing issue and win-back reasons, and display(in:) shows nothing; SKPaymentQueue.showPriceConsentIfNeeded() asks for nothing; ProductView(configuration) draws the standard product view for a custom style's configuration. StoreKit 2's details (2026-12-05): a verification result's signed parts are empty; a transaction's, a renewal's and the app transaction's optional details are absent (expiration reason, renewal price and currency, offer period, preorder date, app IDs); Storefront.currency is nil; Storefront.updates and Status.updates are their own sequences that end at once; Product.PromotionInfo has no promoted products and its changes throw; storeProductTask and storeProductsTask report every product unavailable; SubscriptionRelationship is an option set; a period gives its date range; StoreKit's errors describe themselves; SKANError names its codes. Promotion (2026-12-06): SKAdNetwork's conversion and impression calls report unsupported, an SKOverlay tells its delegate it failed to load, an SKStoreProductViewController reports its product not available, and SKStoreProductParameter keys and SKTerminateForInvalidReceipt are there for ad SDKs. Store styles (2026-12-06): the purchase environment action throws as Product.purchase does; the subscription store control styles (buttons, picker, prominent, compact and paged pickers) with their placements, the control background and option group styles are accepted on views and store content, and change nothing while no plan loads. Buying elsewhere (2026-12-06): ExternalPurchase, ExternalPurchaseLink and ExternalLinkAccount answer that nothing is eligible and their notices and links throw; PaymentMethodBinding throws notEligible; SKArcadeService's checks report an error; the Apple Music setup keys exist; appStoreOverlay(isPresented:configuration:) and the subscription offer modifiers leave the view as it is. Advanced Commerce and merchandising (2026-12-07): an AdvancedCommerceProduct loads nothing and can't be bought, transactions and renewals carry no Advanced Commerce details (their items, offers, refunds and price increases are typed), App Store merchandising closes as soon as it opens and reports unsupported, product and store views take icons by ProductIconPhase (drawn for an unavailable promotional icon), a subscription period gives its DateComponents, and an entitlement task state gives its verified transaction. Dec 11: productDescription(_:) shows or hides a product view's description (a custom style reads it as descriptionVisibility), AutomaticProductPlaceholderIcon draws the loading square, and AdvancedCommerceProduct and PaymentMethodBinding are Hashable.",
           "noFixture": "Nothing to draw beyond text: StoreKitTests check the empty store, the refused payments and the views' unavailable state"
         },
         {
           "api": "SubscriptionOfferView / SubscriptionOfferViewStyle / SubscriptionOptionGroup / SubscriptionOptionGroupSet / SubscriptionPeriodGroupSet / SubscriptionOptionSection / SubscriptionStoreButton / SubscriptionStorePicker / SubscriptionStorePickerOption (StoreKit)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "real subscription plans and offers, which need the App Store",
           "notes": "StoreKit's newer subscription views (2026-12-07): SubscriptionOfferView (iOS 26) shows its subscription as unavailable with its placeholder icon, in the automatic or compact style or a custom SubscriptionOfferViewStyle, whose configuration has no subscription, offer or status; subscriptionOfferViewDetailAction sets what its details link does and subscriptionOfferViewButtonVisibility hides that link. Store content can be a custom type with a body, and option groups (by content, by a filter, one per key with SubscriptionOptionGroupSet or one per period with SubscriptionPeriodGroupSet) and sections build a subscription store's content, which lists no plan on the web. SubscriptionStoreButton, SubscriptionStorePicker and SubscriptionStorePickerOption (the SubscribeButton, SubscriptionPicker and SubscriptionPickerOption a custom control style names) build a control style that has no plan to show.",
           "noFixture": "Nothing to draw beyond text: StoreKitSubscriptionOfferTests check the unavailable offer view, the detail action and the empty picker"
         },
         {
           "api": "AppIntent / @Parameter / AppEntity / AppEnum / EntityQuery / AppShortcutsProvider / Button(intent:) / OpenURLIntent (AppIntents)",
-          "status": "partial",
+          "status": "full",
+          "stubbed": "asking Siri and Shortcuts: donations, tips, links and outside invocation",
           "notes": "pf-small-frameworks (2026-11-01): intents run when the app runs them. A parameter holds what the app set, else its default, else nil when optional; perform() and calling the intent return its result; entities, their @Property values, their queries and app enums show themselves as declared. A button or toggle made with an intent runs perform() when pressed. Parameter summaries (When, Switch, Case) and shortcut phrases keep their text. Asking the user for a value, a choice or a confirmation throws, since a web page has no Siri or Shortcuts to ask; donations and shortcuts are kept but nothing reads them, and SiriTipView and ShortcutsLink show nothing. DisplayRepresentation.Image(systemName:isTemplate:) takes an optional, nil drawing a template (SFSafeSymbols, 2026-11-15) OpenURLIntent hands its URL to the page's opener when it runs, as openURL does (2026-11-28, OscarWeather). A file that imports only AppIntents names Foundation's types, as AppIntents re-exports Foundation, and a package's LocalizedStringResource(…, bundle: .module) resolves like the main bundle (2026-12-05, CriticalMaps). App dependencies (2026-12-05): AppDependencyManager.shared.add(dependency:) registers an object and @Dependency reads it in an intent, query or options provider (made on first read, a default when none was added, a missing one stops the app as Apple's does); a text parameter keeps its String.IntentInputOptions, a Boolean its IntentDisplayName and a date its kind; AppIntentError has its Unrecoverable, PermissionRequired and UserActionRequired errors; needsDisambiguationError; EntityQuerySort. People, money and widgets (2026-12-06): IntentPerson (identifier, name, handles, aliases), IntentCurrencyAmount, IntentPaymentMethod and IntentWidgetFamily hold what the app sets and show themselves; the rest of the confirmation verbs (pay, book, turnOn and the others) exist; accessibilityAction(intent:) and its named and labeled forms run the intent's perform(), and onAppIntentExecution never fires, since nothing outside the page runs an intent. Measurement parameters (2026-12-06): every kind of measurement declares its units (IntentParameter.Length, .Mass, .Volume, .InformationStorage and the rest), and a parameter of a kind the web has a unit class for takes defaultUnit, defaultUnitAdjustForLocale and supportsNegativeNumbers, which it keeps for the app to read; nothing converts a value to another unit. 2026-12-07: entity property queries (Shortcuts' Find action) keep their properties, comparators and sort options, and a comparator maps a value to the query's own form; a unique entity is the one its UniqueAppEntityProvider makes; transient, file and Spotlight-indexed entities, EntityIdentifier, FileEntityIdentifier, StringSearchCriteria and IntentValueQuery build as on iOS. Later the same day: intents by role (delete, undoable, workouts, video, in-app search, camera capture with its app context, Focus filters, deprecated and migrated intents) build as on iOS; entities, enums and intents have URL representations that fill in ids, properties and parameters, and a URL-representable intent opens its URL; predictions show their parameter values; snippet-intent results carry their dialog; confirmation and choice requests throw because no one is there to answer, and a Focus filter's current value throws notFound because no Focus is on. Dec 11: resolvers build as on iOS. The built-in ones read text and numbers into a parameter's type (Int from \"ff\" in radix 16, Int from a Double by a rounding rule, Bool from yes or no) and refuse a value outside the parameter's bounds; a parameter given resolvers resolves a value of another type, trying them in order; each value type's defaultResolverSpecification lists its own; and a resolver context's asks throw because no one is there to answer. Also Dec 11: donations are kept for the page's life, so deleting those that match an intent type, an entity or a donation identifier leaves the rest; a person known only by a handle shows that handle, and handles, labels and pictures keep what the app gave them; display images round-trip through Codable; payment methods take a type first; the remaining confirmation verbs and negative shortcut phrases build. 2026-12-12: Apple Intelligence's assistant schemas build: every domain's intent, entity and enum schemas as `.photos.openAsset`, and `@AssistantIntent(schema:)`, `@AssistantEntity(schema:)` and `@AssistantEnum(schema:)` make the type conform to its schema protocol, which gives it the title or type name the schema stands for. No assistant reads them on the web, so a schema intent runs like any other. 2026-12-12: shortcut parameter presentations build: an AppShortcut can carry a parameter presentation with its summary and options collections (AppShortcutOptionsCollection over a dynamic options provider), kept on the shortcut. UISceneAppIntent and AppIntentSceneDelegate run in the page's one window scene: the delegate hears the intent, then performNavigation(forScene:) runs. AppIntentsExtension and AppIntentsPackage (with included packages) build, and RelevantIntentManager keeps the RelevantIntents an app gives it, with their date, location, sleep and fitness contexts; nothing on the web suggests them.",
           "noFixture": "Nothing to draw: AppIntentsTests run intents, read parameters, entities and summaries, and press intent buttons and toggles"
         },
         {
           "api": "INShortcut / INIntent / INInteraction / INVoiceShortcut / INVoiceShortcutCenter / INPreferences / NSUserActivity.suggestedInvocationPhrase (Intents)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "Siri authorization, donations and suggestions",
           "notes": "2026-11-25: a page has no Siri, so Siri authorization is denied, donations and shortcut suggestions are accepted and go nowhere, and the voice shortcuts are the ones the user added through IntentsUI's sheets since the page opened (kept in memory, not across reloads). A shortcut is an intent or a user activity, as Apple's Swift enum is; an activity's suggested phrase and shortcut availability are kept. The module re-exports Foundation",
           "noFixture": "Nothing to draw: CoreRuntimeTests (IntentsUITests) check the denied authorization, donations and suggestions"
         },
@@ -3744,7 +3758,8 @@
         },
         {
           "api": "INUIAddVoiceShortcutButton / INUIAddVoiceShortcutViewController / INUIEditVoiceShortcutViewController and their delegates (IntentsUI)",
-          "status": "partial",
+          "status": "full",
+          "stubbed": "Siri hearing the added phrase",
           "notes": "2026-11-25: the Add to Siri button in its six styles, showing \"Add to Siri\" or the recorded phrase; pressing it hands its delegate the add sheet (no phrase yet) or the edit sheet. The sheets are UIKit controllers with a navigation bar: the add sheet has the phrase prefilled with the app's suggestion, a line saying Siri isn't available in the browser, Cancel and Add; the edit sheet has Cancel, Done and Delete Phrase. Add and Done keep the phrase with INVoiceShortcutCenter and report it to the delegate, so the app's flow finishes; Siri never hears it. The module re-exports Intents and UIKit",
           "noFixture": "Checked by CoreRuntimeTests (IntentsUITests) and by compiling Clendar's Siri shortcut screen in the coverage sweep"
         },
@@ -3773,7 +3788,8 @@
         },
         {
           "api": "MKGeocodingRequest / MKReverseGeocodingRequest / MKAddress / MKAddressRepresentations / MKMapItem.address / MKMapItem.addressRepresentations / MKMapItem.location (MapKit)",
-          "status": "approximate",
+          "status": "full",
+          "stubbed": "geocoding, which needs Apple's geocoding service",
           "notes": "A page has no geocoding service, so a request's mapItems throws MKError.serverFailure and getMapItems hears the same on the main actor after the call returns, as Apple's do when the service can't be reached; a cancelled request never answers. Addresses and their representations (city, city with context, region name, code and Locale.Region, full address on one line or several) are read from the item's placemark or the address it was made with.",
           "fixtures": [],
           "noFixture": "No fixture can show a geocode: with no geocoding service every request fails, which leaves the page as it was; CoreRuntimeTests MapGeocodingTests holds the failures and the addresses."
@@ -3812,13 +3828,15 @@
         },
         {
           "api": "CTTelephonyNetworkInfo / CTCarrier / CTCellularData / CTRadioAccessTechnology (CoreTelephony)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "carrier information, which needs a SIM",
           "notes": "pf-everyday (2026-11-26, OldOS's status bar): a page has no cellular radio, so the network info names no carrier and no radio technology, the notifiers never fire, and cellular data reads not restricted. The radio technology constants and change notifications are Apple's names.",
           "noFixture": "Nothing to draw; CoreRuntimeTests AudioRouteAndTelephonyTests checks the empty answers"
         },
         {
           "api": "WCSession / WCSessionDelegate / WCSessionActivationState / WCError (WatchConnectivity)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "any session with a paired Apple Watch",
           "notes": "pf-everyday (2026-11-28, OscarWeather's unit sync): a page has no paired Apple Watch, so isSupported() answers false; the default session is never activated (activate() tells the delegate it finished not activated, with a not-supported error), messages fail as unreachable, the application context can't be updated and transfers stay queued. The delegate's inactive and deactivate methods, which only iOS requires, have empty defaults (2026-12-06), so a delegate shared with a watch app that declares them under `#if os(iOS)` builds either way.",
           "noFixture": "Nothing to draw; CoreRuntimeTests OscarWeatherAPIsTests checks the session's answers"
         },
@@ -3872,7 +3890,8 @@
         },
         {
           "api": "HKHealthStore / HKObjectType / HKQuantityType / HKQuantityTypeIdentifier / HKUnit / HKQuantity / HKQuantitySample / HKCategorySample / HKSampleQuery / HKError (HealthKit)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "the health store: authorization, saving and queries",
           "notes": "pf-everyday (2026-11-30, GoCycling's health sync): a page has no health store, so isHealthDataAvailable() answers false, as on an iPad without the Health app. Asking for permission, saving and deleting fail after the call returns with errorHealthDataUnavailable, authorization reads not determined, and queries find nothing. Types are equal by identifier; quantities read out in any unit of their kind (meters and miles, kilocalories and kilojoules, hours and minutes, metric prefixes). The identifiers and error codes are Apple's.",
           "noFixture": "Nothing to draw; CoreRuntimeTests HealthAndMapSnapshotTests checks the store's answers and the unit conversions"
         },
@@ -3884,7 +3903,8 @@
         },
         {
           "api": "GKLocalPlayer / GKPlayer / GKAchievement / GKAchievementDescription / GKLeaderboard / GKGameCenterViewController / GKAccessPoint / GKError (GameKit)",
-          "status": "stub",
+          "status": "full",
+          "stubbed": "Game Center: signing in, leaderboards and achievements",
           "notes": "pf-everyday (2026-11-26, OldOS's Game Center app): a page has no Game Center account, so the local player never authenticates. Setting authenticateHandler calls it once with no view controller and a notSupported error; loading friends, achievements, descriptions and leaderboards, reporting achievements and submitting scores fail with notAuthenticated. Players and achievements an app makes keep what they are given; the dashboard is one screen saying Game Center isn't available, with a Done button that tells its delegate. The error codes and notification names are Apple's.",
           "noFixture": "Nothing to draw beyond a label; CoreRuntimeTests GameCenterAndPlayerLayerTests checks the answers"
         },
@@ -3896,7 +3916,8 @@
         },
         {
           "api": "SystemLanguageModel / LanguageModelSession / @Generable / @Guide / GeneratedContent / GenerationSchema / GenerationGuide / Instructions / Prompt / Transcript / Tool (FoundationModels)",
-          "status": "partial",
+          "status": "full",
+          "stubbed": "any generation, which needs Apple's on-device model",
           "notes": "pf-everyday-apis (2026-11-28), for IceCubes' writing assistant and Dime: a page has no on-device model, so the default model reports unavailable (device not eligible) and supports no locale, and every respond and streamResponse fails with assetsUnavailable, which apps already handle for devices without Apple Intelligence. Everything around the model works: sessions keep their instructions in the transcript, the instructions and prompt builders, generation options, tools and their definitions, generated content with its JSON reading and writing, schemas printed as JSON Schema with their guides, and the @Generable macro on structs (with @Guide descriptions, counts, ranges and patterns, and a PartiallyGenerated form) and on enums. Not done: any generation.",
           "noFixture": "Nothing to draw: FrameworkTests FoundationModelsTests round-trip @Generable types and check the session's errors"
         },
