@@ -241,8 +241,9 @@ import WebFoundation
         defer { scene.keyboardFrame = nil }
 
         // No on-screen keyboard (a desktop, a hardware keyboard): a drag leaves the editing alone.
+        // (The drags start on the field: a press elsewhere ends its editing by itself.)
         field.becomeFirstResponder()
-        scene.pointerDown(at: CGPoint(x: 160, y: 100), type: .touch, time: 0)
+        scene.pointerDown(at: CGPoint(x: 100, y: 30), type: .touch, time: 0)
         scene.pointerMoved(to: CGPoint(x: 160, y: 200), time: 0.05)
         scene.pointerMoved(to: CGPoint(x: 160, y: 390), time: 0.1)
         scene.pointerMoved(to: CGPoint(x: 160, y: 390), time: 0.6)
@@ -251,8 +252,9 @@ import WebFoundation
         #expect(field.isFirstResponder)
 
         // With the keyboard up, the field keeps editing while the finger stays above it…
+        scroll.setContentOffset(.zero, animated: false)
         scene.keyboardFrame = CGRect(x: 0, y: 300, width: 320, height: 100)
-        scene.pointerDown(at: CGPoint(x: 160, y: 100), type: .touch, time: 2)
+        scene.pointerDown(at: CGPoint(x: 100, y: 30), type: .touch, time: 2)
         scene.pointerMoved(to: CGPoint(x: 160, y: 200), time: 2.05)
         scene.pointerMoved(to: CGPoint(x: 160, y: 290), time: 2.1)
         #expect(field.isFirstResponder)
@@ -266,13 +268,14 @@ import WebFoundation
 
         // .onDragWithAccessory closes it as the drag starts, as .onDrag does.
         scroll.keyboardDismissMode = .onDragWithAccessory
+        scroll.setContentOffset(.zero, animated: false)
         field.becomeFirstResponder()
-        scene.pointerDown(at: CGPoint(x: 160, y: 250), type: .touch, time: 4)
-        scene.pointerMoved(to: CGPoint(x: 160, y: 200), time: 4.05)
-        scene.pointerMoved(to: CGPoint(x: 160, y: 150), time: 4.1)
+        scene.pointerDown(at: CGPoint(x: 100, y: 30), type: .touch, time: 4)
+        scene.pointerMoved(to: CGPoint(x: 100, y: 60), time: 4.05)
         #expect(!field.isFirstResponder)
-        scene.pointerMoved(to: CGPoint(x: 160, y: 150), time: 4.6)
-        scene.pointerUp(at: CGPoint(x: 160, y: 150), time: 4.7)
+        scene.pointerMoved(to: CGPoint(x: 100, y: 90), time: 4.1)
+        scene.pointerMoved(to: CGPoint(x: 100, y: 90), time: 4.6)
+        scene.pointerUp(at: CGPoint(x: 100, y: 90), time: 4.7)
     }
 
     @Test func dragsDismissTheKeyboardAndTapsScrollToTop() {
