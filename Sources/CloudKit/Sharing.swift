@@ -1,7 +1,9 @@
 // Sharing: share metadata, participants, user identities, access requests and the operations that
 // fetch and accept them. They are plain values an app can build and read; with no iCloud account
 // in the browser, every request to look up, accept or join a share fails with
-// `CKError.notAuthenticated`, as on a signed-out device.
+// `CKError.notAuthenticated`, as on a signed-out device. Those requests are stubs only in a
+// browser and the desktop app, since iCloud needs an Apple account signed in on the device: each
+// warns once in the console (`_WebStub`).
 @_exported import WebFoundation
 
 /// The record type of shares.
@@ -255,6 +257,8 @@ open class CKFetchShareMetadataOperation: CKOperation, @unchecked Sendable {
     }
 
     override func _finish(with error: CKError) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKFetchShareMetadataOperation", "it ends with CKError.notAuthenticated in its result and completion blocks")
         fetchShareMetadataResultBlock?(.failure(error))
         fetchShareMetadataCompletionBlock?(error)
     }
@@ -275,6 +279,8 @@ open class CKAcceptSharesOperation: CKOperation, @unchecked Sendable {
     }
 
     override func _finish(with error: CKError) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKAcceptSharesOperation", "it ends with CKError.notAuthenticated in its result and completion blocks")
         acceptSharesResultBlock?(.failure(error))
         acceptSharesCompletionBlock?(error)
     }
@@ -295,6 +301,8 @@ open class CKFetchShareParticipantsOperation: CKOperation, @unchecked Sendable {
     }
 
     override func _finish(with error: CKError) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKFetchShareParticipantsOperation", "it ends with CKError.notAuthenticated in its result and completion blocks")
         fetchShareParticipantsResultBlock?(.failure(error))
         fetchShareParticipantsCompletionBlock?(error)
     }
@@ -313,6 +321,8 @@ open class CKShareRequestAccessOperation: CKOperation, @unchecked Sendable {
     }
 
     override func _finish(with error: CKError) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKShareRequestAccessOperation", "it ends with CKError.notAuthenticated in its result block")
         shareAccessRequestResultBlock?(.failure(error))
     }
 }
@@ -338,88 +348,146 @@ extension CKContainer {
     /// Where the user stands on a permission: with no account, the request can't complete.
     public func status(forApplicationPermission applicationPermission: ApplicationPermissions,
                        completionHandler: @escaping @Sendable (ApplicationPermissionStatus, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.status(forApplicationPermission:completionHandler:)", "its completion handler gets .couldNotComplete and CKError.notAuthenticated")
         completionHandler(.couldNotComplete, CKError._signedOut)
     }
     /// Asks the user for a permission: with no account, the request can't complete.
     public func requestApplicationPermission(_ applicationPermission: ApplicationPermissions,
                                              completionHandler: @escaping @Sendable (ApplicationPermissionStatus, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.requestApplicationPermission(_:completionHandler:)", "its completion handler gets .couldNotComplete and CKError.notAuthenticated")
         completionHandler(.couldNotComplete, CKError._signedOut)
     }
 
     // MARK: Share metadata
 
     public func fetchShareMetadata(with url: URL, completionHandler: @escaping @Sendable (CKShare.Metadata?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.fetchShareMetadata(with:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(nil, CKError._signedOut)
     }
     public func fetchShareMetadatas(for urls: [URL], shouldFetchRootRecord: Bool = false, rootRecordDesiredKeys: [CKRecord.FieldKey]? = nil,
                                     completionHandler: @escaping @Sendable (Result<[URL: Result<CKShare.Metadata, any Error>], any Error>) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.fetchShareMetadatas(for:shouldFetchRootRecord:rootRecordDesiredKeys:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(.failure(CKError._signedOut))
     }
     public func shareMetadata(for url: URL, shouldFetchRootRecord: Bool = false, rootRecordDesiredKeys: [CKRecord.FieldKey]? = nil) async throws -> CKShare.Metadata {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.shareMetadata(for:shouldFetchRootRecord:rootRecordDesiredKeys:)", "it throws CKError.notAuthenticated")
         throw CKError._signedOut
     }
     public func shareMetadatas(for urls: [URL], shouldFetchRootRecord: Bool = false,
                                rootRecordDesiredKeys: [CKRecord.FieldKey]? = nil) async throws -> [URL: Result<CKShare.Metadata, any Error>] {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.shareMetadatas(for:shouldFetchRootRecord:rootRecordDesiredKeys:)", "it throws CKError.notAuthenticated")
         throw CKError._signedOut
     }
 
     // MARK: Accepting shares
 
     public func accept(_ metadata: CKShare.Metadata, completionHandler: @escaping @Sendable (CKShare?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.accept(_:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(nil, CKError._signedOut)
     }
     public func accept(_ metadatas: [CKShare.Metadata],
                        completionHandler: @escaping @Sendable (Result<[CKShare.Metadata: Result<CKShare, any Error>], any Error>) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.accept(_:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(.failure(CKError._signedOut))
     }
-    public func accept(_ metadata: CKShare.Metadata) async throws -> CKShare { throw CKError._signedOut }
+    public func accept(_ metadata: CKShare.Metadata) async throws -> CKShare {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.accept(_:)", "it throws CKError.notAuthenticated")
+        throw CKError._signedOut
+    }
     public func accept(_ metadatas: [CKShare.Metadata]) async throws -> [CKShare.Metadata: Result<CKShare, any Error>] {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.accept(_:)", "it throws CKError.notAuthenticated")
         throw CKError._signedOut
     }
 
     /// Asks the owners of shares to let the current user join.
-    public func requestShareAccess(for urls: [URL]) async throws -> [URL: Result<Void, any Error>] { throw CKError._signedOut }
+    public func requestShareAccess(for urls: [URL]) async throws -> [URL: Result<Void, any Error>] {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.requestShareAccess(for:)", "it throws CKError.notAuthenticated")
+        throw CKError._signedOut
+    }
 
     // MARK: Share participants
 
     public func fetchShareParticipant(withEmailAddress emailAddress: String,
                                       completionHandler: @escaping @Sendable (CKShare.Participant?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.fetchShareParticipant(withEmailAddress:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(nil, CKError._signedOut)
     }
     public func fetchShareParticipant(withPhoneNumber phoneNumber: String,
                                       completionHandler: @escaping @Sendable (CKShare.Participant?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.fetchShareParticipant(withPhoneNumber:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(nil, CKError._signedOut)
     }
     public func fetchShareParticipant(withUserRecordID userRecordID: CKRecord.ID,
                                       completionHandler: @escaping @Sendable (CKShare.Participant?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.fetchShareParticipant(withUserRecordID:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(nil, CKError._signedOut)
     }
     public func fetchShareParticipants(forEmailAddresses emailAddresses: [String],
                                        completionHandler: @escaping @Sendable (Result<[String: Result<CKShare.Participant, any Error>], any Error>) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.fetchShareParticipants(forEmailAddresses:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(.failure(CKError._signedOut))
     }
     public func fetchShareParticipants(forPhoneNumbers phoneNumbers: [String],
                                        completionHandler: @escaping @Sendable (Result<[String: Result<CKShare.Participant, any Error>], any Error>) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.fetchShareParticipants(forPhoneNumbers:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(.failure(CKError._signedOut))
     }
     public func fetchShareParticipants(forUserRecordIDs userRecordIDs: [CKRecord.ID],
                                        completionHandler: @escaping @Sendable (Result<[CKRecord.ID: Result<CKShare.Participant, any Error>], any Error>) -> Void) {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.fetchShareParticipants(forUserRecordIDs:completionHandler:)", "its completion handler gets CKError.notAuthenticated")
         completionHandler(.failure(CKError._signedOut))
     }
 
-    public func shareParticipant(forEmailAddress emailAddress: String) async throws -> CKShare.Participant { throw CKError._signedOut }
-    public func shareParticipant(forPhoneNumber phoneNumber: String) async throws -> CKShare.Participant { throw CKError._signedOut }
-    public func shareParticipant(forUserRecordID userRecordID: CKRecord.ID) async throws -> CKShare.Participant { throw CKError._signedOut }
+    public func shareParticipant(forEmailAddress emailAddress: String) async throws -> CKShare.Participant {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.shareParticipant(forEmailAddress:)", "it throws CKError.notAuthenticated")
+        throw CKError._signedOut
+    }
+    public func shareParticipant(forPhoneNumber phoneNumber: String) async throws -> CKShare.Participant {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.shareParticipant(forPhoneNumber:)", "it throws CKError.notAuthenticated")
+        throw CKError._signedOut
+    }
+    public func shareParticipant(forUserRecordID userRecordID: CKRecord.ID) async throws -> CKShare.Participant {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.shareParticipant(forUserRecordID:)", "it throws CKError.notAuthenticated")
+        throw CKError._signedOut
+    }
     public func shareParticipants(forEmailAddresses emailAddresses: [String]) async throws -> [String: Result<CKShare.Participant, any Error>] {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.shareParticipants(forEmailAddresses:)", "it throws CKError.notAuthenticated")
         throw CKError._signedOut
     }
     public func shareParticipants(forPhoneNumbers phoneNumbers: [String]) async throws -> [String: Result<CKShare.Participant, any Error>] {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.shareParticipants(forPhoneNumbers:)", "it throws CKError.notAuthenticated")
         throw CKError._signedOut
     }
     public func shareParticipants(forUserRecordIDs userRecordIDs: [CKRecord.ID]) async throws -> [CKRecord.ID: Result<CKShare.Participant, any Error>] {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.shareParticipants(forUserRecordIDs:)", "it throws CKError.notAuthenticated")
         throw CKError._signedOut
     }
     public func shareParticipants(for lookupInfos: [CKUserIdentity.LookupInfo]) async throws -> [CKUserIdentity.LookupInfo: Result<CKShare.Participant, any Error>] {
+        // Stub only (SwiftUI Web): iCloud needs an Apple account signed in on the device, which a page and the desktop app never have.
+        _WebStub.used("CKContainer.shareParticipants(for:)", "it throws CKError.notAuthenticated")
         throw CKError._signedOut
     }
 }

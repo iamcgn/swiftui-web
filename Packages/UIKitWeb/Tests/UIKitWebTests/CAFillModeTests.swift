@@ -95,7 +95,7 @@ import UIKit
         layer.add(kept, forKey: "kept")
         _ = scene.advanceFrame(elapsed: 0.5)
         #expect(x(layer) == 20)
-        #expect(layer.animationKeys() == ["kept"] && layer.animation(forKey: "kept") === kept)
+        #expect(layer.animationKeys() == ["kept"] && (layer.animation(forKey: "kept") as? CABasicAnimation)?.duration == kept.duration)
         #expect(stops.stops == [true])
         // Taking it off later tells the delegate nothing more: it finished already.
         layer.removeAnimation(forKey: "kept")

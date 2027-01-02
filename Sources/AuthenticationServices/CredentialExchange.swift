@@ -6,7 +6,9 @@
 // items, collections and credentials, compared and coded as Apple's are, so an app can build,
 // read and save them. A page has no system credential manager to hand them to or take them
 // from, so asking to export ends with `ASAuthorizationError.credentialExport` and importing
-// with `.credentialImport`, as on a device with no manager that takes part.
+// with `.credentialImport`, as on a device with no manager that takes part. Exporting and
+// importing are stubs only in a browser and the desktop app, which have no system credential
+// manager: each warns once in the console (`_WebStub`).
 //
 // Reporting passkeys goes to the browser's WebAuthn Signal API (`PublicKeyCredential`'s
 // `signalUnknownCredential`, `signalAllAcceptedCredentials` and `signalCurrentUserDetails`),
@@ -17,6 +19,7 @@
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import SwiftUI
 import AuthenticationServicesHost
@@ -509,11 +512,15 @@ public final class ASCredentialExportManager: NSObject, @unchecked Sendable {
 
     /// Asks the person which credential manager receives the export: none takes part in a page.
     public func requestExport(for extensionBundleIdentifier: String? = nil) async throws -> ExportOptions {
+        // Stub only (SwiftUI Web): credential exchange goes through the system's credential managers, which a page and the desktop app lack.
+        _WebStub.used("ASCredentialExportManager.requestExport(for:)", "it fails with ASAuthorizationError.credentialExport")
         throw ASAuthorizationError(.credentialExport)
     }
 
     /// Sends `credentialData` to the chosen credential manager: none was chosen in a page.
     public func exportCredentials(_ credentialData: ASExportedCredentialData) async throws {
+        // Stub only (SwiftUI Web): credential exchange goes through the system's credential managers, which a page and the desktop app lack.
+        _WebStub.used("ASCredentialExportManager.exportCredentials(_:)", "it fails with ASAuthorizationError.credentialExport")
         throw ASAuthorizationError(.credentialExport)
     }
 }
@@ -524,6 +531,8 @@ public final class ASCredentialImportManager: NSObject, @unchecked Sendable {
 
     /// The export that `token` names: a page receives none.
     public func importCredentials(token: UUID) async throws -> ASExportedCredentialData {
+        // Stub only (SwiftUI Web): credential exchange goes through the system's credential managers, which a page and the desktop app lack.
+        _WebStub.used("ASCredentialImportManager.importCredentials(token:)", "it fails with ASAuthorizationError.credentialImport")
         throw ASAuthorizationError(.credentialImport)
     }
 }

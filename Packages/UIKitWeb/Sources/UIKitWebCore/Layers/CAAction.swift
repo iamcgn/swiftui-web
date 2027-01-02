@@ -36,7 +36,9 @@ extension CAAnimation: CAAction {
 
 /// The animation `action(forKey:)` gives for a change no one else claims: the change runs as
 /// the transaction's implicit animation.
-final class CAImplicitAnimation: CABasicAnimation {}
+final class CAImplicitAnimation: CABasicAnimation {
+    override func _blankCopy() -> CAAnimation { CAImplicitAnimation(keyPath: nil) }
+}
 
 extension AnimatableProperty {
     /// The key a change to the property asks its layer's actions for: the property's name.

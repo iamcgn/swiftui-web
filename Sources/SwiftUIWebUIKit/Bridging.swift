@@ -85,17 +85,32 @@ extension Image {
 extension Font {
     /// Creates a SwiftUI font from a UIKit font: the same text style, the same named font at
     /// its size (a bundled font, or one made from a Core Text font), or the same size and weight.
+    /// The system font's design, italic and tabular figures carry over too (a rounded, serif or
+    /// monospaced system font, `italicSystemFont`, `monospacedDigitSystemFont`).
     public init(_ uiFont: UIFont) {
         // UIFont's weight is the CSS weight UIKitWeb resolved it to.
         let weight = Font.Weight(uiFont.weight.css)
+        let resolved = uiFont.resolved
+        var font: Font
         if uiFont.familyName != ".AppleSystemUIFont" {
             let custom = Font.custom(uiFont.fontName, fixedSize: uiFont.pointSize)
-            self = uiFont.weight == .regular ? custom : custom.weight(weight)
-        } else if let style = uiFont.textStyle, let textStyle = Self.textStyle(for: style) {
-            self = Font.system(textStyle, weight: uiFont.weight == .regular ? nil : weight)
+            font = uiFont.weight == .regular ? custom : custom.weight(weight)
         } else {
-            self = Font.system(size: uiFont.pointSize, weight: weight)
+            let design: Font.Design? = switch resolved.family {
+            case "system-rounded": .rounded
+            case "system-serif": .serif
+            case "system-monospaced": .monospaced
+            default: nil
+            }
+            if let style = uiFont.textStyle, let textStyle = Self.textStyle(for: style) {
+                font = Font.system(textStyle, design: design, weight: uiFont.weight == .regular ? nil : weight)
+            } else {
+                font = Font.system(size: uiFont.pointSize, weight: weight, design: design)
+            }
         }
+        if resolved.italic { font = font.italic() }
+        if resolved.tabularDigits { font = font.monospacedDigit() }
+        self = font
     }
 
     private static func textStyle(for style: UIFont.TextStyle) -> Font.TextStyle? {

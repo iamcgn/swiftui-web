@@ -2,11 +2,14 @@
 // Music capabilities. On the web the store has no products and payments are not allowed, so a
 // product request lists every identifier as invalid, a payment added to the queue fails, and a
 // restore finishes with nothing restored. Callbacks run before the call that starts them
-// returns (the App Store answers later on a device).
+// returns (the App Store answers later on a device). These are stubs only in a browser and the
+// desktop app, since neither can reach the App Store or Apple Music: each call that asks one
+// warns once in the console (`_WebStub`) and answers as above.
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import SwiftUI
 
@@ -197,6 +200,8 @@ open class SKProductsRequest: SKRequest {
     }
 
     open override func start() {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKProductsRequest.start()", "no product loads: every identifier is listed as invalid")
         guard !cancelled, let delegate else { return }
         let response = SKProductsResponse(products: [], invalidProductIdentifiers: productIdentifiers.sorted())
         (delegate as? any SKProductsRequestDelegate)?.productsRequest(self, didReceive: response)
@@ -219,6 +224,8 @@ open class SKReceiptRefreshRequest: SKRequest {
     }
 
     open override func start() {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKReceiptRefreshRequest.start()", "the request fails with SKError.Code.unknown and no receipt is issued")
         guard !cancelled, let delegate else { return }
         delegate.request(self, didFailWithError: SKError(.unknown))
     }
@@ -392,7 +399,11 @@ open class SKPaymentQueue: NSObject {
     open class func `default`() -> SKPaymentQueue { shared }
 
     /// Whether the customer can make payments: never on the web.
-    open class func canMakePayments() -> Bool { false }
+    open class func canMakePayments() -> Bool {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKPaymentQueue.canMakePayments()", "it is false")
+        return false
+    }
 
     /// The transactions waiting in the queue.
     open private(set) var transactions: [SKPaymentTransaction] = []
@@ -417,6 +428,8 @@ open class SKPaymentQueue: NSObject {
 
     /// Adds a payment. It fails at once: there is no store to pay on the web.
     open func add(_ payment: SKPayment) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKPaymentQueue.add(_:)", "every payment fails with SKError.paymentNotAllowed")
         let transaction = SKPaymentTransaction(payment: payment, state: .failed, error: SKError(.paymentNotAllowed))
         transactions.append(transaction)
         for observer in transactionObservers {
@@ -436,6 +449,8 @@ open class SKPaymentQueue: NSObject {
     /// Restores the customer's purchases: there are none on the web, so the restore finishes
     /// with nothing restored.
     open func restoreCompletedTransactions() {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKPaymentQueue.restoreCompletedTransactions()", "the restore finishes with nothing restored")
         for observer in transactionObservers {
             observer.paymentQueueRestoreCompletedTransactionsFinished(self)
         }
@@ -448,6 +463,8 @@ open class SKPaymentQueue: NSObject {
     /// Starts downloading hosted content. Nothing is hosted for the web, so each download
     /// that has not ended fails at once.
     open func start(_ downloads: [SKDownload]) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKPaymentQueue.start(_:)", "each download that has not ended fails")
         update(downloads) { $0.state = .failed }
     }
 
@@ -458,6 +475,8 @@ open class SKPaymentQueue: NSObject {
 
     /// Resumes paused downloads: like starting them, they fail on the web.
     open func resume(_ downloads: [SKDownload]) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKPaymentQueue.resume(_:)", "each paused download fails")
         update(downloads.filter { $0.state == .paused }) { $0.state = .failed }
     }
 
@@ -482,22 +501,37 @@ open class SKPaymentQueue: NSObject {
     /// as Apple's is, so `#selector(SKPaymentQueue.presentCodeRedemptionSheet)` names it
     /// (RevenueCat's StoreKit workarounds).
     #if canImport(ObjectiveC)
-    @objc open func presentCodeRedemptionSheet() {}
+    @objc open func presentCodeRedemptionSheet() {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKPaymentQueue.presentCodeRedemptionSheet()", "no sheet shows")
+    }
     #else
-    open func presentCodeRedemptionSheet() {}
+    open func presentCodeRedemptionSheet() {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKPaymentQueue.presentCodeRedemptionSheet()", "no sheet shows")
+    }
     #endif
 
     /// Asks the customer to consent to a subscription's price increase when the App Store has
     /// one waiting (RevenueCat's deferred price-consent sheet). The web has none, so nothing shows.
-    open func showPriceConsentIfNeeded() {}
+    open func showPriceConsentIfNeeded() {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKPaymentQueue.showPriceConsentIfNeeded()", "no consent sheet shows")
+    }
 }
 
 // MARK: - Review prompt
 
 /// The App Store rating prompt. The web has none, so asking shows nothing.
 open class SKStoreReviewController: NSObject {
-    open class func requestReview() {}
-    open class func requestReview(in windowScene: UIWindowScene) {}
+    open class func requestReview() {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKStoreReviewController.requestReview()", "no rating prompt shows")
+    }
+    open class func requestReview(in windowScene: UIWindowScene) {
+        // Stub only (SwiftUI Web): the App Store needs a device signed in to an Apple account, which a page and the desktop app lack.
+        _WebStub.used("SKStoreReviewController.requestReview(in:)", "no rating prompt shows")
+    }
 }
 
 // MARK: - Apple Music
@@ -527,22 +561,32 @@ open class SKCloudServiceController: NSObject {
     open class func authorizationStatus() -> SKCloudServiceAuthorizationStatus { .restricted }
 
     open class func requestAuthorization(_ handler: @escaping (SKCloudServiceAuthorizationStatus) -> Void) {
+        // Stub only (SwiftUI Web): Apple Music needs a device signed in to an Apple Music account, which a page and the desktop app lack.
+        _WebStub.used("SKCloudServiceController.requestAuthorization(_:)", "the answer is .restricted")
         handler(.restricted)
     }
 
     open func requestCapabilities(completionHandler: @escaping (SKCloudServiceCapability, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): Apple Music needs a device signed in to an Apple Music account, which a page and the desktop app lack.
+        _WebStub.used("SKCloudServiceController.requestCapabilities(completionHandler:)", "the answer is no capabilities")
         completionHandler([], nil)
     }
 
     open func requestStorefrontCountryCode(completionHandler: @escaping (String?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): Apple Music needs a device signed in to an Apple Music account, which a page and the desktop app lack.
+        _WebStub.used("SKCloudServiceController.requestStorefrontCountryCode(completionHandler:)", "it fails with SKError.cloudServiceNetworkConnectionFailed")
         completionHandler(nil, SKError(.cloudServiceNetworkConnectionFailed))
     }
 
     open func requestStorefrontIdentifier(completionHandler: @escaping (String?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): Apple Music needs a device signed in to an Apple Music account, which a page and the desktop app lack.
+        _WebStub.used("SKCloudServiceController.requestStorefrontIdentifier(completionHandler:)", "it fails with SKError.cloudServiceNetworkConnectionFailed")
         completionHandler(nil, SKError(.cloudServiceNetworkConnectionFailed))
     }
 
     open func requestUserToken(forDeveloperToken developerToken: String, completionHandler: @escaping (String?, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): Apple Music needs a device signed in to an Apple Music account, which a page and the desktop app lack.
+        _WebStub.used("SKCloudServiceController.requestUserToken(forDeveloperToken:completionHandler:)", "it fails with SKError.cloudServicePermissionDenied")
         completionHandler(nil, SKError(.cloudServicePermissionDenied))
     }
 }

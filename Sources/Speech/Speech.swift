@@ -5,6 +5,10 @@
 // exactly what the app's audio tap delivered, and nothing leaves the device. Partial results
 // are cumulative, as Apple's are; the one final result comes when the audio ends.
 // Written against Scrumdinger's SpeechService.
+// In a browser without an on-device recogniser for appended audio (no host, or the host answers
+// unavailable), a recognition task is a stub only: it fails, as a desktop app could one day
+// recognise instead; so is reading a compressed audio file for a URL request, as only WAV and CAF
+// of linear PCM are read. Each warns once (`_WebStub.pageOnly`); the paths that work stay silent.
 @_exported import WebFoundation   // as Apple's Speech re-exports Foundation
 @_exported import SpeechRecognitionHost
 // As Apple's Speech re-exports AVFoundation (CoreMedia's times included): SpeechAnalyzer's
@@ -389,11 +393,16 @@ public final class SFSpeechRecognitionTask {
             guard let audio = try? AVAudioFile(forReading: url),
                   let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(max(audio.length, 1))),
                   (try? audio.read(into: buffer)) != nil else {
+                if (try? Data(contentsOf: url)) != nil {
+                    // Stub only (SwiftUI Web): a page decodes no compressed audio (AAC, MP3, ALAC) for recognition.
+                    _WebStub.pageOnly("SFSpeechURLRecognitionRequest.init(url:)", "a file that isn't WAV or CAF of linear PCM can't be read, so the task fails with an error")
+                }
                 fail(SFSpeechError("Speech: the audio file could not be read"), onError)
                 return
             }
             file = (buffer._samples(channel: 0), audio.processingFormat.sampleRate)
         }
+        if _SpeechHost.start == nil || _SpeechHost.known[locale] == .unavailable { Self.warnNoRecogniser() }
         guard let start = _SpeechHost.start else {
             fail(SFSpeechError("Speech: no speech host"), onError)
             return
@@ -412,6 +421,7 @@ public final class SFSpeechRecognitionTask {
             task.fail(SFSpeechError(message), onError)
         })
         guard let session else {
+            Self.warnNoRecogniser()
             fail(SFSpeechError("Speech: recognition could not start"), onError)
             return
         }
@@ -421,6 +431,11 @@ public final class SFSpeechRecognitionTask {
             session.append(file.samples, sampleRate: file.rate)
             session.endAudio()
         }
+    }
+
+    private static func warnNoRecogniser() {
+        // Stub only (SwiftUI Web): this browser has no on-device recogniser for the app's audio (Chrome 139+ has one).
+        _WebStub.pageOnly("SFSpeechRecognizer.recognitionTask(with:resultHandler:)", "the task fails with an error and nothing is transcribed")
     }
 
     private func fail(_ error: Error, _ onError: (Error) -> Void) {

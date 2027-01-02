@@ -1,11 +1,14 @@
 // AuthenticationServices' SwiftUI side: the `authorizationController` environment value (async
 // passkey and password requests), `ASAuthorizationResult`, and `SignInWithAppleButton`, which
 // draws Apple's button (the black, white or outlined capsule with its title) and reports, as
-// every Sign in with Apple request does here, `.notHandled`.
+// every Sign in with Apple request does here, `.notHandled`. The button's press is a stub only in a
+// browser and the desktop app, which can't reach Apple's sign-in service: it warns once in the
+// console (`_WebStub`).
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import SwiftUI
 
@@ -169,6 +172,8 @@ public struct SignInWithAppleButton: View {
         return Button {
             let request = ASAuthorizationAppleIDProvider().createRequest()
             onRequest(request)
+            // Stub only (SwiftUI Web): Sign in with Apple needs Apple's service and the developer's web service ID, which a page and the desktop app lack.
+            _WebStub.used("SignInWithAppleButton", "pressing it ends with ASAuthorizationError.notHandled")
             onCompletion(.failure(ASAuthorizationError(.notHandled)))
         } label: {
             Text(label.title)

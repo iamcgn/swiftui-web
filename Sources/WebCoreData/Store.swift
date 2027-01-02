@@ -10,6 +10,7 @@
 // (History.swift), and CloudKit containers keep their data on the device.
 
 import SwiftData
+import WebFoundation
 
 public let NSSQLiteStoreType = "SQLite"
 public let NSInMemoryStoreType = "InMemory"
@@ -704,8 +705,19 @@ open class NSPersistentCloudKitContainer: NSPersistentContainer, @unchecked Send
         }
     }
 
+    /// The stores load as any container's do and keep their data on the device; nothing is
+    /// mirrored to iCloud.
+    override open func loadPersistentStores(completionHandler block: @escaping (NSPersistentStoreDescription, Error?) -> Void) {
+        // Stub only (SwiftUI Web): mirroring to CloudKit needs a signed-in iCloud account and Apple's CloudKit service.
+        _WebStub.used("NSPersistentCloudKitContainer", "the stores keep their data on this device and nothing syncs with iCloud")
+        super.loadPersistentStores(completionHandler: block)
+    }
+
     /// Accepted: there is no CloudKit schema to initialize.
-    open func initializeCloudKitSchema(options: NSPersistentCloudKitContainerSchemaInitializationOptions = []) throws {}
+    open func initializeCloudKitSchema(options: NSPersistentCloudKitContainerSchemaInitializationOptions = []) throws {
+        // Stub only (SwiftUI Web): the schema lives in CloudKit, which needs an iCloud account and Apple's service.
+        _WebStub.used("NSPersistentCloudKitContainer.initializeCloudKitSchema(options:)", "nothing is uploaded, as there is no CloudKit schema to make")
+    }
     open func canUpdateRecord(forManagedObjectWith objectID: NSManagedObjectID) -> Bool { true }
     open func canDeleteRecord(forManagedObjectWith objectID: NSManagedObjectID) -> Bool { true }
     open func canModifyManagedObjects(in store: NSPersistentStore) -> Bool { true }

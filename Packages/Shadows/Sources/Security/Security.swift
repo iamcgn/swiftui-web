@@ -13,8 +13,14 @@
 // the string object, as on Darwin), read here by string key through `_cfEntries`; `CFTypeRef` is
 // `AnyObject` (the copied value comes back boxed, so the app's `result as? Data` succeeds as it
 // does with an `NSData`).
+//
+// Access control that asks for the user's presence, biometry, a passcode or a companion is a stub
+// only in a page: a browser has no keychain prompt, so such an item is stored and read back with
+// nobody asked, though a desktop app could ask later. Adding one, or reading one back (or reading
+// with a prompt or an authentication context), warns once (`_WebStub.pageOnly`).
 #if os(WASI)
 @_exported import CoreFoundation
+import WebFoundation   // _WebStub
 
 // MARK: - Item classes and attribute keys (the CFString constants, by their C names)
 
@@ -163,6 +169,28 @@ public func SecAccessControlCreateWithFlags(_ allocator: CFAllocator?, _ protect
     SecAccessControl(protection: protection, flags: flags)
 }
 
+#if !canImport(ObjectiveC)
+/// Creates an access control object from an accessibility constant, as apps pass it: without the
+/// Objective-C runtime a `CFString` is a Swift `String`, which isn't a `CFTypeRef`.
+public func SecAccessControlCreateWithFlags(_ allocator: CFAllocator?, _ protection: CFString,
+                                            _ flags: SecAccessControlCreateFlags,
+                                            _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> SecAccessControl? {
+    SecAccessControlCreateWithFlags(allocator, protection as AnyObject, flags, error)
+}
+#endif
+
+/// The flags that ask the user for something before an item is used.
+private let _userGatingFlags: SecAccessControlCreateFlags = [.userPresence, .biometryAny, .biometryCurrentSet, .devicePasscode, .watch]
+
+/// Whether `value` is an access control that asks for the user's presence, biometry, passcode or companion.
+private func _gatesOnUser(_ value: Any?) -> Bool {
+    guard let control = value as? SecAccessControl else { return false }
+    return !control.flags.isDisjoint(with: _userGatingFlags)
+}
+
+/// The items this page added with such an access control (the store keeps no access control).
+nonisolated(unsafe) private var _userGatedItems: Set<String> = []
+
 // MARK: - Random bytes
 
 /// A random number generator (Apple's `SecRandomRef`, an opaque C pointer). There is only the
@@ -213,6 +241,8 @@ public func SecCopyErrorMessageString(_ status: OSStatus, _ reserved: UnsafeMuta
 // `requestSharedWebCredential` and `setSharedPassword`). A web page has no associated domains
 // and no way to the browser's password store: a request finds no credential, saving one fails
 // as unimplemented, and only the password generator works (`SecCreateSharedWebCredentialPassword`).
+// Saving and requesting are stubs only in a browser and the desktop app: each warns once in the
+// console (`_WebStub`) and answers as above.
 
 /// The key of a shared credential's password in the dictionaries a request returns.
 public let kSecSharedPassword: CFString = "spwd"
@@ -221,6 +251,8 @@ public let kSecSharedPassword: CFString = "spwd"
 /// so the completion handler gets an `errSecUnimplemented` error.
 public func SecAddSharedWebCredential(_ fqdn: CFString, _ account: CFString, _ password: CFString?,
                                       _ completionHandler: @escaping (CFError?) -> Void) {
+    // Stub only (SwiftUI Web): Safari's shared web credentials need the app's associated domains and Safari's password store, which a page and the desktop app lack.
+    _WebStub.used("SecAddSharedWebCredential(_:_:_:_:)", "saving fails with errSecUnimplemented")
     completionHandler(NSError(domain: NSOSStatusErrorDomain, code: Int(errSecUnimplemented),
                               userInfo: [NSLocalizedDescriptionKey: "Shared web credentials are not available in a web page."]))
 }
@@ -230,6 +262,8 @@ public func SecAddSharedWebCredential(_ fqdn: CFString, _ account: CFString, _ p
 /// when nothing is saved.
 public func SecRequestSharedWebCredential(_ fqdn: CFString?, _ account: CFString?,
                                           _ completionHandler: @escaping (CFArray?, CFError?) -> Void) {
+    // Stub only (SwiftUI Web): Safari's shared web credentials need the app's associated domains and Safari's password store, which a page and the desktop app lack.
+    _WebStub.used("SecRequestSharedWebCredential(_:_:_:)", "no credential is found: it answers errSecItemNotFound")
     completionHandler(nil, NSError(domain: NSOSStatusErrorDomain, code: Int(errSecItemNotFound),
                                    userInfo: [NSLocalizedDescriptionKey: "No shared web credentials were found."]))
 }
@@ -380,6 +414,11 @@ public func SecItemAdd(_ attributes: CFDictionary, _ result: UnsafeMutablePointe
         item[key] = value
     }
     if item[(kSecValueData as String)] == nil { item[(kSecValueData as String)] = Data() }
+    if _gatesOnUser(attributes[(kSecAttrAccessControl as String)]) {
+        _userGatedItems.insert(id)
+        // Stub only (SwiftUI Web): a page has no keychain prompt for presence, biometry or a passcode.
+        _WebStub.pageOnly("SecItemAdd(_:_:)", "an item whose access control asks for presence, biometry or a passcode is stored and later read with nobody asked")
+    }
     _Keychain.write(id, item)
     if let result { result.pointee = _Keychain.result(for: item, query: attributes) }
     return errSecSuccess
@@ -392,6 +431,11 @@ public func SecItemCopyMatching(_ query: CFDictionary, _ result: UnsafeMutablePo
     guard query[(kSecClass as String)] is String else { return errSecParam }
     let matches = _Keychain.matches(query)
     guard let first = matches.first else { return errSecItemNotFound }
+    if matches.contains(where: { _userGatedItems.contains($0.id) }) || _gatesOnUser(query[(kSecAttrAccessControl as String)])
+        || query[(kSecUseOperationPrompt as String)] != nil || query[(kSecUseAuthenticationContext as String)] != nil {
+        // Stub only (SwiftUI Web): a page has no keychain prompt for presence, biometry or a passcode.
+        _WebStub.pageOnly("SecItemCopyMatching(_:_:)", "an item whose access control asks for presence, biometry or a passcode is returned with nobody asked")
+    }
     if let result {
         if query[(kSecMatchLimit as String)] as? String == (kSecMatchLimitAll as String) {
             result.pointee = matches.map { _Keychain.result(for: $0.item, query: query) as Any } as AnyObject
@@ -424,7 +468,7 @@ public func SecItemDelete(_ query: CFDictionary) -> OSStatus {
     let query = _cfEntries(query)
     let matches = _Keychain.matches(query)
     guard !matches.isEmpty else { return errSecItemNotFound }
-    for (id, _) in matches { _Keychain.remove(id) }
+    for (id, _) in matches { _Keychain.remove(id); _userGatedItems.remove(id) }
     return errSecSuccess
 }
 #endif

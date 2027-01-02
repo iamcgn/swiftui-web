@@ -8,11 +8,15 @@
 // only accepts a relying party that is the page's own site (or a suffix of it): another one
 // fails as `.failed`, as it does on a phone without the associated domain. Sign in with Apple
 // needs the developer's web service ID, which an app does not carry, so its requests end as
-// `.notHandled`, and an Apple ID's state reads `.notFound`.
+// `.notHandled`, and an Apple ID's state reads `.notFound`. Sign in with Apple and single sign-on
+// requests are stubs only in a browser and the desktop app, since neither can reach Apple's
+// sign-in service or an identity provider's extension: each warns once in the console
+// (`_WebStub`) and ends as above; passkeys, security keys and passwords go to the browser.
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 import SwiftUI
 import AuthenticationServicesHost
@@ -158,10 +162,16 @@ open class ASAuthorizationAppleIDProvider: NSObject, ASAuthorizationProvider, @u
     /// not run without the developer's web service.
     open func getCredentialState(forUserID userID: String,
                                  completion: @escaping (CredentialState, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): Sign in with Apple needs Apple's service and the developer's web service ID, which a page and the desktop app lack.
+        _WebStub.used("ASAuthorizationAppleIDProvider.getCredentialState(forUserID:completion:)", "every Apple ID reads .notFound")
         completion(.notFound, nil)
     }
 
-    open func credentialState(forUserID userID: String) async throws -> CredentialState { .notFound }
+    open func credentialState(forUserID userID: String) async throws -> CredentialState {
+        // Stub only (SwiftUI Web): Sign in with Apple needs Apple's service and the developer's web service ID, which a page and the desktop app lack.
+        _WebStub.used("ASAuthorizationAppleIDProvider.getCredentialState(forUserID:completion:)", "every Apple ID reads .notFound")
+        return .notFound
+    }
 }
 
 /// A request to sign in with an Apple ID.
@@ -603,6 +613,16 @@ open class ASAuthorizationController: NSObject, @unchecked Sendable {
 
     private func perform(mediation: String?) {
         guard !running else { return }
+        if authorizationRequests.contains(where: { $0 is ASAuthorizationAppleIDRequest }) {
+            // Stub only (SwiftUI Web): Sign in with Apple needs Apple's service and the developer's web service ID, which a page and the desktop app lack.
+            _WebStub.used("ASAuthorizationController.performRequests() with an ASAuthorizationAppleIDRequest",
+                          "no one signs in with Apple: alone it ends with ASAuthorizationError.notHandled, beside passkey or password requests only those run")
+        }
+        if authorizationRequests.contains(where: { $0 is ASAuthorizationSingleSignOnRequest }) {
+            // Stub only (SwiftUI Web): an identity provider's single sign-on extension runs on the device, never in a page or the desktop app.
+            _WebStub.used("ASAuthorizationController.performRequests() with an ASAuthorizationSingleSignOnRequest",
+                          "the identity provider is never asked: alone it ends with ASAuthorizationError.notHandled, beside passkey or password requests only those run")
+        }
         guard let call = _ASCredentialCall(authorizationRequests, mediation: mediation),
               let credentials = _AuthenticationServicesHost.credentials else {
             deliver(.failure(ASAuthorizationError(.notHandled)))

@@ -108,3 +108,5 @@ extension CALayer {
         for sublayer in sublayers ?? [] { sublayer.shiftAnimations(by: delta * Double(sublayer.speed)) }
     }
 }
+
+extension CALayer: CAMediaTiming {}

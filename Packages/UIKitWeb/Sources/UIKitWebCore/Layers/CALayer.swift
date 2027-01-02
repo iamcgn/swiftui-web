@@ -244,6 +244,13 @@ open class CALayer: CALayerBase {
     open var beginTime: Double = 0 {
         didSet { if beginTime != oldValue { clockDidChange(speed: speed, timeOffset: timeOffset, beginTime: oldValue) } }
     }
+    /// The rest of CAMediaTiming on a layer: kept, and the layer's clock runs without end, as
+    /// it does with these at their defaults (a duration of 0 is an endless active time).
+    open var duration: Double = 0
+    open var repeatCount: Float = 0
+    open var repeatDuration: Double = 0
+    open var autoreverses = false
+    open var fillMode: CAMediaTimingFillMode = .removed
     /// The point of `bounds`, in unit coordinates, that `position` places and transforms pivot on.
     open var anchorPoint = CGPoint(x: 0.5, y: 0.5) {
         didSet {
@@ -383,9 +390,14 @@ open class CALayer: CALayerBase {
     /// The shape that casts the shadow instead of the layer's composite (in the layer's
     /// bounds). An opaque layer paints the shape in its background colour under its shadow;
     /// a layer that isn't opaque, a clear one included, casts the shape's shadow alone.
-    open var shadowPath: Path? {
+    open var shadowPath: CGPath? {
+        get { _shadowPath?.cgPath }
+        set { _shadowPath = newValue.map { Path($0) } }
+    }
+    /// The shadow's shape as the substrate's `Path`, which painting and animation read.
+    var _shadowPath: Path? {
         didSet {
-            if shadowPath != oldValue { UIViewAnimationContext.record(self, .shadowPath, from: .path(oldValue), to: .path(shadowPath)) }
+            if _shadowPath != oldValue { UIViewAnimationContext.record(self, .shadowPath, from: .path(oldValue), to: .path(_shadowPath)) }
             setNeedsDisplay()
         }
     }
@@ -744,10 +756,28 @@ open class CALayer: CALayerBase {
     open func setNeedsDisplay() {
         needsDisplayCall = true
         keepsDrawnContent = false
+        dirtyRect = nil
+        wholeNeedsDisplay = true
         UIKitScene.shared.setNeedsFrame()
     }
 
-    open func setNeedsDisplay(_ rect: CGRect) { setNeedsDisplay() }
+    /// Marks only `rect` (in the layer's coordinates) as needing to be drawn again: `draw(in:)`
+    /// gets a context clipped to it, and what was drawn elsewhere stays, as Core Animation keeps
+    /// the rest of the backing store. A whole-layer request before the next paint wins.
+    open func setNeedsDisplay(_ rect: CGRect) {
+        let needed = wholeNeedsDisplay && needsDisplayCall
+        needsDisplayCall = true
+        keepsDrawnContent = false
+        if !needed {
+            dirtyRect = dirtyRect.map { $0.union(rect) } ?? rect
+            wholeNeedsDisplay = false
+        }
+        UIKitScene.shared.setNeedsFrame()
+    }
+    /// The part to draw again before the next paint, when only a part was asked for.
+    var dirtyRect: CGRect?
+    /// Whether the next display draws the whole layer.
+    var wholeNeedsDisplay = true
 
     open func setNeedsLayout() {
         if let view { view.setNeedsLayout() } else { needsLayoutCall = true }
@@ -807,8 +837,26 @@ open class CALayer: CALayerBase {
     /// Records `draw(in:)` as the layer's drawn content, at its bounds' size now (a tiled
     /// layer records it tile by tile).
     func drawContent() {
-        let recorder = UIGraphicsRecordingContext(origin: .zero, scale: contentsScale)
+        let dirty = dirtyRect
+        dirtyRect = nil
+        wholeNeedsDisplay = true
+        // The context is the layer's backing store: its bounds' size, so its clip box is the bounds.
+        let recorder = UIGraphicsRecordingContext(origin: .zero, scale: contentsScale, canvasSize: bounds.size)
         if view == nil { assignedDelegate?.layerWillDraw(self) }
+        // Only part asked for, and a drawing of this size to keep: the part is drawn again
+        // under a clip to it, and the earlier drawing shows everywhere else.
+        if let dirty, let earlier = drawnContent, earlier.size == bounds.size {
+            let part = dirty.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
+            recorder.clip(to: part)
+            draw(in: recorder)
+            recorder.finish()
+            var outside = Path(CGRect(x: -1e6, y: -1e6, width: 2e6, height: 2e6))
+            outside.addRect(part)
+            let commands: [DisplayCommand] = [.save, .clipPath(outside, eoFill: true)] + earlier.commands + [.restore]
+                + [.save] + recorder.commands + [.restore]
+            drawnContent = (commands: commands, size: bounds.size)
+            return
+        }
         draw(in: recorder)
         recorder.finish()
         drawnContent = recorder.commands.isEmpty ? nil : (commands: recorder.commands, size: bounds.size)
@@ -933,10 +981,16 @@ open class CALayer: CALayerBase {
 /// A layer that draws a path.
 @preconcurrency @MainActor
 open class CAShapeLayer: CALayer {
-    /// The path in the layer's coordinates (a WebGraphics `Path`; `UIBezierPath.cgPath` gives one).
-    open var path: Path? {
+    /// The path in the layer's coordinates, a CoreGraphics path as on iOS (`UIBezierPath.cgPath`,
+    /// `CGMutablePath`).
+    open var path: CGPath? {
+        get { _path?.cgPath }
+        set { _path = newValue.map { Path($0) } }
+    }
+    /// The path as the substrate's `Path`, which painting and animation read.
+    var _path: Path? {
         didSet {
-            if path != oldValue { UIViewAnimationContext.record(self, .path, from: .path(oldValue), to: .path(path)) }
+            if _path != oldValue { UIViewAnimationContext.record(self, .path, from: .path(oldValue), to: .path(_path)) }
             setNeedsDisplay()
         }
     }
@@ -949,13 +1003,15 @@ open class CAShapeLayer: CALayer {
     open var lineWidth: CGFloat = 1 {
         didSet { recordScalar(.lineWidth, oldValue, lineWidth); setNeedsDisplay() }
     }
-    open var lineCap: CGLineCap = .butt { didSet { setNeedsDisplay() } }
-    open var lineJoin: CGLineJoin = .miter { didSet { setNeedsDisplay() } }
-    open var lineDashPattern: [CGFloat]? {
+    /// Core Animation's own names for the cap and join (`CAShapeLayerLineCap.round`), as on iOS.
+    open var lineCap: CAShapeLayerLineCap = .butt { didSet { setNeedsDisplay() } }
+    open var lineJoin: CAShapeLayerLineJoin = .miter { didSet { setNeedsDisplay() } }
+    /// The dash lengths as numbers, as on iOS (`[4, 2]` or `[NSNumber(value: 4)]`).
+    open var lineDashPattern: [NSNumber]? {
         didSet {
-            if lineDashPattern != oldValue {
-                UIViewAnimationContext.record(self, .lineDashPattern, from: .numbers((oldValue ?? []).map { Double($0) }),
-                                              to: .numbers((lineDashPattern ?? []).map { Double($0) }))
+            let old = (oldValue ?? []).map(\.doubleValue), new = (lineDashPattern ?? []).map(\.doubleValue)
+            if old != new || (oldValue == nil) != (lineDashPattern == nil) {
+                UIViewAnimationContext.record(self, .lineDashPattern, from: .numbers(old), to: .numbers(new))
             }
             setNeedsDisplay()
         }
@@ -987,6 +1043,26 @@ open class CAShapeLayer: CALayer {
         let from = old.flatMap { RGBA(cgColor: $0) }, to = new.flatMap { RGBA(cgColor: $0) }
         if from != to { UIViewAnimationContext.record(self, property, from: .color(from), to: .color(to)) }
     }
+}
+
+public struct CAShapeLayerLineCap: Hashable, Sendable, RawRepresentable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let butt = CAShapeLayerLineCap(rawValue: "butt")
+    public static let round = CAShapeLayerLineCap(rawValue: "round")
+    public static let square = CAShapeLayerLineCap(rawValue: "square")
+    /// The stroke's cap; a name Core Animation doesn't know draws as `butt`, as there.
+    var cgLineCap: CGLineCap { self == .round ? .round : self == .square ? .square : .butt }
+}
+
+public struct CAShapeLayerLineJoin: Hashable, Sendable, RawRepresentable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let miter = CAShapeLayerLineJoin(rawValue: "miter")
+    public static let round = CAShapeLayerLineJoin(rawValue: "round")
+    public static let bevel = CAShapeLayerLineJoin(rawValue: "bevel")
+    /// The stroke's join; a name Core Animation doesn't know draws as `miter`, as there.
+    var cgLineJoin: CGLineJoin { self == .round ? .round : self == .bevel ? .bevel : .miter }
 }
 
 public struct CAShapeLayerFillRule: Hashable, Sendable, RawRepresentable {

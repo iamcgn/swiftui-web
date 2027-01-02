@@ -208,6 +208,24 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
     open var estimatedRowHeight: CGFloat = 0
     open var sectionHeaderHeight: CGFloat = UITableView.automaticDimension
     open var sectionFooterHeight: CGFloat = UITableView.automaticDimension
+    /// Estimates for headers and footers. Accepted: each is measured as its section is laid
+    /// out, so no estimate is ever shown.
+    open var estimatedSectionHeaderHeight: CGFloat = UITableView.automaticDimension
+    open var estimatedSectionFooterHeight: CGFloat = UITableView.automaticDimension
+    /// Whether a visible cell resizes its row when its content asks (UIKit's default since
+    /// iOS 16 is `.enabled`): `invalidateIntrinsicContentSize()` on the cell or its content
+    /// view, or a new content configuration; `.enabledIncludingConstraints` adds any layout
+    /// change inside the cell (a constraint, a label's new text). The rows move with the
+    /// default animation unless the change is made without animations.
+    open var selfSizingInvalidation: SelfSizingInvalidation = .enabled
+    public enum SelfSizingInvalidation: Int, Sendable {
+        case disabled, enabled, enabledIncludingConstraints
+    }
+    /// Rows whose cells asked to be sized again, resized at the next layout.
+    private var rowsNeedResizing = false
+    private var resizeAnimated = false
+    /// True while the table lays its rows out (cells measured then ask nothing).
+    private var layingOutRows = false
     /// The space above the first section's header in the plain style (22 with a header).
     open var sectionHeaderTopPadding: CGFloat = UITableView.automaticDimension
     open var separatorStyle: UITableViewCell.SeparatorStyle = .singleLine { didSet { setNeedsDisplay() } }
@@ -818,7 +836,54 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
 
     open override func layoutSubviews() {
         super.layoutSubviews()
-        if needsReload { reload() } else { updateVisibleCells() }
+        layingOutRows = true
+        defer { layingOutRows = false }
+        if needsReload { reload() } else if rowsNeedResizing { resizeRows() } else { updateVisibleCells() }
+    }
+
+    /// A visible cell's content asked to be sized again: its row is measured at the next
+    /// layout if the new height differs (`selfSizingInvalidation`).
+    func cellContentChanged(_ cell: UITableViewCell, byConstraints: Bool) {
+        guard !layingOutRows, !needsReload, selfSizingInvalidation != .disabled,
+              !byConstraints || selfSizingInvalidation == .enabledIncludingConstraints,
+              let path = visibleCellsByPath.first(where: { $0.value === cell })?.key,
+              let frame = rowFrames[path] else { return }
+        // A height the row is given (the delegate's or rowHeight) does not follow the content.
+        if let delegateHeight = tableDelegate?.tableView(self, heightForRowAt: path), delegateHeight != Self.automaticDimension { return }
+        if rowHeight != Self.automaticDimension { return }
+        layingOutRows = true
+        let height = cell.preferredHeight(width: frame.width)
+        layingOutRows = false
+        guard height != frame.height else { return }
+        measuredHeights[path] = height
+        resizeAnimated = resizeAnimated || (UIView.areAnimationsEnabled && !UIViewAnimationContext.disabled)
+        rowsNeedResizing = true
+        setNeedsLayout()
+    }
+
+    /// Lays the rows out again at their new heights, keeping the cells on show; the cells
+    /// that move or change height animate to their new frames.
+    private func resizeRows() {
+        rowsNeedResizing = false
+        let animated = resizeAnimated
+        resizeAnimated = false
+        let before = visibleCellsByPath.mapValues(\.frame)
+        retainedCells = visibleCellsByPath
+        visibleCellsByPath.removeAll()
+        reload()
+        for cell in retainedCells.values {
+            cell.removeFromSuperview()
+            if let identifier = cell.reuseIdentifier { reusePool[identifier, default: []].append(cell) }
+        }
+        retainedCells.removeAll()
+        guard animated else { return }
+        let moved = visibleCellsByPath.compactMap { path, cell -> (cell: UITableViewCell, from: CGRect, to: CGRect)? in
+            guard let from = before[path], from != cell.frame else { return nil }
+            return (cell, from, cell.frame)
+        }
+        guard !moved.isEmpty else { return }
+        UIView.performWithoutAnimation { for entry in moved { entry.cell.frame = entry.from } }
+        UIView.animate(withDuration: 0.3) { for entry in moved { entry.cell.frame = entry.to } }
     }
 
     /// Builds every row (the tables here are short; no recycling of off-screen rows yet).
@@ -1533,6 +1598,7 @@ open class UITableViewCell: UIView {
                 contentConfiguration = list   // an assignment inside the observer does not observe again
             }
             installConfiguredContent()
+            (superview as? UITableView)?.cellContentChanged(self, byConstraints: false)
         }
     }
     open var backgroundConfiguration: UIBackgroundConfiguration? {
@@ -1851,4 +1917,17 @@ func _makeRegisteredHeaderFooter(_ type: UITableViewHeaderFooterView.Type, reuse
     #else
     return UITableViewHeaderFooterView(reuseIdentifier: reuseIdentifier)
     #endif
+}
+
+extension UIView {
+    /// Tells the table of the cell this view is in (the cell itself, or inside it) that the
+    /// content's size may have changed: an invalidation on the cell or its content view, or
+    /// any change inside it made by `byConstraints` or below the content view.
+    func selfSizingContentChanged(byConstraints: Bool) {
+        var view: UIView? = self
+        while let current = view, !(current is UITableViewCell) { view = current.superview }
+        guard let cell = view as? UITableViewCell, let table = cell.superview as? UITableView else { return }
+        let direct = self === cell || self === cell.contentView || self === cell.configuredContent?.view
+        table.cellContentChanged(cell, byConstraints: byConstraints || !direct)
+    }
 }

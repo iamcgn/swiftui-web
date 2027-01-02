@@ -66,6 +66,9 @@ public final class CanvasSceneHost {
             TimeZone._hostSecondsFromGMT = -Int(minutes) * 60
         }
         IntlBridge.install()
+        // A stub's one warning goes to the browser's console as a warning.
+        _WebStub.log = { line in _ = JSObject.global.console.object?.warn?(line) }
+        PageThreadHooks.install()
         // The launch arguments the page's URL gives (`?arg=-key&arg=value`), as a scheme's
         // `-key value`: UserDefaults' argument domain.
         if let search = window.location.object?.search.string {
@@ -2127,7 +2130,23 @@ public final class CanvasSceneHost {
             object.shares = .object(shares)
             return .object(object)
         }
-        closures += [frames, displayList, frameCount, frameMillis, framePhases, pendingImages, animating, semantics, foundation, drag, dragging, bench, layoutProfile]
+        // Started threads on the page's one thread (Playwright/threads-probe.mjs): `threads()`
+        // starts one that sleeps on for ever holding an NSLock, an NSRecursiveLock and an
+        // os_unfair_lock, and one that sleeps twice and ends; `threadsResult()` reports what
+        // happened once the main queue has run them.
+        let threads = JSClosure { _ in
+            PageThreadProbe.start()
+            return .undefined
+        }
+        let threadsResult = JSClosure { _ in
+            let object = JSObject.global.Object.function!.new()
+            let result = PageThreadProbe.result()
+            for (key, value) in result { object[dynamicMember: key] = value }
+            return .object(object)
+        }
+        closures += [frames, displayList, frameCount, frameMillis, framePhases, pendingImages, animating, semantics, foundation, drag, dragging, bench, layoutProfile, threads, threadsResult]
+        debug.threads = .object(threads)
+        debug.threadsResult = .object(threadsResult)
         debug.layoutProfile = .object(layoutProfile)
         debug.bench = .object(bench)
         debug.drag = .object(drag)
@@ -2251,4 +2270,110 @@ enum IntlBridge {
 #else
 /// The canvas host exists only on wasm; this keeps the module importable elsewhere.
 public enum WebGraphicsCanvas {}
+#endif
+
+#if os(WASI)
+/// What `__swiftuiwebDebug.threads()` starts and `threadsResult()` reads back.
+private enum PageThreadProbe {
+    nonisolated(unsafe) static var loopTicks = 0
+    nonisolated(unsafe) static var loopPassedItsEnd = false
+    nonisolated(unsafe) static var shortFinished = false
+    nonisolated(unsafe) static var started = false
+    static let lock = NSLock()
+    static let recursive = NSRecursiveLock()
+    nonisolated(unsafe) static let unfair: os_unfair_lock_t = {
+        let pointer = os_unfair_lock_t.allocate(capacity: 1)
+        pointer.initialize(to: os_unfair_lock())
+        return pointer
+    }()
+    nonisolated(unsafe) static var loop: Thread?
+    nonisolated(unsafe) static var short: Thread?
+
+    static func start() {
+        guard !started else { return }
+        started = true
+        let loop = Thread {
+            PageThreadProbe.lock.lock()
+            PageThreadProbe.recursive.lock()
+            PageThreadProbe.recursive.lock()
+            os_unfair_lock_lock(PageThreadProbe.unfair)
+            while true {
+                PageThreadProbe.loopTicks += 1
+                Thread.sleep(forTimeInterval: 0.1)
+                if PageThreadProbe.loopTicks > 1_000 { break }
+            }
+            PageThreadProbe.loopPassedItsEnd = true
+        }
+        loop.name = "probe.loop"
+        let short = Thread {
+            Thread.sleep(forTimeInterval: 0.05)
+            Thread.sleep(forTimeInterval: 0.05)
+            PageThreadProbe.shortFinished = true
+        }
+        short.name = "probe.short"
+        Self.loop = loop
+        Self.short = short
+        loop.start()
+        short.start()
+    }
+
+    static func result() -> [String: JSValue] {
+        var out: [String: JSValue] = [
+            "started": .boolean(started),
+            "loopTicks": .number(Double(loopTicks)),
+            "loopPassedItsEnd": .boolean(loopPassedItsEnd),
+            "loopFinished": .boolean(loop?.isFinished ?? false),
+            "shortFinished": .boolean(shortFinished),
+            "shortThreadFinished": .boolean(short?.isFinished ?? false),
+            "stopped": .string(_PageThreads.stoppedThreads.joined(separator: ",")),
+            "warning": .string(_WebStub.warning(for: "Thread that keeps sleeping") ?? ""),
+        ]
+        guard loop?.isFinished == true else { return out }
+        // The stopped thread's locks can be taken again (and are let go after).
+        let lockFree = lock.try()
+        if lockFree { lock.unlock() }
+        out["lockFree"] = .boolean(lockFree)
+        recursive.lock()
+        recursive.unlock()
+        out["recursiveFree"] = .boolean(true)
+        let unfairFree = os_unfair_lock_trylock(unfair)
+        if unfairFree { os_unfair_lock_unlock(unfair) }
+        out["unfairFree"] = .boolean(unfairFree)
+        return out
+    }
+}
+
+/// The boundary WebFoundation runs a started Thread's work in, and the stop that leaves it.
+///
+/// Stub only (SwiftUI Web): a started thread that keeps sleeping can't run in a page, which has one
+/// thread (WebFoundation's `_PageThreads` says when one is stopped and what that leaves behind).
+/// The work runs through a JavaScript function that catches one marked exception; `stop` throws
+/// it from JavaScript, and a call JavaScriptKit makes without catching lets it unwind the wasm
+/// frames of the thread's work back to that function, which returns to the main queue's turn.
+private enum PageThreadHooks {
+    nonisolated(unsafe) static var work: (() -> Void)?
+    nonisolated(unsafe) static var runWork: JSClosure?
+
+    static func install() {
+        guard runWork == nil, let function = JSObject.global.Function.function else { return }
+        let boundary = function.new(
+            "work",
+            "try { work() } catch (error) { if (!(error && error.__swiftuiwebThreadStop)) throw error }"
+        )
+        let stop = function.new("throw { __swiftuiwebThreadStop: true }")
+        let closure = JSClosure { _ in
+            let body = PageThreadHooks.work
+            PageThreadHooks.work = nil
+            body?()
+            return .undefined
+        }
+        runWork = closure
+        _PageThreads.boundary = { body in
+            PageThreadHooks.work = body
+            _ = boundary(closure)
+            PageThreadHooks.work = nil
+        }
+        _PageThreads.stop = { _ = stop() }
+    }
+}
 #endif

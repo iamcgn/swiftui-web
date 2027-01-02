@@ -4,7 +4,7 @@ name: Corpus app run
 # building without errors doesn't show an app works.
 #
 # OscarWeather uses @objc, which builds only with the Objective-C runtime SDK. Its Linux build
-# (swift-objc-wasm's linux-1) runs on GitHub's Linux machines, so a run takes no laptop time; the
+# (swift-objc-wasm's linux-2) runs on GitHub's Linux machines, so a run takes no laptop time; the
 # laptop job it replaced gave the same answers. It runs only for this repository's own claude/
 # branches, only when the Metal, MapLibre or run files change, and is never a required check.
 # Nothing of the app is uploaded or published: the clone and the bundle stay on the runner, and
@@ -40,7 +40,7 @@ defaults:
     shell: bash   # with pipefail, so a build that fails under tee fails its step
 jobs:
   linux:
-    # The Objective-C runtime SDK built for Linux hosts (swift-objc-wasm's linux-1): its compilers
+    # The Objective-C runtime SDK built for Linux hosts (swift-objc-wasm's linux-2): its compilers
     # are built in the swift:6.4.4 container and need that container's C library (ubuntu-24.04's
     # is older).
     if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'claude/'))
@@ -69,8 +69,8 @@ jobs:
             flow_args: --scene mapWind --layers oscar-wind-particles --tap Wind --made-up-wind --moves-east oscar-wind-particles
     name: corpus run on Linux (${{ matrix.app }}, ${{ matrix.scene }})
     env:
-      LINUX_OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/linux-1/swift-6.4.4-RELEASE_wasm-objc-linux-x86_64.artifactbundle.tar.gz
-      LINUX_OBJC_SDK_CHECKSUM: e08233917eed43fb8cae1613331d1d6d8e1136bf53dc109aca2f77e59a5e342d
+      LINUX_OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/linux-2/swift-6.4.4-RELEASE_wasm-objc-linux-x86_64.artifactbundle.tar.gz
+      LINUX_OBJC_SDK_CHECKSUM: 48b4d5e82b167560bb24df5b284ceeaeaa9a174e43f49c7d7e3179c8e0c6fac4
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }

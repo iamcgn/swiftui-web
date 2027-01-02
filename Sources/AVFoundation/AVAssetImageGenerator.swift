@@ -6,7 +6,9 @@
 // synchronous `copyCGImage(at:actualTime:)` cannot wait for the browser, so it throws, as Apple's
 // does for an asset it cannot decode; `image(at:)` and the asynchronous calls are the way here.
 // Without a host (or for a movie the browser cannot play) each request fails with
-// `AVError.decodeFailed`.
+// `AVError.decodeFailed`. The synchronous `copyCGImage(at:actualTime:)` is a stub only in a page
+// (the page can't block while the browser decodes): it warns once in the console
+// (`_WebStub.pageOnly`) and throws as before.
 #if os(WASI)
 import WebFoundation
 // Apple's AVFoundation re-exports ImageIO. Here it re-exports the image sources (WebImageIO, which
@@ -21,6 +23,7 @@ import WebFoundation
 #endif
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 #if canImport(CoreGraphics) && !os(WASI)
 import CoreGraphics
@@ -121,6 +124,8 @@ open class AVAssetImageGenerator: NSObject, @unchecked Sendable {
 
     /// The frame at `time`, read synchronously: the browser answers only later, so this throws.
     open func copyCGImage(at requestedTime: CMTime, actualTime: UnsafeMutablePointer<CMTime>?) throws -> CGImage {
+        // Stub only (SwiftUI Web): a page can't wait for the browser's decoder, so no frame is read synchronously
+        _WebStub.pageOnly("AVAssetImageGenerator.copyCGImage(at:actualTime:)", "it throws AVError.operationNotSupportedForAsset; use image(at:) instead")
         throw AVError(.operationNotSupportedForAsset, userInfo: [AVErrorTimeKey: requestedTime])
     }
 
