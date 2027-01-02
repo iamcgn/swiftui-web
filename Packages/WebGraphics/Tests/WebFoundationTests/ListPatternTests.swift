@@ -4,7 +4,9 @@ import Testing
 import Foundation
 @testable import WebFoundation
 
-@Suite struct ListPatternTests {
+// Serialized: one test swaps the shared host formatter, which another's "xx" list would
+// otherwise read (macOS CI, Jan 2, 2027).
+@Suite(.serialized) struct ListPatternTests {
     static let locales = ["en_US", "de_DE", "fr_FR", "es_ES", "it_IT", "pt_BR", "nl_NL", "sv_SE", "da_DK", "nb_NO", "ru_RU", "pl_PL", "zh_Hans_CN", "ja_JP"]
     static let lists: [[String]] = [[], ["one"], ["one", "two"], ["one", "two", "three"], ["a", "b", "c", "d"]]
 
