@@ -285,7 +285,14 @@ public final class FileManager: _WebObjectBase, @unchecked Sendable {
     public func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
         let url = URL(fileURLWithPath: path)
         guard let data = _MemoryFiles.read(url) else { throw _FileError.noSuchFile(url) }
-        var attributes: [FileAttributeKey: Any] = [.size: data.count, .type: FileAttributeType.typeRegular]
+        #if canImport(ObjectiveC)
+        // Foundation's size is an NSNumber of an unsigned long long: `as! UInt64` (SwiftyBeaver's
+        // log file check, EhPanda), `as? Int` and `as? NSNumber` all read it.
+        let size: Any = NSNumber(value: UInt64(data.count))
+        #else
+        let size: Any = data.count   // no bridging without the Objective-C runtime
+        #endif
+        var attributes: [FileAttributeKey: Any] = [.size: size, .type: FileAttributeType.typeRegular]
         if let date = _MemoryFiles.modificationDate(url) { attributes[.modificationDate] = date }
         if let date = _MemoryFiles.creationDate(url) { attributes[.creationDate] = date }
         return attributes

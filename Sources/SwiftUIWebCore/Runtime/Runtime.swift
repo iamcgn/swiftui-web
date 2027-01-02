@@ -556,6 +556,10 @@ public final class Runtime {
 
     /// Scroll views with momentum or fading indicators (`advanceScrollAnimations`).
     package var animatingScrollNodes: [ViewNode & _Scrollable] = []
+    /// Whether `advanceScrollAnimations` is stepping them (a step can reach back into it).
+    package var isAdvancingScrollAnimations = false
+    /// Whether `advanceFrame` is stepping this runtime.
+    package var isAdvancingFrame = false
 
     /// Set when geometry changed without a state update (scrolling, `scrollTo`): the next frame
     /// must lay out again. Cleared by `layout(in:)`.

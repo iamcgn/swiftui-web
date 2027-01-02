@@ -33,13 +33,25 @@ final class RepresentableTree: _PlatformViewTree {
     /// environment's baseline for the UIKit views it creates: iOS 26's under the previous
     /// platform profile (a fixture whose golden is from iOS 26, decision 0028), iOS 27's
     /// otherwise.
+    ///
+    /// The environment is also the one a `UIHostingController` made during the step inherits, as
+    /// SwiftUI's hosting controllers nested in a representable take the environment above it
+    /// (Mlem's tab bar controller hosts each tab's SwiftUI view, which reads the `ToastModel`
+    /// the app put in the environment above the tab view).
     static func withBaseline<Result>(of environment: EnvironmentValues, _ body: () -> Result) -> Result {
         let scene = UIKitScene.shared
         let saved = scene._usesIOS26Metrics
+        let savedEnvironment = inheritedEnvironment
         scene._usesIOS26Metrics = environment.platformProfile.isPreviousBaseline
-        defer { scene._usesIOS26Metrics = saved }
+        inheritedEnvironment = environment
+        defer {
+            scene._usesIOS26Metrics = saved
+            inheritedEnvironment = savedEnvironment
+        }
         return body()
     }
+    /// The environment of the representable whose make or update step is running, if any.
+    static var inheritedEnvironment: EnvironmentValues?
 
     /// `UIPasteboard.general` reads the runtime's text when it copied more recently, and its
     /// own writes reach the runtime's pasteboard.

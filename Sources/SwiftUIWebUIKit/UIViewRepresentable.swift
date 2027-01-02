@@ -97,19 +97,21 @@ extension UIViewRepresentable {
     /// The runtime hook: the coordinator, the UIKit view, a hosted tree around it, and the host
     /// node that stands for it in the SwiftUI tree.
     static func _makeHostNode(_ context: _NodeContext<Self>) -> TypedNode<Self> {
-        let coordinator = context.view.makeCoordinator()
+        var propertyStorage: AnyObject?
+        let representable = _installedForCreation(context, slot: &propertyStorage)
+        let coordinator = representable.makeCoordinator()
         let makeContext = { (environment: EnvironmentValues, transaction: Transaction) in
             Context(coordinator: coordinator, transaction: transaction, environment: environment)
         }
         let tree = RepresentableTree()
         tree.prepare(textEngine: context.runtime.textEngine, assetCatalog: context.runtime.assetCatalog)
         let view = RepresentableTree.withBaseline(of: context.environment) {
-            context.view.makeUIView(context: makeContext(context.environment, Transaction._current ?? Transaction()))
+            representable.makeUIView(context: makeContext(context.environment, Transaction._current ?? Transaction()))
         }
         tree.hosted.setRootView(view)
         tree.dismantleContent = { Self.dismantleUIView(view, coordinator: coordinator) }
         return _PlatformViewHostNode(
-            context, tree: tree, propagatesSafeArea: Self._layoutOptions(view).contains(.propagatesSafeArea),
+            context, tree: tree, propertyStorage: propertyStorage, propagatesSafeArea: Self._layoutOptions(view).contains(.propagatesSafeArea),
             sizing: { proposal, representable, environment in
                 representable.sizeThatFits(proposal, uiView: view, context: makeContext(environment, Transaction()))
                     ?? RepresentableSizing.size(for: proposal, of: view)

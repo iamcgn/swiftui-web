@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- A made-up Firebase project for running corpus apps (scripts/run-corpus-app.sh): it stands in
+     for an app's own GoogleService-Info.plist, or for one the app keeps out of its repository, so
+     no run reaches a real project. None of these values names a real project or key. -->
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key><string>made-up-api-key-for-swiftuiweb-runs</string>
+	<key>GCM_SENDER_ID</key><string>000000000000</string>
+	<key>PROJECT_ID</key><string>swiftuiweb-made-up</string>
+	<key>STORAGE_BUCKET</key><string>swiftuiweb-made-up.invalid</string>
+	<key>GOOGLE_APP_ID</key><string>1:000000000000:ios:0000000000000000000000</string>
+	<key>IS_ANALYTICS_ENABLED</key><false/>
+	<key>IS_GCM_ENABLED</key><false/>
+</dict>
+</plist>

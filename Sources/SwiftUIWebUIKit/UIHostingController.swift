@@ -43,6 +43,9 @@ open class UIHostingController<Content: View>: UIViewController {
         }
     }
     private var hostingView: _UIHostingView<Content>?
+    /// The environment of the representable this controller was made in, which its content
+    /// inherits (nil outside one: the content starts from an empty environment).
+    private let inheritedEnvironment = RepresentableTree.inheritedEnvironment
     /// The bar items made from the content's `toolbar`, each keeping the runtime that answers
     /// its tap.
     private var bridgedItems: [BridgedBarItem] = []
@@ -69,7 +72,7 @@ open class UIHostingController<Content: View>: UIViewController {
     }
 
     open override func loadView() {
-        let view = _UIHostingView(rootView: rootView)
+        let view = _UIHostingView(rootView: rootView, inheriting: inheritedEnvironment)
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.safeAreaRegions = safeAreaRegions
         view.sizingOptions = sizingOptions
@@ -178,10 +181,10 @@ final class _UIHostingView<Content: View>: UIView {
         didSet { if safeAreaRegions != oldValue { setNeedsLayout() } }
     }
 
-    init(rootView: Content) {
+    init(rootView: Content, inheriting inherited: EnvironmentValues? = nil) {
         self.rootView = rootView
-        var environment = EnvironmentValues()
-        environment.platformProfile = .iOS
+        var environment = inherited ?? EnvironmentValues()
+        if inherited == nil { environment.platformProfile = .iOS }
         environment._hostNavigatesLinks = true
         runtime = Runtime(environment: environment)
         runtime.paintsWindowBackground = false

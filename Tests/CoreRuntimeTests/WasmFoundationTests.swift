@@ -433,6 +433,17 @@ import WebCombine
         #expect(bundle.url(forResource: "a", withExtension: nil, subdirectory: "sounds")?.relativeString == "assets/sounds/a")
         #expect(bundle.url(forResource: nil, withExtension: "wav") == nil)
         #expect(bundle.path(forResource: "a", ofType: "wav", inDirectory: "sounds") == "assets/sounds/a.wav")
+        // A name with a space (Mlem's haptic files): the path is as written, the URL encoded, and
+        // both find the listed file.
+        #expect(bundle.path(forResource: "Gentle Info", ofType: "ahap") == "assets/Gentle Info.ahap")
+        #expect(bundle.url(forResource: "Gentle Info", withExtension: "ahap")?.relativeString == "assets/Gentle%20Info.ahap")
+        let reader = Bundle._hostReadResource
+        Bundle._hostResources = ["Gentle Info.ahap"]
+        Bundle._hostReadResource = { $0 == "assets/Gentle Info.ahap" ? [7] : nil }
+        #expect(Bundle._resource(at: try #require(bundle.url(forResource: "Gentle Info", withExtension: "ahap"))) == Data([7]))
+        #expect(Bundle._resource(at: URL(fileURLWithPath: try #require(bundle.path(forResource: "Gentle Info", ofType: "ahap")))) == Data([7]))
+        Bundle._hostResources = nil
+        Bundle._hostReadResource = reader
         // R.swift's string tables: no localization is the plain lookup, one names its `.lproj`.
         #expect(bundle.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: nil)?.relativeString == "assets/Localizable.strings")
         #expect(bundle.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "vi")?.relativeString == "assets/vi.lproj/Localizable.strings")
@@ -887,6 +898,14 @@ import WebCombine
         #expect(match.date == nil && match.duration == 0)
         let first = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
         #expect(first > 0 && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= first)
+        // Every app's bundle has Xcode's standard keys, so force-unwrapping them holds (GoCycling's
+        // version, Harbour's identifier); a build's recorded Info.plist wins over them.
+        #expect(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == "1.0")
+        #expect(Bundle.main.bundleIdentifier != nil)
+        Bundle._info = ["CFBundleShortVersionString": "1.8.1", "CFBundleIdentifier": "ca.example.cycling", "UIAppFonts": ["A.ttf"]]
+        #expect(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == "1.8.1")
+        #expect(Bundle.main.bundleIdentifier == "ca.example.cycling" && Bundle.main.infoDictionary?["CFBundleVersion"] as? String == "1")
+        Bundle._info = nil
         // A page can't read CPU time, so the CPU clocks read the elapsed time (Dime's log filter).
         let cpu = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         #expect(cpu >= first && clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID) >= cpu)

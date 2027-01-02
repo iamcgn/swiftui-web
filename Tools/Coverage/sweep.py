@@ -306,13 +306,23 @@ def language_mode_of_package(dump, target):
     return "v6" if tools_major(dump) >= 6 else "v5"
 
 
+# A manifest is read on the sweep's Linux host, so one that picks its default traits with
+# `#if os(Linux)` gets the Linux set; the app builds for iOS, where the manifest gives another.
+# SQLite.swift embeds its own SQLite on Linux and takes the system's on Apple platforms: built
+# with both, an app links two SQLites (IceCubes: hundreds of duplicate symbols, with SwiftUIWeb's
+# SQLite3 that its other packages import). Its Apple set takes SwiftUIWeb's SQLite3, as iOS's.
+APPLE_DEFAULT_TRAITS = {"SQLite.swift": ["SystemSQLite"]}
+
+
 def default_traits(dump):
     """The traits a package turns on by default, and the traits those turn on. SwiftPM defines
     each enabled trait's name for the package's own targets (`#if Perception`), and builds the
     dependencies and settings conditioned on it; the sweep, which flattens every package into one,
-    does the same for the default set (swift-navigation's Perception and CustomDump)."""
+    does the same for the default set (swift-navigation's Perception and CustomDump). A package
+    whose manifest picks its defaults by the host takes its Apple set (APPLE_DEFAULT_TRAITS)."""
     traits = {t.get("name"): t for t in dump.get("traits") or [] if isinstance(t, dict)}
-    enabled, todo = set(), list((traits.get("default") or {}).get("enabledTraits") or [])
+    apple = APPLE_DEFAULT_TRAITS.get(dump.get("name"))
+    enabled, todo = set(), list(apple if apple is not None else (traits.get("default") or {}).get("enabledTraits") or [])
     while todo:
         name = todo.pop()
         if name in enabled or name == "default":
@@ -541,6 +551,38 @@ def wasi_emulations(root: Path):
     return found
 
 
+CXX_SOURCES = {".cc", ".cpp", ".cxx", ".mm"}
+CXX_THROW = re.compile(r"\bthrow\b\s*[\w:(\"']")
+
+# WASI's C++ library has no exceptions: a C++ target that throws links against these instead,
+# which end the program with a message where a device would unwind (a tree-sitter scanner throws
+# only on a grammar it can't read). Weak, so several targets can each carry them.
+CXX_EXCEPTION_STUBS = """// Written by the coverage sweep (Tools/Coverage/sweep.py). STUB ONLY: WASI's C++ library has no
+// exceptions, so a `throw` ends the program with a message instead of unwinding.
+#include <stdio.h>
+#include <stdlib.h>
+__attribute__((weak)) void *__cxa_allocate_exception(unsigned long size) { return malloc(size ? size : 1); }
+__attribute__((weak)) void __cxa_free_exception(void *exception) { free(exception); }
+__attribute__((weak, noreturn)) void __cxa_throw(void *exception, void *type, void (*destructor)(void *)) {
+    (void)exception; (void)type; (void)destructor;
+    fputs("SwiftUIWeb stub: a C++ exception was thrown, and WASI can't unwind it; stopping\\n", stderr);
+    abort();
+}
+"""
+
+
+def throws_cxx_exceptions(root: Path) -> bool:
+    """Whether a C target's C++ sources throw, so it needs CXX_EXCEPTION_STUBS to link on WASI."""
+    for f in files_under(root):
+        if f.is_file() and f.suffix in CXX_SOURCES:
+            try:
+                if CXX_THROW.search(f.read_text(errors="replace")):
+                    return True
+            except OSError:
+                pass
+    return False
+
+
 def vendored_quote_dirs(root: Path, public_headers: str, settings):
     """Folders of a C target that hold a header its own quoted includes name but cannot reach.
 
@@ -600,13 +642,23 @@ def app_holding_library(root, local_targets, members):
     return holder
 
 
-def unbuilt_project_files(members, targets, extra, notes):
+def unbuilt_project_files(members, targets, extra, notes, pkg_dirs=()):
     """The files of the Xcode app target (`members`) that no module the sweep builds compiles,
-    less those left out on purpose: by the corpus entry's `exclude`, or a second `@main`."""
+    less those left out on purpose: by the corpus entry's `exclude`, or a second `@main`. A file
+    inside one of the repository's own packages is that package's, not the app target's, even in
+    a folder Xcode syncs: Xcode compiles a local package's files only through the package, and
+    never its test targets (Mlem's `MlemMiddlewareTests.swift` sits in its synced Packages folder
+    and imports XCTest, which an app target couldn't compile)."""
     built = {f for t in targets if not t.get("skip") and not t.get("remote") and not t.get("port") for f in t["files"]}
     second_mains = {n.split(": ", 1)[1] for n in notes if n.startswith("left out a second @main: ")}
+    def in_package(f):
+        # A package at the repository's root holds the app's folders too: only its own Sources
+        # and Tests are its.
+        return any(Path(f).parts[:1] in (("Sources",), ("Tests",)) if d == Path(".") else Path(f).is_relative_to(d)
+                   for d in pkg_dirs)
     return sorted(f for f in set(members) - built
-                  if not excluded_by_entry(Path(f), extra) and f not in second_mains and not is_manifest(Path(f).name))
+                  if not excluded_by_entry(Path(f), extra) and f not in second_mains and not is_manifest(Path(f).name)
+                  and not in_package(f))
 
 
 def claimed_package_dirs(packages):
@@ -1860,7 +1912,7 @@ def describe_app(entry, root: Path, work: Path = None):
     # The Swift files the Xcode app target compiles that no module of the sweep builds: an app
     # whose project lists them reads as clean while they were never compiled (CriticalMaps' app
     # folder held an empty manifest, so its App.swift was never built).
-    unbuilt = unbuilt_project_files(app_target[1] if app_target else set(), targets, extra, notes)
+    unbuilt = unbuilt_project_files(app_target[1] if app_target else set(), targets, extra, notes, pkg_dirs)
     if unbuilt:
         notes.append(f"app target {app_target[0]}: {len(unbuilt)} Swift files its project compiles are not built: "
                      + ", ".join(unbuilt[:6]) + (" and more" if len(unbuilt) > 6 else ""))
@@ -2866,6 +2918,11 @@ def cmd_prepare(args):
                     flags += [f"-DSWIFTUIWEB_WASI_{name}" for name in sorted(missing) if name]
                     print(f"{t['module']}: WASI stand-ins for "
                           + ", ".join(sorted(n or "socket constants" for n in missing)), flush=True)
+                if not skip_objc and throws_cxx_exceptions(dest_root):
+                    (dest_root / "_sweep_cxx_exceptions.c").write_text(CXX_EXCEPTION_STUBS)
+                    if sources:
+                        sources.append("_sweep_cxx_exceptions.c")
+                    print(f"{t['module']}: C++ exception stubs (WASI can't unwind)", flush=True)
                 emulations = wasi_emulations(dest_root)
                 if emulations:
                     flags += [f"-D_WASI_EMULATED_{name.upper()}" for name in emulations]

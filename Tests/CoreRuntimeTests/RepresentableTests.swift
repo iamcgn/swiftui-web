@@ -8,6 +8,7 @@ import Testing
 import SwiftUI
 import SwiftUIWebCore
 import SwiftUIWebHeadless
+import WebCombine
 import Foundation
 
 @Suite @MainActor struct RepresentableTests {
@@ -748,6 +749,40 @@ import Foundation
         r.layout(in: Self.size)
         #expect(model.dismantled == 1)
         #expect(model.appearances.contains("willDisappear"))
+    }
+
+    /// GoCycling's map: `@EnvironmentObject` read in `makeCoordinator()`, as SwiftUI allows, and
+    /// again in each update, which a change of the object brings.
+    // WebCombine's names: on a Mac, Foundation brings Combine's too.
+    final class Preferences: WebCombine.ObservableObject {
+        @WebCombine.Published var colour = "red"
+        var made: [String] = []
+        var updated: [String] = []
+    }
+
+    struct PreferencesMap: UIViewRepresentable {
+        @EnvironmentObject var preferences: Preferences
+        final class Coordinator { let colour: String; init(colour: String) { self.colour = colour } }
+        func makeCoordinator() -> Coordinator {
+            preferences.made.append(preferences.colour)
+            return Coordinator(colour: preferences.colour)
+        }
+        func makeUIView(context: Context) -> UIView { UIView() }
+        func updateUIView(_ uiView: UIView, context: Context) { preferences.updated.append(preferences.colour) }
+    }
+
+    @Test func environmentObjectsAreSetBeforeTheCoordinatorIsMade() {
+        let preferences = Preferences()
+        let runtime = iOSRuntime()
+        runtime.mount(PreferencesMap().frame(width: 100, height: 100).environmentObject(preferences))
+        runtime.layout(in: CGSize(width: 200, height: 200))
+        #expect(preferences.made == ["red"])
+        #expect(preferences.updated.last == "red")
+        preferences.colour = "blue"
+        runtime.flush()
+        runtime.layout(in: CGSize(width: 200, height: 200))
+        #expect(preferences.made == ["red"])
+        #expect(preferences.updated.last == "blue")
     }
 }
 #endif

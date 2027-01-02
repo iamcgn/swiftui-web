@@ -8,6 +8,14 @@ import SwiftUIWebCore
 import SwiftUIWebHeadless
 import Foundation
 
+private struct NestedHostingTintKey: EnvironmentKey { static let defaultValue = "none" }
+extension EnvironmentValues {
+    fileprivate var nestedHostingTint: String {
+        get { self[NestedHostingTintKey.self] }
+        set { self[NestedHostingTintKey.self] = newValue }
+    }
+}
+
 @Suite @MainActor struct NestedHostingTests {
     @MainActor final class Model {
         var tapped = 0
@@ -64,6 +72,56 @@ import Foundation
         runtime.pointerDown(at: CGPoint(x: 120, y: 50))
         runtime.pointerUp(at: CGPoint(x: 120, y: 50))
         #expect(model.tapped == 1)
+    }
+
+    // A hosting controller made in a representable inherits the environment above it, as
+    // SwiftUI's does: Mlem's tab bar controller hosts each tab, whose views read the observable
+    // model and the values the app set above the tab view.
+    @Observable final class Toasts { var name = "toasts" }
+    @MainActor final class Seen { var name: String?; var tint: String? }
+    struct Reader: View {
+        @Environment(Toasts.self) var toasts
+        @Environment(\.nestedHostingTint) var tint
+        let seen: Seen
+        var body: some View {
+            let _ = { seen.name = toasts.name; seen.tint = tint }()
+            Color.red.frame(width: 40, height: 20)
+        }
+    }
+
+    final class Tabs: UIViewController {
+        required init?(coder: NSCoder) { return nil }
+        let inner: UIHostingController<Reader>
+        init(_ seen: Seen) {
+            inner = UIHostingController(rootView: Reader(seen: seen))
+            super.init(nibName: nil, bundle: nil)
+        }
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            addChild(inner)
+            inner.view.frame = view.bounds
+            view.addSubview(inner.view)
+            inner.didMove(toParent: self)
+        }
+    }
+
+    struct TabsView: UIViewControllerRepresentable {
+        let seen: Seen
+        func makeUIViewController(context: Context) -> Tabs { Tabs(seen) }
+        func updateUIViewController(_ uiViewController: Tabs, context: Context) {}
+    }
+
+    @Test func aHostingControllerMadeInARepresentableInheritsItsEnvironment() {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = RecordedTextEngine(entries: [:])
+        let seen = Seen()
+        runtime.mount(TabsView(seen: seen).frame(width: 80, height: 20).environment(Toasts()).environment(\.nestedHostingTint, "blue"))
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        _ = runtime.render(scale: 2)
+        #expect(seen.name == "toasts")
+        #expect(seen.tint == "blue")
     }
 }
 #endif

@@ -18,8 +18,12 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
     public var resourceURL: URL? { bundleURL }
     /// The App Store receipt: none on the web, where nothing was bought from the App Store.
     public var appStoreReceiptURL: URL? { nil }
-    public var bundleIdentifier: String? { Bundle._identifier }
-    public var infoDictionary: [String: Any]? { Bundle._info }
+    public var bundleIdentifier: String? { Bundle._identifier ?? infoDictionary?["CFBundleIdentifier"] as? String }
+    /// The app's Info.plist, as Xcode writes it into an app: what the build recorded from the
+    /// app's project (scripts/build-wasm.sh, the manifest's `info`, installed by the browser
+    /// host), over the keys every app's bundle has, so code that force-unwraps the version or
+    /// the identifier (GoCycling, Harbour) gets one.
+    public var infoDictionary: [String: Any]? { Bundle._standardInfo.merging(Bundle._info ?? [:]) { _, recorded in recorded } }
     /// The app's languages, from its string catalogs and `.lproj` folders as the bundle's build
     /// recorded them (`scripts/assets.py`, the manifest; the browser host installs them).
     nonisolated(unsafe) public static var _hostLocalizations: (languages: [String], source: String?)?
@@ -50,6 +54,13 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
     /// The identifier and Info dictionary the host installs (`CFBundleName` and friends).
     nonisolated(unsafe) public static var _identifier: String?
     nonisolated(unsafe) public static var _info: [String: Any]?
+    /// The keys Xcode writes into every app's Info.plist, with its defaults for a new project,
+    /// for an app whose build recorded none of its own.
+    static var _standardInfo: [String: Any] {
+        ["CFBundleIdentifier": _identifier ?? "app.swiftuiweb", "CFBundleName": "App", "CFBundleDisplayName": "App",
+         "CFBundleExecutable": "App", "CFBundleShortVersionString": "1.0", "CFBundleVersion": "1",
+         "CFBundleDevelopmentRegion": "en", "CFBundleInfoDictionaryVersion": "6.0", "CFBundlePackageType": "APPL"]
+    }
     /// Where a resource of the app lives relative to the page (the host's assets directory).
     nonisolated(unsafe) public static var _resourceBase = "assets/"
 
@@ -84,32 +95,41 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
         url(forResource: name, withExtension: ext, subdirectory: nil)
     }
     public func url(forResource name: String?, withExtension ext: String?, subdirectory: String?) -> URL? {
+        guard let path = Bundle._plainPath(name, ext, subdirectory) else { return nil }
+        // A name with a space (Mlem's "Gentle Info.ahap") is percent-encoded in the URL, as
+        // Foundation's file URL is; `_resourcePath` decodes it to find the listed file.
+        return URL(string: path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path)
+    }
+    /// The resource's path under the assets, as written (spaces and all), as Foundation's
+    /// `path(forResource:)` gives a file path, not a URL.
+    static func _plainPath(_ name: String?, _ ext: String?, _ subdirectory: String?) -> String? {
         guard let name else { return nil }
-        var path = Bundle._resourceBase
+        var path = _resourceBase
         if let subdirectory, !subdirectory.isEmpty { path += subdirectory + "/" }
         path += name
         if let ext, !ext.isEmpty { path += "." + ext }
-        return URL(string: path)
+        return path
+    }
+    private static func _localizedFolder(_ subdirectory: String?, _ localizationName: String?) -> String? {
+        guard let localizationName, !localizationName.isEmpty else { return subdirectory }
+        let folder = localizationName + ".lproj"
+        if let subdirectory, !subdirectory.isEmpty { return subdirectory + "/" + folder }
+        return folder
     }
     /// A resource for one localization: in its `<localization>.lproj` folder, or beside the
     /// others when `localization` is nil (R.swift's string-table lookup).
     public func url(forResource name: String?, withExtension ext: String?, subdirectory: String?, localization localizationName: String?) -> URL? {
-        guard let localizationName, !localizationName.isEmpty else {
-            return url(forResource: name, withExtension: ext, subdirectory: subdirectory)
-        }
-        var folder = localizationName + ".lproj"
-        if let subdirectory, !subdirectory.isEmpty { folder = subdirectory + "/" + folder }
-        return url(forResource: name, withExtension: ext, subdirectory: folder)
+        url(forResource: name, withExtension: ext, subdirectory: Bundle._localizedFolder(subdirectory, localizationName))
     }
     public func path(forResource name: String?, ofType ext: String?, inDirectory subpath: String?, forLocalization localizationName: String?) -> String? {
-        url(forResource: name, withExtension: ext, subdirectory: subpath, localization: localizationName)?.relativeString
+        Bundle._plainPath(name, ext, Bundle._localizedFolder(subpath, localizationName))
     }
     public func urls(forResourcesWithExtension ext: String?, subdirectory: String?, localization localizationName: String?) -> [URL]? { [] }
     public func path(forResource name: String?, ofType ext: String?) -> String? {
-        url(forResource: name, withExtension: ext)?.relativeString
+        Bundle._plainPath(name, ext, nil)
     }
     public func path(forResource name: String?, ofType ext: String?, inDirectory subpath: String?) -> String? {
-        url(forResource: name, withExtension: ext, subdirectory: subpath)?.relativeString
+        Bundle._plainPath(name, ext, subpath)
     }
     /// Resource listings: the package resources the build copied (`scripts/build-wasm.sh` lists
     /// them in the manifest) in that folder with that extension; none where the build listed none,
@@ -157,6 +177,7 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
         var path: Substring
         if url.scheme == nil { path = Substring(url.relativeString) }
         else if url.isFileURL { path = Substring(url.path) } else { return nil }
+        if path.contains("%"), let plain = String(path).removingPercentEncoding { path = Substring(plain) }
         while path.hasPrefix("./") { path = path.dropFirst(2) }
         while path.hasPrefix("/") { path = path.dropFirst() }
         if path.hasPrefix(_resourceBase) { path = path.dropFirst(_resourceBase.count) }

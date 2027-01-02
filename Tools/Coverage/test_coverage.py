@@ -468,6 +468,19 @@ class AppHoldingLibrary(unittest.TestCase):
             self.assertIsNone(sweep.app_holding_library(root, [lib], members))
 
 
+class CxxExceptionStubs(unittest.TestCase):
+    def test_a_throwing_cxx_target_gets_the_weak_stubs(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "src").mkdir()
+            (root / "src/parser.c").write_text("int parse(void) { return 0; }\n")
+            self.assertFalse(sweep.throws_cxx_exceptions(root))
+            (root / "src/scanner.cc").write_text('void scan() { throw std::runtime_error("bad"); }\n')
+            self.assertTrue(sweep.throws_cxx_exceptions(root))
+        self.assertIn("__attribute__((weak, noreturn)) void __cxa_throw", sweep.CXX_EXCEPTION_STUBS)
+        self.assertIn("STUB ONLY", sweep.CXX_EXCEPTION_STUBS)
+
+
 class UnbuiltProjectFiles(unittest.TestCase):
     def test_files_the_project_compiles_and_no_module_builds_are_named(self):
         members = {"iOS/App.swift", "iOS/AppConfiguration.swift", "Shared/Model.swift", "Legacy/Old.swift", "Demo/DemoApp.swift"}
@@ -476,6 +489,16 @@ class UnbuiltProjectFiles(unittest.TestCase):
         notes = ["left out a second @main: Demo/DemoApp.swift"]
         self.assertEqual(sweep.unbuilt_project_files(members, targets, ["Legacy"], notes),
                          ["iOS/App.swift", "iOS/AppConfiguration.swift"])
+
+    def test_a_local_packages_own_files_are_not_the_app_targets(self):
+        # Mlem's synced Packages folder holds MlemMiddleware, whose test target no app compiles.
+        members = {"Mlem/App.swift", "Mlem/Packages/MlemMiddleware/Tests/MlemMiddlewareTests/MlemMiddlewareTests.swift"}
+        targets = [{"module": "Mlem", "files": []}]
+        self.assertEqual(sweep.unbuilt_project_files(members, targets, [], [], [Path("Mlem/Packages/MlemMiddleware")]),
+                         ["Mlem/App.swift"])
+        # A root package: its Sources and Tests are its own, the app's folders stay the app's.
+        self.assertEqual(sweep.unbuilt_project_files({"App/Main.swift", "Tests/T/T.swift"}, [], [], [], [Path(".")]),
+                         ["App/Main.swift"])
 
     def test_the_report_counts_an_app_with_unbuilt_files_as_not_clean(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -490,6 +513,17 @@ class UnbuiltProjectFiles(unittest.TestCase):
         self.assertIn("2 project files not built", text)
         self.assertIn("iOS/App.swift", text)
         self.assertEqual(data["unbuilt_files"], {"CriticalMaps": ["iOS/App.swift", "iOS/AppConfiguration.swift"]})
+
+
+class AppleDefaultTraits(unittest.TestCase):
+    def test_sqlite_swift_takes_the_system_sqlite_as_on_ios(self):
+        # Its manifest, read on Linux, defaults to the embedded SQLite (SQLiteSwiftCSQLite).
+        dump = {"name": "SQLite.swift", "traits": [
+            {"name": "SystemSQLite", "enabledTraits": []}, {"name": "SQLiteSwiftCSQLite", "enabledTraits": []},
+            {"name": "default", "enabledTraits": ["SQLiteSwiftCSQLite"]}]}
+        self.assertEqual(sweep.default_traits(dump), {"SystemSQLite"})
+        other = dict(dump, name="Other")
+        self.assertEqual(sweep.default_traits(other), {"SQLiteSwiftCSQLite"})
 
 
 class DecimalTraitFromPow(unittest.TestCase):

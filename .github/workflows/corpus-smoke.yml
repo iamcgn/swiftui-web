@@ -1,0 +1,230 @@
+name: Corpus app start
+# Does each corpus app (Tools/Coverage/corpus.json) start in Chromium? Each one is built from its
+# repository the way the scan builds it (scripts/run-corpus-app.sh), with the Objective-C runtime
+# SDK for Linux hosts (swift-objc-wasm's linux-3, as the corpus run uses), and opened once by
+# Playwright/corpus/smoke.mjs, whose one line says whether its first screen drew, it stayed blank,
+# no frame came, or it crashed, with the first problems the page reported.
+#
+# On GitHub's Linux machines, so it takes no laptop time, and never a required check. The page
+# reaches no network: every request not to the local server is refused, so no app sends to a real
+# service (a Sentry project, Firebase, an account). Nothing of an app is uploaded or published:
+# the clone and the bundle stay on the runner, and the log carries the verdict.
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: A regular expression for the apps to run (all when empty)
+        default: ""
+      release:
+        description: Build the apps in release (optimised, as users run them) to compare start times with the debug build
+        type: boolean
+        default: false
+      drawing:
+        description: How Chromium draws the 2D canvas on GitHub's Linux machines (cpu since run 5; swiftshader, an emulated GPU, as runs 1 to 4)
+        type: choice
+        options: [cpu, swiftshader]
+        default: cpu
+      laptop:
+        description: Also time the apps on the laptop's GPU, release builds, once no pull request's laptop job is waiting (nothing of the build is uploaded)
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/corpus-smoke.yml'
+      - 'Playwright/corpus/smoke.mjs'
+      - 'scripts/run-corpus-app.sh'
+      - 'Tools/Coverage/fixtures/**'
+concurrency:
+  group: corpus-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  list:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'claude/'))
+    runs-on: ubuntu-24.04
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - id: list
+        env: { PATTERN: "${{ inputs.apps }}" }
+        run: |
+          python3 -I - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re
+          pattern = os.environ.get("PATTERN") or ""
+          apps = [{"app": a["name"], "ref": a.get("ref") or "HEAD", "int64": bool(a.get("int64"))}
+                  for a in json.load(open("Tools/Coverage/corpus.json"))["apps"]
+                  if not pattern or re.search(pattern, a["name"])]
+          print("apps=" + json.dumps(apps))
+          PY
+  start:
+    needs: list
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.list.outputs.apps) }}
+    name: start in Chromium (${{ matrix.app }})
+    env:
+      LINUX_OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/linux-3/swift-6.4.4-RELEASE_wasm-objc-linux-x86_64.artifactbundle.tar.gz
+      LINUX_OBJC_SDK_CHECKSUM: 0e8734a165b538c3421e0e4ee71bcf25a6c2480da94b1331db7dbd1dc0a6f329
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Python, binaryen, brotli, and the Objective-C runtime wasm SDK for Linux hosts
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          scripts/apt-install.sh python3 binaryen brotli curl
+          if [ "${{ matrix.int64 }}" = true ]; then
+            scripts/objc-sdk/install-int64.sh
+            echo "APP_SDK=swift-$(cat .swift-version)-RELEASE_wasm-objc-int64" >> "$GITHUB_ENV"
+          else
+            scripts/swift-retry-crash.sh swift sdk install "$LINUX_OBJC_SDK_URL" --checksum "$LINUX_OBJC_SDK_CHECKSUM"
+            scripts/objc-sdk/add-api-notes.sh
+            echo "APP_SDK=$(swift sdk list | grep -x '.*wasm-objc[^ ]*' | grep -v int64 | head -1)" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: The SDK's WASI emulation libraries (which C targets may link)
+        run: |
+          set +e +o pipefail
+          for libc in $(find /root/.swiftpm "$HOME/.swiftpm" -name libc.a -path '*wasi*' 2>/dev/null | sort -u); do
+            dir=$(dirname "$libc"); echo "$dir:"; ls "$dir" | grep -E 'wasi-emulated|pthread'
+            nm=$(command -v llvm-nm || find / -name llvm-nm -type f 2>/dev/null | head -1)
+            [ -n "$nm" ] && echo "pthread calls libc.a defines: $("$nm" --defined-only "$libc" 2>/dev/null | grep -oE ' [TW] pthread_[a-z_]+' | sort -u | tr '\n' ' ')"
+          done
+          exit 0
+      - name: Playwright
+        run: cd Playwright && npm install && npx playwright install --with-deps chromium
+      - name: The WASI shim from npm, and software GL as the browser jobs use
+        run: |
+          real=$(command -v node)
+          mkdir -p "$RUNNER_TEMP/softgl-bin"
+          printf '#!/bin/bash\nexec "%s" --import="file://%s/Playwright/ci-local-shim.mjs" --import="file://%s/Playwright/ci-software-gl.mjs" "$@"\n' "$real" "$PWD" "$PWD" > "$RUNNER_TEMP/softgl-bin/node"
+          chmod +x "$RUNNER_TEMP/softgl-bin/node"
+          echo "$RUNNER_TEMP/softgl-bin" >> "$GITHUB_PATH"
+          echo "SWIFTUI_WEB_SOFTWARE_GL=1" >> "$GITHUB_ENV"
+      - name: Build ${{ matrix.app }} from its repository, as the scan lays it out
+        id: build
+        run: |
+          set -o pipefail
+          echo "SDK: $APP_SDK"
+          if scripts/run-corpus-app.sh "${{ matrix.app }}" "${{ matrix.ref }}" --ios --sdk "$APP_SDK" ${{ inputs.release && '--release' || '' }} --work "$RUNNER_TEMP/corpus-run" > "$RUNNER_TEMP/build.log" 2>&1; then
+            tail -40 "$RUNNER_TEMP/build.log"
+            echo "SERVE=$(tail -1 "$RUNNER_TEMP/build.log")" >> "$GITHUB_ENV"
+          else
+            grep -E "error:" "$RUNNER_TEMP/build.log" | head -20 || true
+            tail -60 "$RUNNER_TEMP/build.log"
+            echo "SMOKE ${{ matrix.app }}: DOES NOT BUILD"
+            exit 1
+          fi
+      - name: Start ${{ matrix.app }} in Chromium
+        run: |
+          python3 -m http.server 8790 --bind 127.0.0.1 --directory "$SERVE" >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/index.html >/dev/null && break; sleep 1; done
+          cd Playwright && SMOKE_DRAWING="${{ inputs.drawing || 'cpu' }}" node corpus/smoke.mjs http://127.0.0.1:8790/index.html --app "${{ matrix.app }}"
+      - name: Functions too wide for a browser (over 1,000 parameters)
+        if: always() && env.SERVE != ''
+        run: for w in "$SERVE"/.build/wasm/plugins/PackageToJS/outputs/Package/*.wasm; do python3 scripts/wasm-wide-functions.py "$w"; done
+  # The laptop's GPU, once (workflow_dispatch with laptop): a short job that gives way to the
+  # pull requests' laptop jobs. `laptop-wait` waits on GitHub's machines until none is queued
+  # for the laptop (up to five hours; then the laptop job doesn't run), so this job takes a
+  # runner only when the pull requests have theirs. It builds each app in release as a user gets
+  # it and times its start in Chromium on the Mac's GPU, with the main thread's profile. The
+  # build stays on the laptop and is deleted at the end: nothing of an app is uploaded (no
+  # artifacts; OscarWeather has no licence).
+  laptop-wait:
+    if: github.event_name == 'workflow_dispatch' && inputs.laptop
+    needs: list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 310
+    permissions: { actions: read }
+    steps:
+      - name: Wait until no pull request's job waits for the laptop
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in $(seq 1 150); do
+            waiting=0
+            for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=queued&per_page=50" --jq '.workflow_runs[] | select(.event == "pull_request") | .id') \
+                       $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=in_progress&per_page=50" --jq '.workflow_runs[] | select(.event == "pull_request") | .id'); do
+              n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.status == "queued" and ((.labels // []) | index("self-hosted")))] | length' 2>/dev/null || echo 0)
+              waiting=$((waiting + n))
+            done
+            echo "$(date -u +%H:%M) pull request jobs waiting for the laptop: $waiting"
+            [ "$waiting" -eq 0 ] && exit 0
+            sleep 120
+          done
+          echo "The laptop stayed busy with pull requests for five hours: no GPU timing this time."
+          exit 1
+  laptop-start:
+    needs: [list, laptop-wait]
+    runs-on: [self-hosted, laptop-ci]
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.list.outputs.apps) }}
+    name: start on the laptop's GPU (${{ matrix.app }})
+    env:
+      SWIFT_VERSION: "6.4.4"   # scripts/ci-mac-setup.sh installs it, as CI's Mac jobs set it
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Stop local servers earlier jobs left
+        run: scripts/ci-stop-local-servers.sh
+      - name: Pick this job's local port
+        run: scripts/ci-pick-ports.sh 8790
+      - name: Toolchain and the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.11, as CI's Mac jobs)
+        run: |
+          scripts/ci-mac-setup.sh binaryen brotli
+          . ~/.swiftly/env.sh
+          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.11/swift-6.4.4-RELEASE_wasm-objc.artifactbundle.tar.gz \
+            --checksum facb44103dc634f8c850c31252acd9456688241c44de69bb7593ffc514e9d5a1 || true
+          scripts/objc-sdk/add-api-notes.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Playwright
+        run: cd Playwright && npm install && npx playwright install chromium
+      - name: The WASI shim from npm (no software GL here)
+        run: |
+          real=$(command -v node)
+          mkdir -p "$RUNNER_TEMP/shim-bin"
+          printf '#!/bin/bash\nexec "%s" --import="file://%s/Playwright/ci-local-shim.mjs" "$@"\n' "$real" "$PWD" > "$RUNNER_TEMP/shim-bin/node"
+          chmod +x "$RUNNER_TEMP/shim-bin/node"
+          echo "$RUNNER_TEMP/shim-bin" >> "$GITHUB_PATH"
+      - name: Build ${{ matrix.app }} in release, as the scan lays it out
+        run: |
+          set -o pipefail
+          . ~/.swiftly/env.sh
+          if scripts/run-corpus-app.sh "${{ matrix.app }}" "${{ matrix.ref }}" --ios --sdk "swift-$(cat .swift-version)-RELEASE_wasm-objc" --release --work "$RUNNER_TEMP/corpus-run" > "$RUNNER_TEMP/build.log" 2>&1; then
+            tail -5 "$RUNNER_TEMP/build.log"
+            echo "SERVE=$(tail -1 "$RUNNER_TEMP/build.log")" >> "$GITHUB_ENV"
+          else
+            grep -E "error:" "$RUNNER_TEMP/build.log" | head -20 || true
+            tail -40 "$RUNNER_TEMP/build.log"
+            echo "SMOKE ${{ matrix.app }}: DOES NOT BUILD"
+            exit 1
+          fi
+      - name: Start ${{ matrix.app }} in Chromium on the GPU
+        run: |
+          python3 -m http.server ${PORT_8790} --bind 127.0.0.1 --directory "$SERVE" >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8790}/index.html >/dev/null && break; sleep 1; done
+          cd Playwright && SMOKE_DRAWING=gpu SMOKE_PROFILE=1 node corpus/smoke.mjs http://127.0.0.1:${PORT_8790}/index.html --app "${{ matrix.app }}"
+      - name: Delete the app's build from the laptop
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/corpus-run" "$RUNNER_TEMP/build.log"

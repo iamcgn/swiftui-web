@@ -236,6 +236,43 @@ extension URL: _PersistableValue {
     public var _storedValue: _StoredValue { .string(absoluteString) }
     public static func _fromStoredValue(_ value: _StoredValue) -> URL? { if case .string(let s) = value { return URL(string: s) }; return nil }
 }
+extension UUID: _PersistableValue {
+    public var _storedValue: _StoredValue { .string(uuidString) }
+    public static func _fromStoredValue(_ value: _StoredValue) -> UUID? { if case .string(let s) = value { return UUID(uuidString: s) }; return nil }
+}
+extension Float: _PersistableValue {
+    public var _storedValue: _StoredValue { .double(Double(self)) }
+    public static func _fromStoredValue(_ value: _StoredValue) -> Float? { Double._fromStoredValue(value).map(Float.init) }
+}
+extension Int64: _PersistableValue {
+    /// An `Int` where one holds it (a 32-bit wasm `Int` may not), else a double.
+    public var _storedValue: _StoredValue { Int(exactly: self).map { .int($0) } ?? .double(Double(self)) }
+    public static func _fromStoredValue(_ value: _StoredValue) -> Int64? {
+        if case .int(let i) = value { return Int64(i) }
+        if case .double(let d) = value { return Int64(exactly: d.rounded(.towardZero)) }
+        return nil
+    }
+}
+extension Int32: _PersistableValue {
+    public var _storedValue: _StoredValue { .int(Int(self)) }
+    public static func _fromStoredValue(_ value: _StoredValue) -> Int32? { Int._fromStoredValue(value).map { Int32(truncatingIfNeeded: $0) } }
+}
+extension Decimal: _PersistableValue {
+    /// Kept as its decimal string, so no digit is lost to a binary double.
+    public var _storedValue: _StoredValue { .string(description) }
+    public static func _fromStoredValue(_ value: _StoredValue) -> Decimal? {
+        switch value {
+        case .string(let s): return Decimal(string: s)
+        case .int(let i): return Decimal(i)
+        case .double(let d): return Decimal(d)
+        default: return nil
+        }
+    }
+}
+extension Set: _PersistableValue where Element: _PersistableValue {
+    public var _storedValue: _StoredValue { .array(map(\._storedValue)) }
+    public static func _fromStoredValue(_ value: _StoredValue) -> Set<Element>? { [Element]._fromStoredValue(value).map(Set.init) }
+}
 extension Optional: _PersistableValue where Wrapped: _PersistableValue {
     public var _storedValue: _StoredValue { self?._storedValue ?? .null }
     public static func _fromStoredValue(_ value: _StoredValue) -> Wrapped?? {

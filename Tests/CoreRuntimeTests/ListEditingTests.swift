@@ -315,6 +315,32 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["Apple"]!.minX == apple.minX)
     }
 
+    /// A row's `.environment(_:)` outside its `swipeActions` reaches the actions, as SwiftUI's
+    /// does (IceCubes' status rows hand their data controller to their swipe buttons so).
+    @Observable final class RowController { var title = "Pin" }
+    struct ControllerButton: View {
+        @Environment(RowController.self) private var controller
+        var body: some View { Button(controller.title) {}._probe("pin") }
+    }
+    struct ControllerRows: View {
+        var body: some View {
+            List {
+                Text("Apple")._probe("Apple")
+                    .swipeActions { ControllerButton() }
+                    .environment(RowController())
+            }
+        }
+    }
+
+    @Test func swipeActionsReadTheEnvironmentOfTheirRow() {
+        let r = runtime(ControllerRows(), iOS: true)
+        let apple = r.probeFrames["Apple"]!
+        drag(r, from: CGPoint(x: 250, y: apple.midY), to: CGPoint(x: 150, y: apple.midY))
+        settle(r)
+        // Opening mounted the button, which would have trapped reading the list's environment.
+        #expect(r.probeFrames["Apple"]!.minX < apple.minX, "the strip opened")
+    }
+
     /// The pills of an opened strip against iOS 27.2's on a 375 pt list, first declared action
     /// first (Docs/elements/List.md, Swipe actions). `*` is a symbol alone, `+` one with a title.
     @Test func swipePillsMatchTheMeasuredOnes() {

@@ -87,4 +87,14 @@ private final class Database {
         #expect(try db.column("SELECT json_extract('{\"a\":[1,2,3]}', '$.a[1]')") == ["2"])
         #expect(try db.column("SELECT json_array_length('[1,2,3]')") == ["3"])
     }
+
+    /// GRDB calls SQLite's WAL snapshot API, which Apple's SQLite has: it links, and on a database
+    /// with no WAL snapshot to take it fails as SQLite does rather than crashing.
+    @Test func snapshotCallsLinkAndFailWithoutWAL() throws {
+        let db = try Database()
+        var snapshot: UnsafeMutablePointer<sqlite3_snapshot>?
+        #expect(sqlite3_snapshot_get(db.handle, "main", &snapshot) != SQLITE_OK)
+        #expect(snapshot == nil)
+        sqlite3_snapshot_free(snapshot)
+    }
 }
