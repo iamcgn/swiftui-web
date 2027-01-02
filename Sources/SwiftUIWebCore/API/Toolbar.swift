@@ -117,7 +117,17 @@ public protocol ToolbarContent {
 extension ToolbarContent {
     nonisolated public var _toolbarItems: [_ToolbarItemData] {
         nonisolated(unsafe) let content = self
-        return MainActor.assumeIsolated { content.body._toolbarItems }
+        return MainActor.assumeIsolated {
+            // A toolbar is built while its view's body runs: the content's own `@Environment`
+            // reads that view's environment, as SwiftUI's does (IceCubes' timeline title reads its
+            // `MastodonClient`).
+            var resolved = content
+            if let node = _BodyNode.current {
+                var slot: AnyObject?
+                _DynamicPropertyFields<Self>.installAll(into: &resolved, node: node, slot: &slot)
+            }
+            return resolved.body._toolbarItems
+        }
     }
 }
 

@@ -20,6 +20,24 @@ private struct ListedItems: ToolbarContent {
     }
 }
 
+/// A server name an ancestor puts in the environment, read by a toolbar's own content
+/// (IceCubes' timeline title reads its `MastodonClient` so).
+@Observable private final class ServerModel { var server = "mastodon.example" }
+
+private struct ServerTitle: ToolbarContent {
+    @Environment(ServerModel.self) private var model
+    @Environment(\.locale) private var locale
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .principal) { Text("\(model.server) \(locale.identifier)") }
+    }
+}
+
+private struct TimelineScreen: View {
+    var body: some View {
+        Color.red.toolbar { ServerTitle() }
+    }
+}
+
 private struct GroupedItems: ToolbarContent {
     var body: some ToolbarContent {
         Group {
@@ -73,6 +91,15 @@ private struct GroupedItems: ToolbarContent {
         #expect(runtime.toolbarItems.map(\.placement) == [.cancellationAction, .confirmationAction])
         #expect(runtime.semanticsTree().contains { $0.label == "Post" })
         #expect(ListedItems(showsShare: true)._toolbarItems.count == 3)
+    }
+
+    @Test func aCustomContentReadsTheEnvironmentOfTheViewItIsIn() {
+        let runtime = runtime(TimelineScreen().environment(ServerModel()).environment(\.locale, Locale(identifier: "fr_FR")))
+        let texts = runtime.render(scale: 1).commands.compactMap { command -> String? in
+            guard case .drawText(let text, _, _, _) = command else { return nil }
+            return text
+        }
+        #expect(texts.contains("mastodon.example fr_FR"))
     }
 
     @Test func groupedItemsJoinTheBar() {
