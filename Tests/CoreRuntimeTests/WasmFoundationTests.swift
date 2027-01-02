@@ -397,6 +397,17 @@ import WebCombine
         #expect(bundle.url(forResource: "a", withExtension: nil, subdirectory: "sounds")?.relativeString == "assets/sounds/a")
         #expect(bundle.url(forResource: nil, withExtension: "wav") == nil)
         #expect(bundle.path(forResource: "a", ofType: "wav", inDirectory: "sounds") == "assets/sounds/a.wav")
+        // A name with a space (Mlem's haptic files): the path is as written, the URL encoded, and
+        // both find the listed file.
+        #expect(bundle.path(forResource: "Gentle Info", ofType: "ahap") == "assets/Gentle Info.ahap")
+        #expect(bundle.url(forResource: "Gentle Info", withExtension: "ahap")?.relativeString == "assets/Gentle%20Info.ahap")
+        let reader = Bundle._hostReadResource
+        Bundle._hostResources = ["Gentle Info.ahap"]
+        Bundle._hostReadResource = { $0 == "assets/Gentle Info.ahap" ? [7] : nil }
+        #expect(Bundle._resource(at: try #require(bundle.url(forResource: "Gentle Info", withExtension: "ahap"))) == Data([7]))
+        #expect(Bundle._resource(at: URL(fileURLWithPath: try #require(bundle.path(forResource: "Gentle Info", ofType: "ahap")))) == Data([7]))
+        Bundle._hostResources = nil
+        Bundle._hostReadResource = reader
         // R.swift's string tables: no localization is the plain lookup, one names its `.lproj`.
         #expect(bundle.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: nil)?.relativeString == "assets/Localizable.strings")
         #expect(bundle.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "vi")?.relativeString == "assets/vi.lproj/Localizable.strings")
