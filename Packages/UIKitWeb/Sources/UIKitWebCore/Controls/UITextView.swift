@@ -6,9 +6,8 @@
 // lines plus the insets. Attributed runs, links (attributed or detected) in iOS 26's link
 // blue, a selection painted while editing, text wrapping around exclusion paths and the
 // Helvetica 12 default font are measured on uikit/textview/looks.
-#if os(WASI)
-import WebFoundation
-#else
+import WebFoundation   // NSItemProvider on Linux, where Foundation has none
+#if !os(WASI)
 import Foundation
 #endif
 

@@ -34,13 +34,13 @@ public class DDMatch: Hashable, CustomStringConvertible, CustomDebugStringConver
 }
 
 /// A web link.
-public final class DDMatchLink: DDMatch {
+public final class DDMatchLink: DDMatch, @unchecked Sendable {
     public let url: URL
     init(matchedString: String, url: URL) { self.url = url; super.init(matchedString: matchedString) }
 }
 
 /// A phone number.
-public final class DDMatchPhoneNumber: DDMatch {
+public final class DDMatchPhoneNumber: DDMatch, @unchecked Sendable {
     public let phoneNumber: String
     /// A category such as Home or Work: none in plain text.
     public let label: String?
@@ -52,7 +52,7 @@ public final class DDMatchPhoneNumber: DDMatch {
 }
 
 /// An email address.
-public final class DDMatchEmailAddress: DDMatch {
+public final class DDMatchEmailAddress: DDMatch, @unchecked Sendable {
     public let emailAddress: String
     /// A category such as Home or Work: none in plain text.
     public let label: String?
@@ -64,7 +64,7 @@ public final class DDMatchEmailAddress: DDMatch {
 }
 
 /// A postal address, with the parts it holds.
-public final class DDMatchPostalAddress: DDMatch {
+public final class DDMatchPostalAddress: DDMatch, @unchecked Sendable {
     public let street: String?
     public let city: String?
     public let state: String?
@@ -81,7 +81,7 @@ public final class DDMatchPostalAddress: DDMatch {
 }
 
 /// A calendar date or date range.
-public final class DDMatchCalendarEvent: DDMatch {
+public final class DDMatchCalendarEvent: DDMatch, @unchecked Sendable {
     public let isAllDay: Bool
     public let startDate: Date?
     public let startTimeZone: TimeZone?
@@ -98,7 +98,7 @@ public final class DDMatchCalendarEvent: DDMatch {
 }
 
 /// A parcel's carrier and tracking number.
-public final class DDMatchShipmentTrackingNumber: DDMatch {
+public final class DDMatchShipmentTrackingNumber: DDMatch, @unchecked Sendable {
     public let carrier: String
     public let trackingNumber: String
     init(matchedString: String, carrier: String, trackingNumber: String) {
@@ -109,7 +109,7 @@ public final class DDMatchShipmentTrackingNumber: DDMatch {
 }
 
 /// An airline and flight number.
-public final class DDMatchFlightNumber: DDMatch {
+public final class DDMatchFlightNumber: DDMatch, @unchecked Sendable {
     public let airline: String
     public let flightNumber: String
     init(matchedString: String, airline: String, flightNumber: String) {
@@ -120,7 +120,7 @@ public final class DDMatchFlightNumber: DDMatch {
 }
 
 /// An amount of money and its ISO currency code.
-public final class DDMatchMoneyAmount: DDMatch {
+public final class DDMatchMoneyAmount: DDMatch, @unchecked Sendable {
     public let amount: Double
     public let currency: String
     init(matchedString: String, amount: Double, currency: String) {
