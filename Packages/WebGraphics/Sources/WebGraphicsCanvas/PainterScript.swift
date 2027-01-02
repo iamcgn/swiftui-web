@@ -337,11 +337,7 @@ enum PainterScript {
       // Blurs `off` within `b`: returns the canvas to composite (the browser's filter when it
       // has one; otherwise a fresh offscreen holding the box blurred in script). An opaque blur
       // keeps the original alpha.
-      // `area` is the device box the caller composites (the group's painted box and padded
-      // bounds); the browser's filter blurs only that box and the 3 sigma around it, which is
-      // all its pixels depend on. Blurring the whole canvas-sized offscreen for each group was
-      // most of OscarWeather's first frame under software drawing (64 s of 66 s).
-      function blurred(off, b, sigma, opaque, area) {
+      function blurred(off, b, sigma, opaque) {
         if (b.w <= 0 || b.h <= 0 || sigma <= 0) return off;
         const octx = off.getContext('2d');
         const out = takeOffscreen(off.width, off.height);
@@ -367,14 +363,7 @@ enum PainterScript {
           ctx.drawImage(small, 0, 0, sw, sh, b.x, b.y, b.w, b.h);
         } else {
           ctx.filter = 'blur(' + sigma + 'px)';
-          if (area) {
-            const m = Math.ceil(sigma * 3) + 1;
-            const x0 = Math.max(0, Math.floor(area.x0) - m), y0 = Math.max(0, Math.floor(area.y0) - m);
-            const x1 = Math.min(off.width, Math.ceil(area.x1) + m), y1 = Math.min(off.height, Math.ceil(area.y1) + m);
-            if (x1 > x0 && y1 > y0) ctx.drawImage(off, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
-          } else {
-            ctx.drawImage(off, 0, 0);
-          }
+          ctx.drawImage(off, 0, 0);
           ctx.filter = 'none';
         }
         if (opaque) {
@@ -573,15 +562,7 @@ enum PainterScript {
               }
               if (g.filter) {
                 if (g.filter.matrix) applyColorMatrix(g.off.getContext('2d'), g.bounds, g.filter.matrix);
-                else {
-                  const painted = g.box, b = g.bounds;
-                  // What the composite below takes: the painted box and the padded bounds, or
-                  // just the bounds under an exact clip.
-                  const area = !g.rect && painted && painted.x1 > painted.x0
-                    ? { x0: Math.min(painted.x0, b.x), y0: Math.min(painted.y0, b.y), x1: Math.max(painted.x1, b.x + b.w), y1: Math.max(painted.y1, b.y + b.h) }
-                    : { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h };
-                  source = blurred(g.off, g.bounds, g.filter.sigma, g.filter.opaque, area);
-                }
+                else source = blurred(g.off, g.bounds, g.filter.sigma, g.filter.opaque);
               }
               if (g.projection) {
                 // The layer drawn back through the projection: strips added together in a
