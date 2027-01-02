@@ -24,6 +24,17 @@ HEADLINE = ["SwiftUI", "SwiftUICore", "Observation", "Combine", "SwiftData", "Ch
 SWIFTUI = {"SwiftUI", "SwiftUICore"}
 
 
+def failed_uncounted(app):
+    """An app's modules whose build failed with none of its errors counted (they carried no file
+    of the app's): nothing in them was checked, so they count as not built, with the first line
+    the build gave (Thunderbird's app module read as clean while its build failed)."""
+    rows = []
+    for t in app.get("targets", []):
+        if t.get("status") in ("errors", "timeout") and not t.get("errors"):
+            why = (t.get("outside") or [""])[0].strip() or t.get("status")
+            rows.append({"module": t["module"], "why": f"failed with no error counted: {why}"[:200]})
+    return rows
+
 def basename(component):
     return component.split("(")[0]
 
@@ -174,7 +185,7 @@ def main():
             errs = sum(len(t["errors"]) for t in a["targets"])
             fw = [m for m in a.get("stripped", []) if m in APPLE]
             third = [m for m in a.get("stripped", []) if m not in APPLE]
-            not_built = len(a.get("not_built", []))
+            not_built = len(a.get("not_built", [])) + len(failed_uncounted(a))
             unbuilt_files = len(a.get("unbuilt_files", []))
             result = ("compiles" if st.get("ok") == len(a["targets"]) and not not_built and not unbuilt_files
                       else ", ".join([f"{v} {k}" for k, v in st.items()] + ([f"{not_built} not built"] if not_built else [])
@@ -191,7 +202,7 @@ def main():
         # A module an app reaches that was never compiled has no errors to count, so it is listed:
         # an app reads as clean only when this column and Errors are both 0.
         not_built_rows = [(a["name"], n["module"], n["why"]) for a in sorted(apps, key=lambda a: a["name"])
-                          for n in a.get("not_built", [])]
+                          for n in a.get("not_built", []) + failed_uncounted(a)]
         data["not_built"] = [dict(zip(["app", "module", "why"], r)) for r in not_built_rows]
         out.append("`Not built` counts modules an app uses that the sweep could not compile, so no error in them "
                    "is counted; an app is clean only with 0 there and under `Errors`.\n")
