@@ -9,12 +9,16 @@
 // kept and not injected, the cookie store holds the app's own cookies and never the page's
 // (the browser hides them from a page), and navigation inside the frame is not observed —
 // `didFinish` is reported for the load the view started, with the URL it was given.
+// The frame's navigation state is a stub only in a page (a desktop app's own web view could report
+// it later): reading the title, whether it can go back or forward, and the back-forward list, or
+// going back and forward, warn once in the console (`_WebStub.pageOnly`).
 // Apple's WebKit re-exports Foundation, so a file that imports only WebKit names `NSObject`,
 // `URL`, `URLComponents` and `NSLog` (Umbrella's navigation delegate).
 #if os(WASI)
 @_exported import WebFoundation
 #else
 @_exported import Foundation
+import WebFoundation   // _WebStub
 #endif
 #if canImport(FoundationNetworking) && !os(WASI)
 import FoundationNetworking
@@ -391,11 +395,27 @@ open class WKWebView: UIView, _UIHostElementProviding {
     open weak var navigationDelegate: (any WKNavigationDelegate)?
     open weak var uiDelegate: (any WKUIDelegate)?
     public private(set) var url: URL?
-    public private(set) var title: String?
+    /// The page's title: the loaded URL's host, as the frame doesn't say what it shows.
+    public var title: String? {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKWebView.title", "it is the host name of the URL the view loaded, not the page's title")
+        return _title
+    }
+    private var _title: String?
     public private(set) var isLoading = false
     public private(set) var estimatedProgress: Double = 0
-    public private(set) var canGoBack = false
-    public private(set) var canGoForward = false
+    /// Whether the frame can go back: never known, so false.
+    public var canGoBack: Bool {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKWebView.canGoBack", "it is false")
+        return false
+    }
+    /// Whether the frame can go forward: never known, so false.
+    public var canGoForward: Bool {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKWebView.canGoForward", "it is false")
+        return false
+    }
     open var allowsBackForwardNavigationGestures = false
     open var allowsLinkPreview = true
     open var customUserAgent: String?
@@ -472,11 +492,23 @@ open class WKWebView: UIView, _UIHostElementProviding {
     }
 
     @discardableResult
-    open func goBack() -> WKNavigation? { nil }
+    open func goBack() -> WKNavigation? {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKWebView.goBack()", "nothing happens and it returns nil")
+        return nil
+    }
     @discardableResult
-    open func goForward() -> WKNavigation? { nil }
+    open func goForward() -> WKNavigation? {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKWebView.goForward()", "nothing happens and it returns nil")
+        return nil
+    }
     @discardableResult
-    open func go(to item: WKBackForwardListItem) -> WKNavigation? { nil }
+    open func go(to item: WKBackForwardListItem) -> WKNavigation? {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKWebView.go(to:)", "nothing happens and it returns nil")
+        return nil
+    }
 
     /// The load: the delegate's policy, then the frame takes the page and the finish is
     /// reported for it (a frame of another origin says nothing about what it shows).
@@ -489,7 +521,7 @@ open class WKWebView: UIView, _UIHostElementProviding {
             guard let self else { return }
             self.url = target
             self.html = html
-            self.title = target?.host
+            self._title = target?.host
             self.isLoading = true
             self.estimatedProgress = 0.1
             // Under the frame: seen only where the page paints nothing, which is what a site
@@ -587,12 +619,33 @@ public final class WKSnapshotConfiguration: NSObject {
     public override init() { super.init() }
 }
 
+/// The frame's history: always empty, as the frame doesn't report its navigation.
 public final class WKBackForwardList: NSObject {
-    public var currentItem: WKBackForwardListItem? { nil }
-    public var backItem: WKBackForwardListItem? { nil }
-    public var forwardItem: WKBackForwardListItem? { nil }
-    public var backList: [WKBackForwardListItem] { [] }
-    public var forwardList: [WKBackForwardListItem] { [] }
+    public var currentItem: WKBackForwardListItem? {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKBackForwardList.currentItem", "it is nil")
+        return nil
+    }
+    public var backItem: WKBackForwardListItem? {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKBackForwardList.backItem", "it is nil")
+        return nil
+    }
+    public var forwardItem: WKBackForwardListItem? {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKBackForwardList.forwardItem", "it is nil")
+        return nil
+    }
+    public var backList: [WKBackForwardListItem] {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKBackForwardList.backList", "it is empty")
+        return []
+    }
+    public var forwardList: [WKBackForwardListItem] {
+        // Stub only (SwiftUI Web): the frame doesn't report its navigation back to the app
+        _WebStub.pageOnly("WKBackForwardList.forwardList", "it is empty")
+        return []
+    }
 }
 
 public final class WKBackForwardListItem: NSObject {

@@ -4,7 +4,8 @@
 // challenge, so no trust arrives from a server. An app can still build one from certificates it
 // holds: the certificates and policies are kept and read back, but a page can't verify a chain
 // itself, so an evaluation answers "not trusted" with an unimplemented status, and no public
-// key is read out of a certificate.
+// key is read out of a certificate. A Secure Transport context is a stub only in a page, which
+// has no socket to run TLS over: it keeps its peer name and warns once when made.
 #if os(WASI)
 
 /// A certificate, kept as the DER bytes it was made from.
@@ -327,7 +328,9 @@ public final class SSLContext: @unchecked Sendable {
 }
 
 public func SSLCreateContext(_ alloc: CFAllocator?, _ protocolSide: SSLProtocolSide, _ connectionType: SSLConnectionType) -> SSLContext? {
-    SSLContext(side: protocolSide)
+    // Stub only (SwiftUI Web): a page has no TCP socket for a Secure Transport session to run TLS over.
+    _WebStub.pageOnly("SSLCreateContext(_:_:_:)", "the context only keeps its peer name and no TLS session runs over it")
+    return SSLContext(side: protocolSide)
 }
 
 /// Sets the name the peer's certificate is checked against.

@@ -268,7 +268,12 @@ final class RenamingDelegate: NSObject, NSKeyedUnarchiverDelegate {
         print("ARCHIVER-DELEGATE-CALLS:", delegate.calls.joined(separator: " | "))
         #expect((try unarchived(archiver.encodedData) as? ArchivedNote)?.title == "public")
         #expect(delegate.finished, "archiverDidFinish")
-        #expect(delegate.replaced >= 1, "archiver(_:willReplace:withObject:)")
+        // What Apple's Foundation sent on macOS 27 (PR 1624's Mac run): willEncode for the
+        // secret note, the callbacks of the replacement's own values, didEncode with the
+        // replacement, then willFinish and didFinish. No willReplace for the delegate's own answer.
+        #expect(delegate.calls.first == "willEncode note(secret)", "the first callback")
+        #expect(Array(delegate.calls.suffix(3)) == ["didEncode note(public)", "willFinish", "didFinish"], "the last callbacks")
+        #expect(delegate.replaced == 0, "no archiver(_:willReplace:withObject:) for the delegate's own replacement")
     }
     #endif
 

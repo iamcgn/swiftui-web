@@ -3,7 +3,8 @@
 // resolves its API host this way to tell a blocked request from a network failure. A page
 // can't resolve names itself (the browser resolves them as it fetches), so a lookup finds
 // nothing, the answer a resolver gives for an unknown name, and the caller carries on as
-// it does then; `inet_ntoa` formats an address as Darwin's does.
+// it does then; `inet_ntoa` formats an address as Darwin's does. The two lookups are stubs only
+// in a page, and warn once; the desktop app could ask the system's resolver later.
 #if os(WASI)
 import WASILibc
 
@@ -24,10 +25,18 @@ public struct hostent {
 public let HOST_NOT_FOUND: Int32 = 1
 
 /// Looks a host name up: a page has no resolver of its own, so nothing is found.
-public func gethostbyname(_ name: UnsafePointer<CChar>!) -> UnsafeMutablePointer<hostent>! { nil }
+public func gethostbyname(_ name: UnsafePointer<CChar>!) -> UnsafeMutablePointer<hostent>! {
+    // Stub only (SwiftUI Web): a page can't send a DNS query; the browser resolves names only as it fetches.
+    _WebStub.pageOnly("gethostbyname(_:)", "nothing is found, as for an unknown name")
+    return nil
+}
 
 /// Looks a host name up for an address family: nothing is found, as for `gethostbyname`.
-public func gethostbyname2(_ name: UnsafePointer<CChar>!, _ family: Int32) -> UnsafeMutablePointer<hostent>! { nil }
+public func gethostbyname2(_ name: UnsafePointer<CChar>!, _ family: Int32) -> UnsafeMutablePointer<hostent>! {
+    // Stub only (SwiftUI Web): a page can't send a DNS query; the browser resolves names only as it fetches.
+    _WebStub.pageOnly("gethostbyname2(_:_:)", "nothing is found, as for an unknown name")
+    return nil
+}
 
 /// Copies `count` bytes, taking the pointers as Darwin declares them (either may be optional), so
 /// a call that passes an entry of `hostent.h_addr_list` straight through compiles as on iOS. The

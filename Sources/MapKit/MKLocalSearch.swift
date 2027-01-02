@@ -5,10 +5,13 @@
 // (`MKError.serverFailure`), after the call returns, and an app's "nothing found" path runs. A
 // completer's fragment gets no completions and its delegate hears the same failure. Requests,
 // responses, completions and categories are complete values for apps that build their own.
+// Searching and completing are stubs only in a page (no place search service a browser can
+// reach): each warns once in the console (`_WebStub.pageOnly`) and fails as above.
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation   // _WebStub
 #endif
 
 /// MapKit's errors, in `MKErrorDomain`.
@@ -260,6 +263,8 @@ open class MKLocalSearch: NSObject, @unchecked Sendable {
             Task { @MainActor in handler.value(nil, MKError(.unknown)) }
             return
         }
+        // Stub only (SwiftUI Web): a page has no place search service to ask, so no place is ever found
+        _WebStub.pageOnly("MKLocalSearch.start(completionHandler:)", "every search fails with MKError.serverFailure")
         generation += 1
         pending = completionHandler
         isSearching = true
@@ -273,6 +278,8 @@ open class MKLocalSearch: NSObject, @unchecked Sendable {
     }
 
     open func start() async throws -> Response {
+        // Stub only (SwiftUI Web): a page has no place search service to ask, so no place is ever found
+        _WebStub.pageOnly("MKLocalSearch.start()", "every search fails with MKError.serverFailure")
         throw MKError(.serverFailure)
     }
 
@@ -337,6 +344,8 @@ open class MKLocalSearchCompleter: NSObject, @unchecked Sendable {
             isSearching = false
             return
         }
+        // Stub only (SwiftUI Web): a page has no place search service to ask, so no completion is ever offered
+        _WebStub.pageOnly("MKLocalSearchCompleter.queryFragment", "no completions come and the delegate hears MKError.serverFailure")
         isSearching = true
         let token = generation, completer = _Carried(self)
         Task { @MainActor in

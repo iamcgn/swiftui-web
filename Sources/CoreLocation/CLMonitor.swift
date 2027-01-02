@@ -7,6 +7,9 @@
 // made again with the same name, in this page or after a reload, finds its conditions and their
 // last events, as a relaunched app does. Without a host (no geolocation) an
 // added circular condition's event says the authorization is denied, globally.
+// A beacon condition is a stub only in a page (a browser can't see Bluetooth beacons): adding
+// one warns once in the console (`_WebStub.pageOnly`) and its event says as before.
+import WebFoundation   // _WebStub
 
 // MARK: - Conditions
 
@@ -227,6 +230,8 @@ public actor CLMonitor {
                 event = Event(identifier, state)
             }
         } else {
+            // Stub only (SwiftUI Web): a page can't see Bluetooth beacons, so a beacon condition is never satisfied
+            _WebStub.pageOnly("CLMonitor.add(_:identifier:)", "a beacon condition is never satisfied and its event says conditionUnsupported")
             event = Event(identifier, .unknown, unsupported: true)
         }
         let record = Record(condition: condition, lastEvent: event)
