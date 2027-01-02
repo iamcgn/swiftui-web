@@ -2989,6 +2989,12 @@
           "noFixture": "Not a screen; the os module builds only for wasm, where the coverage sweep compiles the apps that use it."
         },
         {
+          "api": "Thread(block:) / Thread.start / detachNewThread / Thread.sleep in a started thread (long-running background threads)",
+          "status": "stub",
+          "notes": "Long-running background threads don't run in a page yet: a page has one thread, and a started Thread's work runs on it at the main queue's next turn, so a thread that sleeps a little and ends runs as before, but one that keeps sleeping without ending (Dime's hang watchdog, `while true { tick(); Thread.sleep(forTimeInterval: 0.25) }`) would hold the page for ever. Stub only (2027-01-02): such a thread is stopped at a sleep once it has slept 1 s in all over at least two earlier sleeps, and the page goes on; the code after that sleep and the thread's cleanup don't run (what its frames held stays allocated), the NSLock, NSRecursiveLock and os_unfair_lock it still held are let go, and one console warning names the thread. The main thread's sleeps are unchanged. Real threads need a threaded build of the SDK and cross-origin isolation headers on the page's host (notes in the plan). Of the 32 scanned apps and their packages only Dime starts such a thread (WebFoundation/Threading.swift `_PageThreads`)",
+          "noFixture": "Not a screen; Playwright/threads-probe.mjs on the Counter page in CI."
+        },
+        {
           "api": "observe(_:options:changeHandler:) / NSKeyValueObservation / NSKeyValueObservedChange / willChangeValue / didChangeValue",
           "status": "partial",
           "notes": "On wasm there is no runtime to swap setters, so a change reports when an observable object (wasm's Progress, any @Observable class) sets the property, on the next main-actor turn, or when the object calls willChangeValue/didChangeValue (for: a key path, or forKey:, which reaches all of its observations); .initial, .prior, .old and .new fill the change; observations stop when invalidated or released; a plain `@objc dynamic` property reports nothing (2026-11-03; Combine's `publisher(for:options:)` publishes what the observation reports, 2026-11-21; an observation is an NSObject, as Foundation's is, so it sits in a `[NSObjectProtocol]` with other tokens, 2026-11-24)",

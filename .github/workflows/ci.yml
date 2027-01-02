@@ -470,6 +470,10 @@ jobs:
           python3 -m http.server ${PORT_8765} --bind 127.0.0.1 --directory Examples/Counter >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8765}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node counter.mjs http://127.0.0.1:${PORT_8765}/index.html --shot ../.build/counter.png)
+          # A started thread that sleeps on for ever is stopped and the page goes on; one that
+          # sleeps and ends finishes; the stopped thread's locks can be taken (WebFoundation's
+          # _PageThreads, Dime's hang watchdog).
+          (cd Playwright && node threads-probe.mjs http://127.0.0.1:${PORT_8765}/index.html)
           SIZE_GATE_NO_MODULES="WebFoundationFormats" scripts/size-gate.sh Examples/Counter
           # The WebGL painter (decision 0026): auto leaves software WebGL alone, forced WebGL
           # matches Canvas2D, auto switches on a slow frame, and the fallbacks paint.
