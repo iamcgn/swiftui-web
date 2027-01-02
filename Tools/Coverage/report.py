@@ -175,8 +175,10 @@ def main():
             fw = [m for m in a.get("stripped", []) if m in APPLE]
             third = [m for m in a.get("stripped", []) if m not in APPLE]
             not_built = len(a.get("not_built", []))
-            result = ("compiles" if st.get("ok") == len(a["targets"]) and not not_built
-                      else ", ".join([f"{v} {k}" for k, v in st.items()] + ([f"{not_built} not built"] if not_built else [])))
+            unbuilt_files = len(a.get("unbuilt_files", []))
+            result = ("compiles" if st.get("ok") == len(a["targets"]) and not not_built and not unbuilt_files
+                      else ", ".join([f"{v} {k}" for k, v in st.items()] + ([f"{not_built} not built"] if not_built else [])
+                                     + ([f"{unbuilt_files} project files not built"] if unbuilt_files else [])))
             rows.append((a["name"] + (" (control)" if a.get("control") else ""), f"[{(a.get('sha') or '')[:7]}](https://github.com/{a['repo']}/tree/{a.get('sha')})",
                          a.get("files"), "/".join(a.get("modes", [])), result, errs,
                          ", ".join(fw) or "—", len(third), a.get("os_condition_files", 0),
@@ -195,6 +197,14 @@ def main():
                    "is counted; an app is clean only with 0 there and under `Errors`.\n")
         if not_built_rows:
             out.append(md_table(["App", "Module not built", "Why"], not_built_rows) + "\n")
+        # The Swift files an app's Xcode target compiles that the sweep built in no module: they
+        # were never compiled, so the app isn't clean until they are.
+        unbuilt_rows = [(a["name"], len(a["unbuilt_files"]), ", ".join(a["unbuilt_files"][:5]) + (" …" if len(a["unbuilt_files"]) > 5 else ""))
+                        for a in sorted(apps, key=lambda a: a["name"]) if a.get("unbuilt_files")]
+        data["unbuilt_files"] = {a["name"]: a["unbuilt_files"] for a in apps if a.get("unbuilt_files")}
+        if unbuilt_rows:
+            out.append("Swift files the app's Xcode project compiles that the sweep built nowhere:\n\n"
+                       + md_table(["App", "Files", "First of them"], unbuilt_rows) + "\n")
         left_out = [(a["name"], n) for a in sorted(apps, key=lambda a: a["name"]) for n in a.get("left_out", [])]
         data["left_out"] = [{"app": name, "note": n} for name, n in left_out]
         if left_out:

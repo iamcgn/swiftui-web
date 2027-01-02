@@ -33,9 +33,12 @@ CORE_DATA_NAMES = re.compile(
     re.MULTILINE,
 )
 
-# What makes an app need Decimal's formatting: `Decimal` in its Swift code. An app that names
-# Decimal already links Foundation's Decimal; the formatting adds little beside it.
-DECIMAL_NAMES = re.compile(r"\bDecimal\b")
+# What makes an app need Decimal's formatting and its bridge to NSNumber: `Decimal` in its Swift
+# code, or a Decimal the code makes without naming it: Foundation's only `pow` with an integer
+# exponent is Decimal's, so `pow(1.5, attempts)` is one (SocketIO's reconnect backoff, which then
+# bridges it `as NSNumber`), as are NSDecimalNumber and `decimalValue`. An app that names Decimal
+# already links Foundation's Decimal; the formatting adds little beside it.
+DECIMAL_NAMES = re.compile(r"\bDecimal\b|\bNSDecimalNumber\b|\.decimalValue\b|\bpow\(\s*[\d.]+\s*,\s*[A-Za-z_]\w*\s*\)")
 
 # What makes an app need Foundation's extra formatting where it imports only SwiftUI or UIKit: a
 # name WebFoundationFormats declares. `import Foundation` re-exports the module anyway; the trait
