@@ -50,14 +50,15 @@ final class RestoringSceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard Self.saves else { return nil }
         let activity = NSUserActivity(activityType: "com.example.browsing")
         activity.title = "Browsing"
-        // A view isn't a property list value, so it isn't kept.
-        activity.addUserInfoEntries(from: ["screen": Self.showing, "row": 3, "view": UIView()])
+        // Property list values only: Apple's NSUserActivity throws on anything else (a UIView in
+        // the user info ended PR 1624's Mac run with "userInfo contained an invalid object type").
+        activity.addUserInfoEntries(from: ["screen": Self.showing, "row": 3])
         return activity
     }
     func scene(_ scene: UIScene, restoreInteractionStateWith stateRestorationActivity: NSUserActivity) {
         let info = stateRestorationActivity.userInfo ?? [:]
         Self.heard.append("restore \(stateRestorationActivity.activityType) \(stateRestorationActivity.title ?? "") "
-            + "\(info["screen"] as? String ?? "") \(info["row"] as? Int ?? -1) \(info["view"] == nil ? "no view" : "view")")
+            + "\(info["screen"] as? String ?? "") \(info["row"] as? Int ?? -1)")
     }
 }
 
@@ -91,7 +92,7 @@ final class RestoringSceneDelegate: UIResponder, UIWindowSceneDelegate {
         session.stateRestorationActivity = nil
         scene.connectWindowScene()
         #expect(RestoringSceneDelegate.heard == ["connect none", "connect message 42",
-                                                  "restore com.example.browsing Browsing message 42 3 no view"])
+                                                  "restore com.example.browsing Browsing message 42 3"])
         // A delegate that answers nil clears what was kept.
         RestoringSceneDelegate.saves = false
         scene.hostIsVisible = false
