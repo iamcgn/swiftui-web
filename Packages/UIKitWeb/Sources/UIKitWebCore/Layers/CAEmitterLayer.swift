@@ -483,9 +483,13 @@ open class CAEmitterLayer: CALayer {
             // Every particle, whichever cell made it, furthest first by its depth as drawn
             // (through the sublayer transform when the layer preserves depth); ties keep their
             // order.
-            ordered = ordered.enumerated().map { (depth: shownDepth(of: $0.element), index: $0.offset, particle: $0.element) }
-                .sorted { $0.depth != $1.depth ? $0.depth < $1.depth : $0.index < $1.index }
-                .map(\.particle)
+            var keyed: [(depth: CGFloat, index: Int, particle: Particle)] = []
+            for (index, particle) in ordered.enumerated() { keyed.append((shownDepth(of: particle), index, particle)) }
+            keyed.sort { first, second in
+                if first.depth != second.depth { return first.depth < second.depth }
+                return first.index < second.index
+            }
+            ordered = keyed.map { $0.particle }
         }
         let additive = renderMode == .additive
         for particle in ordered {
