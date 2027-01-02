@@ -249,7 +249,8 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
 
     /// What a localized attributed string does beyond its text: with
     /// `applyReplacementIndexAttribute`, each interpolated value's characters carry its
-    /// `replacementIndex`, its place among the values from 0, as Foundation marks them.
+    /// `replacementIndex`, its place among the values counted from 1, as Foundation marks them
+    /// (macOS 27: no value carries 0, and the first value isn't 0).
     public struct LocalizationOptions: Hashable, Sendable {
         public var applyReplacementIndexAttribute: Bool
         public init() { applyReplacementIndexAttribute = false }
@@ -284,7 +285,7 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
         // literal's; in a table's entry, the first of its text not already taken by another.
         var spans: [(index: Int, range: Range<Int>)] = []
         if text == value.key {
-            spans = value._arguments.enumerated().map { (index: $0.offset, range: $0.element) }
+            spans = value._arguments.enumerated().map { (index: $0.offset + 1, range: $0.element) }
         } else {
             let key = Array(value.key)
             for (index, argument) in value._arguments.enumerated() where argument.upperBound <= key.count && !argument.isEmpty {
@@ -293,7 +294,7 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
                 while start + needle.count <= characters.count {
                     let range = start..<start + needle.count
                     if Array(characters[range]) == needle, !spans.contains(where: { $0.range.overlaps(range) }) {
-                        spans.append((index: index, range: range))
+                        spans.append((index: index + 1, range: range))
                         break
                     }
                     start += 1
