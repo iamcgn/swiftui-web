@@ -93,6 +93,12 @@ import Foundation
     }
 
     @Test func theDisplayModesChangeItsSize() {
+        // The label is measured by the text engine.
+        #if canImport(AppKit)
+        UIKitScene.shared.textEngine = CoreTextEngine()
+        #else
+        UIKitScene.shared.textEngine = SyntheticTextEngine()
+        #endif
         func control(_ mode: UIPasteControl.DisplayMode) -> UIPasteControl {
             let configuration = UIPasteControl.Configuration()
             configuration.displayMode = mode
@@ -102,7 +108,8 @@ import Foundation
         let both = control(.iconAndLabel).intrinsicContentSize
         let icon = control(.iconOnly).intrinsicContentSize
         let label = control(.labelOnly).intrinsicContentSize
-        #expect(both.width > icon.width && both.width > label.width)
+        #expect(both.width > icon.width, "\(both) \(icon)")
+        #expect(both.width > label.width, "\(both) \(label)")
         #expect(both.height > 0 && icon.height > 0)
         #expect(control(.iconOnly).frame.size == icon)
     }
