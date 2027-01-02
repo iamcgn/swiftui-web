@@ -62,14 +62,15 @@ import WebGraphics
                      Font.custom("Avenir", size: 17).resolve(profile: iOS, dynamicTypeSize: .accessibility3).size,   // body 17 → 40
                      Font.custom("Avenir", fixedSize: 17).resolve(profile: iOS, dynamicTypeSize: .accessibility3).size,
                      relative.resolve(profile: .macOS, dynamicTypeSize: .xxxLarge).size]
-        #expect(sizes == [34, 34 * (34 / 28), 34 * (25 / 28), 17 * (40 / 17), 17, 34])
+        let expected: [CGFloat] = [34, 34 * (34.0 / 28), 34 * (25.0 / 28), 17 * (40.0 / 17), 17, 34]
+        #expect(sizes == expected)
         let resolved = relative.resolve(profile: iOS, dynamicTypeSize: .xxxLarge)
         #expect(resolved.family == "Avenir" && resolved.textStyle == nil)
         // The environment's size reaches it too.
         var environment = EnvironmentValues()
         environment.platformProfile = iOS
         environment.dynamicTypeSize = .accessibility1
-        #expect(Font.custom("Avenir", size: 20, relativeTo: .headline).resolve(in: environment).size == 20 * (28 / 17))
+        #expect(Font.custom("Avenir", size: 20, relativeTo: .headline).resolve(in: environment).size == CGFloat(20.0 * 28 / 17))
     }
 
     @Test func scaledMetricFollowsTheLineHeightRatio() {
