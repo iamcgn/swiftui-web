@@ -90,10 +90,13 @@ extension UIViewControllerRepresentable {
         // labels in viewDidLoad would otherwise measure them with the placeholder engine.
         let tree = RepresentableTree()
         tree.prepare(textEngine: context.runtime.textEngine, assetCatalog: context.runtime.assetCatalog)
+        // Installing the controller loads its view, so a hosting controller its viewDidLoad makes
+        // inherits the environment too.
         let controller = RepresentableTree.withBaseline(of: context.environment) {
-            representable.makeUIViewController(context: makeContext(context.environment, Transaction._current ?? Transaction()))
+            let controller = representable.makeUIViewController(context: makeContext(context.environment, Transaction._current ?? Transaction()))
+            tree.hosted.setRootViewController(controller)
+            return controller
         }
-        tree.hosted.setRootViewController(controller)
         tree.dismantleContent = { Self.dismantleUIViewController(controller, coordinator: coordinator) }
         return _PlatformViewHostNode(
             context, tree: tree, propertyStorage: propertyStorage, propagatesSafeArea: Self._layoutOptions(controller).contains(.propagatesSafeArea),
