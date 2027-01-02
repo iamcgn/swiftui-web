@@ -1,8 +1,9 @@
 // uk-scroll-rest (Controls/UIScrollView.swift): zooming with setZoomScale, zoom(to:) and a
-// pinch about its centre with the delegate's callbacks, keyboardDismissMode on a drag,
+// pinch about its centre with the delegate's callbacks, keyboardDismissMode on a drag (the iOS 16 modes included),
 // scroll-to-top as a status bar tap, the indicator insets, and animated setContentOffset.
 import Testing
 import UIKit
+import WebFoundation
 @testable import UIKitWebCore
 
 @MainActor private final class ScrollLog: NSObject, UIScrollViewDelegate {
@@ -225,6 +226,53 @@ import UIKit
         _ = scene.advanceFrame(elapsed: 0.5)
         scene.pointerUp(at: CGPoint(x: 160, y: 200), time: 10.05)
         #expect(stopped > 300 && stopped < 1000 && scroll.contentOffset.y == stopped && log.ended == 2)
+    }
+
+    @Test func interactiveDismissalWaitsForTheFingerToReachTheKeyboard() {
+        let (scene, root) = scene()
+        let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        scroll.contentSize = CGSize(width: 320, height: 2000)
+        scroll.keyboardDismissMode = .interactive
+        #expect(UIScrollView.KeyboardDismissMode.onDragWithAccessory.rawValue == 3 && UIScrollView.KeyboardDismissMode.interactiveWithAccessory.rawValue == 4)
+        let field = UITextField(frame: CGRect(x: 16, y: 16, width: 200, height: 34))
+        scroll.addSubview(field)
+        root.view.addSubview(scroll)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        defer { scene.keyboardFrame = nil }
+
+        // No on-screen keyboard (a desktop, a hardware keyboard): a drag leaves the editing alone.
+        field.becomeFirstResponder()
+        scene.pointerDown(at: CGPoint(x: 160, y: 100), type: .touch, time: 0)
+        scene.pointerMoved(to: CGPoint(x: 160, y: 200), time: 0.05)
+        scene.pointerMoved(to: CGPoint(x: 160, y: 390), time: 0.1)
+        scene.pointerMoved(to: CGPoint(x: 160, y: 390), time: 0.6)
+        scene.pointerUp(at: CGPoint(x: 160, y: 390), time: 0.7)
+        _ = scene.advanceFrame(elapsed: 1)
+        #expect(field.isFirstResponder)
+
+        // With the keyboard up, the field keeps editing while the finger stays above it…
+        scene.keyboardFrame = CGRect(x: 0, y: 300, width: 320, height: 100)
+        scene.pointerDown(at: CGPoint(x: 160, y: 100), type: .touch, time: 2)
+        scene.pointerMoved(to: CGPoint(x: 160, y: 200), time: 2.05)
+        scene.pointerMoved(to: CGPoint(x: 160, y: 290), time: 2.1)
+        #expect(field.isFirstResponder)
+        // …and stops as it reaches the keyboard.
+        scene.pointerMoved(to: CGPoint(x: 160, y: 320), time: 2.15)
+        #expect(!field.isFirstResponder)
+        #expect(_WebStub.hasWarned("UIScrollView.KeyboardDismissMode.interactive"))
+        scene.pointerMoved(to: CGPoint(x: 160, y: 320), time: 2.7)
+        scene.pointerUp(at: CGPoint(x: 160, y: 320), time: 2.8)
+        _ = scene.advanceFrame(elapsed: 1)
+
+        // .onDragWithAccessory closes it as the drag starts, as .onDrag does.
+        scroll.keyboardDismissMode = .onDragWithAccessory
+        field.becomeFirstResponder()
+        scene.pointerDown(at: CGPoint(x: 160, y: 250), type: .touch, time: 4)
+        scene.pointerMoved(to: CGPoint(x: 160, y: 200), time: 4.05)
+        scene.pointerMoved(to: CGPoint(x: 160, y: 150), time: 4.1)
+        #expect(!field.isFirstResponder)
+        scene.pointerMoved(to: CGPoint(x: 160, y: 150), time: 4.6)
+        scene.pointerUp(at: CGPoint(x: 160, y: 150), time: 4.7)
     }
 
     @Test func dragsDismissTheKeyboardAndTapsScrollToTop() {
