@@ -36,6 +36,9 @@ import WebCombine
     }
 
     private func regionCount<D: DataProtocol>(_ data: D) -> Int { data.regions.count }
+    private func first<D: DataProtocol>(of needle: [UInt8], in data: D) -> Range<D.Index>? { data.firstRange(of: needle) }
+    private func last<D: DataProtocol>(of needle: [UInt8], in data: D) -> Range<D.Index>? { data.lastRange(of: needle) }
+    private func copy<D: DataProtocol>(_ data: D, to buffer: UnsafeMutableRawBufferPointer) -> Int { data.copyBytes(to: buffer) }
     private func firstByte<C: ContiguousBytes>(_ bytes: C) -> UInt8? { bytes.withUnsafeBytes { $0.first } }
     private func zeroed<M: MutableDataProtocol>(_ data: M) -> M where M.Index == Int {
         var data = data
@@ -51,12 +54,12 @@ import WebCombine
         // protocols' own searches and copies work on any of them.
         let bytes: [UInt8] = [1, 2, 3, 2, 3]
         #expect(regionCount(bytes) == 1 && regionCount(bytes[1...]) == 1 && firstByte(bytes) == 1 && zeroed(bytes) == [0, 2, 3, 2, 3])
-        #expect(bytes.firstRange(of: [2, 3] as [UInt8]) == 1..<3 && bytes.lastRange(of: [2, 3] as [UInt8]) == 3..<5 && bytes.firstRange(of: [9] as [UInt8]) == nil)
+        #expect(first(of: [2, 3], in: bytes) == 1..<3 && last(of: [2, 3], in: bytes) == 3..<5 && first(of: [9], in: bytes) == nil)
         #expect(data.firstRange(of: [20, 10] as [UInt8]) == 1..<3 && data.lastRange(of: Data([10, 20])) == 2..<4)
-        let raw = bytes.withUnsafeBytes { raw in (firstByte(raw), firstByte(raw[2...])) }
-        #expect(raw.0 == 1 && raw.1 == 3)
+        let rawFirsts = bytes.withUnsafeBytes { buffer in (firstByte(buffer), firstByte(buffer[2...])) }
+        #expect(rawFirsts.0 == 1 && rawFirsts.1 == 3)
         var into = [UInt8](repeating: 0, count: 3)
-        let copiedRaw = into.withUnsafeMutableBytes { bytes.copyBytes(to: $0) }
+        let copiedRaw = into.withUnsafeMutableBytes { copy(bytes, to: $0) }
         #expect(copiedRaw == 3 && into == [1, 2, 3] && firstByte(CollectionOfOne(UInt8(7))) == 7 && firstByte(EmptyCollection<UInt8>()) == nil)
         // An anchored search only matches at the range's start, or its end going backwards.
         #expect(data.range(of: Data([20]), options: .anchored) == nil && data.range(of: Data([10]), options: .anchored) == 0..<1)
