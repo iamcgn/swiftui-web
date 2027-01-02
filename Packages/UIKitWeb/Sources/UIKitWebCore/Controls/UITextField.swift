@@ -312,6 +312,17 @@ open class UITextField: UIControl {
         editingChanged()
     }
 
+    override var defaultPasteConfiguration: UIPasteConfiguration? { .text }
+
+    /// Pastes the items' text at the end, as a paste control hands it over.
+    override open func paste(itemProviders: [NSItemProvider]) {
+        let texts = itemProviders.compactMap(\.pastedText)
+        guard !texts.isEmpty else { return paste(nil) }
+        guard isEnabled else { return }
+        text = (text ?? "") + texts.joined()
+        editingChanged()
+    }
+
     override open func paste(_ sender: Any?) {
         guard isEnabled, let string = UIPasteboard.general.string else { return }
         text = (text ?? "") + string

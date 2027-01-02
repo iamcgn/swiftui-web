@@ -96,6 +96,23 @@ open class UIResponder: UIResponderBase {
 
     // MARK: Text input
 
+    // MARK: Paste configuration (Controls/UIPasteControl.swift)
+
+    private var storedPasteConfiguration: UIPasteConfiguration?
+    private var pasteConfigurationWasSet = false
+    /// The types of data this responder accepts from a paste control: text for text fields and
+    /// text views, none for other responders unless one is set.
+    open var pasteConfiguration: UIPasteConfiguration? {
+        get { pasteConfigurationWasSet ? storedPasteConfiguration : defaultPasteConfiguration }
+        set { storedPasteConfiguration = newValue; pasteConfigurationWasSet = true }
+    }
+    /// The configuration a responder accepts when none is set.
+    var defaultPasteConfiguration: UIPasteConfiguration? { nil }
+    /// Pastes the items a paste control hands over: the default does nothing.
+    open func paste(itemProviders: [NSItemProvider]) {}
+    /// Whether the responder can paste the items: yes, by default.
+    open func canPaste(_ itemProviders: [NSItemProvider]) -> Bool { true }
+
     /// The keyboard input mode the responder asks for (nil: the person's current keyboard). A page
     /// cannot switch the person's keyboard, so what a subclass returns is not acted on.
     open var textInputMode: UITextInputMode? { nil }

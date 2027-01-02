@@ -375,6 +375,17 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         replaceSelection(with: "")
     }
 
+    override var defaultPasteConfiguration: UIPasteConfiguration? { .text }
+
+    /// Pastes the items' text over the selection, as a paste control hands it over (through the
+    /// paste delegate when there is one, with the pasteboard's items).
+    override open func paste(itemProviders: [NSItemProvider]) {
+        let texts = itemProviders.compactMap(\.pastedText)
+        guard !texts.isEmpty, pasteDelegate == nil else { return paste(nil) }
+        guard isEditable else { return }
+        replaceSelection(with: texts.joined())
+    }
+
     /// Pastes the pasteboard's text over the selection; with a paste delegate, each item goes
     /// through the delegate first.
     override open func paste(_ sender: Any?) {

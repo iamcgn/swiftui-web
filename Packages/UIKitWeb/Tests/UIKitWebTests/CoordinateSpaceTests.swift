@@ -38,7 +38,8 @@ import UIKit
         #expect(UIResponder().inputViewController == nil)
         #expect(UIResponder().inputAccessoryViewController == nil)
         let controller = UIInputViewController()
-        #expect(controller.inputView == nil)
+        // Its input view is its own view, an input view, until one is set (as in UIKit).
+        #expect(controller.inputView is UIInputView && controller.inputView === controller.view)
         let keys = UIInputView(frame: CGRect(x: 0, y: 0, width: 320, height: 216), inputViewStyle: .keyboard)
         controller.inputView = keys
         #expect(controller.inputView === keys)
