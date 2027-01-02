@@ -342,12 +342,16 @@ extension WindowGroup {
 
     @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, @ViewBuilder makeContent: @escaping () -> Content) {
-        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: String(title)) { _ in AnyView(makeContent()) }
+        // The closure isn't main-actor typed (so a trailing closure prefers this form over the
+        // content: one); the scene only ever calls it on the main actor.
+        nonisolated(unsafe) let make = makeContent
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: String(title)) { _ in AnyView(make()) }
     }
 
     @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, id: String, @ViewBuilder makeContent: @escaping () -> Content) {
-        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: String(title)) { _ in AnyView(makeContent()) }
+        nonisolated(unsafe) let make = makeContent
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: String(title)) { _ in AnyView(make()) }
     }
 }
 
