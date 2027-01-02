@@ -5,11 +5,15 @@
 // "always"), a refusal is denied. Location updates, the one-shot request, significant changes
 // and circular regions all ride on the browser's positions. A page has no compass, beacons,
 // visits or deferred updates: those report unavailable, as on a device without the hardware.
+// Beacon ranging and monitoring, visits and deferred updates are stubs only in a page (no
+// Bluetooth beacons, no visit detection, no batched background fixes in a browser): each warns
+// once in the console (`_WebStub.pageOnly`) and answers as before.
 // Without a host (tests, a runtime with no geolocation) location services are off: a request
 // for authorization answers denied and an update fails with `CLError.denied`. The hook itself
 // is in CoreLocationHost, a module of its own, so the canvas can install it without linking
 // this module into every app (decision 0006: a module's class metadata keeps all of it).
 @_exported import CoreLocationHost
+import WebFoundation   // _WebStub
 
 extension _CoreLocationHost.Position {
     var location: CLLocation {
@@ -195,6 +199,10 @@ open class CLLocationManager: NSObject {
 
     open func startMonitoring(for region: CLRegion) {
         guard region is CLCircularRegion, _CoreLocationHost.watch != nil else {
+            if region is CLBeaconRegion {
+                // Stub only (SwiftUI Web): a page can't see Bluetooth beacons, so a beacon region is never monitored
+                _WebStub.pageOnly("CLLocationManager.startMonitoring(for:)", "a beacon region is never monitored and monitoringDidFailFor reports CLError.regionMonitoringFailure")
+            }
             later { $0.delegate?.locationManager($0, monitoringDidFailFor: region, withError: CLError(.regionMonitoringFailure)) }
             return
         }
@@ -228,10 +236,15 @@ open class CLLocationManager: NSObject {
     open func startUpdatingHeading() {}
     open func stopUpdatingHeading() {}
     open func dismissHeadingCalibrationDisplay() {}
-    open func startMonitoringVisits() {}
+    open func startMonitoringVisits() {
+        // Stub only (SwiftUI Web): a page has no visit detection, so no visit is ever reported
+        _WebStub.pageOnly("CLLocationManager.startMonitoringVisits()", "didVisit never runs")
+    }
     open func stopMonitoringVisits() {}
 
     open func startRangingBeacons(satisfying constraint: CLBeaconIdentityConstraint) {
+        // Stub only (SwiftUI Web): a page can't see Bluetooth beacons, so ranging always fails
+        _WebStub.pageOnly("CLLocationManager.startRangingBeacons(satisfying:)", "no beacon is ever ranged and didFailRangingFor reports CLError.rangingUnavailable")
         later { $0.delegate?.locationManager($0, didFailRangingFor: constraint, error: CLError(.rangingUnavailable)) }
     }
     open func stopRangingBeacons(satisfying constraint: CLBeaconIdentityConstraint) {}
@@ -241,6 +254,8 @@ open class CLLocationManager: NSObject {
     open func stopRangingBeacons(in region: CLBeaconRegion) {}
 
     open func allowDeferredLocationUpdates(untilTraveled distance: CLLocationDistance, timeout: TimeInterval) {
+        // Stub only (SwiftUI Web): a page gets no batched background fixes, so updates are never deferred
+        _WebStub.pageOnly("CLLocationManager.allowDeferredLocationUpdates(untilTraveled:timeout:)", "updates are never deferred and didFinishDeferredUpdatesWithError reports CLError.deferredFailed")
         later { $0.delegate?.locationManager($0, didFinishDeferredUpdatesWithError: CLError(.deferredFailed)) }
     }
     open func disallowDeferredLocationUpdates() {}

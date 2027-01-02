@@ -3,9 +3,10 @@
 // page's contact store reaches no contacts (Sources/Contacts), so the picker lists none and only
 // cancels, and a new contact's Done asks the store to save, which refuses: the card says so and
 // stays open, as one for an app without access does. A card shows the contact it is given, and a
-// tap on a number, address or link asks the delegate before opening it. Apple's framework
-// re-exports Contacts and UIKit, so a file importing only it names `CNContact` and
-// `UIViewController`.
+// tap on a number, address or link asks the delegate before opening it. The picker and a card's
+// save are stubs only in a page (a desktop app could reach the contacts later): each warns once in
+// the console (`_WebStub.pageOnly`). Apple's framework re-exports Contacts and UIKit, so a file
+// importing only it names `CNContact` and `UIViewController`.
 @_exported import Contacts
 @_exported import UIKit
 #if os(WASI)
@@ -69,6 +70,8 @@ open class CNContactPickerViewController: UIViewController {
 
     open override func viewDidLoad() {
         super.viewDidLoad()
+        // Stub only (SwiftUI Web): a page can't reach the person's contacts to list them
+        _WebStub.pageOnly("CNContactPickerViewController()", "the picker lists no contacts and can only cancel")
         addChild(navigation)
         view.addSubview(navigation.view)
         navigation.didMove(toParent: self)
@@ -379,6 +382,8 @@ open class CNContactViewController: UIViewController {
             delegate?.contactViewController(self, didCompleteWith: draft)
             _endEditing(saved: draft)
         } catch {
+            // Stub only (SwiftUI Web): a page can't save to the person's contacts
+            _WebStub.pageOnly("CNContactViewController.contactStore", "Done shows a Can't Save Contact alert and the card stays open")
             let alert = UIAlertController(title: "Can't Save Contact", message: "This page can't reach your contacts.", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .cancel))
             present(alert, animated: true)

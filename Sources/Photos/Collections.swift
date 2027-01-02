@@ -1,11 +1,14 @@
 // Albums and resources (pf-small-frameworks): the session's library has the albums the app made
 // with `PHAssetCollectionChangeRequest`, and smart albums worked out from its assets (all
 // photos, favourites, videos, hidden, recently added). An asset's resources are the files it
-// holds, read back through `PHAssetResourceManager`.
+// holds, read back through `PHAssetResourceManager`. The person's own albums are a stub only in a
+// page (a desktop app could reach them later): fetching albums and folders warns once in the
+// console (`_WebStub.pageOnly`) that only the session's are found.
 #if os(WASI)
 import WebFoundation
 #else
 import Foundation
+import WebFoundation    // _WebStub
 #endif
 import CoreLocation
 
@@ -67,7 +70,9 @@ open class PHCollection: PHObject, @unchecked Sendable {
 
     /// The albums the app made (the library's top level has no folders).
     open class func fetchTopLevelUserCollections(with options: PHFetchOptions?) -> PHFetchResult<PHCollection> {
-        PHFetchResult(_PhotoLibraryStore.albums.prefix(_limit(options)).map { $0 as PHCollection })
+        // Stub only (SwiftUI Web): a page can't read the albums of the person's photo library
+        _WebStub.pageOnly("PHCollection.fetchTopLevelUserCollections(with:)", "only the albums this app made this session are found")
+        return PHFetchResult(_PhotoLibraryStore.albums.prefix(_limit(options)).map { $0 as PHCollection })
     }
 
     /// The collections in a folder: a folder made here holds the ones given to it.
@@ -177,6 +182,8 @@ open class PHAssetCollection: PHCollection, @unchecked Sendable {
         case .moment:
             break
         }
+        // Stub only (SwiftUI Web): a page can't read the albums of the person's photo library
+        _WebStub.pageOnly("PHAssetCollection.fetchAssetCollections(with:subtype:options:)", "only the albums this app made this session and smart albums of its own assets are found")
         return PHFetchResult(Array(found.prefix(_limit(options))))
     }
 
@@ -225,7 +232,9 @@ open class PHCollectionList: PHCollection, @unchecked Sendable {
 
     /// Folders of the type: the session's library has none of its own.
     open class func fetchCollectionLists(with collectionListType: PHCollectionListType, subtype: PHCollectionListSubtype, options: PHFetchOptions?) -> PHFetchResult<PHCollectionList> {
-        PHFetchResult([])
+        // Stub only (SwiftUI Web): a page can't read the folders of the person's photo library
+        _WebStub.pageOnly("PHCollectionList.fetchCollectionLists(with:subtype:options:)", "no folders are found")
+        return PHFetchResult([])
     }
 
     open class func fetchCollectionLists(withLocalIdentifiers identifiers: [String], options: PHFetchOptions?) -> PHFetchResult<PHCollectionList> {

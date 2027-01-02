@@ -3,7 +3,9 @@
 // the device's would once indexing finished. Items never surface in the system's search, so no
 // continuation arrives from one, but the app's own CSSearchQuery searches them (Query.swift); the activity types and user info keys an app matches continuations against
 // are Apple's own strings. Apple's framework re-exports Foundation and UniformTypeIdentifiers: a
-// file importing only this module names `Date` and `UTType`.
+// file importing only this module names `Date` and `UTType`. Putting items in the system's
+// search is a stub only in a page (a browser has no system search to add to): indexing warns
+// once in the console (`_WebStub.pageOnly`) and keeps the items for the app's own queries.
 @_exported import WebFoundation
 @_exported import struct WebGraphics.UTType
 
@@ -153,6 +155,8 @@ open class CSSearchableIndex: @unchecked Sendable {
                 }
             }
         }
+        // Stub only (SwiftUI Web): a page has no system search, so indexed items never reach it and no continuation comes from one
+        _WebStub.pageOnly("CSSearchableIndex.indexSearchableItems(_:completionHandler:)", "the items are searchable only inside the app, with CSSearchQuery, never in the system's search")
         completionHandler?(nil)
     }
 

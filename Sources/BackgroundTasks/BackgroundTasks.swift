@@ -7,6 +7,9 @@
 // tell whether the computer is plugged in, so a processing request that requires external power
 // waits. The launch handler is the one registered for the identifier, or the action of SwiftUI's
 // `backgroundTask(.appRefresh(_:))` scene modifier. A closed page runs nothing.
+// Running work after the page is closed, and waiting for external power, are stubs only in a
+// page (a browser runs no code for a closed tab and can't tell whether it is charging): submit
+// warns once in the console (`_WebStub.pageOnly`) and still succeeds as before.
 // Apple's frameworks re-export Foundation: a file importing only this module names Date.
 @_exported import WebFoundation
 import BackgroundTasksHost
@@ -138,6 +141,12 @@ open class BGTaskScheduler: NSObject, @unchecked Sendable {
     /// replaces it; an app keeps at most one app refresh request and ten processing requests.
     open func submit(_ taskRequest: BGTaskRequest) throws {
         guard !taskRequest.identifier.isEmpty else { throw Error(.notPermitted) }
+        // Stub only (SwiftUI Web): a browser runs no code for a closed page, so a task can launch only while the page is open
+        _WebStub.pageOnly("BGTaskScheduler.submit(_:)", "the task runs only while the page is open, never after it is closed")
+        if let processing = taskRequest as? BGProcessingTaskRequest, processing.requiresExternalPower {
+            // Stub only (SwiftUI Web): a page can't tell whether the computer is charging, so such a request never launches
+            _WebStub.pageOnly("BGProcessingTaskRequest.requiresExternalPower", "a request that requires external power waits and never launches")
+        }
         lock.lock()
         pending.removeAll { $0.identifier == taskRequest.identifier }
         let refresh = taskRequest is BGAppRefreshTaskRequest

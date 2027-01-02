@@ -6,6 +6,8 @@
 // The requests' settings, the observation classes, the barcode symbologies and the rectangle
 // conversions between normalised and image coordinates are here as Apple documents them, and
 // the conversions compute their answers.
+// Performing requests is a stub only in a page: a browser has no Vision models to run, though a
+// desktop app could later. Each handler's `perform` warns once (`_WebStub.pageOnly`).
 #if os(WASI)
 @_exported import CoreGraphics
 @_exported import CoreImage
@@ -361,6 +363,8 @@ public final class VNImageRequestHandler {
     /// handler gets Vision's `unsupportedRequest` error, which this throws too.
     public func perform(_ requests: [VNRequest]) throws {
         let error = unsupportedRequestError()
+        // Stub only (SwiftUI Web): a page has no Vision models to read text, barcodes, faces or rectangles.
+        _WebStub.pageOnly("VNImageRequestHandler.perform(_:)", "each request finishes with .unsupportedRequest and no results, and it throws that error")
         for request in requests { request.finish(with: error) }
         if !requests.isEmpty { throw error }
     }
@@ -388,6 +392,8 @@ public final class VNSequenceRequestHandler {
 
     private func perform(_ requests: [VNRequest]) throws {
         let error = unsupportedRequestError()
+        // Stub only (SwiftUI Web): a page has no Vision models to read text, barcodes, faces or rectangles.
+        _WebStub.pageOnly("VNSequenceRequestHandler.perform(_:on:)", "each request finishes with .unsupportedRequest and no results, and it throws that error")
         for request in requests { request.finish(with: error) }
         if !requests.isEmpty { throw error }
     }
