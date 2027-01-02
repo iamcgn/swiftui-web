@@ -15,6 +15,10 @@ on:
       apps:
         description: A regular expression for the apps to run (all when empty)
         default: ""
+      release:
+        description: Build the apps in release (optimised, as users run them) to compare start times with the debug build
+        type: boolean
+        default: false
   pull_request:
     paths:
       - '.github/workflows/corpus-smoke.yml'
@@ -106,7 +110,7 @@ jobs:
         run: |
           set -o pipefail
           echo "SDK: $APP_SDK"
-          if scripts/run-corpus-app.sh "${{ matrix.app }}" "${{ matrix.ref }}" --ios --sdk "$APP_SDK" --work "$RUNNER_TEMP/corpus-run" > "$RUNNER_TEMP/build.log" 2>&1; then
+          if scripts/run-corpus-app.sh "${{ matrix.app }}" "${{ matrix.ref }}" --ios --sdk "$APP_SDK" ${{ inputs.release && '--release' || '' }} --work "$RUNNER_TEMP/corpus-run" > "$RUNNER_TEMP/build.log" 2>&1; then
             tail -40 "$RUNNER_TEMP/build.log"
             echo "SERVE=$(tail -1 "$RUNNER_TEMP/build.log")" >> "$GITHUB_ENV"
           else
