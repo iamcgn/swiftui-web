@@ -154,6 +154,35 @@ class NotBuiltModules(unittest.TestCase):
         self.assertIn("Left out on purpose", text)
 
 
+class FailedWithoutCountedErrors(unittest.TestCase):
+    def test_a_module_that_failed_with_no_error_counted_is_not_built(self):
+        with tempfile.TemporaryDirectory() as folder:
+            f = Path(folder, "shard0.json")
+            f.write_text(json.dumps({"batch": 0, "deps": "ok", "ios": True, "apps": [
+                {"name": "Bird", "repo": "o/b", "sha": "2" * 40, "targets": [
+                    {"module": "Core", "status": "ok", "errors": []},
+                    {"module": "Bird", "status": "errors", "errors": [],
+                     "outside": ["error: emit-module command failed with exit code 1 (use -v to see invocation)"]}]}]}))
+            md, js = Path(folder, "r.md"), Path(folder, "r.json")
+            subprocess.run([sys.executable, "-I", str(HERE / "report.py"), "--sweep", str(f), "--md", str(md), "--json", str(js)],
+                           check=True, capture_output=True)
+            text, data = md.read_text(), json.loads(js.read_text())
+        row = next(l for l in text.splitlines() if l.startswith("| Bird |"))
+        self.assertTrue(row.rstrip().endswith("| 1 |"), row)
+        self.assertNotIn("| compiles |", row)
+        self.assertEqual(data["not_built"][0]["module"], "Bird")
+        self.assertIn("failed with no error counted: error: emit-module", data["not_built"][0]["why"])
+
+    def test_errors_in_a_macro_expansion_are_counted(self):
+        out = ("macro expansion @_ModelProperty:1:34: error: using '!' is not allowed here; perhaps '?' was intended?\n"
+               "macro expansion @_ModelProperty:1:34: error: using '!' is not allowed here; perhaps '?' was intended?\n"
+               "    3 | error: not a diagnostic\n")
+        found = sweep.macro_errors(out, set())
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["file"], "macro expansion @_ModelProperty")
+        self.assertEqual(found[0]["line"], 1)
+
+
 class ImplicitCoreText(unittest.TestCase):
     def test_core_text_names_without_the_import(self):
         uses = "import UIKit\nlet line = CTLineCreateWithAttributedString(text)\nvar glyph: CGGlyph = 0\n"

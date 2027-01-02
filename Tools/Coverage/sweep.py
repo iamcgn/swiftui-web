@@ -3170,6 +3170,10 @@ let package = Package(
 # MARK: run and classify
 
 ERROR = re.compile(r"^(/[^:\n]+\.swift):(\d+):(\d+): error: (.+)$", re.MULTILINE)
+# An error in a macro's expansion is placed in the expansion's own buffer, not the app's file
+# ("macro expansion @_ModelProperty:1:34: error: ..."): it is still the app's, as the macro ran
+# on the app's code, and went uncounted until Thunderbird's module failed with 0 errors.
+MACRO_ERROR = re.compile(r"^macro expansion (@[\w.]+):(\d+):(\d+): error: (.+)$", re.MULTILINE)
 NO_MODULE = re.compile(r"no such module '([^']+)'")
 # The compiler quotes the source under a diagnostic as "345 |     code" lines; a quoted line that
 # holds `error: Error` (a delegate's parameter) is not a diagnostic, and taking it hid Gem's crash.
@@ -3184,6 +3188,20 @@ OTHER_DIAGNOSTIC = re.compile(r"^/[^:\n]+:\d+:\d+: (?:error|warning): ")
 # assertion or error, "Stack dump:" and the numbered requests ("3.\tWhile evaluating request
 # ASTLoweringRequest(...)", "4.\tWhile silgen emitFunction ... (at file:line)").
 CRASH_LINE = re.compile(r"^\s*\d+\.\t|Stack dump:|Assertion|error:")
+
+
+def macro_errors(out: str, seen: set) -> list:
+    """The errors in the expansions of macros used in the module being built, once each."""
+    found = []
+    for macro, line, col, msg in MACRO_ERROR.findall(out):
+        k = (f"macro expansion {macro}", line, col, msg)
+        if k in seen:
+            continue
+        seen.add(k)
+        cat, key = classify(msg)
+        found.append({"file": f"macro expansion {macro}", "line": int(line), "msg": msg, "category": cat, "key": key,
+                      "raw": (f"macro expansion {macro}", line, col, msg)})
+    return found
 
 
 def crash_tail(out: str, keep: int = 40, last: int = 20) -> str:
@@ -3424,6 +3442,8 @@ def cmd_run(args):
                 errors.append({"file": shown, "line": int(line), "msg": msg, "category": cat, "key": key,
                                "raw": (path, line, col, msg),
                                **({"package": where["package"]} if where.get("package") else {})})
+            if not t.get("remote"):
+                errors += macro_errors(out, seen)
             # Kept for the log alone (--show), so the results' error rows stay as they were.
             notes = notes_of(out) if args.show else {}
             error_sources = [source_line(e["raw"][0], e["raw"][1]) if args.show else "" for e in errors]
