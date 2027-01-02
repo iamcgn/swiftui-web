@@ -78,6 +78,11 @@ BUILD_SYSTEM=(); [[ "$SDK" != "$STOCK_SDK" ]] && BUILD_SYSTEM=(--build-system na
 # A corpus app's C packages (scripts/run-corpus-app.sh) find the scan's stand-ins for the POSIX
 # headers WASI lacks (c-ares' netdb.h, Thunderbird), after the SDK's own, as the scan builds them.
 INCLUDE_AFTER=(); [[ -n "${SWIFTUIWEB_C_INCLUDE_AFTER:-}" ]] && INCLUDE_AFTER=(-Xcc -idirafter -Xcc "$SWIFTUIWEB_C_INCLUDE_AFTER")
+# A 64-bit Int (decision 0033) builds with a patched JavaScriptKit: as released it assumes 32 bits.
+if [[ "$SDK" == *-int64 ]]; then
+  swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --scratch-path "$SCRATCH" resolve
+  python3 "$ROOT/scripts/patch-javascriptkit-int64.py" "$SCRATCH"
+fi
 if [[ $DEBUG == 1 ]]; then
   wasm_build swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --swift-sdk "$SDK" --scratch-path "$SCRATCH" "${NO_MODHASH[@]}" ${INCLUDE_AFTER[@]+"${INCLUDE_AFTER[@]}"} js $PRODUCT_FLAG --use-cdn --debug-info-format dwarf
 else
