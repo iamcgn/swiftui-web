@@ -9,7 +9,7 @@ import WebFoundationFormats
 
 @Suite struct MailCore2Tests {
     @Test func indexSetsMergeRangesAndSpellIMAPSets() {
-        let uids = MCOIndexSet(range: MCORangeMake(1, 4))  // 1...5
+        let uids: MCOIndexSet = MCOIndexSet(range: MCORangeMake(1, 4))  // 1...5
         uids.add(9)
         uids.add(6)
         #expect(uids.count() == 7)
@@ -116,6 +116,10 @@ import WebFoundationFormats
         #expect(disconnected)
         let html = MCOMessageBuilder().htmlRendering(with: nil)
         #expect(html != nil)
+        // Factories and data Swift sees as implicitly unwrapped, which OldOS checks with `guard let`.
+        guard let range = MCOIndexSet(range: MCORange(location: 1, length: 2)), let one = MCOIndexSet(index: 7),
+              let data = MCOMessageBuilder().data() else { Issue.record("a factory gave nil"); return }
+        #expect(range.count() == 3 && one.count() == 1 && !data.isEmpty)
     }
 
     @Test func serverOperationsEndWithTheConnectionError() async {

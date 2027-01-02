@@ -181,6 +181,8 @@ jobs:
         run: cd Packages/WebKitHost && swift build
       - name: NIOSSL web version tests (its own package, on swift-nio)
         run: cd Packages/NIOSSLWeb && ../../scripts/swift-retry-crash.sh swift test
+      - name: NIOPosix web additions tests (its own package, on swift-nio)
+        run: cd Packages/NIOPosixWeb && ../../scripts/swift-retry-crash.sh swift test
       - name: Install wasm SDK
         run: |
           scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
