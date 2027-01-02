@@ -145,6 +145,9 @@ extension Slice: ContiguousBytes where Base == UnsafeRawBufferPointer {
     }
 }
 extension Slice: DataProtocol where Base == UnsafeRawBufferPointer {
+    // Named, because FoundationEssentials' own `Slice.regions` (for its protocol) is in view in
+    // this module and would otherwise be inferred.
+    public typealias Regions = CollectionOfOne<UnsafeRawBufferPointer>
     public var regions: CollectionOfOne<UnsafeRawBufferPointer> { CollectionOfOne(UnsafeRawBufferPointer(rebasing: self)) }
 }
 #endif
