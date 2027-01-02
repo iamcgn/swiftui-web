@@ -15,6 +15,11 @@ extension Runtime: HostedScene {
 
     /// Advances scroll momentum and the animation clock before a frame.
     public func advanceFrame(elapsed: Double) -> Bool {
+        // A frame's step can come back to this runtime (a hosted UIKit view inside it advancing
+        // the hosting views of its scene): the nested call steps nothing twice.
+        guard !isAdvancingFrame else { return isAnimating }
+        isAdvancingFrame = true
+        defer { isAdvancingFrame = false }
         var animating = advanceScrollAnimations(elapsed: elapsed)
         if advanceAnimations(elapsed: elapsed) { animating = true }
         if !platformHosts.isEmpty, advancePlatformHosts(elapsed: elapsed) { animating = true }
