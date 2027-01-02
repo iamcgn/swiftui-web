@@ -73,8 +73,8 @@ jobs:
         include: ${{ fromJSON(needs.list.outputs.apps) }}
     name: start in Chromium (${{ matrix.app }})
     env:
-      LINUX_OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/linux-1/swift-6.4.4-RELEASE_wasm-objc-linux-x86_64.artifactbundle.tar.gz
-      LINUX_OBJC_SDK_CHECKSUM: e08233917eed43fb8cae1613331d1d6d8e1136bf53dc109aca2f77e59a5e342d
+      LINUX_OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/linux-2/swift-6.4.4-RELEASE_wasm-objc-linux-x86_64.artifactbundle.tar.gz
+      LINUX_OBJC_SDK_CHECKSUM: 48b4d5e82b167560bb24df5b284ceeaeaa9a174e43f49c7d7e3179c8e0c6fac4
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
