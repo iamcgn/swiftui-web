@@ -338,7 +338,7 @@ extension UIKitScene {
         }
         if windows.isEmpty {
             // On a device the screen would stay black too; a page says where it stopped.
-            print("SwiftUI Web: \(String(reflecting: type(of: delegate))) connected the scene and made no window visible")
+            print("SwiftUI Web: \(String(reflecting: Swift.type(of: delegate))) connected the scene and made no window visible")
         }
         if hostIsVisible && hostIsFocused { activateScene() }
     }
