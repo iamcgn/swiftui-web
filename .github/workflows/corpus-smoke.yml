@@ -177,6 +177,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.list.outputs.apps) }}
     name: start on the laptop's GPU (${{ matrix.app }})
+    env:
+      SWIFT_VERSION: "6.4.4"   # scripts/ci-mac-setup.sh installs it, as CI's Mac jobs set it
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
