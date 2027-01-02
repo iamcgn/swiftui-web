@@ -262,6 +262,13 @@ open class UIScrollView: UIView {
     open var keyboardDismissMode: KeyboardDismissMode = .none
     open var delaysContentTouches = true
     open var canCancelContentTouches = true
+    /// Whether a touch in the content goes to `view` (UIKit asks before delivering it): true
+    /// unless a subclass says otherwise, and then the view never hears of that touch.
+    open func touchesShouldBegin(_ touches: Set<UITouch>, with event: UIEvent?, in view: UIView) -> Bool { true }
+    /// Whether a drag may take a touch from `view` once it has it (asked when
+    /// `canCancelContentTouches` is on): false for a control, as UIKit's, so a finger resting on
+    /// a button before it moves presses the button, not the scroll view.
+    open func touchesShouldCancel(in view: UIView) -> Bool { !(view is UIControl) }
     open weak var delegate: (any UIScrollViewDelegate)?
 
     // MARK: Zooming (uikit/scroll/zoom): the delegate's view scales about the content's origin
@@ -1073,15 +1080,6 @@ extension UIScrollView {
 }
 
 extension UIScrollView {
-    /// Whether a touch in the content goes to `view` (UIKit asks before delivering it): true
-    /// unless a subclass says otherwise, and then the view never hears of that touch.
-    @objc open func touchesShouldBegin(_ touches: Set<UITouch>, with event: UIEvent?, in view: UIView) -> Bool { true }
-
-    /// Whether a drag may take a touch from `view` once it has it (asked when
-    /// `canCancelContentTouches` is on): false for a control, as UIKit's, so a finger resting on
-    /// a button before it moves presses the button, not the scroll view.
-    @objc open func touchesShouldCancel(in view: UIView) -> Bool { !(view is UIControl) }
-
     /// Whether the drag starting now may take the touch from the content: a touch that moved
     /// within `delaysContentTouches`' 0.15 s never reached the content, so it may; one that
     /// rested longer reached it, and then `canCancelContentTouches` and `touchesShouldCancel(in:)`

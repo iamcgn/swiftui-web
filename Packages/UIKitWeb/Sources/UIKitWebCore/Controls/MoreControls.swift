@@ -645,8 +645,20 @@ open class UIPageControl: UIControl {
     /// No archive to decode on the web: nil, as for an archive this class cannot read.
     public required init?(coder: NSCoder) { return nil }
 
+    /// Whether the dots sit on a platter: always, never, or (automatic) while a finger is on them.
+    public enum BackgroundStyle: Int, Sendable { case automatic = 0, prominent, minimal }
+    /// What a finger is doing on the control: nothing, a tap, or a scrub along the dots.
+    public enum InteractionState: Int, Sendable { case none = 0, discrete, continuous }
+    /// The way the pages run (iOS 16): natural follows the layout direction.
+    public enum Direction: Int, Sendable { case natural = 0, leftToRight, rightToLeft, topToBottom, bottomToTop }
+
     open var numberOfPages = 0 { didSet { frame.size = sizeThatFits(.zero); setNeedsDisplay() } }
-    open var currentPage = 0 { didSet { setNeedsDisplay() } }
+    open var currentPage = 0 {
+        didSet {
+            setNeedsDisplay()
+            if currentPage != oldValue { progress?.pageChanged(to: currentPage) }
+        }
+    }
     open var hidesForSinglePage = false
     open var pageIndicatorTintColor: UIColor?
     open var currentPageIndicatorTintColor: UIColor?
@@ -670,8 +682,29 @@ open class UIPageControl: UIControl {
         return current ? currentPageImages[page] ?? preferredCurrentPageIndicatorImage ?? regular : regular
     }
     open func setCurrentPageIndicatorImage(_ image: UIImage?, forPage page: Int) { currentPageImages[page] = image; setNeedsDisplay() }
-    open var backgroundStyle = 0
+    open var backgroundStyle: BackgroundStyle = .automatic { didSet { setNeedsDisplay() } }
     open var allowsContinuousInteraction = true
+    /// Deprecated in iOS 14, where it stopped doing anything: the display follows
+    /// `currentPage` at once either way.
+    @available(iOS, deprecated: 14.0)
+    open var defersCurrentPageDisplay = false
+    /// Deprecated in iOS 14 with `defersCurrentPageDisplay`: the display is always current.
+    @available(iOS, deprecated: 14.0)
+    open func updateCurrentPageDisplay() { setNeedsDisplay() }
+    /// What a finger is doing on the control now.
+    public private(set) var interactionState: InteractionState = .none { didSet { if interactionState != oldValue { setNeedsDisplay() } } }
+    /// The way the pages run (iOS 16): a vertical direction stands the control on its end.
+    open var direction: Direction = .natural {
+        didSet { frame.size = sizeThatFits(.zero); invalidateIntrinsicContentSize(); setNeedsDisplay() }
+    }
+    /// The current page's progress, shown inside its indicator (iOS 16).
+    open var progress: UIPageControlProgress? {
+        didSet {
+            if oldValue !== progress { oldValue?.control = nil }
+            progress?.control = self
+            setNeedsDisplay()
+        }
+    }
 
     static let dot: CGFloat = 10
     static let pitch: CGFloat = 18
@@ -685,13 +718,40 @@ open class UIPageControl: UIControl {
         setContentHuggingPriority(.defaultHigh, for: .vertical)
     }
 
-    /// 14 pt margins around dots 10 wide on an 18 pt pitch (92 × 26 for four pages).
+    /// Whether the pages run down (topToBottom, bottomToTop).
+    var isVertical: Bool { direction == .topToBottom || direction == .bottomToTop }
+    /// Whether the first page sits at the far end: right to left, bottom to top, or natural in a
+    /// right-to-left layout.
+    var isReversed: Bool {
+        switch direction {
+        case .rightToLeft, .bottomToTop: return true
+        case .natural: return effectiveUserInterfaceLayoutDirection == .rightToLeft
+        default: return false
+        }
+    }
+
+    /// 14 pt margins around dots 10 wide on an 18 pt pitch (92 × 26 for four pages); a vertical
+    /// control is the same on its end.
     open func size(forNumberOfPages pageCount: Int) -> CGSize {
-        CGSize(width: 28 + Self.pitch * CGFloat(max(1, pageCount)) - (Self.pitch - Self.dot), height: Self.height)
+        let length = 28 + Self.pitch * CGFloat(max(1, pageCount)) - (Self.pitch - Self.dot)
+        return isVertical ? CGSize(width: Self.height, height: length) : CGSize(width: length, height: Self.height)
     }
 
     override open func sizeThatFits(_ size: CGSize) -> CGSize { self.size(forNumberOfPages: numberOfPages) }
     override open var intrinsicContentSize: CGSize { sizeThatFits(.zero) }
+
+    /// Where a page's dot sits, along the direction.
+    func dotFrame(forPage page: Int) -> CGRect {
+        let slot = isReversed ? numberOfPages - 1 - page : page
+        let along = 14 + Self.pitch * CGFloat(slot)
+        return isVertical ? CGRect(x: 8, y: along, width: Self.dot, height: Self.dot) : CGRect(x: along, y: 8, width: Self.dot, height: Self.dot)
+    }
+
+    /// How far along the pages a point is, 0 at the first page's end and 1 at the last's.
+    private func fraction(at location: CGPoint) -> CGFloat {
+        let raw = isVertical ? location.y / max(1, bounds.height) : location.x / max(1, bounds.width)
+        return isReversed ? 1 - raw : raw
+    }
 
     /// A drag along the control scrubs the pages (`allowsContinuousInteraction`): past 10 pt of
     /// travel the page follows the finger's position across the dots.
@@ -702,41 +762,69 @@ open class UIPageControl: UIControl {
         super.touchesBegan(touches, with: event)
         dragStart = touches.first?.location(in: self)
         scrubbing = false
+        if isEnabled { interactionState = .discrete }
     }
 
     override open func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesMoved(touches, with: event)
         guard allowsContinuousInteraction, isEnabled, numberOfPages > 0, let touch = touches.first, let start = dragStart else { return }
         let location = touch.location(in: self)
-        if !scrubbing, abs(location.x - start.x) < 10 { return }
+        let travel = isVertical ? abs(location.y - start.y) : abs(location.x - start.x)
+        if !scrubbing, travel < 10 { return }
         scrubbing = true
-        let page = min(numberOfPages - 1, max(0, Int((location.x / max(1, bounds.width)) * CGFloat(numberOfPages))))
+        interactionState = .continuous
+        let page = min(numberOfPages - 1, max(0, Int(fraction(at: location) * CGFloat(numberOfPages))))
         if page != currentPage { currentPage = page; sendActions(for: .valueChanged) }
     }
 
     override open func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         let wasTracking = isTracking
         super.touchesEnded(touches, with: event)
-        defer { dragStart = nil; scrubbing = false }
+        defer { dragStart = nil; scrubbing = false; interactionState = .none }
         guard wasTracking, isEnabled, !scrubbing, let touch = touches.first, numberOfPages > 0 else { return }
         let location = touch.location(in: self)
         guard point(inside: location, with: event) else { return }
-        // A tap on the leading half goes back a page, on the trailing half forward (UIKit's tap).
-        let target = location.x < bounds.midX ? currentPage - 1 : currentPage + 1
+        // A tap on the half before the current page's end goes back a page, past it forward
+        // (UIKit's tap), along the direction the pages run.
+        let target = fraction(at: location) < 0.5 ? currentPage - 1 : currentPage + 1
         let clamped = min(numberOfPages - 1, max(0, target))
         if clamped != currentPage { currentPage = clamped; sendActions(for: .valueChanged) }
     }
 
+    override open func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesCancelled(touches, with: event)
+        dragStart = nil
+        scrubbing = false
+        interactionState = .none
+    }
+
+    /// Whether the platter shows: always when prominent, while a finger is on the dots when
+    /// automatic, never when minimal (modelled, not measured).
+    var showsPlatter: Bool {
+        switch backgroundStyle {
+        case .prominent: return true
+        case .automatic: return interactionState != .none
+        case .minimal: return false
+        }
+    }
+
     override func drawContent(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
         guard numberOfPages > 0, !(hidesForSinglePage && numberOfPages == 1) else { return }
+        if showsPlatter {
+            // The platter: a dark capsule behind the dots (iOS 26 draws a material there,
+            // which a page can't sample; modelled, not measured).
+            let platter = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
+            list.append(.fillRRect(platter, cornerRadius: min(platter.width, platter.height) / 2, UIColor(white: 0, alpha: 0.25).rgba(for: style)))
+        }
         // iOS 26 dots are white (the current one opaque, the others at 45 %) over a material
         // backdrop the simulator's capture leaves transparent (uikit/controls/more).
         let inactive = (pageIndicatorTintColor ?? UIColor(white: 1, alpha: 115.0 / 255)).rgba(for: style)
         let active = (currentPageIndicatorTintColor ?? UIColor.white).rgba(for: style)
+        let shownProgress = progress.flatMap { $0.isProgressVisible ? CGFloat($0.currentProgress) : nil }
         for page in 0..<numberOfPages {
             let isCurrent = page == currentPage
             let colour = isCurrent ? active : inactive
-            let frame = CGRect(x: 14 + Self.pitch * CGFloat(page), y: 8, width: Self.dot, height: Self.dot)
+            let frame = dotFrame(forPage: page)
             if let image = shownIndicatorImage(forPage: page, current: isCurrent) {
                 // An indicator image is a template in the dot's colour, fitted to the 16 pt cell
                 // around the dot's centre at its own aspect.
@@ -745,6 +833,24 @@ open class UIPageControl: UIControl {
                 let size = aspect >= 1 ? CGSize(width: side, height: side / aspect) : CGSize(width: side * aspect, height: side)
                 let box = CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
                 UIImageView.paint(image.withRenderingMode(.alwaysTemplate), in: context.absoluteRect(box), tint: colour, scale: context.scale, style: style, into: &list)
+            } else if isCurrent, let fill = shownProgress {
+                // With progress showing, the current dot is the others' colour, filled in the
+                // current colour as far as the progress has come along the direction
+                // (iOS 16, modelled, not measured).
+                let rect = context.absoluteRect(frame)
+                list.append(.fillRRect(rect, cornerRadius: Self.dot / 2, inactive))
+                var part = rect
+                if isVertical {
+                    part.size.height *= fill
+                    if isReversed { part.origin.y = rect.maxY - part.height }
+                } else {
+                    part.size.width *= fill
+                    if isReversed { part.origin.x = rect.maxX - part.width }
+                }
+                list.append(.save)
+                list.append(.clipRect(part))
+                list.append(.fillRRect(rect, cornerRadius: Self.dot / 2, active))
+                list.append(.restore)
             } else {
                 list.append(.fillRRect(context.absoluteRect(frame), cornerRadius: Self.dot / 2, colour))
             }
@@ -759,3 +865,118 @@ open class UIPageControl: UIControl {
     override open func accessibilityIncrement() { currentPage = min(numberOfPages - 1, currentPage + 1); sendActions(for: .valueChanged) }
     override open func accessibilityDecrement() { currentPage = max(0, currentPage - 1); sendActions(for: .valueChanged) }
 }
+
+/// What a page control's progress tells its delegate (iOS 16).
+@preconcurrency @MainActor
+public protocol UIPageControlProgressDelegate: AnyObject {
+    /// The progress a page starts from when it becomes current (0 if the delegate says nothing).
+    func pageControlProgress(_ progress: UIPageControlProgress, initialProgressForPage page: Int) -> Float
+    /// The progress came into view or left it.
+    func pageControlProgressVisibilityDidChange(_ progress: UIPageControlProgress)
+}
+
+extension UIPageControlProgressDelegate {
+    public func pageControlProgress(_ progress: UIPageControlProgress, initialProgressForPage page: Int) -> Float { 0 }
+    public func pageControlProgressVisibilityDidChange(_ progress: UIPageControlProgress) {}
+}
+
+/// The current page's progress, drawn inside its indicator (iOS 16). Set `currentProgress`
+/// yourself, or use `UIPageControlTimerProgress` to have it fill over time.
+@preconcurrency @MainActor
+open class UIPageControlProgress {
+    open weak var delegate: (any UIPageControlProgressDelegate)?
+    /// How far the current page has come, from 0 to 1.
+    open var currentProgress: Float = 0 {
+        didSet {
+            let clamped = min(1, max(0, currentProgress))
+            // (Setting it within its own observer doesn't call the observer again.)
+            if clamped != currentProgress { currentProgress = clamped }
+            if (oldValue > 0) != (currentProgress > 0) { delegate?.pageControlProgressVisibilityDidChange(self) }
+            control?.setNeedsDisplay()
+        }
+    }
+    /// Whether the progress shows: once it has come any way at all.
+    open var isProgressVisible: Bool { currentProgress > 0 }
+    /// The page control showing it.
+    weak var control: UIPageControl?
+
+    public init() {}
+
+    /// A new page became current: the progress starts again from where the delegate says.
+    func pageChanged(to page: Int) {
+        currentProgress = delegate?.pageControlProgress(self, initialProgressForPage: page) ?? 0
+    }
+}
+
+/// What a timer progress tells its delegate.
+@preconcurrency @MainActor
+public protocol UIPageControlTimerProgressDelegate: UIPageControlProgressDelegate {
+    /// The timer started or paused.
+    func pageControlTimerProgressDidChange(_ progress: UIPageControlTimerProgress)
+    /// Whether the control moves on to `page` as the current page's time runs out.
+    func pageControlTimerProgress(_ progress: UIPageControlTimerProgress, shouldAdvanceToPage page: Int) -> Bool
+}
+
+extension UIPageControlTimerProgressDelegate {
+    public func pageControlTimerProgressDidChange(_ progress: UIPageControlTimerProgress) {}
+    public func pageControlTimerProgress(_ progress: UIPageControlTimerProgress, shouldAdvanceToPage page: Int) -> Bool { true }
+}
+
+/// A progress that fills over each page's duration on the frame clock and then moves the
+/// control to the next page, sending `valueChanged` (iOS 16): after the last page it stops,
+/// or starts again from the first with `resetsToInitialPageAfterEnd`.
+@preconcurrency @MainActor
+open class UIPageControlTimerProgress: UIPageControlProgress, ClockAnimating {
+    /// How long each page lasts unless `setDuration(_:forPage:)` says otherwise.
+    open var preferredDuration: TimeInterval
+    open var resetsToInitialPageAfterEnd = false
+    public private(set) var isRunning = false
+    private var durations: [Int: TimeInterval] = [:]
+
+    public init(preferredDuration: TimeInterval) {
+        self.preferredDuration = preferredDuration
+        super.init()
+    }
+
+    open func duration(forPage page: Int) -> TimeInterval { durations[page] ?? preferredDuration }
+    open func setDuration(_ duration: TimeInterval, forPage page: Int) { durations[page] = duration }
+
+    open func resumeTimer() {
+        guard !isRunning else { return }
+        isRunning = true
+        UIKitScene.shared.spinners.append(WeakActivityIndicator(view: self))
+        UIKitScene.shared.setNeedsFrame()
+        (delegate as? any UIPageControlTimerProgressDelegate)?.pageControlTimerProgressDidChange(self)
+    }
+
+    open func pauseTimer() {
+        guard isRunning else { return }
+        isRunning = false
+        (delegate as? any UIPageControlTimerProgressDelegate)?.pageControlTimerProgressDidChange(self)
+    }
+
+    var isAnimating: Bool { isRunning }
+
+    func advance(elapsed: Double) {
+        guard isRunning, let control, control.numberOfPages > 0 else { return }
+        let duration = max(0.001, self.duration(forPage: control.currentPage))
+        let reached = Double(currentProgress) + elapsed / duration
+        guard reached >= 1 else { currentProgress = Float(reached); return }
+        var next = control.currentPage + 1
+        if next >= control.numberOfPages {
+            guard resetsToInitialPageAfterEnd else {
+                currentProgress = 1
+                pauseTimer()
+                return
+            }
+            next = 0
+        }
+        if (delegate as? any UIPageControlTimerProgressDelegate)?.pageControlTimerProgress(self, shouldAdvanceToPage: next) ?? true {
+            control.currentPage = next
+            control.sendActions(for: .valueChanged)
+        } else {
+            currentProgress = 0
+        }
+    }
+}
+

@@ -2206,8 +2206,8 @@
         },
         {
           "api": "UIPageControl",
-          "status": "partial",
-          "notes": "Dots for numberOfPages with the current page filled; taps step back or forward by half, a drag scrubs with allowsContinuousInteraction (2026-10-12); custom indicator images (preferredIndicatorImage, per-page and current-page images) drawn as templates in the dot colours (2026-12-23); open: the interaction style's expanded look",
+          "status": "full",
+          "notes": "Dots for numberOfPages with the current page filled; taps step back or forward by half, a drag scrubs with allowsContinuousInteraction (2026-10-12); custom indicator images (preferredIndicatorImage, per-page and current-page images) drawn as templates in the dot colours (2026-12-23); the background styles (2027-01-02, PageControlModernTests, modelled, not measured): a dark capsule platter behind the dots always when prominent, while a finger is on them when automatic, never when minimal, with interactionState (none, discrete for a tap, continuous for a scrub); iOS 16's directions (natural following the layout direction, left to right, right to left, and the vertical ones standing the control on its end, 26 pt wide), taps and scrubbing along them; iOS 16's progress inside the current indicator (UIPageControlProgress, set by hand, with its delegate's initial progress per page and visibility changes; UIPageControlTimerProgress filling over each page's duration on the frame clock, then moving to the next page with valueChanged, stopping after the last or starting over with resetsToInitialPageAfterEnd, the delegate able to hold a page); the deprecated defersCurrentPageDisplay and updateCurrentPageDisplay(), which do nothing since iOS 14",
           "fixtures": [
             "uikit/controls/more"
           ]
