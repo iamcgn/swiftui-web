@@ -197,7 +197,8 @@ private final class UnfadedTiledLayer: CATiledLayer {
     /// here); with a bias of 2 it draws at the level that matches, tiles a quarter the size.
     /// Zoomed out by half with two levels, it draws tiles twice the size.
     @Test func theZoomPicksTheLevelOfDetail() {
-        func tiles(zoom: CGFloat, levels: Int, bias: Int) -> Set<CGSize> {
+        // Tile widths, as the tiles are square: CGSize is Hashable only from macOS 15 on the Mac.
+        func tiles(zoom: CGFloat, levels: Int, bias: Int) -> Set<CGFloat> {
             let host = hostWindow()
             let tiled = NotingTiledLayer()
             tiled.contentsScale = 2
@@ -213,15 +214,15 @@ private final class UnfadedTiledLayer: CATiledLayer {
             host.layer.addSublayer(tiled)
             CATransaction.commit()
             render()
-            return Set(tiled.tiles.map(\.size))
+            return Set(tiled.tiles.map(\.size.width))
         }
-        #expect(tiles(zoom: 1, levels: 1, bias: 0) == [CGSize(width: 100, height: 100)])
-        #expect(tiles(zoom: 4, levels: 1, bias: 0) == [CGSize(width: 100, height: 100)])
-        #expect(tiles(zoom: 4, levels: 3, bias: 2) == [CGSize(width: 25, height: 25)])
-        #expect(tiles(zoom: 3, levels: 3, bias: 2) == [CGSize(width: 25, height: 25)], "the sharper level for a zoom between")
-        #expect(tiles(zoom: 2, levels: 3, bias: 1) == [CGSize(width: 50, height: 50)])
-        #expect(tiles(zoom: 0.5, levels: 2, bias: 0) == [CGSize(width: 200, height: 200)])
-        #expect(tiles(zoom: 0.5, levels: 1, bias: 0) == [CGSize(width: 100, height: 100)])
+        #expect(tiles(zoom: 1, levels: 1, bias: 0) == [100])
+        #expect(tiles(zoom: 4, levels: 1, bias: 0) == [100])
+        #expect(tiles(zoom: 4, levels: 3, bias: 2) == [25])
+        #expect(tiles(zoom: 3, levels: 3, bias: 2) == [25], "the sharper level for a zoom between")
+        #expect(tiles(zoom: 2, levels: 3, bias: 1) == [50])
+        #expect(tiles(zoom: 0.5, levels: 2, bias: 0) == [200])
+        #expect(tiles(zoom: 0.5, levels: 1, bias: 0) == [100])
     }
 }
 
