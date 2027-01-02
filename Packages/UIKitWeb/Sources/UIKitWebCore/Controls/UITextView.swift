@@ -883,6 +883,14 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         for highlight in selection {
             list.append(.fillRect(context.absoluteRect(highlight), Self.selectionColor))
         }
+        // The marked text: a 1 pt underline in the text colour under the composing run on each
+        // line it covers, as UIKit underlines an input method's composition.
+        if let marked = markedTextRange {
+            for piece in selectionRects(for: marked) where piece.rect.width > 0 {
+                let line = context.absoluteRect(piece.rect)
+                list.append(.fillRect(CGRect(x: line.minX, y: line.maxY - 1.5, width: line.width, height: 1), color))
+            }
+        }
         for (index, line) in visibleLines(layout).enumerated() {
             let baseline = context.origin.y + firstBaseline + pitch * band(index, in: layout)
             let inset = alignmentInset(line, in: rect.width)
@@ -978,6 +986,53 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
 
     open var beginningOfDocument: UITextPosition { UITextPosition(offset: 0) }
     open var endOfDocument: UITextPosition { UITextPosition(offset: (text ?? "").utf16.count) }
+
+    // MARK: Marked text (the input method's composition)
+
+    /// The input method's marked text (UTF-16 offsets): what the host's element is composing,
+    /// as it reports it, or what `setMarkedText(_:selectedRange:)` set.
+    private(set) var markedRange: NSRange?
+    /// The attributes marked text is drawn with (kept; it is drawn underlined in the text colour).
+    open var markedTextStyle: [NSAttributedString.Key: Any]?
+
+    open var markedTextRange: UITextRange? {
+        guard let marked = markedRange, marked.location + marked.length <= (text ?? "").utf16.count else { return nil }
+        return UITextRange(start: UITextPosition(offset: marked.location), end: UITextPosition(offset: marked.location + marked.length))
+    }
+
+    /// Puts `markedText` in place of the marked text, or of the selection when none is marked,
+    /// marks it and selects `selectedRange` within it, as an input method composing does; an
+    /// empty or nil text leaves nothing marked.
+    open func setMarkedText(_ markedText: String?, selectedRange range: NSRange) {
+        let target = markedTextRange.map { characterRange($0) } ?? selectedRange
+        let string = markedText ?? ""
+        replaceCharacters(in: target, with: string)
+        let length = string.utf16.count
+        markedRange = length > 0 ? NSRange(location: target.location, length: length) : nil
+        let lower = target.location + max(0, min(range.location, length))
+        let upper = min(target.location + length, lower + max(0, range.length))
+        selectedRange = NSRange(location: lower, length: upper - lower)
+        setNeedsDisplay()
+    }
+
+    /// Keeps the marked text as it stands, no longer marked.
+    open func unmarkText() {
+        guard markedRange != nil else { return }
+        markedRange = nil
+        setNeedsDisplay()
+    }
+
+    /// The host's input method began, changed or ended its composition (UTF-16 offsets).
+    func hostDidMark(_ range: Range<Int>?) {
+        let length = (text ?? "").utf16.count
+        let marked = range.flatMap { r -> NSRange? in
+            let lower = max(0, min(r.lowerBound, length)), upper = max(lower, min(r.upperBound, length))
+            return upper > lower ? NSRange(location: lower, length: upper - lower) : nil
+        }
+        guard marked != markedRange else { return }
+        markedRange = marked
+        setNeedsDisplay()
+    }
 
     /// The selection as positions; setting it sets `selectedRange`.
     open var selectedTextRange: UITextRange? {

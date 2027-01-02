@@ -1880,6 +1880,25 @@ public final class CanvasSceneHost {
                 guard let self, let target = e.target.object else { return }
                 self.scene.textField(id, didChange: target.value.string ?? "")
                 self.reportSelection(id, target)
+                // While the input method composes, the composition ends at the caret.
+                if e.isComposing.boolean == true { self.reportMarked(id, target) }
+                self.scheduleFrame()
+            }
+            // The input method's composition: the scene marks (and underlines) the run it
+            // composes, as the platforms do, and drops the mark when it ends.
+            on(element, "compositionstart") { [weak self] _ in
+                self?.composing[id] = ""
+            }
+            on(element, "compositionupdate") { [weak self] e in
+                guard let self, let target = e.target.object else { return }
+                self.composing[id] = e.data.string ?? ""
+                self.reportMarked(id, target)
+                self.scheduleFrame()
+            }
+            on(element, "compositionend") { [weak self] _ in
+                guard let self else { return }
+                self.composing[id] = nil
+                self.scene.textField(id, markedRange: nil)
                 self.scheduleFrame()
             }
             // The caret and selection follow keys, the pointer and programmatic moves.
@@ -1975,6 +1994,20 @@ public final class CanvasSceneHost {
 
     private func setOrRemove(_ element: JSObject, _ name: String, _ value: String?) {
         if let value { _ = element.setAttribute!(name, value) } else { _ = element.removeAttribute!(name) }
+    }
+
+    /// The text each field's input method is composing (none while it isn't).
+    private var composing: [Int: String] = [:]
+
+    /// Tells the scene which run the input method composes: the composition's UTF-16 length
+    /// back from the caret, once the element holds it.
+    private func reportMarked(_ id: Int, _ element: JSObject) {
+        guard let data = composing[id], let end = element.selectionEnd.number else { return }
+        let length = data.utf16.count
+        let caret = Int(end)
+        let text = element.value.string ?? ""
+        guard length > 0, caret >= length, caret <= text.utf16.count else { return }
+        scene.textField(id, markedRange: (caret - length)..<caret)
     }
 
     /// Tells the scene where the element's caret or selection is (UTF-16 offsets).

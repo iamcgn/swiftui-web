@@ -93,6 +93,8 @@ open class UITextField: UIControl {
                 selection = NSRange(location: length, length: 0)
                 // A selection the app set earlier is replaced by the caret at the end.
                 if pendingSelection != nil { pendingSelection = selection }
+                // A text the app sets ends any composition.
+                markedRange = nil
             }
             setNeedsDisplay()
         }
@@ -327,6 +329,52 @@ open class UITextField: UIControl {
         selection = range
         inputDelegate?.selectionDidChange(self)
         delegate?._webDidChangeSelection(self)
+    }
+
+    // MARK: Marked text (the input method's composition)
+
+    /// The input method's marked text (UTF-16 offsets): what the host's element is composing,
+    /// as it reports it, or what `setMarkedText(_:selectedRange:)` set.
+    private(set) var markedRange: NSRange?
+    /// The attributes marked text is drawn with (kept; it is drawn underlined in the text colour).
+    open var markedTextStyle: [NSAttributedString.Key: Any]?
+
+    open var markedTextRange: UITextRange? {
+        markedRange.map { UITextRange(start: UITextPosition(offset: $0.location), end: UITextPosition(offset: $0.location + $0.length)) }
+    }
+
+    /// Puts `markedText` in place of the marked text, or of the selection when none is marked,
+    /// marks it and selects `selectedRange` within it, as an input method composing does; an
+    /// empty or nil text leaves nothing marked.
+    open func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
+        let target = markedRange ?? selection
+        let string = markedText ?? ""
+        replace(UITextRange(start: UITextPosition(offset: target.location), end: UITextPosition(offset: target.location + target.length)), withText: string)
+        let length = string.utf16.count
+        markedRange = length > 0 ? NSRange(location: target.location, length: length) : nil
+        let lower = target.location + max(0, min(selectedRange.location, length))
+        let upper = min(target.location + length, lower + max(0, selectedRange.length))
+        selectedTextRange = UITextRange(start: UITextPosition(offset: lower), end: UITextPosition(offset: upper))
+        setNeedsDisplay()
+    }
+
+    /// Keeps the marked text as it stands, no longer marked.
+    open func unmarkText() {
+        guard markedRange != nil else { return }
+        markedRange = nil
+        setNeedsDisplay()
+    }
+
+    /// The host's input method began, changed or ended its composition (UTF-16 offsets).
+    func hostDidMark(_ range: Range<Int>?) {
+        let length = (text ?? "").utf16.count
+        let marked = range.flatMap { r -> NSRange? in
+            let lower = max(0, min(r.lowerBound, length)), upper = max(lower, min(r.upperBound, length))
+            return upper > lower ? NSRange(location: lower, length: upper - lower) : nil
+        }
+        guard marked != markedRange else { return }
+        markedRange = marked
+        setNeedsDisplay()
     }
 
     // MARK: Text input (UITextInput: positions are UTF-16 offsets of the text)
@@ -667,6 +715,15 @@ open class UITextField: UIControl {
             let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : (text: "", font: f, color: nil)
             let color = isEnabled && !showsPlaceholder ? (run.color?.rgba(for: style) ?? fieldColor) : fieldColor
             list.append(.drawText(fragment.text, DisplayFont(run.font.resolved), origin: CGPoint(x: context.origin.x + textRect.minX + inset + fragment.x, y: baseline), color))
+        }
+        // The marked text: a 1 pt underline in the text colour under the composing run, as
+        // UIKit underlines an input method's composition.
+        if !showsPlaceholder, let marked = markedRange, marked.length > 0 {
+            let from = caretRect(for: UITextPosition(offset: marked.location)).minX
+            let to = caretRect(for: UITextPosition(offset: marked.location + marked.length)).minX
+            if to > from {
+                list.append(.fillRect(CGRect(x: context.origin.x + from, y: baseline + 2, width: to - from, height: 1), fieldColor))
+            }
         }
     }
 
