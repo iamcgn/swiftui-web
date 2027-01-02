@@ -73,7 +73,11 @@ def main():
             fail(f"{path.relative_to(root)} is missing")
         text = path.read_text()
         if MARK not in text:
+            # SwiftPM leaves a checkout read-only; the patched file stays so too.
+            mode = path.stat().st_mode
+            path.chmod(mode | 0o200)
             path.write_text(edit(text))
+            path.chmod(mode)
     print(f"JavaScriptKit: patched for a 64-bit Int (scripts/patch-javascriptkit-int64.py, {root})")
 
 
