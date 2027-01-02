@@ -123,6 +123,53 @@ app_build simplescores SimpleScores "SimpleScores"
 app_build simpletodo SimpleToDo "SimpleToDo"
 app_build 2048 SwiftUI2048 "SwiftUI 2048" "$OBJC_SDK"
 app_build pompaddo Pompaddo "PomPadDo" "$OBJC_SDK"
+# Licences (decision 0021's apps are MIT and BSD-2-Clause, whose copyright lines, conditions and
+# disclaimers go with every copy, builds included): each app's folder carries the licence texts
+# of the upstream code it was built from, as LICENSES.txt (its page links it), and the site's
+# root carries THIRD-PARTY-NOTICES.txt with every app's, JavaScriptKit's (its runtime script is
+# in each bundle) and this repository's own LICENSE and NOTICE.
+licence_text() {  # licence_text <title> <dir>: the licence files of dir, under a heading
+  local found=0 file restore
+  # One pattern per spelling, case-blind: the site is built on macOS, whose file system is.
+  restore="$(shopt -p nocaseglob nullglob)"
+  shopt -s nocaseglob nullglob
+  local files=("$2"/LICEN[CS]E* "$2"/COPYING*)
+  eval "$restore"
+  for file in ${files[@]+"${files[@]}"}; do
+    [[ -f "$file" ]] || continue
+    printf '==== %s (%s) ====\n\n' "$1" "$(basename "$file")"
+    cat "$file"
+    printf '\n\n'
+    found=1
+  done
+  [[ $found == 1 ]] || { echo "::warning::build-landing: no licence file in $2 ($1)" >&2; return 1; }
+}
+app_licences() {  # app_licences <dir> <title>:<upstream folder>...
+  local APP="$DIST/apps/$1"; shift
+  [[ -d "$APP" ]] || return 0
+  : > "$APP/LICENSES.txt"
+  local entry
+  for entry in "$@"; do licence_text "${entry%%:*}" "$ROOT/Apps/upstream/${entry#*:}" >> "$APP/LICENSES.txt" || true; done
+  cat "$APP/LICENSES.txt" >> "$DIST/THIRD-PARTY-NOTICES.txt"
+}
+{
+  printf 'Third-party notices for this site\n\n'
+  printf 'Each app under /apps/ is built from its upstream sources, unmodified (Apps/README.md); its\n'
+  printf 'folder holds the same texts as LICENSES.txt.\n\n'
+} > "$DIST/THIRD-PARTY-NOTICES.txt"
+app_licences scrumdinger "Scrumdinger:Scrumdinger"
+app_licences ember "Ember:ember-hackernews"
+app_licences charts "Swift Charts Examples:Swift-Charts-Examples"
+app_licences buttoncraft "buttoncraft:buttoncraft"
+app_licences simplescores "simple-swiftui (SimpleScores):simple-swiftui"
+app_licences simpletodo "simple-swiftui (SimpleToDo):simple-swiftui"
+app_licences 2048 "SwiftUI-2048:SwiftUI-2048"
+app_licences pompaddo "PomPadDo:pompaddo" "CloudStorage:CloudStorage" "SwiftDataTransferrable:swiftdata-transferrable"
+JSK=""
+for dir in "$ROOT/Apps/.build/checkouts/JavaScriptKit" "$ROOT/.build/checkouts/JavaScriptKit"; do [[ -d "$dir" ]] && { JSK="$dir"; break; }; done
+if [[ -n "$JSK" ]]; then licence_text "JavaScriptKit" "$JSK" >> "$DIST/THIRD-PARTY-NOTICES.txt" || true
+else echo "::warning::build-landing: JavaScriptKit's checkout not found for its licence"; fi
+{ licence_text "SwiftUIWeb" "$ROOT" && printf '==== SwiftUIWeb (NOTICE) ====\n\n' && cat "$ROOT/NOTICE"; } >> "$DIST/THIRD-PARTY-NOTICES.txt" || true
 touch "$DIST/.nojekyll"
 # Nothing the site publishes is an Apple font (scripts/check-fonts.py).
 python3 -I "$ROOT/scripts/check-fonts.py" "$DIST"
