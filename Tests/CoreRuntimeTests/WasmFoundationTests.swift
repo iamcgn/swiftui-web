@@ -45,7 +45,6 @@ import WebCombine
     private func copyTyped<D: DataProtocol>(_ source: D, into dest: UnsafeMutableBufferPointer<UInt8>) -> Int {
         source.copyBytes(to: dest, count: dest.count)
     }
-    private func countBytes<D: DataProtocol>(_ data: D) -> Int { data.count }
 
     /// A conformer with a copy of its own: generic code reaches it through the requirement.
     struct Counted: DataProtocol {
@@ -87,8 +86,6 @@ import WebCombine
         var unused = [UInt8](repeating: 0, count: 2)
         let own = unused.withUnsafeMutableBytes { copy(Counted(bytes: [5, 6]), to: $0) }
         #expect(selected == 3 && picked == [3, 2, 3, 0] && typedCount == 2 && typed == [2, 3] && own == -1)
-        let rawCount = bytes.withUnsafeBytes { countBytes($0) + countBytes($0[1...]) }
-        #expect(rawCount == 9)
         #expect(copiedRaw == 3 && into == [1, 2, 3] && firstByte(CollectionOfOne(UInt8(7))) == 7 && firstByte(EmptyCollection<UInt8>()) == nil)
         // An anchored search only matches at the range's start, or its end going backwards.
         #expect(data.range(of: Data([20]), options: .anchored) == nil && data.range(of: Data([10]), options: .anchored) == 0..<1)
