@@ -387,8 +387,9 @@ import Charts
         // A long drag right stops at the first category.
         runtime.pointerDown(at: start)
         runtime.pointerMoved(to: CGPoint(x: start.x + 10, y: start.y))
-        runtime.pointerMoved(to: CGPoint(x: start.x + 150, y: start.y))
-        runtime.pointerUp(at: CGPoint(x: start.x + 150, y: start.y))
+        // (About 70 points moves one category, so from D this is well past the first.)
+        runtime.pointerMoved(to: CGPoint(x: start.x + 320, y: start.y))
+        runtime.pointerUp(at: CGPoint(x: start.x + 320, y: start.y))
         #expect(pick.category == "A")
         runtime.layout(in: size)
         #expect(drawn(runtime.render(scale: 2).commands) == ["A", "B"])
