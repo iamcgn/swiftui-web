@@ -62,7 +62,12 @@ const note = (line) => {
 page.on('pageerror', e => note('pageerror: ' + e.message
   + (e.stack ? '\n      ' + e.stack.split('\n').slice(1, 13).map(l => l.trim().replace(/\(http:[^)]*\)/, '').slice(0, 180)).join('\n      ') : '')));
 page.on('crash', () => { crashed = crashed || 'the page crashed'; });
-page.on('console', m => { if (m.type() === 'error') note('console error: ' + m.text()); else if (fatal.test(m.text())) note(m.text()); });
+// Every console line is kept: an app that starts blank gets its first ones in the report.
+const consoleLines = [];
+page.on('console', m => {
+  if (consoleLines.length < 200) consoleLines.push(`${m.type()}: ${m.text().slice(0, 300)}`);
+  if (m.type() === 'error') note('console error: ' + m.text()); else if (fatal.test(m.text())) note(m.text());
+});
 const refused = new Map();
 await context.route('**/*', route => {
   const u = new URL(route.request().url());
@@ -211,6 +216,11 @@ if (profiling && (slow || verdict !== 'STARTS' || process.env.SMOKE_PROFILE === 
 }
 if (verdict === 'HANGS') for (const line of await stuckAt()) console.log(line);
 if (texts.length) console.log(`  first texts: ${texts.slice(0, 6).map(t => JSON.stringify(t.slice(0, 40))).join(', ')}`);
+// A page that drew nothing: what its console said, first lines first.
+if (verdict !== 'STARTS' && consoleLines.length) {
+  console.log('  console (first 20 lines):');
+  for (const line of consoleLines.slice(0, 20)) console.log(`      ${line}`);
+}
 if (crashed) console.log(`  crash: ${crashed}`);
 for (const p of problems) console.log(`  problem: ${p}`);
 if (refused.size) console.log(`  network refused (hosts): ${[...refused].map(([h, n]) => `${h} x${n}`).join(', ')}`);

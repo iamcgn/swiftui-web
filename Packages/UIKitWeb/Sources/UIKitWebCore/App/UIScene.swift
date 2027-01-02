@@ -308,6 +308,8 @@ extension UIKitScene {
         for candidate in [className, module.map { "\($0).\(local)" }].compactMap({ $0 }) {
             if let type = _typeByName(candidate) as? any UISceneDelegate.Type { return type }
         }
+        // UIKit would stop here; a page says why its window stays empty.
+        print("SwiftUI Web: the scene manifest names \(className), and no scene delegate type answers to it\(module.map { " or to \($0).\(local)" } ?? ""): the app gets no window scene delegate")
         return nil
     }
 
@@ -333,6 +335,10 @@ extension UIKitScene {
         delegate.scene(scene, willConnectTo: scene.session, options: UIScene.ConnectionOptions(urlContexts: contexts))
         if let windowed = delegate as? any UIWindowSceneDelegate, let window = windowed.window, !windows.contains(where: { $0 === window }) {
             window.makeKeyAndVisible()
+        }
+        if windows.isEmpty {
+            // On a device the screen would stay black too; a page says where it stopped.
+            print("SwiftUI Web: \(String(reflecting: type(of: delegate))) connected the scene and made no window visible")
         }
         if hostIsVisible && hostIsFocused { activateScene() }
     }
