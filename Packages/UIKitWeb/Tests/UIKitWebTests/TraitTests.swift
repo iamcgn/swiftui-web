@@ -315,7 +315,7 @@ private enum ColorLevelTrait: UITraitDefinition {
         #expect(listCell.traitCollection.listEnvironment == .sidebarPlain)
         #expect(UIListEnvironment.sidebarPlain.rawValue == 6)
         // An override still wins.
-        cell.traitOverrides.listEnvironment = .none
+        cell.traitOverrides.listEnvironment = UIListEnvironment.none
         #expect(cell.traitCollection.listEnvironment == UIListEnvironment.none)
     }
 
