@@ -21,8 +21,12 @@ await page.waitForFunction(() => {
   return r.loopFinished && r.shortThreadFinished;
 }, null, { timeout: 60000 });
 const result = await page.evaluate(() => window.__swiftuiwebDebug.threadsResult());
+// The Counter page draws only when something changes, so a resize asks for a frame: it is drawn
+// only if the page's thread is free again.
 const framesBefore = await page.evaluate(() => window.__swiftuiwebDebug.frameCount());
-await page.waitForTimeout(1500);
+const size = page.viewportSize() ?? { width: 1280, height: 720 };
+await page.setViewportSize({ width: size.width - 40, height: size.height - 40 });
+await page.waitForFunction((before) => window.__swiftuiwebDebug.frameCount() > before, framesBefore, { timeout: 15000 }).catch(() => {});
 const framesAfter = await page.evaluate(() => window.__swiftuiwebDebug.frameCount());
 console.log(JSON.stringify(result));
 
@@ -35,7 +39,7 @@ check('the short thread ran to its end', result.shortFinished === true && result
 check('the NSLock it held can be taken', result.lockFree === true);
 check('the NSRecursiveLock it held can be taken', result.recursiveFree === true);
 check('the os_unfair_lock it held can be taken', result.unfairFree === true);
-check('the page keeps drawing after the stop', framesAfter > framesBefore, `${framesBefore} -> ${framesAfter}`);
+check('the page draws again after the stop (a resize)', framesAfter > framesBefore, `${framesBefore} -> ${framesAfter}`);
 const threadWarnings = warnings.filter((w) => w.includes('Thread that keeps sleeping'));
 check('one console warning names the thread', threadWarnings.length === 1 && threadWarnings[0].includes('probe.loop'), threadWarnings.join(' | '));
 check('the warning is the page stub wording', result.warning.includes('is a stub only in a browser'), result.warning);
