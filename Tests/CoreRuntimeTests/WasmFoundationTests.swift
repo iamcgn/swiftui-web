@@ -1201,6 +1201,49 @@ private extension PersonNameComponents {
         #expect(module.paths(forResourcesOfType: "json", inDirectory: nil) == ["assets/res-config.json"])
     }
 
+    /// Two targets' resources of the same name: the build copies each into its bundle's own
+    /// folder as well (`<Package>_<Target>.resources/`), and each target's `Bundle.module`
+    /// (SwiftPM's `.resources` or Swift Build's `.bundle` name) reads its own copy, by URL, path,
+    /// listing, file URL and string table; the main bundle and unshared names read the file
+    /// beside the assets (Jan 2, 2027).
+    @Test func eachTargetReadsItsOwnCopyOfASharedName() throws {
+        let files: [String: String] = [
+            "assets/config.json": "main",
+            "assets/P_A.resources/config.json": "A",
+            "assets/P_B.resources/config.json": "B",
+            "assets/only.txt": "only",
+            "assets/en.lproj/Shared.strings": "\"k\" = \"flat\";",
+            "assets/P_A.resources/en.lproj/Shared.strings": "\"k\" = \"from A\";",
+        ]
+        Bundle._hostResources = Set(files.keys.map { String($0.dropFirst("assets/".count)) })
+        Bundle._hostReadResource = { files[$0].map { Array($0.utf8) } }
+        Bundle._hostLocalizations = (languages: ["en"], source: "en")
+        defer { Bundle._hostResources = nil; Bundle._hostReadResource = nil; Bundle._hostLocalizations = nil }
+
+        let a = try #require(Bundle(path: "/P_A.resources"))
+        let b = try #require(Bundle(path: "/P_B.bundle"))
+        #expect(a.url(forResource: "config", withExtension: "json")?.relativeString == "assets/P_A.resources/config.json")
+        #expect(b.url(forResource: "config", withExtension: "json")?.relativeString == "assets/P_B.resources/config.json")
+        #expect(Bundle.main.url(forResource: "config", withExtension: "json")?.relativeString == "assets/config.json")
+        #expect(a.path(forResource: "config", ofType: "json") == "assets/P_A.resources/config.json")
+        let aURL = try #require(a.url(forResource: "config", withExtension: "json"))
+        let bURL = try #require(b.url(forResource: "config", withExtension: "json"))
+        let mainURL = try #require(Bundle.main.url(forResource: "config", withExtension: "json"))
+        #expect(String(decoding: try Data(contentsOf: aURL), as: UTF8.self) == "A")
+        #expect(String(decoding: try Data(contentsOf: bURL), as: UTF8.self) == "B")
+        #expect(String(decoding: try Data(contentsOf: mainURL), as: UTF8.self) == "main")
+        // `Bundle.module.resourceURL` appending the name, as a file URL.
+        #expect(String(decoding: try Data(contentsOf: a.bundleURL.appendingPathComponent("config.json")), as: UTF8.self) == "A")
+        #expect(String(decoding: try Data(contentsOf: b.bundleURL.appendingPathComponent("config.json")), as: UTF8.self) == "B")
+        // A name only one target has is beside the assets, for every bundle.
+        #expect(a.url(forResource: "only", withExtension: "txt")?.relativeString == "assets/only.txt")
+        #expect(a.paths(forResourcesOfType: "json", inDirectory: nil) == ["assets/P_A.resources/config.json"])
+        #expect(Bundle.main.paths(forResourcesOfType: "json", inDirectory: nil) == ["assets/config.json"])
+        #expect(a.localizedString(forKey: "k", value: nil, table: "Shared") == "from A")
+        #expect(b.localizedString(forKey: "k", value: nil, table: "Shared") == "flat")
+        #expect(Bundle.main.localizedString(forKey: "k", value: nil, table: "Shared") == "flat")
+    }
+
     @Test func stringsFilesInTheirEncodings() {
         let text = "\"a\" = \"\\n\";"
         #expect(_StringsFile.parse(Array(text.utf8)) == ["a": "\n"])

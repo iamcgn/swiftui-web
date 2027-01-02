@@ -103,6 +103,32 @@ import SwiftUIWebCore
         }
     }
 
+    /// CLDR's operands v, f and t of a fraction past the digits a double's text shows plainly:
+    /// a small one written with an exponent ("1e-07") keeps its digits after the point, and a
+    /// fraction longer than an `Int` holds keeps its last digits (Jan 2, 2027).
+    @Test func pluralOperandsOfSmallAndLongFractions() {
+        #expect(_PluralRules.fractional(0.0000001).fraction == "0000001")
+        #expect(_PluralRules.fractional(0.000025).fraction == "000025")
+        #expect(_PluralRules.fractional(-1.5).fraction == "5")
+        #expect(_PluralRules.fractional(0.0001).fraction == "0001")
+        #expect(_PluralRules.fractional(2.0).fraction == "")
+        #expect(_PluralRules.fractional(1e20).fraction == "")
+        // Danish and Icelandic read t: 0.0000001 has t 1 ("one"), where dropping the digits made it 0.
+        #expect(_PluralRules.category(of: _PluralRules.fractional(0.0000001), language: "da") == "one")
+        #expect(_PluralRules.category(of: _PluralRules.fractional(0.0000001), language: "is") == "one")
+        #expect(_PluralRules.category(of: _PluralRules.fractional(0.00000011), language: "is") == "other")
+        // Croatian reads f's last digits: 0.0000021 ends in 21 ("one"), 0.0000023 in 23 ("few").
+        #expect(_PluralRules.category(of: _PluralRules.fractional(0.0000021), language: "hr") == "one")
+        #expect(_PluralRules.category(of: _PluralRules.fractional(0.0000023), language: "hr") == "few")
+        // Twenty-two visible digits, more than an Int holds.
+        let long = _PluralNumber(0.5, fraction: "5000000000000000000001")
+        #expect(_PluralRules.category(of: long, language: "hr") == "one")
+        #expect(_PluralRules.category(of: long, language: "da") == "one")
+        #expect(_PluralRules.category(of: _PluralNumber(1.5, fraction: "5000000000000000000000"), language: "is") == "other")
+        #expect(_PluralRules.category(of: _PluralRules.fractional(0.0000001), language: "en") == "other")
+        #expect(_PluralRules.category(of: _PluralRules.number(1) ?? _PluralNumber(0), language: "en") == "one")
+    }
+
     @Test func catalogEntriesVariationsAndSubstitutions() {
         install {
             let bundle = Bundle.main

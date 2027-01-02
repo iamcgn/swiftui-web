@@ -134,6 +134,66 @@ import Foundation
         #expect(paintedOffset(other) < 30)
     }
 
+    @Observable final class Fade: @unchecked Sendable { var level: Double = 0.2 }
+
+    /// A square whose colour and a text whose opacity follow the finger, and spring to nothing
+    /// when released.
+    struct Faded: View {
+        let model: Fade
+        var body: some View {
+            ZStack {
+                Color(red: model.level, green: 0, blue: 0).frame(width: 200, height: 100)
+                Text("x").opacity(model.level)
+            }
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { model.level = 0.2 + $0.translation.width / 100 }
+                .onEnded { _ in withAnimation(.spring(response: 0.5, dampingFraction: 1)) { model.level = 0 } })
+        }
+    }
+
+    /// Opacity and colour track their velocity under a drag as frames and effects do, and the
+    /// spring that ends the drag starts with it.
+    @Test func opacityAndColourSpringsStartWithTheDragsVelocity() throws {
+        let size = CGSize(width: 200, height: 100)
+        let model = Fade()
+        let runtime = Runtime()
+        runtime.mount(Faded(model: model))
+        runtime.layout(in: size)
+        // Rising 2 a second (0.1 every 0.05 s), released at 0.5.
+        runtime.pointerDown(at: CGPoint(x: 50, y: 50), time: 0)
+        for (step, time) in [0.05, 0.1, 0.15].enumerated() {
+            runtime.pointerMoved(to: CGPoint(x: 50 + 10 * CGFloat(step + 1), y: 50), time: time)
+            runtime.layout(in: size)
+        }
+        let fade = try #require(runtime.root.descendants(where: { $0 is OpacityNode<Text> }).first as? OpacityNode<Text>)
+        let square = try #require(runtime.root.descendants(where: { $0 is ColorNode }).first as? ColorNode)
+        #expect(abs(fade.presentedOpacity - 0.5) < 1e-9)
+        runtime.pointerUp(at: CGPoint(x: 80, y: 50), time: 0.2)
+        runtime.layout(in: size)
+        runtime.advanceAnimations(elapsed: 0.02)
+        // 0.5 − 0.5·s(t) + 2·t·e^(−ωt) for the critically damped spring: still rising at first.
+        let omega = 2 * Double.pi / 0.5, t = 0.02
+        let expected = 0.5 - 0.5 * (1 - exp(-omega * t) * (1 + omega * t)) + 2 * t * exp(-omega * t)
+        let opacity = fade.presentedOpacity
+        #expect(abs(opacity - expected) < 1e-6, "\(opacity) vs \(expected)")
+        #expect(opacity > 0.5)
+        let red = square.presentedColor.red
+        #expect(abs(red - expected) < 1e-6, "\(red) vs \(expected)")
+
+        // The same spring after changes that tracked nothing heads straight down.
+        let still = Fade()
+        let other = Runtime()
+        other.mount(Faded(model: still))
+        other.layout(in: size)
+        still.level = 0.5
+        other.layout(in: size)
+        withAnimation(.spring(response: 0.5, dampingFraction: 1)) { still.level = 0 }
+        other.layout(in: size)
+        other.advanceAnimations(elapsed: 0.02)
+        let resting = try #require(other.root.descendants(where: { $0 is OpacityNode<Text> }).first as? OpacityNode<Text>)
+        #expect(resting.presentedOpacity < 0.5)
+    }
+
     @Test func aTweenCarriesItsVelocityOnlyOnASpring() {
         let spring = Animation.spring(response: 0.5, dampingFraction: 0.8)
         let carried = Tween(from: [0, 10], to: [100, 10], animation: spring, start: 0, velocity: [500, -50])

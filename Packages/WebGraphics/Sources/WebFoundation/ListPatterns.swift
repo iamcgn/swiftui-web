@@ -1,8 +1,11 @@
 // Lists as prose in the locale's language (`ListFormatter`, `ListFormatStyle`): CLDR's list
 // patterns for "and" and "or" in English, German, French, Spanish, Italian, Portuguese, Dutch,
 // Swedish, Danish, Norwegian, Russian, Polish, Chinese and Japanese, with Spanish's "e" and "u"
-// before words that start with the sounds of "y" and "o", as ICU writes them. English has its
-// short and narrow widths; the other languages write their standard form for every width.
+// before words that start with the sounds of "y" and "o", as ICU writes them. Each language has
+// CLDR's short and narrow widths where they differ from its standard form (English's "&" and
+// bare commas, Dutch's "&", Danish's "el.", the narrow lists of commas), English outside the
+// United States (CLDR's en_001: Britain, Canada, Australia, India, Europe…) drops the serial
+// comma, and Chinese in Hong Kong and Macao joins with "及" (Jan 2, 2027).
 // Any other language goes to the browser's `Intl.ListFormat` (CLDR's patterns, as Foundation's
 // ICU has them) when the page's host has it, and is written as English otherwise. Held to
 // Foundation's output on macOS by WebFoundationTests.
@@ -82,34 +85,76 @@ package enum _ListPatterns {
         var end: String
     }
 
+    /// A locale identifier's language, script and region ("zh_Hant_TW", "en-GB-u-…", "en_150").
+    private static func fields(_ identifier: String) -> (language: String, script: String?, region: String?) {
+        let parts = identifier.prefix { $0 != "@" }.split(whereSeparator: { $0 == "_" || $0 == "-" }).map(String.init)
+        var script: String?
+        var region: String?
+        for part in parts.dropFirst() {
+            if part.count == 1 { break }
+            if script == nil, region == nil, part.count == 4, part.allSatisfy(\.isLetter) {
+                script = part.prefix(1).uppercased() + part.dropFirst().lowercased()
+            } else if region == nil, (part.count == 2 && part.allSatisfy(\.isLetter)) || (part.count == 3 && part.allSatisfy(\.isNumber)) {
+                region = part.uppercased()
+                break
+            }
+        }
+        return (parts.first?.lowercased() ?? "en", script, region)
+    }
+
+    /// The regions whose English is CLDR's en_001 (no serial comma, no "&"): the world outside
+    /// the United States and its territories that has an English locale.
+    private static let englishWithoutSerialComma: Set<String> = [
+        "001", "150", "AG", "AI", "AT", "AU", "BB", "BE", "BM", "BS", "BW", "BZ", "CA", "CC", "CH", "CK", "CM", "CX", "CY",
+        "CZ", "DE", "DG", "DK", "DM", "EE", "ER", "ES", "FI", "FJ", "FK", "FM", "FR", "GB", "GD", "GE", "GG", "GH", "GI",
+        "GM", "GS", "GY", "HK", "HU", "ID", "IE", "IL", "IM", "IN", "IO", "IT", "JE", "JM", "KE", "KI", "KN", "KY", "LC",
+        "LR", "LS", "LT", "LV", "MG", "MO", "MS", "MT", "MU", "MV", "MW", "MY", "NA", "NF", "NG", "NL", "NO", "NR", "NU",
+        "NZ", "PG", "PK", "PL", "PN", "PT", "PW", "RO", "RW", "SB", "SC", "SD", "SE", "SG", "SH", "SI", "SK", "SL", "SS",
+        "SX", "SZ", "TC", "TK", "TO", "TT", "TV", "TZ", "UA", "UG", "VC", "VG", "VU", "WS", "ZA", "ZM", "ZW",
+    ]
+
     /// The patterns for `listType` ("and" when `or` is false) and `width` (0 standard, 1 short,
-    /// 2 narrow) in the language of `localeIdentifier`.
+    /// 2 narrow) in the language of `localeIdentifier`, as CLDR's listPatterns give them.
     private static func patterns(_ localeIdentifier: String, or: Bool, width: Int) -> Patterns {
-        let language = localeIdentifier.split(whereSeparator: { $0 == "_" || $0 == "-" }).first.map(String.init)?.lowercased() ?? "en"
+        let (language, script, region) = fields(localeIdentifier)
         let isOr = or
         func words(_ andWord: String, _ orWord: String) -> Patterns {
             let word = isOr ? orWord : andWord
             return Patterns(two: " \(word) ", middle: ", ", end: " \(word) ")
         }
+        // The narrow "and" list of several languages: commas alone.
+        let commas = Patterns(two: ", ", middle: ", ", end: ", ")
         switch language {
         case "de": return words("und", "oder")
-        case "fr": return words("et", "ou")
+        case "fr": return !or && width == 2 ? commas : words("et", "ou")
         case "es": return words("y", "o")
         case "it": return words("e", "o")
-        case "pt": return words("e", "ou")
-        case "nl": return words("en", "of")
-        case "sv": return words("och", "eller")
-        case "da": return words("og", "eller")
+        case "pt": return !or && width == 2 ? commas : words("e", "ou")
+        case "nl":
+            if !or && width == 1 { return words("&", "of") }
+            return !or && width == 2 ? commas : words("en", "of")
+        case "sv": return !or && width == 2 ? commas : words("och", "eller")
+        case "da": return or && width > 0 ? words("og", "el.") : words("og", "eller")
         case "nb", "no", "nn": return words("og", "eller")
-        case "ru": return words("и", "или")
+        case "ru": return !or && width == 2 ? commas : words("и", "или")
         case "pl": return words("i", "lub")
-        case "zh": return or ? Patterns(two: "或", middle: "、", end: "或") : Patterns(two: "和", middle: "、", end: "和")
+        case "zh":
+            let traditional = script == "Hant" || (script == nil && ["TW", "HK", "MO"].contains(region ?? ""))
+            if or { return Patterns(two: "或", middle: "、", end: "或") }
+            if traditional && (region == "HK" || region == "MO") { return Patterns(two: "及", middle: "、", end: "及") }
+            if width == 2 { return Patterns(two: "、", middle: "、", end: traditional ? "和" : "、") }
+            return Patterns(two: "和", middle: "、", end: "和")
         case "ja": return or ? Patterns(two: "または", middle: "、", end: "、または") : Patterns(two: "、", middle: "、", end: "、")
         default:
+            if language == "en", let region, englishWithoutSerialComma.contains(region) {
+                // India's narrow list keeps the serial "and", as CLDR's en_IN has it.
+                if !or && width == 2 { return region == "IN" ? Patterns(two: ", ", middle: ", ", end: ", and ") : commas }
+                return words("and", "or")
+            }
             switch (or, width) {
             case (true, _): return Patterns(two: " or ", middle: ", ", end: ", or ")
             case (false, 1): return Patterns(two: " & ", middle: ", ", end: ", & ")
-            case (false, 2): return Patterns(two: ", ", middle: ", ", end: ", ")
+            case (false, 2): return commas
             default: return Patterns(two: " and ", middle: ", ", end: ", and ")
             }
         }

@@ -42,15 +42,16 @@ public struct Transaction {
     }
 
     /// Whether animations in this transaction track the velocity of the values they change,
-    /// for a later animation to carry on from. Animations here always start from the value
-    /// presented at the time, so this is kept for the code that reads it.
+    /// for a later animation to carry on from: a frame, geometry effect, opacity or colour
+    /// changed under it keeps its velocity, which a spring animating its next change starts with.
     public var tracksVelocity: Bool {
         get { self[_TracksVelocityKey.self] }
         set { self[_TracksVelocityKey.self] = newValue }
     }
 
-    /// Whether a scroll position update in this transaction keeps the scroll view's velocity
-    /// (kept for the code that reads it; a programmatic scroll here ends any fling).
+    /// Whether a scroll position update in this transaction keeps the scroll view's velocity:
+    /// a decelerating scroll view carries on from the new position, where an update without it
+    /// ends the fling.
     public var scrollPositionUpdatePreservesVelocity: Bool {
         get { self[_ScrollUpdatePreservesVelocityKey.self] }
         set { self[_ScrollUpdatePreservesVelocityKey.self] = newValue }

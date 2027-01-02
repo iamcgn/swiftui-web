@@ -785,7 +785,7 @@ extension Locale: CurrencyNaming {}
                 for value in [4184.0, 1_046_000] { print("QPROBE food \(identifier) \(style.rawValue) \(value) => \(energy.string(fromJoules: value))") }
             }
         }
-        // The ISO lists, which the wasm Locale gives as ISO 639-1 and 3166-1 only.
+        // The ISO lists, which the wasm Locale gives as ICU 74 lists them (ISOCodesTests compares).
         let languages = Locale.LanguageCode.isoLanguageCodes.map(\.identifier)
         print("LPROBE languages \(languages.count) two-letter \(languages.filter { $0.count == 2 }.count) others \(languages.filter { $0.count != 2 }.joined(separator: ","))")
         let regions = Locale.Region.isoRegions.map(\.identifier)

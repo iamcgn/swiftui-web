@@ -95,7 +95,7 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
         url(forResource: name, withExtension: ext, subdirectory: nil)
     }
     public func url(forResource name: String?, withExtension ext: String?, subdirectory: String?) -> URL? {
-        guard let path = Bundle._plainPath(name, ext, subdirectory) else { return nil }
+        guard let path = _ownPath(Bundle._plainPath(name, ext, subdirectory)) else { return nil }
         // A name with a space (Mlem's "Gentle Info.ahap") is percent-encoded in the URL, as
         // Foundation's file URL is; `_resourcePath` decodes it to find the listed file.
         return URL(string: path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path)
@@ -110,6 +110,37 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
         if let ext, !ext.isEmpty { path += "." + ext }
         return path
     }
+
+    /// The folder a package target's bundle keeps its own copies in, beside the assets: two
+    /// targets' resources of the same name can't share the assets' one folder, so the build
+    /// copies each such file into `<Package>_<Target>.resources/` as well (scripts/build-wasm.sh),
+    /// and a bundle made from that path (SwiftPM's `Bundle.module`) reads its own. A bundle
+    /// whose path names no such folder (the main bundle) has none.
+    var _resourceFolder: String? { Bundle._folderName(bundlePath.split(separator: "/").last ?? "") }
+
+    /// A bundle directory's name as the build names its folder: `<name>.resources`, from a
+    /// SwiftPM `.resources` or a Swift Build `.bundle`.
+    static func _folderName(_ component: Substring) -> String? {
+        for suffix in [".resources", ".bundle"] where component.hasSuffix(suffix) && component.count > suffix.count {
+            return String(component.dropLast(suffix.count)) + ".resources"
+        }
+        return nil
+    }
+
+    /// A resource path under the assets (`assets/config.json`), moved into this bundle's own
+    /// folder when the build copied the file there (a name another target's resources share);
+    /// as it was otherwise.
+    func _ownPath(_ path: String?) -> String? {
+        guard let path, path.hasPrefix(Bundle._resourceBase) else { return path }
+        let relative = String(path.dropFirst(Bundle._resourceBase.count))
+        return Bundle._resourceBase + _ownRelative(relative)
+    }
+
+    /// A path relative to the assets, in this bundle's own folder when the build copied it there.
+    func _ownRelative(_ relative: String) -> String {
+        guard let folder = _resourceFolder, let listed = Bundle._hostResources, listed.contains(folder + "/" + relative) else { return relative }
+        return folder + "/" + relative
+    }
     private static func _localizedFolder(_ subdirectory: String?, _ localizationName: String?) -> String? {
         guard let localizationName, !localizationName.isEmpty else { return subdirectory }
         let folder = localizationName + ".lproj"
@@ -122,23 +153,23 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
         url(forResource: name, withExtension: ext, subdirectory: Bundle._localizedFolder(subdirectory, localizationName))
     }
     public func path(forResource name: String?, ofType ext: String?, inDirectory subpath: String?, forLocalization localizationName: String?) -> String? {
-        Bundle._plainPath(name, ext, Bundle._localizedFolder(subpath, localizationName))
+        _ownPath(Bundle._plainPath(name, ext, Bundle._localizedFolder(subpath, localizationName)))
     }
     public func urls(forResourcesWithExtension ext: String?, subdirectory: String?, localization localizationName: String?) -> [URL]? { [] }
     public func path(forResource name: String?, ofType ext: String?) -> String? {
-        Bundle._plainPath(name, ext, nil)
+        _ownPath(Bundle._plainPath(name, ext, nil))
     }
     public func path(forResource name: String?, ofType ext: String?, inDirectory subpath: String?) -> String? {
-        Bundle._plainPath(name, ext, subpath)
+        _ownPath(Bundle._plainPath(name, ext, subpath))
     }
     /// Resource listings: the package resources the build copied (`scripts/build-wasm.sh` lists
     /// them in the manifest) in that folder with that extension; none where the build listed none,
     /// as a bundle with no resources of that type answers (Alamofire's pinned-certificate scan).
     public func urls(forResourcesWithExtension ext: String?, subdirectory: String?) -> [URL]? {
-        Bundle._listed(ext, in: subdirectory).compactMap { URL(string: Bundle._resourceBase + $0) }
+        Bundle._listed(ext, in: subdirectory).compactMap { URL(string: Bundle._resourceBase + _ownRelative($0)) }
     }
     public func paths(forResourcesOfType ext: String?, inDirectory subpath: String?) -> [String] {
-        Bundle._listed(ext, in: subpath).map { Bundle._resourceBase + $0 }
+        Bundle._listed(ext, in: subpath).map { Bundle._resourceBase + _ownRelative($0) }
     }
 
     /// The package resources the build copied beside the assets, as paths under them
@@ -171,7 +202,8 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
     /// Where a URL lands among the listed resources: a relative one under the assets
     /// (`assets/config.json`, as `url(forResource:)` makes them), or a file URL under a bundle's
     /// path (`Bundle.module.resourceURL` appending `config.json`, `/<Package>_<Target>.resources/
-    /// config.json`). Nil for anything else.
+    /// config.json`): that bundle's own copy when the build made one, else the file beside the
+    /// assets. Nil for anything else.
     static func _resourcePath(_ url: URL) -> String? {
         guard let listed = _hostResources, !listed.isEmpty else { return nil }
         var path: Substring
@@ -181,9 +213,11 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
         while path.hasPrefix("./") { path = path.dropFirst(2) }
         while path.hasPrefix("/") { path = path.dropFirst() }
         if path.hasPrefix(_resourceBase) { path = path.dropFirst(_resourceBase.count) }
-        if let slash = path.firstIndex(of: "/") {
-            let first = path[..<slash]
-            if first.hasSuffix(".resources") || first.hasSuffix(".bundle") { path = path[path.index(after: slash)...] }
+        if let slash = path.firstIndex(of: "/"), let folder = _folderName(path[..<slash]) {
+            let rest = path[path.index(after: slash)...]
+            let own = folder + "/" + rest
+            if listed.contains(own) { return own }
+            path = rest
         }
         return listed.contains(String(path)) ? String(path) : nil
     }

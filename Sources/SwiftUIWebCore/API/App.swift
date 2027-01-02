@@ -147,19 +147,9 @@ public struct WindowGroup<Content: View> {
         descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: nil) { _ in AnyView(view) }
     }
 
-    public init(_ title: String, @ViewBuilder content: () -> Content) {
-        let view = content()
-        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: title) { _ in AnyView(view) }
-    }
-
     public init(id: String, @ViewBuilder content: () -> Content) {
         let view = content()
         descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: nil) { _ in AnyView(view) }
-    }
-
-    public init(_ title: String, id: String, @ViewBuilder content: () -> Content) {
-        let view = content()
-        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: title) { _ in AnyView(view) }
     }
 
     /// A group whose windows show a value; `openWindow(value:)` opens one per distinct value.
@@ -173,16 +163,6 @@ public struct WindowGroup<Content: View> {
         descriptor = Self.valued(id: id, title: nil, type: type, content: content)
     }
 
-    public init<D: Hashable & Codable, C: View>(_ title: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
-    where Content == PresentedWindowContent<D, C> {
-        descriptor = Self.valued(id: nil, title: title, type: type, content: content)
-    }
-
-    public init<D: Hashable & Codable, C: View>(_ title: String, id: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
-    where Content == PresentedWindowContent<D, C> {
-        descriptor = Self.valued(id: id, title: title, type: type, content: content)
-    }
-
     /// A group whose windows show a value, `defaultValue` while a window opens with none.
     public init<D: Hashable & Codable, C: View>(for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C,
                                                 defaultValue: @escaping @MainActor () -> D) where Content == PresentedWindowContent<D, C> {
@@ -194,17 +174,6 @@ public struct WindowGroup<Content: View> {
         descriptor = Self.valued(id: id, title: nil, type: type, content: content, defaultValue: defaultValue)
     }
 
-    public init<D: Hashable & Codable, C: View>(_ title: String, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C,
-                                                defaultValue: @escaping @MainActor () -> D) where Content == PresentedWindowContent<D, C> {
-        descriptor = Self.valued(id: nil, title: title, type: type, content: content, defaultValue: defaultValue)
-    }
-
-    public init<D: Hashable & Codable, C: View>(_ title: String, id: String, for type: D.Type = D.self,
-                                                @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C, defaultValue: @escaping @MainActor () -> D)
-    where Content == PresentedWindowContent<D, C> {
-        descriptor = Self.valued(id: id, title: title, type: type, content: content, defaultValue: defaultValue)
-    }
-
     /// A group that makes its content afresh for each window it opens.
     @_disfavoredOverload
     public init(@ViewBuilder makeContent: @escaping @MainActor () -> Content) {
@@ -214,16 +183,6 @@ public struct WindowGroup<Content: View> {
     @_disfavoredOverload
     public init(id: String, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
         descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: nil) { _ in AnyView(makeContent()) }
-    }
-
-    @_disfavoredOverload
-    public init(_ title: String, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
-        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: title) { _ in AnyView(makeContent()) }
-    }
-
-    @_disfavoredOverload
-    public init(_ title: String, id: String, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
-        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: title) { _ in AnyView(makeContent()) }
     }
 
     private static func valued<D: Hashable & Codable, C: View>(id: String?, title: String?, type: D.Type,
@@ -253,11 +212,14 @@ public struct WindowGroup<Content: View> {
     }
 }
 
-// SwiftUI's other title forms: a `Text`, a localized key and any string. Each keeps its title's
-// text as the `String` form does (a key as its table gives it). The `String` overloads above
-// stay, so a literal or a `String` resolves to them exactly as before; the `StringProtocol` form
-// takes the rest (a `Substring`). The `makeContent` forms stay disfavored against `content`, as
-// the `String` ones are, so a trailing closure keeps picking `content`.
+// SwiftUI's title forms: a `Text`, a localized key and any string, each kept as its title's text
+// (a key as the app's strings give it). As in SwiftUI, the `StringProtocol` forms are disfavored,
+// so a string literal is a `LocalizedStringKey` and is looked up in the app's strings, while a
+// `String` or `Substring` value is shown as written. The `makeContent` forms stay disfavored
+// against `content`, so a trailing closure after a literal or a key keeps picking `content`.
+// After a string value both are disfavored; the string `makeContent` forms take a plain escaping
+// closure, which passes where `content`'s does and not the other way round, so the call resolves
+// to them rather than being ambiguous (either builds the same window).
 extension WindowGroup {
     public init(_ title: Text, @ViewBuilder content: () -> Content) {
         let view = content()
@@ -341,31 +303,37 @@ extension WindowGroup {
         descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: Text(titleKey).resolvedString) { _ in AnyView(makeContent()) }
     }
 
+    @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
         let view = content()
         descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: String(title)) { _ in AnyView(view) }
     }
 
+    @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, id: String, @ViewBuilder content: () -> Content) {
         let view = content()
         descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: String(title)) { _ in AnyView(view) }
     }
 
+    @_disfavoredOverload
     public init<S: StringProtocol, D: Hashable & Codable, C: View>(_ title: S, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
     where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: nil, title: String(title), type: type, content: content)
     }
 
+    @_disfavoredOverload
     public init<S: StringProtocol, D: Hashable & Codable, C: View>(_ title: S, id: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
     where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: id, title: String(title), type: type, content: content)
     }
 
+    @_disfavoredOverload
     public init<S: StringProtocol, D: Hashable & Codable, C: View>(_ title: S, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C,
                                                 defaultValue: @escaping @MainActor () -> D) where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: nil, title: String(title), type: type, content: content, defaultValue: defaultValue)
     }
 
+    @_disfavoredOverload
     public init<S: StringProtocol, D: Hashable & Codable, C: View>(_ title: S, id: String, for type: D.Type = D.self,
                                                 @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C, defaultValue: @escaping @MainActor () -> D)
     where Content == PresentedWindowContent<D, C> {
@@ -373,12 +341,12 @@ extension WindowGroup {
     }
 
     @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+    public init<S: StringProtocol>(_ title: S, @ViewBuilder makeContent: @escaping () -> Content) {
         descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: String(title)) { _ in AnyView(makeContent()) }
     }
 
     @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, id: String, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+    public init<S: StringProtocol>(_ title: S, id: String, @ViewBuilder makeContent: @escaping () -> Content) {
         descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: String(title)) { _ in AnyView(makeContent()) }
     }
 }
@@ -404,15 +372,11 @@ extension WindowGroup: Scene {
 /// A single window, opened by id.
 public struct Window<Content: View> {
     package let descriptor: _WindowDescriptor
-
-    public init(_ title: String, id: String, @ViewBuilder content: () -> Content) {
-        let view = content()
-        descriptor = _WindowDescriptor(kind: .window, id: id, title: title) { _ in AnyView(view) }
-    }
 }
 
 extension Window {
-    /// A window titled by a `Text`, a localized key or any string (its title kept as text).
+    /// A window titled by a `Text`, a localized key (a literal: looked up in the app's strings)
+    /// or any string value (shown as written).
     public init(_ title: Text, id: String, @ViewBuilder content: () -> Content) {
         let view = content()
         descriptor = _WindowDescriptor(kind: .window, id: id, title: title.resolvedString) { _ in AnyView(view) }
@@ -423,6 +387,7 @@ extension Window {
         descriptor = _WindowDescriptor(kind: .window, id: id, title: Text(titleKey).resolvedString) { _ in AnyView(view) }
     }
 
+    @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, id: String, @ViewBuilder content: () -> Content) {
         let view = content()
         descriptor = _WindowDescriptor(kind: .window, id: id, title: String(title)) { _ in AnyView(view) }
@@ -461,12 +426,24 @@ public struct MenuBarExtra<Label: View, Content: View> {
     }
 }
 
+// As in SwiftUI, a literal title is a localized key (looked up in the app's strings) and the
+// `StringProtocol` forms, disfavored, take a string value as written.
 extension MenuBarExtra where Label == Text {
-    public init(_ title: String, @ViewBuilder content: () -> Content) {
+    public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.init(content: content, label: { Text(titleKey) })
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
         self.init(content: content, label: { Text(title) })
     }
 
-    public init(_ title: String, systemImage: String, @ViewBuilder content: () -> Content) {
+    public init(_ titleKey: LocalizedStringKey, systemImage: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, label: { Text(titleKey) })
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, systemImage: String, @ViewBuilder content: () -> Content) {
         self.init(content: content, label: { Text(title) })
     }
 }

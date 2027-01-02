@@ -271,4 +271,36 @@ private struct Point: Equatable { var x = 0; var y = 0 }
         #expect(after.first === before)   // updated in place, not mounted again
         #expect(labels() == ["Count 3"])
     }
+
+    struct TitledScenes: App {
+        @StateObject var model = Shared()
+        var body: some Scene {
+            WindowGroup { Text("main") }
+            Window("Inspector \(model.count)", id: "inspector") { Text("inspector") }
+        }
+    }
+
+    /// The app's body read again declares the window's new title, and the open window shows it,
+    /// as SwiftUI's window follows a title that reads app state.
+    @Test func anOpenWindowsTitleFollowsTheAppState() throws {
+        TitledScenes._resetInstance()
+        defer { TitledScenes._resetInstance() }
+        let runtime = Runtime()
+        runtime.installWindows(TitledScenes._windows())
+        runtime.mount(TitledScenes._rootView())
+        _appRemount = (runtime, { runtime.mount(TitledScenes._rootView()) })
+        defer { _appRemount = nil }
+        #expect(runtime.openWindow(id: "inspector", value: nil))
+        runtime.flush()
+        let window = try #require(runtime.presentations.first)
+        let title: () -> String? = {
+            if case .window(let title, _) = window.kind { return title }
+            return nil
+        }
+        #expect(title() == "Inspector 0")
+        TitledScenes._instance.model.count = 4
+        runtime.flush()
+        #expect(title() == "Inspector 4")
+        #expect(runtime.presentations.first === window)   // the same window, retitled
+    }
 }

@@ -143,6 +143,10 @@ if [[ $DEBUG == 1 ]]; then CONFIG=debug; CONFIGURATION=Debug; else CONFIG=releas
 # and never asks for a file that isn't there.
 RESOURCE_LIST="$BUNDLE/assets/.resources"
 : > "$RESOURCE_LIST"
+# Where each copied file came from (bundle, path, source), so a name two bundles share can be
+# given each bundle's own copy below.
+RESOURCE_ORIGINS="$BUNDLE/assets/.resource-origins"
+: > "$RESOURCE_ORIGINS"
 # Swift Build's product folder is named for the configuration and platform, whose spelling has
 # changed between releases, so every product folder of this configuration is looked in.
 RESOURCE_DIRS=()
@@ -161,15 +165,44 @@ for RES in ${RESOURCE_DIRS[@]+"${RESOURCE_DIRS[@]}"}; do
   ROOT_IN="$RES"
   for inner in "$RES/Contents/Resources" "$RES/Resources"; do [[ -d "$inner" ]] && { ROOT_IN="$inner"; break; }; done
   (cd "$ROOT_IN" && find . -type f ! -path '*.xcassets/*' ! -name 'Info.plist' | while read -r f; do
-    mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"; done)
+    mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"
+    printf '%s\t%s\t%s\n' "${RES##*/}" "${f#./}" "$PWD/${f#./}" >> "$OLDPWD/$RESOURCE_ORIGINS"; done)
   echo "package resources: ${RES##*/}: $(find "$RES" -type f | sed "s|^$RES/||" | head -20 | tr '\n' ' ')"
 done
 # The app's own bundle resources, as its Xcode project copies them (scripts/run-corpus-app.sh).
 if [[ -n "${SWIFTUIWEB_APP_RESOURCES:-}" && -d "$SWIFTUIWEB_APP_RESOURCES" ]]; then
   (cd "$SWIFTUIWEB_APP_RESOURCES" && find . -type f | while read -r f; do
-    mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"; done)
+    mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"
+    printf '%s\t%s\t%s\n' "app" "${f#./}" "$PWD/${f#./}" >> "$OLDPWD/$RESOURCE_ORIGINS"; done)
   echo "app resources: $(find "$SWIFTUIWEB_APP_RESOURCES" -type f | wc -l | tr -d ' ') file(s)"
 fi
+# The copies above share the assets' one folder, where the last copy of a name wins. A name that
+# two bundles (or a bundle and the app) share is also copied into each target bundle's own
+# folder, `<Package>_<Target>.resources/<path>`, and listed there, so each target's
+# `Bundle.module` reads its own (WebFoundation's Bundle.swift looks there first); the main
+# bundle keeps the file beside the assets.
+python3 -I - "$RESOURCE_ORIGINS" "$RESOURCE_LIST" "$BUNDLE/assets" <<'PY'
+import os, shutil, sys
+origins, listing, assets = sys.argv[1:4]
+sources = {}
+for line in open(origins, encoding="utf-8"):
+    name, path, source = line.rstrip("\n").split("\t", 2)
+    sources.setdefault(path, {})[name] = source
+with open(listing, "a", encoding="utf-8") as listed:
+    for path, by_bundle in sorted(sources.items()):
+        if len(by_bundle) < 2:
+            continue
+        for name, source in sorted(by_bundle.items()):
+            stem = next((name[: -len(suffix)] for suffix in (".resources", ".bundle") if name.endswith(suffix)), None)
+            if not stem:
+                continue
+            own = f"{stem}.resources/{path}"
+            os.makedirs(os.path.dirname(os.path.join(assets, own)), exist_ok=True)
+            shutil.copyfile(source, os.path.join(assets, own))
+            listed.write(own + "\n")
+            print(f"package resources: {own} (a name another bundle shares)")
+PY
+rm -f "$RESOURCE_ORIGINS"
 # The package's Metal source files, and the headers they include, join the resources under `metal/`,
 # where a device's `makeDefaultLibrary()` (WebGL2's or WebGPU's) finds them.
 python3 -I "$ROOT/scripts/metal-sources.py" "$BUNDLE/assets/metal" "$RESOURCE_LIST"
