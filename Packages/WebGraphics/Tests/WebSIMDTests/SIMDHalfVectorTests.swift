@@ -49,9 +49,14 @@ import simd
 
     @Test func comparisonsAndTheCommonFunctions() {
         let v = SIMD4<Float16>(3, 0, 4, 0)
-        #expect(WebSIMD.simd_equal(v, SIMD4<Float16>(3, 0, 4, -0)))
-        #expect(!WebSIMD.simd_equal(SIMD2<Float16>(.nan, 1), SIMD2<Float16>(.nan, 1)))
-        #expect(WebSIMD.simd_equal(SIMD3<Int32>(1, 2, 3), SIMD3<Int32>(1, 2, 3)))
+        // Worked outside #expect, which reads `WebSIMD.simd_equal(a, b)` as a method call on
+        // the module.
+        let signedZeros = WebSIMD.simd_equal(v, SIMD4<Float16>(3, 0, 4, -0))
+        let nans = WebSIMD.simd_equal(SIMD2<Float16>(.nan, 1), SIMD2<Float16>(.nan, 1))
+        let ints = WebSIMD.simd_equal(SIMD3<Int32>(1, 2, 3), SIMD3<Int32>(1, 2, 3))
+        #expect(signedZeros)
+        #expect(!nans)
+        #expect(ints)
         #expect(WebSIMD.simd_length(v) == 5 && WebSIMD.simd_dot(v, v) == 25)
         #expect(WebSIMD.simd_fast_project(SIMD2<Float16>(2, 3), SIMD2<Float16>(1, 0)) == SIMD2<Float16>(2, 0))
         #expect(WebSIMD.simd_precise_project(SIMD2<Float16>(2, 3), SIMD2<Float16>(0, 2)) == SIMD2<Float16>(0, 3))
