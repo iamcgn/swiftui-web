@@ -103,7 +103,7 @@ open class CAReplicatorLayer: CALayer {
         case "instanceBlueOffset": if let v = number() { instanceBlueOffset = Float(v) }
         case "instanceAlphaOffset": if let v = number() { instanceAlphaOffset = Float(v) }
         case "preservesDepth":
-            if let v = value as? Bool { preservesDepth = v } else if let v = value as? NSNumber { preservesDepth = v.boolValue }
+            if let v = value as? Bool { preservesDepth = v } else if let v = number() { preservesDepth = v != 0 }
         default: return super.setLayerProperty(value, forKey: key)
         }
         return true
