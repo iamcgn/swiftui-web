@@ -107,6 +107,10 @@ def load_support():
         for entry in section["entries"]:
             if entry.get("status") not in SUPPORT_STATUSES:
                 fail(f"{entry.get('api')!r}: unknown status {entry.get('status')!r}")
+            # A row whose reachable part is complete and whose rest no browser or desktop app can
+            # reach is full with a stub for that rest (Corey, 2027-01-01): `stubbed` names what.
+            if "stubbed" in entry and (entry["status"] != "full" or not str(entry["stubbed"]).strip()):
+                fail(f"{entry['api']!r}: `stubbed` names what is a stub only, on a full row")
             fixtures = entry.get("fixtures", [])
             if entry["status"] != "missing" and not fixtures and not entry.get("noFixture"):
                 fail(f"{entry['api']!r}: a row that does something names its fixtures or says in `noFixture` why none can exist")
@@ -172,6 +176,9 @@ def render_matrix(data):
            f"The totals per framework and status are on the [progress page]({PROGRESS_URL}).", "",
            "| Status | Meaning |", "|---|---|"]
     out += [f"| {icon} {status} | {SUPPORT_MEANING[status]} |" for status, icon in SUPPORT_STATUSES.items()]
+    out.append("")
+    out.append("A full row \"with a stub for\" something does everything a browser can reach; the rest is a stub "
+               "that keeps the API, answers as a device without the feature does, and warns once in the console.")
     # No totals table: every pull request that added a row changed the same totals rows, so any two
     # of them conflicted (Dec 27). The progress page and the landing page add them up from the rows.
     out.append("")
@@ -182,7 +189,8 @@ def render_matrix(data):
             out += [f"## {section['title']}", "", "| API | Status | Notes | Fixtures |", "|---|---|---|---|"]
             for e in section["entries"]:
                 proof = ", ".join(e.get("fixtures", [])) or (f"— {e['noFixture']}" if e.get("noFixture") else "")
-                out.append(f"| `{e['api']}` | {SUPPORT_STATUSES[e['status']]} {e['status']} | {e.get('notes', '')} | {proof} |")
+                status = f"{SUPPORT_STATUSES[e['status']]} {e['status']}" + (f", with a stub for {e['stubbed']}" if e.get("stubbed") else "")
+                out.append(f"| `{e['api']}` | {status} | {e.get('notes', '')} | {proof} |")
             out.append("")
     return "\n".join(out)
 

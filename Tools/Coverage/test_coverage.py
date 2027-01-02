@@ -402,5 +402,65 @@ class SourcePorts(unittest.TestCase):
         for module, folder in sweep.SOURCE_PORTS.items():
             self.assertTrue(any((sweep.REPO_ROOT / folder).glob("*.swift")), module)
 
+class EmptyPackagesClaimNothing(unittest.TestCase):
+    def test_a_manifest_without_targets_leaves_its_folder_to_the_app(self):
+        packages = [
+            {"dir": "CriticalMapsKit", "dump": {"targets": [{"name": "AppFeature"}]}},
+            {"dir": "iOS", "dump": {"name": "client", "products": [], "targets": []}},
+            {"dir": "Unread", "dump": None},
+        ]
+        self.assertEqual(sweep.claimed_package_dirs(packages), [Path("CriticalMapsKit"), Path("Unread")])
+
+
+class AppHoldingLibrary(unittest.TestCase):
+    def test_the_library_holding_the_xcode_apps_main_is_the_app(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "CountriesSwiftUI/Core").mkdir(parents=True)
+            (root / "CountriesSwiftUI/Core/App.swift").write_text("import SwiftUI\n@main\nstruct MainApp: App {}\n")
+            (root / "CountriesSwiftUI/Core/Model.swift").write_text("struct Country {}\n")
+            lib = {"module": "CountriesSwiftUI", "files": ["CountriesSwiftUI/Core/App.swift", "CountriesSwiftUI/Core/Model.swift"],
+                   "executable": False, "deps": []}
+            members = {"CountriesSwiftUI/Core/App.swift", "CountriesSwiftUI/Core/Model.swift"}
+            self.assertIs(sweep.app_holding_library(root, [lib], members), lib)
+            # Another local target depending on it keeps it a library.
+            other = {"module": "Widgets", "files": [], "executable": False, "deps": ["CountriesSwiftUI"]}
+            self.assertIsNone(sweep.app_holding_library(root, [lib, other], members))
+            # No @main among the app's files: not an app.
+            (root / "CountriesSwiftUI/Core/App.swift").write_text("struct NotMain {}\n")
+            self.assertIsNone(sweep.app_holding_library(root, [lib], members))
+
+
+class UnbuiltProjectFiles(unittest.TestCase):
+    def test_files_the_project_compiles_and_no_module_builds_are_named(self):
+        members = {"iOS/App.swift", "iOS/AppConfiguration.swift", "Shared/Model.swift", "Legacy/Old.swift", "Demo/DemoApp.swift"}
+        targets = [{"module": "App", "files": ["Shared/Model.swift"]},
+                   {"module": "Skipped", "files": ["iOS/AppConfiguration.swift"], "skip": True}]
+        notes = ["left out a second @main: Demo/DemoApp.swift"]
+        self.assertEqual(sweep.unbuilt_project_files(members, targets, ["Legacy"], notes),
+                         ["iOS/App.swift", "iOS/AppConfiguration.swift"])
+
+    def test_the_report_counts_an_app_with_unbuilt_files_as_not_clean(self):
+        with tempfile.TemporaryDirectory() as folder:
+            f = Path(folder, "shard0.json")
+            f.write_text(json.dumps({"batch": 0, "deps": "ok", "ios": True, "apps": [
+                {"name": "CriticalMaps", "repo": "o/r", "sha": "0" * 40, "targets": [{"module": "A", "status": "ok", "errors": []}],
+                 "unbuilt_files": ["iOS/App.swift", "iOS/AppConfiguration.swift"]}]}))
+            md, js = Path(folder, "r.md"), Path(folder, "r.json")
+            subprocess.run([sys.executable, "-I", str(HERE / "report.py"), "--sweep", str(f), "--md", str(md), "--json", str(js)],
+                           check=True, capture_output=True)
+            text, data = md.read_text(), json.loads(js.read_text())
+        self.assertIn("2 project files not built", text)
+        self.assertIn("iOS/App.swift", text)
+        self.assertEqual(data["unbuilt_files"], {"CriticalMaps": ["iOS/App.swift", "iOS/AppConfiguration.swift"]})
+
+
+class DecimalTraitFromPow(unittest.TestCase):
+    def test_a_decimal_made_by_pow_with_an_integer_exponent_needs_the_trait(self):
+        # SocketIO's backoff: Foundation's only integer-exponent pow is Decimal's, bridged `as NSNumber`.
+        self.assertIn("DecimalFormatting", sweep.app_traits.needed_in_text("let backoffFactor = pow(1.5, attempts)"))
+        self.assertNotIn("DecimalFormatting", sweep.app_traits.needed_in_text("let area = pow(radius, 2)"))
+
+
 if __name__ == "__main__":
     unittest.main()
