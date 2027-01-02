@@ -45,6 +45,13 @@ let query: [String: Any] = [SecClass: kSecClassGenericPassword, SecAttrService: 
                             SecReturnData: kCFBooleanTrue!, SecMatchLimit: kSecMatchLimitOne]
 check(SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, "the item is found by its string-object class")
 check((found as? Data) == secret, "its data comes back")
+var attributes: AnyObject?
+var attributeQuery = query
+attributeQuery[kSecReturnAttributes as String] = kCFBooleanTrue!
+attributeQuery[kSecReturnData as String] = nil
+check(SecItemCopyMatching(attributeQuery as CFDictionary, &attributes) == errSecSuccess, "the item's attributes are found")
+let group = (attributes as? [AnyHashable: Any])?[kSecAttrAccessGroup as String] as? String
+check(group?.split(separator: ".").count ?? 0 >= 2, "an item named no access group joins the app's, team prefix first (MakeItSo)")
 
 check(deleteKeychainSecClass(kSecClassGenericPassword), "the generic passwords wipe")
 check(deleteKeychainSecClass(kSecClassInternetPassword), "the internet passwords wipe")
@@ -80,6 +87,13 @@ let info: [String: Any] = ["reason": "test"]
 let error = CFErrorCreate(nil, "example.domain" as CFString, 7, info as CFDictionary)
 check(error?.domain == "example.domain" && error?.code == 7, "an error takes a CF string domain")
 check((CFErrorCopyUserInfo(error) as? [String: Any])?["reason"] as? String == "test", "its user info comes back as a dictionary")
+
+// A file's size is an NSNumber, as Foundation's: SwiftyBeaver forces it to UInt64 (EhPanda).
+let sizedFile = FileManager.default.temporaryDirectory.appendingPathComponent("sized.txt")
+try? Data("12345".utf8).write(to: sizedFile)
+let sizeAttributes = (try? FileManager.default.attributesOfItem(atPath: sizedFile.path)) ?? [:]
+check(sizeAttributes[.size] as? UInt64 == 5, "a file's size reads as UInt64")
+check(sizeAttributes[.size] as? Int == 5 && (sizeAttributes[.size] as? NSNumber)?.intValue == 5, "and as Int and NSNumber")
 
 if failures > 0 {
     print("\(failures) check(s) failed")

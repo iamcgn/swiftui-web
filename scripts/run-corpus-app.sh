@@ -47,7 +47,12 @@ python3 "$ROOT/Tools/Coverage/sweep.py" prepare --plan "$WORK/plan.json" --work 
 PRODUCT=$(python3 -I - "$WORK/plan.json" <<'PY'
 import json, sys
 apps = json.load(open(sys.argv[1]))["apps"]
-print(next(t["module"] for t in apps[0]["targets"] if t.get("app") and not t.get("skip")))
+app = next((t["module"] for t in apps[0]["targets"] if t.get("app") and not t.get("skip")), None)
+if not app:
+    local = [t["module"] + (" (executable)" if t.get("executable") else "") + (" (skipped)" if t.get("skip") else "")
+             for t in apps[0]["targets"] if not t.get("remote")]
+    sys.exit("the scan found no app target to run; its own targets: " + ", ".join(local))
+print(app)
 PY
 )
 python3 -I - "$WORK/pkg/Package.swift" <<'PY'
@@ -68,6 +73,45 @@ assert "swiftSettings: [" in text
 open(path, "w").write(text.replace("swiftSettings: [", 'swiftSettings: [.define("DEBUG"), '))
 PY
 fi
+# What the app's bundle holds on iOS, from its Xcode project: its Info.plist as Xcode writes it
+# (for `Bundle.main`'s version and identifier) and its resource files (a GoogleService-Info.plist,
+# sample data, fonts), which scripts/build-wasm.sh adds to the page's assets; its asset catalogs
+# and localisations come from the app's own folder, not the scan's skeletons of them.
+APP_DIR=$(python3 -I - "$ROOT/Tools/Coverage" "$WORK/src/$APP" "$WORK/pkg" <<'PY'
+import json, shutil, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import xcodeproj
+root, pkg = Path(sys.argv[2]), Path(sys.argv[3])
+pbx = [p for p in root.rglob("project.pbxproj") if ".build" not in p.parts]
+bundle = xcodeproj.app_bundle(root, pbx) if pbx else None
+if not bundle:
+    print(root)
+    sys.exit(0)
+(pkg / ".app-info.json").write_text(json.dumps(bundle["info"], sort_keys=True))
+out = pkg / ".app-resources"
+shutil.rmtree(out, ignore_errors=True)
+for source, dest in bundle["resources"]:
+    (out / dest).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(root / source, out / dest)
+# Firebase: the app's own project config is never used, and one the app keeps out of its
+# repository is never missing: a made-up project stands in (Tools/Coverage/fixtures), so no run
+# reaches a real project.
+import re
+uses_firebase = any(re.search(r"^\s*import\s+Firebase", f.read_text(errors="replace"), re.M)
+                    for f in root.rglob("*.swift") if ".build" not in f.parts and f.is_file())
+if uses_firebase or (out / "GoogleService-Info.plist").exists():
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(Path(sys.argv[1]) / "fixtures" / "GoogleService-Info.plist", out / "GoogleService-Info.plist")
+    print("app bundle: a made-up GoogleService-Info.plist stands in for the app's Firebase project", file=sys.stderr)
+print(f"app bundle: {bundle['target']}, {len(bundle['info'])} Info.plist keys, {len(bundle['resources'])} resource file(s)", file=sys.stderr)
+print(root / bundle["project"])
+PY
+)
+export SWIFTUIWEB_ASSETS="$APP_DIR"
+export SWIFTUIWEB_C_INCLUDE_AFTER="$ROOT/Tools/Coverage/wasi-include"
+[[ -f "$WORK/pkg/.app-info.json" ]] && export SWIFTUIWEB_APP_INFO="$WORK/pkg/.app-info.json"
+[[ -d "$WORK/pkg/.app-resources" ]] && export SWIFTUIWEB_APP_RESOURCES="$WORK/pkg/.app-resources"
 # swiftly picks its toolchain from the nearest .swift-version, and the work folder is outside
 # this checkout (a runner's home can hold an older one): this repository's version, here too.
 cp "$ROOT/.swift-version" "$WORK/pkg/.swift-version"

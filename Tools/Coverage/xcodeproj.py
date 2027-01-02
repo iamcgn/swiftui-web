@@ -251,6 +251,173 @@ class Project:
         return out
 
 
+def _app_target(root: Path, pbx_files, ios_only=False):
+    """The project and target id of the application likeliest the iOS app, or None."""
+    candidates = []
+    for pbx in pbx_files:
+        try:
+            project = Project(pbx, root)
+        except Exception:
+            continue
+        for tid, target in project.targets():
+            if target.get("productType") != "com.apple.product-type.application":
+                continue
+            name = target.get("name", "")
+            ios = project.is_ios(target)
+            if ios_only and not ios:
+                continue
+            # The project nearest the repository's root is the app's; one deeper in is a vendored
+            # library's example (OldOS carries MailCore2's test-ios app five folders down).
+            depth = len(pbx.relative_to(root).parts) if pbx.is_relative_to(root) else 99
+            score = (0 if ios else 1, depth, 0 if IOS_HINT.search(name) else 1,
+                     1 if OTHER_PLATFORM_HINT.search(name) else 0, len(name))
+            candidates.append((score, str(pbx), tid, project))
+    if not candidates:
+        return None
+    _, _, tid, project = min(candidates, key=lambda c: (c[0], c[1]))
+    return project, tid
+
+
+# What scripts/assets.py reads itself, or a build doesn't copy as it is: left out of the resources.
+_NOT_COPIED = {".xcassets", ".xcstrings", ".lproj", ".storyboard", ".xib", ".swift", ".h", ".m", ".mm", ".c",
+               ".cpp", ".entitlements", ".xcdatamodeld", ".xcdatamodel", ".intentdefinition", ".xctestplan",
+               ".xcconfig", ".docc", ".metal"}
+
+
+def _settings(project, target, name="Debug"):
+    """The build settings of the target's configuration called `name` over the project's."""
+    out = {}
+    for config_list in (project.project.get("buildConfigurationList"), target.get("buildConfigurationList")):
+        configs = [project.obj(c) for c in project.obj(config_list).get("buildConfigurations", [])]
+        config = next((c for c in configs if c.get("name") == name), configs[0] if configs else {})
+        for key, value in config.get("buildSettings", {}).items():
+            out[key] = value if isinstance(value, str) else " ".join(v for v in value if v != "$(inherited)")
+    return out
+
+
+_VARIABLE = re.compile(r"\$[({]([A-Za-z0-9_]+)(?::[^)}]*)?[)}]")
+
+
+def app_bundle(root: Path, pbx_files):
+    """For running the iOS app: its Info dictionary as Xcode writes it into the app (its Info.plist
+    with the `$(...)` build settings filled in, and the `INFOPLIST_KEY_` settings Xcode generates
+    keys from) and its bundle resources (the files of its Resources build phase and of the folders
+    it synchronises), as (source path, path in the bundle) pairs, less what scripts/assets.py
+    reads itself (catalogs, string catalogs, `.lproj`) and sources. None when no project says."""
+    import plistlib
+    found = _app_target(root, pbx_files, ios_only=False)
+    if not found:
+        return None
+    project, tid = found
+    target = project.obj(tid)
+    settings = _settings(project, target)
+    name = target.get("name", "App")
+    settings.setdefault("TARGET_NAME", name)
+    settings.setdefault("PRODUCT_NAME", "$(TARGET_NAME)")
+    settings.setdefault("EXECUTABLE_NAME", "$(PRODUCT_NAME)")
+    settings.setdefault("PRODUCT_MODULE_NAME", "$(PRODUCT_NAME)")
+    settings.setdefault("DEVELOPMENT_LANGUAGE", "en")
+    settings.setdefault("PRODUCT_BUNDLE_PACKAGE_TYPE", "APPL")
+    settings.setdefault("SRCROOT", str(root / project.base))
+    settings.setdefault("PROJECT_DIR", "$(SRCROOT)")
+
+    def expand(value, depth=0):
+        if not isinstance(value, str) or depth > 6:
+            return value
+        out = _VARIABLE.sub(lambda m: settings.get(m.group(1), ""), value)
+        return out if out == value else expand(out, depth + 1)
+
+    info = {}
+    plist = expand(settings.get("INFOPLIST_FILE", "")).strip('"')
+    if plist:
+        path = Path(plist) if Path(plist).is_absolute() else root / project.base / plist
+        try:
+            info = plistlib.loads(path.read_bytes())
+        except Exception:
+            info = {}
+
+    def clean(value):
+        if isinstance(value, str):
+            return expand(value)
+        if isinstance(value, bool) or isinstance(value, (int, float)):
+            return value
+        if isinstance(value, list):
+            return [v for v in (clean(x) for x in value) if v is not None]
+        if isinstance(value, dict):
+            return {k: v for k, v in ((k, clean(x)) for k, x in value.items()) if v is not None}
+        return None   # dates and data: not JSON
+
+    info = clean(info) if isinstance(info, dict) else {}
+    for key, value in settings.items():
+        if key.startswith("INFOPLIST_KEY_") and key[len("INFOPLIST_KEY_"):] not in info:
+            value = expand(value).strip('"')
+            info[key[len("INFOPLIST_KEY_"):]] = {"YES": True, "NO": False}.get(value, value)
+    standard = {"CFBundleIdentifier": "$(PRODUCT_BUNDLE_IDENTIFIER)", "CFBundleName": "$(PRODUCT_NAME)",
+                "CFBundleExecutable": "$(EXECUTABLE_NAME)", "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+                "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)", "CFBundleDevelopmentRegion": "$(DEVELOPMENT_LANGUAGE)",
+                "CFBundlePackageType": "$(PRODUCT_BUNDLE_PACKAGE_TYPE)", "CFBundleInfoDictionaryVersion": "6.0"}
+    for key, value in standard.items():
+        if not info.get(key):
+            value = expand(value).strip('"')
+            if value:
+                info[key] = value
+
+    resources = []
+    def add(path: Path, inside=""):
+        if path.suffix in _NOT_COPIED or path.name == "Info.plist" or path.name.startswith(".") or not (root / path).exists():
+            return
+        if (root / path).is_dir():
+            for f in sorted((root / path).rglob("*")):
+                rel = f.relative_to(root / path)
+                if f.is_file() and not any(p.suffix in _NOT_COPIED for p in [rel, *rel.parents]) and not f.name.startswith("."):
+                    resources.append((f.relative_to(root).as_posix(), f"{inside}{path.name}/{rel.as_posix()}"))
+        else:
+            resources.append((path.as_posix(), f"{inside}{path.name}"))
+    for phase in target.get("buildPhases", []):
+        if project.obj(phase).get("isa") != "PBXResourcesBuildPhase":
+            continue
+        for bid in project.obj(phase).get("files", []):
+            ref = project.obj(bid).get("fileRef")
+            kind = project.obj(ref).get("isa") if ref else None
+            if not ref or kind == "PBXFileSystemSynchronizedRootGroup":
+                continue
+            path = project.path_of(ref)
+            if path is None:
+                continue
+            if kind == "PBXVariantGroup":
+                continue   # a localised file (`.lproj`): scripts/assets.py's
+            if kind == "PBXGroup":
+                for child in project.obj(ref).get("children", []):
+                    child_path = project.path_of(child)
+                    if child_path is not None:
+                        add(child_path)
+            else:
+                add(path)
+    # A folder Xcode 16 synchronises: every file in it that isn't a source is a resource, at the
+    # bundle's top level, less the target's membership exceptions.
+    owned = set(target.get("fileSystemSynchronizedGroups", []))
+    for gid in owned:
+        folder = project.path_of(gid)
+        if folder is None or not (root / folder).is_dir():
+            continue
+        listed = set()
+        for eid in project.obj(gid).get("exceptions", []):
+            exception = project.obj(eid)
+            if exception.get("target") == tid:
+                listed.update(exception.get("membershipExceptions", []))
+        for f in sorted((root / folder).rglob("*")):
+            rel = f.relative_to(root / folder)
+            if (f.is_file() and rel.as_posix() not in listed and f.name != "Info.plist" and not f.name.startswith(".")
+                    and not any(p.suffix in _NOT_COPIED for p in [rel, *rel.parents])):
+                resources.append((f.relative_to(root).as_posix(), f.name))
+    seen, unique = set(), []
+    for source, dest in resources:
+        if dest not in seen:
+            seen.add(dest)
+            unique.append((source, dest))
+    return {"target": name, "project": project.base.as_posix(), "info": info, "resources": unique}
+
+
 def app_target_files(root: Path, pbx_files, ios_only=False):
     """The iOS app target's name, its Swift files (and those of the frameworks it builds), the
     folder holding its project, its Debug compilation conditions, whether its Debug build

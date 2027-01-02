@@ -10,14 +10,18 @@ import WebCombine
 package final class _ObjectSubscription {
     package private(set) var objectID: ObjectIdentifier?
     private var cancellable: AnyCancellable?
+    /// The node told of changes (a representable's creation installs for a node of its own
+    /// before the real one takes the storage over).
+    private weak var observer: ViewNode?
 
     package init() {}
 
     package func observe(_ object: any ObservableObject, from node: ViewNode) {
         let id = ObjectIdentifier(object)
-        guard id != objectID else { return }
+        guard id != objectID || observer !== node else { return }
         cancellable?.cancel()
         objectID = id
+        observer = node
         cancellable = object.objectWillChange.subscribe { [weak node] in node?.invalidate() }
     }
 }

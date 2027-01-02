@@ -839,6 +839,9 @@ public struct _SwipeActionSet {
     /// Told true when the set's actions come into view and false when they go
     /// (`swipeActions(...onPresentationChanged:)`).
     package var onPresentationChanged: ((Bool) -> Void)? = nil
+    /// The environment where the row declared the actions, which they read as SwiftUI's do: a
+    /// row's `.environment(_:)` outside its `swipeActions` reaches them (IceCubes' status rows).
+    package var environment: EnvironmentValues? = nil
 }
 
 package struct SwipeActionsKey: LayoutValueKey {
