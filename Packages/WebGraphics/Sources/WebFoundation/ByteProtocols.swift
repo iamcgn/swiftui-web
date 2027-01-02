@@ -136,18 +136,13 @@ extension CollectionOfOne: ContiguousBytes where Element == UInt8 {
     }
 }
 
-extension UnsafeRawBufferPointer: DataProtocol {
-    public var regions: CollectionOfOne<UnsafeRawBufferPointer> { CollectionOfOne(self) }
-}
 extension Slice: ContiguousBytes where Base == UnsafeRawBufferPointer {
     public func withUnsafeBytes<R>(_ body: (UnsafeRawBufferPointer) throws -> R) rethrows -> R {
         try body(UnsafeRawBufferPointer(rebasing: self))
     }
 }
-extension Slice: DataProtocol where Base == UnsafeRawBufferPointer {
-    // Named, because FoundationEssentials' own `Slice.regions` (for its protocol) is in view in
-    // this module and would otherwise be inferred.
-    public typealias Regions = CollectionOfOne<UnsafeRawBufferPointer>
-    public var regions: CollectionOfOne<UnsafeRawBufferPointer> { CollectionOfOne(UnsafeRawBufferPointer(rebasing: self)) }
-}
+// A raw buffer is not a DataProtocol here: its SubSequence, Slice, would have to be one, and
+// FoundationEssentials' own Slice.Regions (for its protocol), in view in this module, collides
+// with any Regions a conformance names. Generic code reads a raw buffer through ContiguousBytes
+// or as a collection of bytes.
 #endif
