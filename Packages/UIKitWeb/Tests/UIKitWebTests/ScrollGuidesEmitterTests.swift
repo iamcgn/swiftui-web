@@ -519,4 +519,27 @@ import WebGraphics
         layer.sublayerTransform = turned
         #expect(layer.particles.allSatisfy { abs(layer.shownDepth(of: $0) + $0.z) < 0.01 })
     }
+
+    #if !canImport(CoreGraphics) || os(WASI)
+    /// A cell's contentsRect picks the frame of a sprite sheet its particles draw, and its
+    /// nearest filters draw it hard.
+    @Test func aCellDrawsItsContentsRect() throws {
+        let pixels = try #require(CGDataProvider(data: Data([255, 0, 0, 255, 0, 0, 255, 255, 0, 255, 0, 255, 9, 9, 9, 255])))
+        let sheet = try #require(CGImage(width: 4, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 16,
+                                         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(alphaInfo: .premultipliedLast),
+                                         provider: pixels, decode: nil, shouldInterpolate: true, intent: .defaultIntent))
+        let cell = CAEmitterCell()
+        cell.contents = sheet
+        #expect(CAEmitterLayer.cellImage(sheet, cell: cell)?.width == 4)
+        cell.contentsRect = CGRect(x: 0.5, y: 0, width: 0.25, height: 1)
+        #expect(CAEmitterLayer.cellImage(sheet, cell: cell)?.width == 1)
+        #expect(CAEmitterLayer.cellImage(sheet, cell: cell)?.shouldInterpolate == true)
+        cell.minificationFilter = "nearest"
+        cell.magnificationFilter = "nearest"
+        #expect(CAEmitterLayer.cellImage(sheet, cell: cell)?.shouldInterpolate == false)
+        cell.contentsRect = CGRect(x: 2, y: 0, width: 1, height: 1)
+        #expect(CAEmitterLayer.cellImage(sheet, cell: cell) == nil)
+    }
+    #endif
 }
+

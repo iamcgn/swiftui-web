@@ -492,7 +492,7 @@ open class CAEmitterLayer: CALayer {
             guard particle.color.a > 0, particle.scale > 0 else { continue }
             let cell = particle.cell
             #if !canImport(CoreGraphics) || os(WASI)
-            guard let image = cell.contents as? CGImage, let shown = shownPlace(of: particle) else { continue }
+            guard let whole = cell.contents as? CGImage, let image = Self.cellImage(whole, cell: cell), let shown = shownPlace(of: particle) else { continue }
             let pixels = cell.contentsScale > 0 ? cell.contentsScale : 1
             let size = CGSize(width: CGFloat(image.width) / pixels * particle.scale * shown.factor,
                               height: CGFloat(image.height) / pixels * particle.scale * shown.factor)
@@ -547,6 +547,27 @@ extension CAEmitterLayer {
         guard w > 1e-6 else { return nil }
         return (CGPoint(x: px / w + anchor.x, y: py / w + anchor.y), 1 / w)
     }
+
+    #if !canImport(CoreGraphics) || os(WASI)
+    /// The part of a cell's image its particles draw: its `contentsRect` (a frame of a sprite
+    /// sheet), drawn hard when the cell's filters ask for nearest sampling (both of them, as a
+    /// particle's size changes as it lives); nil when the part is empty.
+    static func cellImage(_ image: CGImage, cell: CAEmitterCell) -> CGImage? {
+        var shown = image
+        let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+        if cell.contentsRect != unit {
+            let w = CGFloat(image.width), h = CGFloat(image.height)
+            let part = cell.contentsRect.standardized.intersection(unit)
+            guard !part.isNull, part.width > 0, part.height > 0,
+                  let cropped = image.cropping(to: CGRect(x: part.minX * w, y: part.minY * h, width: part.width * w, height: part.height * h)) else { return nil }
+            shown = cropped
+        }
+        if cell.magnificationFilter == CALayerContentsFilter.nearest.rawValue, cell.minificationFilter == CALayerContentsFilter.nearest.rawValue, shown.shouldInterpolate {
+            shown = CGImage(_content: shown._content, crop: shown._crop, shouldInterpolate: false, intent: shown.renderingIntent)
+        }
+        return shown
+    }
+    #endif
 
     /// How near a particle is drawn, larger nearer: its z on a flat layer, or its depth through
     /// the sublayer transform about the anchor when the layer preserves depth.
