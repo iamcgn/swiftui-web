@@ -46,7 +46,16 @@ open class UIPasteboard {
     public let isPersistent: Bool
     private let isGeneral: Bool
     public private(set) var changeCount = 0
-    private var store: [[String: Any]] = []
+    /// The items, gone once their expiration date passes (`OptionsKey.expirationDate`).
+    private var store: [[String: Any]] {
+        get {
+            if let expiresAt, Date() >= expiresAt { storedItems = []; self.expiresAt = nil }
+            return storedItems
+        }
+        set { storedItems = newValue }
+    }
+    private var storedItems: [[String: Any]] = []
+    private var expiresAt: Date?
 
     private init(name: Name, isGeneral: Bool) {
         self.name = name
@@ -87,14 +96,41 @@ open class UIPasteboard {
 
     public var numberOfItems: Int { store.count }
 
+    /// Sets the items. A value under `typeAutomatic` is kept under its own type (text, a URL, an
+    /// image or a colour). With an expiration date the items go when it passes; local only keeps
+    /// them off other devices, which a page never reaches anyway.
     public func setItems(_ items: [[String: Any]], options: [OptionsKey: Any] = [:]) {
-        store = items
+        store = items.map(Self.resolvingAutomaticType)
+        expiresAt = options[.expirationDate] as? Date
         didChange()
     }
 
     public func addItems(_ items: [[String: Any]]) {
-        store += items
+        store += items.map(Self.resolvingAutomaticType)
         didChange()
+    }
+
+    /// The type for a value the pasteboard files under its own type.
+    public static let typeAutomatic = "com.apple.uikit.type-automatic"
+
+    /// `item` with a value under `typeAutomatic` moved to its own type.
+    static func resolvingAutomaticType(_ item: [String: Any]) -> [String: Any] {
+        guard let value = item[typeAutomatic] else { return item }
+        var item = item
+        item[typeAutomatic] = nil
+        for (type, typed) in objectItem(value) where item[type] == nil { item[type] = typed }
+        return item
+    }
+
+    /// An object as an item under its own type.
+    static func objectItem(_ object: Any) -> [String: Any] {
+        switch object {
+        case let string as String: return [typeListString[0]: string]
+        case let url as URL: return [typeListURL[0]: url]
+        case let image as UIImage: return [typeListImage[0]: image]
+        case let color as UIColor: return [typeListColor[0]: color]
+        default: return ["public.data": object]
+        }
     }
 
     public func pasteboardTypes() -> [String] { store.first.map { Array($0.keys) } ?? [] }
@@ -249,6 +285,7 @@ open class UIPasteboard {
             }
             if !item.isEmpty { items.append(item) }
         }
+        expiresAt = expirationDate
         replace(items)
     }
     #else
@@ -271,20 +308,14 @@ open class UIPasteboard {
     #endif
 
     public func setObjects(_ objects: [Any], localOnly: Bool = false, expirationDate: Date? = nil) {
-        replace(objects.map { object in
-            switch object {
-            case let string as String: return [Self.typeListString[0]: string]
-            case let url as URL: return [Self.typeListURL[0]: url]
-            case let image as UIImage: return [Self.typeListImage[0]: image]
-            case let color as UIColor: return [Self.typeListColor[0]: color]
-            default: return ["public.data": object]
-            }
-        })
+        expiresAt = expirationDate
+        replace(objects.map(Self.objectItem))
     }
 
     // MARK: Changes
 
     private func replace(_ items: [[String: Any]]) {
+        if items.isEmpty { expiresAt = nil }
         store = items
         didChange()
     }

@@ -56,7 +56,9 @@ open class UIBarButtonItem: UIBarItem {
     open var style: Style = .plain
     open var systemItem: SystemItem?
     open var width: CGFloat = 0
-    open var tintColor: UIColor?
+    /// The item's own tint: a `done` item's fill, and a plain item's title and symbol, which are
+    /// otherwise drawn in the label colour on the iOS 26 glass. A change rebuilds its bar.
+    open var tintColor: UIColor? { didSet { if tintColor !== oldValue { itemDidChange() } } }
     open var primaryAction: UIAction? { didSet { itemDidChange() } }
     open var menu: UIMenu?
     /// The target and action of the classic initializer. With the Objective-C runtime (decision

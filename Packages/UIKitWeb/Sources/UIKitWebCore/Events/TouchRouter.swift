@@ -22,6 +22,8 @@ final class TouchRouter {
     var isTracking: Bool { activeTouch != nil }
     /// The view the touch in progress landed on.
     var hitView: UIView? { activeTouch?.view }
+    /// Whether an enclosing scroll view kept the touch in progress from the view it landed on.
+    var withheld = false
 
     /// A press at `point` (in `window`'s coordinates).
     func pointerDown(at point: CGPoint, in window: UIWindow, type: PointerType, time: Double) {
@@ -47,13 +49,23 @@ final class TouchRouter {
         for recognizer in recognizers { recognizer.outcomeThisTouch = nil; recognizer.deferredState = nil }
         for recognizer in recognizers { recognizer.touchesBegan([touch], with: event) }
         Self.arbitrate(recognizers)
-        if !recognizers.contains(where: { $0.hasRecognized && $0.cancelsTouchesInView }) {
+        // An enclosing scroll view may keep the touch from its content (touchesShouldBegin).
+        withheld = false
+        var ancestor = hit?.superview
+        while let current = ancestor, let hit {
+            if let scroll = current as? UIScrollView, !scroll.touchesShouldBegin([touch], with: event, in: hit) { withheld = true; break }
+            ancestor = current.superview
+        }
+        if !withheld, !recognizers.contains(where: { $0.hasRecognized && $0.cancelsTouchesInView }) {
             hit?.touchesBegan([touch], with: event)
         }
         // A press outside the first responder ends its editing (one on its input accessory,
-        // the toolbar above the keyboard, does not).
+        // the toolbar above the keyboard, or on a custom input view in place of the keyboard,
+        // does not).
         let scene = UIKitScene.shared
-        let onAccessory = hit.map { view in scene.dockedInputAccessory.map { view.isDescendant(of: $0) } ?? false } ?? false
+        let onAccessory = hit.map { view in
+            [scene.dockedInputAccessory, scene.dockedInputView].contains { docked in docked.map { view.isDescendant(of: $0) } ?? false }
+        } ?? false
         if let responder = scene.firstResponder as? UIView, responder.window === window, !onAccessory,
            hit !== responder, !(hit?.isDescendant(of: responder) ?? false) {
             _ = responder.resignFirstResponder()
@@ -73,7 +85,9 @@ final class TouchRouter {
         for recognizer in touch.gestureRecognizers ?? [] { recognizer.touchesMoved([touch], with: event) }
         Self.arbitrate(touch.gestureRecognizers ?? [])
         let recognized = touch.gestureRecognizers?.contains { $0.hasRecognized && $0.cancelsTouchesInView } ?? false
-        if recognized, !wasRecognized {
+        if withheld {
+            // The content never had the touch.
+        } else if recognized, !wasRecognized {
             touch.phase = .cancelled
             touch.view?.touchesCancelled([touch], with: event)
             touch.phase = .moved
@@ -96,12 +110,12 @@ final class TouchRouter {
         touch.phase = cancelled ? .cancelled : .ended
         if touch.phase == .cancelled {
             for recognizer in touch.gestureRecognizers ?? [] { recognizer.touchesCancelled([touch], with: event) }
-            if !recognized { touch.view?.touchesCancelled([touch], with: event) }
+            if !recognized, !withheld { touch.view?.touchesCancelled([touch], with: event) }
         } else {
             for recognizer in touch.gestureRecognizers ?? [] { recognizer.touchesEnded([touch], with: event) }
             Self.arbitrate(touch.gestureRecognizers ?? [], touchEnded: true)
             let nowRecognized = touch.gestureRecognizers?.contains { $0.cancelsTouchesInView && $0.hasRecognizedThisFrame } ?? false
-            if !recognized {
+            if !recognized, !withheld {
                 if nowRecognized { touch.view?.touchesCancelled([touch], with: event) } else { touch.view?.touchesEnded([touch], with: event) }
             }
         }

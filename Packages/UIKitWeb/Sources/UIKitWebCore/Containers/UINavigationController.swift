@@ -765,6 +765,8 @@ final class BarPlatterButton: UIControl {
             kind = .title(item.title ?? item.systemTitle ?? "")
         }
         super.init(frame: .zero)
+        // The item's own tint, else the bar's, inherited as any view's is.
+        if let tint = item.tintColor { tintColor = tint }
         configure()
         isEnabled = item.isEnabled
         // A custom view takes its own touches and speaks for itself.
@@ -821,7 +823,7 @@ final class BarPlatterButton: UIControl {
         if case .title(let text) = kind {
             label.text = text
             label.font = .systemFont(ofSize: 17, weight: isProminent ? .semibold : .medium)
-            label.textColor = isProminent ? .white : .label
+            label.textColor = isProminent ? .white : (item?.tintColor ?? .label)
             addSubview(label)
         }
     }
@@ -833,7 +835,7 @@ final class BarPlatterButton: UIControl {
     func applyTitleAttributes(_ attributes: [NSAttributedString.Key: Any]) {
         guard case .title = kind else { return }
         label.font = attributes.barFont ?? .systemFont(ofSize: 17, weight: isProminent ? .semibold : .medium)
-        label.textColor = attributes.barColor ?? (isProminent ? .white : .label)
+        label.textColor = attributes.barColor ?? (isProminent ? .white : (item?.tintColor ?? .label))
     }
 
     /// The title attributes for `item` in a bar whose appearance gives `plain` and `done`
@@ -906,7 +908,7 @@ final class BarPlatterButton: UIControl {
         } else {
             GlassPainter.paintPlatter(rect, style: style, into: &list)
         }
-        let ink = isProminent ? UIColor.white.rgba(for: style) : (isEnabled ? UIColor.label : UIColor.tertiaryLabel).rgba(for: style)
+        let ink = isProminent ? UIColor.white.rgba(for: style) : (isEnabled ? (item?.tintColor ?? UIColor.label) : UIColor.tertiaryLabel).rgba(for: style)
         switch kind {
         case .image(let name):
             let size = Self.imageSize(for: name)

@@ -9,9 +9,8 @@ import UIKit
 #if canImport(AppKit)
 import WebGraphicsNative
 #endif
-#if os(WASI)
 import WebFoundation
-#else
+#if !os(WASI)
 import Foundation
 #endif
 
@@ -152,5 +151,160 @@ import Foundation
         #expect(replacement.superview === window && replacement.frame.height == 50)
         #expect(search.resignFirstResponder())
         #expect(replacement.superview == nil)
+    }
+
+    /// A number pad made in code, as apps give a field in place of the keyboard.
+    final class Pad: UIView, UIInputViewAudioFeedback {
+        let key = UIButton(type: .system)
+        var presses = 0
+        var enableInputClicksWhenVisible: Bool { clicks }
+        var clicks = false
+
+        init(height: CGFloat) {
+            super.init(frame: CGRect(x: 0, y: 0, width: 320, height: height))
+            key.setTitle("1", for: .normal)
+            key.frame = CGRect(x: 10, y: 10, width: 80, height: 40)
+            key.addAction(UIAction { [weak self] _ in self?.presses += 1 }, for: .touchUpInside)
+            addSubview(key)
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    }
+
+    @Test func aCustomInputViewShowsInPlaceOfTheKeyboard() {
+        let scene = scene()
+        let root = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        let field = UITextField(frame: CGRect(x: 20, y: 20, width: 280, height: 34))
+        let pad = Pad(height: 200)
+        let toolbar = Toolbar()
+        field.inputView = pad
+        field.inputAccessoryView = toolbar
+        root.view.addSubview(field)
+        scene.layout(in: CGSize(width: 320, height: 480))
+
+        // The browser is asked for no keyboard of its own.
+        let info = scene.semanticsTree().first(where: { $0.textInput != nil })?.textInput
+        #expect(info?.inputMode == "none")
+
+        let center = NotificationCenter.default
+        var shown: [CGRect] = [], hidden = 0
+        let tokens = [
+            center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: nil) { note in
+                let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .null
+                MainActor.assumeIsolated { shown.append(end) }
+            },
+            center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: nil) { _ in
+                MainActor.assumeIsolated { hidden += 1 }
+            },
+        ]
+        defer { for token in tokens { center.removeObserver(token) } }
+
+        #expect(field.becomeFirstResponder())
+        // The pad docks along the bottom, reaching under the home indicator, and is the keyboard.
+        let safe = window.safeAreaInsets.bottom
+        let expected = CGRect(x: 0, y: 480 - 200 - safe, width: 320, height: 200 + safe)
+        #expect(pad.superview === window)
+        #expect(pad.frame == expected)
+        #expect(scene.keyboardFrame == expected)
+        #expect(shown == [expected])
+        // The accessory sits on top of it.
+        #expect(toolbar.frame == CGRect(x: 0, y: expected.minY - 46, width: 320, height: 46))
+
+        // A press on the pad reaches its key and leaves the field editing.
+        scene.layout(in: CGSize(width: 320, height: 480))
+        let point = pad.convert(CGPoint(x: 50, y: 30), to: window)
+        scene.pointerDown(at: point, type: .touch, time: 0)
+        scene.pointerUp(at: point, time: 0.05)
+        #expect(pad.presses == 1)
+        #expect(field.isFirstResponder)
+
+        // Editing ends: the pad goes and the keyboard hides.
+        #expect(field.resignFirstResponder())
+        #expect(pad.superview == nil && toolbar.superview == nil)
+        #expect(scene.keyboardFrame == nil)
+        #expect(hidden == 1)
+    }
+
+    @Test func reloadingSwapsTheInputView() {
+        let scene = scene()
+        let root = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        let editor = UITextView(frame: CGRect(x: 0, y: 0, width: 320, height: 200))
+        root.view.addSubview(editor)
+        scene.layout(in: CGSize(width: 320, height: 480))
+        #expect(editor.becomeFirstResponder())
+        #expect(scene.keyboardFrame == nil)
+
+        // A pad set while editing shows on `reloadInputViews()`, and the keyboard follows it.
+        let pad = Pad(height: 180)
+        editor.inputView = pad
+        #expect(pad.superview == nil)
+        editor.reloadInputViews()
+        #expect(pad.superview === window)
+        #expect(scene.keyboardFrame?.height == 180 + window.safeAreaInsets.bottom)
+        let info = scene.semanticsTree().first(where: { $0.textInput != nil })?.textInput
+        #expect(info?.inputMode == "none")
+
+        // Back to the system keyboard: the pad goes.
+        editor.inputView = nil
+        editor.reloadInputViews()
+        #expect(pad.superview == nil)
+        #expect(scene.keyboardFrame == nil)
+        _ = editor.resignFirstResponder()
+    }
+
+    /// A field whose input view controller supplies the keyboard.
+    final class PadField: UITextField {
+        let controller = UIInputViewController()
+        override var inputViewController: UIInputViewController? { controller }
+    }
+
+    @Test func anInputViewControllersViewShowsAndCanDismiss() {
+        let scene = scene()
+        let root = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        let field = PadField(frame: CGRect(x: 20, y: 20, width: 280, height: 34))
+        root.view.addSubview(field)
+        scene.layout(in: CGSize(width: 320, height: 480))
+        // The controller's view is an input view with the keyboard's background.
+        #expect((field.controller.inputView as? UIInputView)?.inputViewStyle == .keyboard)
+        #expect(field.becomeFirstResponder())
+        // Without a height of its own it takes the keyboard's.
+        #expect(field.controller.view.superview === window)
+        #expect(field.controller.view.frame.height == UIKitScene.defaultInputViewHeight + window.safeAreaInsets.bottom)
+        field.controller.dismissKeyboard()
+        #expect(!field.isFirstResponder)
+        #expect(field.controller.view.superview == nil)
+    }
+
+    @Test func theInputClickIsSilentAndOnlyWhenEnabled() {
+        let scene = scene()
+        let root = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        let field = UITextField(frame: CGRect(x: 20, y: 20, width: 280, height: 34))
+        let pad = Pad(height: 200)
+        field.inputView = pad
+        root.view.addSubview(field)
+        scene.layout(in: CGSize(width: 320, height: 480))
+        #expect(field.becomeFirstResponder())
+        #expect(!scene.inputClicksEnabled)
+        UIDevice.current.playInputClick()
+        #expect(!_WebStub.hasWarned("UIDevice.playInputClick()"))
+        // The shown pad enables clicks: the click is a stub only, which warns once.
+        pad.clicks = true
+        #expect(scene.inputClicksEnabled)
+        UIDevice.current.playInputClick()
+        #expect(_WebStub.hasWarned("UIDevice.playInputClick()"))
+        _ = field.resignFirstResponder()
+        #expect(!scene.inputClicksEnabled)
     }
 }

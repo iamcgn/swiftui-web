@@ -74,12 +74,17 @@ extension UIView {
 
 extension CALayer {
     /// The background to paint: `color` unless the view's own background is a system one that
-    /// its presentation changes; the presented view itself also paints the glass under it.
+    /// its presentation changes, or a dynamic colour with an elevated value in an elevated view;
+    /// the presented view itself also paints the glass under it.
     func groundedBackground(_ color: RGBA?, style: UIUserInterfaceStyle) -> RGBA? {
         guard let view else { return color }
         var shown = color
         if let own = view.backgroundColor, let level = PresentedGround.Level(own), color == own.rgba(for: style), let ground = view.enclosingGround {
             shown = ground.background(level, style: style) ?? color
+        } else if style == .dark, let own = view.backgroundColor, let elevated = own.elevatedDark, color == own.rgba(for: style),
+                  view.traitCollection.userInterfaceLevel == .elevated {
+            // Any other dynamic colour with an elevated value paints it where the view is elevated.
+            shown = elevated
         }
         guard let ground = view.presentedGround, ground != .elevated else { return shown }
         let glass = ground.rgba(for: style)

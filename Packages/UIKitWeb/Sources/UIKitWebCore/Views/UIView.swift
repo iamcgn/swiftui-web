@@ -442,6 +442,12 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
 
     // MARK: Traits
 
+    /// The list environment this view takes from the list it stands in: a table view's style
+    /// for the table's own subviews; a collection view's list section sets it on its views.
+    var listEnvironmentInContainer: UIListEnvironment? {
+        (superview as? UITableView).map { UIListEnvironment($0.style) }
+    }
+
     open var traitCollection: UITraitCollection {
         var traits = superview?.traitCollection ?? UIScreen.main.traitCollection
         // A sheet or popover sits elevated over what presented it (its dark grounds lighter).
@@ -450,6 +456,9 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
             traits.userInterfaceLevel = .elevated
         }
         // A view controller's overrides reach its view and the subtree, under the view's own.
+        // A list's cells, headers and footers see the list's style (the table's, or their list
+        // layout section's appearance), under any overrides.
+        if let environment = listEnvironmentInContainer { traits.listEnvironment = environment }
         owningViewController?.traitOverrides.apply(to: &traits)
         traitOverrides.apply(to: &traits)
         if overrideUserInterfaceStyle != .unspecified { traits.userInterfaceStyle = overrideUserInterfaceStyle }

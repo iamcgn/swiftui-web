@@ -32,6 +32,11 @@ public final class UIKitScene: HostedScene {
     /// The first responder's input accessory, shown along the bottom of its window
     /// (Controls/UIInputView.swift).
     weak var dockedInputAccessory: UIView?
+    /// The first responder's custom input view, shown in place of the keyboard, its own height
+    /// (without the home indicator's strip) and its frame in the screen's space.
+    weak var dockedInputView: UIView?
+    var dockedInputHeight: CGFloat = 0
+    var inputViewFrame: CGRect?
 
     // MARK: Trees hosted in other scenes (decision 0014: SwiftUIWeb's representables)
 
@@ -70,6 +75,7 @@ public final class UIKitScene: HostedScene {
         hostedScenes.removeAll()
         delegateWindow = nil
         firstResponder = nil
+        if inputViewFrame != nil || dockedInputView != nil || dockedInputAccessory != nil { updateInputAccessory() }
         timers.removeAll()
         animationGroups.removeAll()
         dragLandings.removeAll()
@@ -483,7 +489,7 @@ public final class UIKitScene: HostedScene {
                 for window in self.windows { window.propagateTraitChange(from: previous) }
             }
             // A docked input accessory stays along the bottom of the resized window.
-            if self.dockedInputAccessory != nil { self.updateInputAccessory() }
+            if self.dockedInputAccessory != nil || self.dockedInputView != nil { self.updateInputAccessory() }
             self.layoutWindows()
             // The new size is laid out: the transitions' alongside blocks run.
             for coordinator in sizeTransitions { coordinator.runAlongside() }

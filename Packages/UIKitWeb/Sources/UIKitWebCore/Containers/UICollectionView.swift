@@ -372,7 +372,11 @@ open class UICollectionReusableView: UIView {
     /// The element kind a supplementary view was dequeued for (a list cell styles itself by it).
     var supplementaryKind: String?
     open func prepareForReuse() {}
+    /// The appearance of the list section the view was laid out in, if any.
+    var laidOutListAppearance: UICollectionLayoutListConfiguration.Appearance?
+    override var listEnvironmentInContainer: UIListEnvironment? { laidOutListAppearance.map(UIListEnvironment.init) }
     open func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
+        laidOutListAppearance = layoutAttributes.listAppearance
         // The frame is the untransformed one (a handler's scale applies about the centre).
         transform = .identity
         frame = layoutAttributes.frame
@@ -650,6 +654,10 @@ open class UICollectionView: UIScrollView {
             cell = registeredCells[identifier]?() ?? UICollectionViewCell(frame: .zero)
             cell.reuseIdentifier = identifier
         }
+        // A cell dequeued into a list knows its list environment before it is configured.
+        if let listLayout = collectionViewLayout as? UICollectionViewListLayout {
+            cell.laidOutListAppearance = listLayout.listConfiguration.appearance
+        }
         // A list cell dequeued as its section's first-item header knows before it is configured.
         if let listCell = cell as? UICollectionViewListCell, let listLayout = collectionViewLayout as? UICollectionViewListLayout {
             listCell.isHeaderItem = listLayout.isHeaderItem(indexPath)
@@ -676,15 +684,18 @@ open class UICollectionView: UIScrollView {
 
     open func dequeueReusableSupplementaryView(ofKind kind: String, withReuseIdentifier identifier: String, for indexPath: IndexPath) -> UICollectionReusableView {
         let key = kind + "|" + identifier
+        let listAppearance = (collectionViewLayout as? UICollectionViewListLayout)?.listConfiguration.appearance
         if let view = supplementaryPool[key]?.popLast() {
             view.prepareForReuse()
             view.supplementaryKind = kind
+            if let listAppearance { view.laidOutListAppearance = listAppearance }
             return view
         }
         let view = registeredSupplementaries[key]?() ?? UICollectionReusableView(frame: .zero)
         view.reuseIdentifier = identifier
         view.supplementaryKey = key
         view.supplementaryKind = kind
+        if let listAppearance { view.laidOutListAppearance = listAppearance }
         return view
     }
 

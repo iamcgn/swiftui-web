@@ -219,7 +219,7 @@ open class UITextField: UIControl {
     override open var canBecomeFirstResponder: Bool { isEnabled }
 
     // The views shown for editing (Controls/UIInputView.swift): the accessory along the
-    // bottom of the window while editing; a custom input view is kept but not shown.
+    // bottom of the window while editing, and a custom input view in place of the keyboard.
     private var storedInputView: UIView?
     private var storedInputAccessoryView: UIView?
     override open var inputView: UIView? {
@@ -309,6 +309,17 @@ open class UITextField: UIControl {
         guard isEnabled, let text, !text.isEmpty else { return }
         UIPasteboard.general.string = text
         self.text = ""
+        editingChanged()
+    }
+
+    override var defaultPasteConfiguration: UIPasteConfiguration? { .text }
+
+    /// Pastes the items' text at the end, as a paste control hands it over.
+    override open func paste(itemProviders: [NSItemProvider]) {
+        let texts = itemProviders.compactMap(\.pastedText)
+        guard !texts.isEmpty else { return paste(nil) }
+        guard isEnabled else { return }
+        text = (text ?? "") + texts.joined()
         editingChanged()
     }
 
@@ -739,7 +750,8 @@ open class UITextField: UIControl {
                                  textRect: windowRect, font: DisplayFont(shownFont.resolved), isEnabled: isEnabled)
         // The keyboard reaches the host's input element as its attributes (as SwiftUIWeb's
         // `keyboardType`, `submitLabel`, `textContentType` and autocapitalization do).
-        info.inputMode = keyboardType.inputMode
+        // A custom input view shows in place of the keyboard: the browser shows none of its own.
+        info.inputMode = shownInputView != nil ? "none" : keyboardType.inputMode
         info.inputType = isSecureTextEntry ? "password" : keyboardType.inputType
         info.autocomplete = textContentType?.rawValue
         info.autocapitalize = autocapitalizationType.token

@@ -371,8 +371,41 @@ extension UIKitScene {
         pressUnhandled = false
         start?.pressesBegan([press], with: UIPressesEvent(presses: [press], timestamp: event.time))
         if !pressUnhandled { setNeedsFrame(); return true }
-        if let window = windows.first(where: { $0.isKeyWindow }) ?? windows.first, focusSystem.handleKey(key, in: window) { return true }
+        guard let window = windows.first(where: { $0.isKeyWindow }) ?? windows.first else { return false }
+        if focusSystem.handleKey(key, in: window) { return true }
+        // Keys no one took scroll the content (iOS 17's keyboard scrolling), unless text is
+        // being edited.
+        if firstResponder is UIKeyInput { return false }
+        for scroll in keyboardScrollTargets(in: window) where scroll.scroll(for: key) {
+            setNeedsFrame()
+            return true
+        }
         return false
+    }
+
+    /// The scroll views a scrolling key may move, nearest first: those around the focused view
+    /// or the first responder, innermost first, then the key window's deepest visible ones.
+    func keyboardScrollTargets(in window: UIWindow) -> [UIScrollView] {
+        var found: [UIScrollView] = []
+        func enclosing(_ view: UIView?) {
+            var current = view
+            while let v = current {
+                if let scroll = v as? UIScrollView, !found.contains(where: { $0 === scroll }) { found.append(scroll) }
+                current = v.superview
+            }
+        }
+        enclosing(focusSystem.focusedItem as? UIView)
+        enclosing(firstResponder as? UIView)
+        func visible(in view: UIView) -> [UIScrollView] {
+            var list: [UIScrollView] = []
+            for subview in view.subviews where !subview.isHidden && subview.alpha > 0 {
+                list += visible(in: subview)
+                if let scroll = subview as? UIScrollView { list.append(scroll) }
+            }
+            return list
+        }
+        for scroll in visible(in: window).reversed() where !found.contains(where: { $0 === scroll }) { found.append(scroll) }
+        return found
     }
 
     func dispatchKeyUp(_ event: KeyEvent) -> Bool {

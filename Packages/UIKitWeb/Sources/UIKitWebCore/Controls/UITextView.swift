@@ -6,9 +6,8 @@
 // lines plus the insets. Attributed runs, links (attributed or detected) in iOS 26's link
 // blue, a selection painted while editing, text wrapping around exclusion paths and the
 // Helvetica 12 default font are measured on uikit/textview/looks.
-#if os(WASI)
-import WebFoundation
-#else
+import WebFoundation   // NSItemProvider on Linux, where Foundation has none
+#if !os(WASI)
 import Foundation
 #endif
 
@@ -244,7 +243,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
     override open var canBecomeFirstResponder: Bool { isEditable }
 
     // The views shown for editing (Controls/UIInputView.swift): the accessory along the
-    // bottom of the window while editing; a custom input view is kept but not shown.
+    // bottom of the window while editing, and a custom input view in place of the keyboard.
     private var storedInputView: UIView?
     private var storedInputAccessoryView: UIView?
     override open var inputView: UIView? {
@@ -373,6 +372,17 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         guard !isSecureTextEntry, isEditable, selectedRange.length > 0 else { return }
         UIPasteboard.general.string = selectedText
         replaceSelection(with: "")
+    }
+
+    override var defaultPasteConfiguration: UIPasteConfiguration? { .text }
+
+    /// Pastes the items' text over the selection, as a paste control hands it over (through the
+    /// paste delegate when there is one, with the pasteboard's items).
+    override open func paste(itemProviders: [NSItemProvider]) {
+        let texts = itemProviders.compactMap(\.pastedText)
+        guard !texts.isEmpty, pasteDelegate == nil else { return paste(nil) }
+        guard isEditable else { return }
+        replaceSelection(with: texts.joined())
     }
 
     /// Pastes the pasteboard's text over the selection; with a paste delegate, each item goes
@@ -1144,7 +1154,8 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         info.isMultiline = true
         info.lineHeight = linePitch
         info.firstBaseline = firstBaseline - textContainerInset.top
-        info.inputMode = keyboardType.inputMode
+        // A custom input view shows in place of the keyboard: the browser shows none of its own.
+        info.inputMode = shownInputView != nil ? "none" : keyboardType.inputMode
         info.autocomplete = textContentType?.rawValue
         info.autocapitalize = autocapitalizationType.token
         info.enterKeyHint = returnKeyType.enterKeyHint

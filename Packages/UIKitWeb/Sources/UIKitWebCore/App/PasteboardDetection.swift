@@ -10,8 +10,9 @@
 //   emailAddress       a word of the form name@host.domain (value: the first, as a string)
 //   phoneNumber        a run of 7 to 15 digits with spaces, dots, dashes, brackets and a
 //                      leading + between them (value: the first, as written)
-// Postal addresses, calendar events, tracking and flight numbers and money amounts are never
-// detected (no data detector here). The completion runs at once on the main actor.
+// Postal addresses, calendar events, tracking and flight numbers and money amounts follow the
+// rules in PasteboardDataDetection.swift, with iOS 15's key-path API. The completion runs at
+// once on the main actor.
 import WebFoundation
 
 extension UIPasteboard {
@@ -68,32 +69,35 @@ extension UIPasteboard {
         texts(in: itemSet).map { detectedValues(in: $0, patterns) }
     }
 
-    private func texts(in itemSet: IndexSet?) -> [String?] {
+    func texts(in itemSet: IndexSet?) -> [String?] {
         let texts = itemTexts
         guard let itemSet else { return texts }
         return itemSet.filter { texts.indices.contains($0) }.map { texts[$0] }
     }
 
-    /// The values `text` holds for each of `patterns` it matches.
+    /// The values `text` holds for each of `patterns` it matches, as the pattern-keyed API
+    /// reports them: strings for web URLs and searches, a number, the first link as a URL,
+    /// arrays of strings for email addresses, phone numbers, flight and tracking numbers (as
+    /// UIKit documents for these), and the matches for money amounts, calendar events and
+    /// postal addresses (PasteboardDataDetection.swift).
     func detectedValues(in text: String?, _ patterns: Set<DetectionPattern>) -> [DetectionPattern: Any] {
-        guard let text, !text.isEmpty else { return [:] }
+        let scan = PasteboardScan(text, patterns)
         var values: [DetectionPattern: Any] = [:]
-        let trimmed = PasteboardPatterns.trimmed(text)
-        let isAddress = PasteboardPatterns.isAddress(trimmed)
-        if patterns.contains(.probableWebURL), isAddress { values[.probableWebURL] = trimmed }
-        if patterns.contains(.probableWebSearch), !isAddress, !trimmed.isEmpty { values[.probableWebSearch] = trimmed }
-        if patterns.contains(.number), let number = Double(trimmed), number.isFinite { values[.number] = NSNumber(value: number) }
-        let words = PasteboardPatterns.words(text)
-        if patterns.contains(.link), let address = words.first(where: PasteboardPatterns.isAddress), let url = PasteboardPatterns.url(address) { values[.link] = url }
-        // Email addresses and phone numbers come as arrays of strings, every match in order, as
-        // UIKit documents for these two patterns.
-        if patterns.contains(.emailAddress) {
-            let emails = words.filter(PasteboardPatterns.isEmailAddress)
-            if !emails.isEmpty { values[.emailAddress] = emails }
-        }
-        if patterns.contains(.phoneNumber) {
-            let phones = PasteboardPatterns.phoneNumbers(in: text)
-            if !phones.isEmpty { values[.phoneNumber] = phones }
+        for pattern in scan.found {
+            switch pattern {
+            case .probableWebURL: values[pattern] = scan.probableWebURL ?? ""
+            case .probableWebSearch: values[pattern] = scan.probableWebSearch ?? ""
+            case .number: values[pattern] = NSNumber(value: scan.number ?? 0)
+            case .link: if let link = scan.links.first { values[pattern] = link.url }
+            case .emailAddress: values[pattern] = scan.emailAddresses.map(\.emailAddress)
+            case .phoneNumber: values[pattern] = scan.phoneNumbers.map(\.phoneNumber)
+            case .flightNumber: values[pattern] = scan.flightNumbers.map(\.matchedString)
+            case .shipmentTrackingNumber: values[pattern] = scan.trackingNumbers.map(\.matchedString)
+            case .moneyAmount: values[pattern] = scan.moneyAmounts
+            case .calendarEvent: values[pattern] = scan.calendarEvents
+            case .postalAddress: values[pattern] = scan.postalAddresses
+            default: break
+            }
         }
         return values
     }

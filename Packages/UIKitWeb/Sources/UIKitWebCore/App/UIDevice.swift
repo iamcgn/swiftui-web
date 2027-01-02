@@ -68,8 +68,13 @@ open class UIDevice {
     open func beginGeneratingDeviceOrientationNotifications() { isGeneratingDeviceOrientationNotifications = true }
     open func endGeneratingDeviceOrientationNotifications() { isGeneratingDeviceOrientationNotifications = false }
 
-    /// Plays the keyboard click: there is none to play.
-    open func playInputClick() {}
+    /// Plays the keyboard's click, when a shown input view or accessory adopts
+    /// `UIInputViewAudioFeedback` and enables input clicks (otherwise nothing, as on iOS).
+    open func playInputClick() {
+        guard UIKitScene.shared.inputClicksEnabled else { return }
+        // Stub only (SwiftUI Web): Apple's keyboard click is a recording a browser and the desktop app don't have.
+        _WebStub.used("UIDevice.playInputClick()", "the keyboard's click plays silently")
+    }
 
     /// The host resized the screen: the orientation follows its shape, with a notification
     /// when it changed and the app asked for them.

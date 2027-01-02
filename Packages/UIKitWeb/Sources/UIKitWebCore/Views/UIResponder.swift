@@ -96,11 +96,30 @@ open class UIResponder: UIResponderBase {
 
     // MARK: Text input
 
+    // MARK: Paste configuration (Controls/UIPasteControl.swift)
+
+    private var storedPasteConfiguration: UIPasteConfiguration?
+    private var pasteConfigurationWasSet = false
+    /// The types of data this responder accepts from a paste control: text for text fields and
+    /// text views, none for other responders unless one is set.
+    open var pasteConfiguration: UIPasteConfiguration? {
+        get { pasteConfigurationWasSet ? storedPasteConfiguration : defaultPasteConfiguration }
+        set { storedPasteConfiguration = newValue; pasteConfigurationWasSet = true }
+    }
+    /// The configuration a responder accepts when none is set.
+    var defaultPasteConfiguration: UIPasteConfiguration? { nil }
+    /// Pastes the items a paste control hands over: the default does nothing.
+    open func paste(itemProviders: [NSItemProvider]) {}
+    /// Whether the responder can paste the items: yes, by default.
+    open func canPaste(_ itemProviders: [NSItemProvider]) -> Bool { true }
+
     /// The keyboard input mode the responder asks for (nil: the person's current keyboard). A page
     /// cannot switch the person's keyboard, so what a subclass returns is not acted on.
     open var textInputMode: UITextInputMode? { nil }
     /// The identifier under which the keyboard remembers its mode for this responder.
     open var textInputContextIdentifier: String? { nil }
+    /// Forgets the keyboard mode remembered under `identifier`: a page keeps none to forget.
+    open class func clearTextInputContextIdentifier(_ identifier: String) {}
     /// The shortcut bar items above the keyboard (iPad). The web shows no shortcut bar; the
     /// groups an app sets are kept.
     open var inputAssistantItem: UITextInputAssistantItem { _inputAssistantItem }
@@ -152,7 +171,7 @@ open class UIResponder: UIResponderBase {
     // MARK: Input views (Controls/UIInputView.swift)
 
     /// The view shown in place of the keyboard while this responder is first responder (none:
-    /// the system keyboard). Text fields and text views take one; the web shows none.
+    /// the system keyboard). Text fields and text views take one.
     open var inputView: UIView? { nil }
     /// The view shown above the keyboard while this responder is first responder, along the
     /// bottom of the window. Text fields and text views take one.

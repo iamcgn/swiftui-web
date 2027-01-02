@@ -288,6 +288,37 @@ private enum ColorLevelTrait: UITraitDefinition {
         #expect(dynamic.resolvedColor(with: baseDark).light == UIColor.blue.dark)
     }
 
+    /// A view at the elevated level in the dark paints its dynamic background's elevated value.
+    @Test func anElevatedViewPaintsADynamicColoursElevatedValue() {
+        let view = UIView()
+        view.overrideUserInterfaceStyle = .dark
+        view.traitOverrides.userInterfaceLevel = .elevated
+        let dynamic = UIColor { $0.userInterfaceLevel == .elevated ? .red : .blue }
+        view.backgroundColor = dynamic
+        #expect(view.layer.groundedBackground(dynamic.rgba(for: .dark), style: .dark) == UIColor.red.dark)
+        view.traitOverrides.userInterfaceLevel = .base
+        #expect(view.layer.groundedBackground(dynamic.rgba(for: .dark), style: .dark) == UIColor.blue.dark)
+    }
+
+    /// A table's cells and a list layout's cells see the list's style as their list environment.
+    @Test func listsSetTheirCellsEnvironment() {
+        let table = UITableView(frame: CGRect(x: 0, y: 0, width: 320, height: 400), style: .insetGrouped)
+        let cell = UITableViewCell()
+        table.addSubview(cell)
+        #expect(cell.traitCollection.listEnvironment == .insetGrouped)
+        #expect(cell.contentView.traitCollection.listEnvironment == .insetGrouped)
+        #expect(table.traitCollection.listEnvironment != .insetGrouped)
+        let layout = UICollectionViewCompositionalLayout.list(using: UICollectionLayoutListConfiguration(appearance: .sidebarPlain))
+        let collection = UICollectionView(frame: CGRect(x: 0, y: 0, width: 320, height: 400), collectionViewLayout: layout)
+        collection.register(UICollectionViewListCell.self, forCellWithReuseIdentifier: "cell")
+        let listCell = collection.dequeueReusableCell(withReuseIdentifier: "cell", for: IndexPath(item: 0, section: 0))
+        #expect(listCell.traitCollection.listEnvironment == .sidebarPlain)
+        #expect(UIListEnvironment.sidebarPlain.rawValue == 6)
+        // An override still wins.
+        cell.traitOverrides.listEnvironment = UIListEnvironment.none
+        #expect(cell.traitCollection.listEnvironment == UIListEnvironment.none)
+    }
+
     /// A page sheet's views are at the elevated level; the presenter stays at the base, and an
     /// override sets the level as any trait.
     @Test func aSheetIsElevated() {

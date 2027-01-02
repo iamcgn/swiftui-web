@@ -93,12 +93,12 @@ public let kCAOnOrderOut = "onOrderOut"
 
 extension CALayer {
     /// Asks the layer's actions what an event that isn't a property change does (`onOrderIn`,
-    /// `onOrderOut`, `contents`, `sublayers`) and runs what they give; nothing is implicit for
+    /// `onOrderOut`, `transition`, `contents`, `sublayers`) and runs what they give; nothing is implicit for
     /// these. Only a layer already painted is asked (for `onOrderIn` on being added, one whose
     /// new superlayer is painted), and not while actions are disabled.
     func runEventAction(_ event: String) {
         guard !UIViewAnimationContext.disabled, !CATransaction.disableActions() else { return }
-        let painted = event == kCAOnOrderIn ? (isCommitted || superlayer?.isCommitted == true) : isCommitted
+        let painted = event == kCAOnOrderIn || event == kCATransition ? (isCommitted || superlayer?.isCommitted == true) : isCommitted
         guard painted, let action = action(forKey: event), !(action is CAImplicitAnimation) else { return }
         action.run(forKey: event, object: self, arguments: nil)
     }
@@ -107,6 +107,14 @@ extension CALayer {
     func orderedIn() {
         guard superlayer?.isCommitted == true, !isHidden else { return }
         runEventAction(kCAOnOrderIn)
+    }
+
+    /// The layer has just replaced another in a painted tree (`replaceSublayer(_:with:)`): its
+    /// actions are asked for `kCATransition`, as the older Core Animation Programming Guide
+    /// lists that event (modelled, not measured), after its `onOrderIn`.
+    func replacedIn() {
+        guard superlayer?.isCommitted == true, !isHidden else { return }
+        runEventAction(kCATransition)
     }
 
     /// The layer is about to be taken out of its superlayer.

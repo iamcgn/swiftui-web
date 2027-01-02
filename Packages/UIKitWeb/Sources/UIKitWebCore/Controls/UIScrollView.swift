@@ -114,7 +114,13 @@ open class UIScrollView: UIView {
 
     public enum IndicatorStyle: Int, Sendable { case `default` = 0, black, white }
     public enum ContentInsetAdjustmentBehavior: Int, Sendable { case automatic = 0, scrollableAxes, never, always }
-    public enum KeyboardDismissMode: Int, Sendable { case none = 0, onDrag, interactive }
+    public enum KeyboardDismissMode: Int, Sendable {
+        case none = 0, onDrag, interactive
+        /// iOS 16: the keyboard and its accessory view both go when a drag starts.
+        case onDragWithAccessory
+        /// iOS 16: the keyboard and its accessory view both go as the finger reaches them.
+        case interactiveWithAccessory
+    }
 
     open var contentSize = CGSize.zero { didSet { clampOffset(); retargetScrollAnimation(); setNeedsDisplay() } }
 
@@ -229,7 +235,23 @@ open class UIScrollView: UIView {
     /// Where a drag settles instead of a page: an orthogonal section's group paging
     /// (Containers/UICollectionView.swift) answers the offset for the release offset and velocity.
     var snapTarget: ((CGPoint, CGPoint) -> CGPoint)?
-    open var bounces = true
+    /// Whether a drag past the left and right edges stretches on and springs back (iOS 17.4).
+    open var bouncesHorizontally = true
+    /// Whether a drag past the top and bottom edges stretches on and springs back (iOS 17.4).
+    open var bouncesVertically = true
+    /// Sets both axes' bouncing; reads whether either bounces.
+    open var bounces: Bool {
+        get { bouncesHorizontally || bouncesVertically }
+        set { bouncesHorizontally = newValue; bouncesVertically = newValue }
+    }
+    /// Whether a hardware keyboard's arrows, Page Up and Down, Home and End and the space bar
+    /// scroll the content (iOS 17; `scroll(for:)`).
+    open var allowsKeyboardScrolling = true
+    /// Where content smaller than the scroll view rests (iOS 17.4): (0, 0) at the top leading
+    /// corner, (0.5, 0.5) in the middle, (1, 1) at the bottom trailing corner, per axis.
+    open var contentAlignmentPoint: CGPoint = .zero { didSet { clampOffset() } }
+    /// The edge effects made so far, by edge (top, left, bottom, right).
+    var edgeEffects: [Int: UIScrollEdgeEffect] = [:]
     open var alwaysBounceVertical = false
     open var alwaysBounceHorizontal = false
     open var showsVerticalScrollIndicator = true
@@ -240,6 +262,13 @@ open class UIScrollView: UIView {
     open var keyboardDismissMode: KeyboardDismissMode = .none
     open var delaysContentTouches = true
     open var canCancelContentTouches = true
+    /// Whether a touch in the content goes to `view` (UIKit asks before delivering it): true
+    /// unless a subclass says otherwise, and then the view never hears of that touch.
+    open func touchesShouldBegin(_ touches: Set<UITouch>, with event: UIEvent?, in view: UIView) -> Bool { true }
+    /// Whether a drag may take a touch from `view` once it has it (asked when
+    /// `canCancelContentTouches` is on): false for a control, as UIKit's, so a finger resting on
+    /// a button before it moves presses the button, not the scroll view.
+    open func touchesShouldCancel(in view: UIView) -> Bool { !(view is UIControl) }
     open weak var delegate: (any UIScrollViewDelegate)?
 
     // MARK: Zooming (uikit/scroll/zoom): the delegate's view scales about the content's origin
@@ -638,6 +667,22 @@ open class UIScrollView: UIView {
 
     /// Whether an animated `setContentOffset` is still moving the content.
     var isAnimatingScroll: Bool { scrollAnimation != nil }
+    /// Whether an animated `setContentOffset` or `scrollRectToVisible` is moving the content
+    /// (iOS 17.4; momentum after a drag is `isDecelerating`).
+    public var isScrollAnimating: Bool { scrollAnimation != nil }
+    /// Whether an animated `setZoomScale`, `zoom(to:animated:)` or a zoom's bounce back is
+    /// moving the scale (iOS 17.4).
+    public var isZoomAnimating: Bool { zoomAnimation != nil }
+
+    /// Stops an animated scroll or zoom, and momentum, where they are (iOS 17.4): the content
+    /// stays at the offset and scale it shows. A glide cut short reports no landing, as when a
+    /// finger stops it; momentum ends as a finger ends it.
+    open func stopScrollingAndZooming() {
+        scrollAnimation = nil
+        endZoomAnimation()
+        stopMomentum()
+        fadeIndicators()
+    }
 
     /// Moves an animated `setContentOffset` on by `elapsed` seconds; false once it has landed or
     /// something else moved the content (a drag, an unanimated change), which stops it.
@@ -684,12 +729,18 @@ open class UIScrollView: UIView {
         setContentOffset(offset, animated: animated)
     }
 
-    /// The offset within the scrollable range.
+    /// The offset within the scrollable range. On an axis where the content and its insets
+    /// are shorter than the scroll view, the content rests where `contentAlignmentPoint` puts it.
     func clamped(_ offset: CGPoint) -> CGPoint {
         let inset = adjustedContentInset
-        let maxX = max(-inset.left, contentSize.width + inset.right - bounds.width)
-        let maxY = max(-inset.top, contentSize.height + inset.bottom - bounds.height)
-        return CGPoint(x: min(max(offset.x, -inset.left), maxX), y: min(max(offset.y, -inset.top), maxY))
+        var minX = -inset.left, minY = -inset.top
+        let spareX = bounds.width - (contentSize.width + inset.left + inset.right)
+        let spareY = bounds.height - (contentSize.height + inset.top + inset.bottom)
+        if spareX > 0, contentAlignmentPoint.x != 0 { minX -= spareX * min(max(contentAlignmentPoint.x, 0), 1) }
+        if spareY > 0, contentAlignmentPoint.y != 0 { minY -= spareY * min(max(contentAlignmentPoint.y, 0), 1) }
+        let maxX = max(minX, contentSize.width + inset.right - bounds.width)
+        let maxY = max(minY, contentSize.height + inset.bottom - bounds.height)
+        return CGPoint(x: min(max(offset.x, minX), maxX), y: min(max(offset.y, minY), maxY))
     }
 
     private func clampOffset() {
@@ -727,8 +778,8 @@ open class UIScrollView: UIView {
     private func bounced(_ raw: CGPoint) -> CGPoint {
         let inside = clamped(raw)
         guard bounces else { return inside }
-        let canBounceVertically = alwaysBounceVertical || contentSize.height + contentInset.top + contentInset.bottom > bounds.height
-        let canBounceHorizontally = alwaysBounceHorizontal || contentSize.width + contentInset.left + contentInset.right > bounds.width
+        let canBounceVertically = bouncesVertically && (alwaysBounceVertical || contentSize.height + contentInset.top + contentInset.bottom > bounds.height)
+        let canBounceHorizontally = bouncesHorizontally && (alwaysBounceHorizontal || contentSize.width + contentInset.left + contentInset.right > bounds.width)
         let overX = canBounceHorizontally ? raw.x - inside.x : 0
         let overY = canBounceVertically ? raw.y - inside.y : 0
         return CGPoint(x: inside.x + Self.rubberBanded(overX, dimension: bounds.width), y: inside.y + Self.rubberBanded(overY, dimension: bounds.height))
@@ -755,10 +806,11 @@ open class UIScrollView: UIView {
             isDragging = true
             showIndicators()
             delegate?._webWillBeginDragging(self)
-            // `.onDrag` and `.interactive` dismiss the keyboard as the drag starts (the
-            // interactive mode's finger-tracking dismissal is not modelled).
-            if keyboardDismissMode != .none, let responder = UIKitScene.shared.firstResponder, responder !== self { _ = responder.resignFirstResponder() }
+            // `.onDrag` dismisses the keyboard as the drag starts; the interactive modes wait
+            // for the finger to reach it (below).
+            if keyboardDismissMode == .onDrag || keyboardDismissMode == .onDragWithAccessory { dismissKeyboardForDrag() }
         case .changed:
+            if keyboardDismissMode == .interactive || keyboardDismissMode == .interactiveWithAccessory { dismissKeyboardIfReached(pan) }
             let translation = pan.translation(in: self)
             let raw = CGPoint(x: panStartOffset.x - translation.x, y: panStartOffset.y - translation.y)
             contentOffset = bounced(raw)
@@ -921,11 +973,31 @@ open class UIScrollView: UIView {
 /// The scroll view's pan recognizer, which also tells it when a touch goes down and up in it.
 private final class _ScrollViewPanGestureRecognizer: UIPanGestureRecognizer {
     var touchDown: ((Bool) -> Void)?
+    /// When the touch went down and the view it landed on, and the latest time (for
+    /// `touchesShouldCancel(in:)`: how long the content has had it).
+    private var downTime = 0.0, latestTime = 0.0
+    private weak var touchedView: UIView?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        downTime = event.timestamp
+        latestTime = event.timestamp
+        touchedView = touches.first?.view
         super.touchesBegan(touches, with: event)
         touchDown?(true)
     }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        latestTime = event.timestamp
+        super.touchesMoved(touches, with: event)
+    }
+
+    /// Whether the scroll view may take the touch from the view it landed on.
+    var mayTakeTouch: Bool {
+        guard let scroll = view as? UIScrollView else { return true }
+        return scroll.panMayTakeTouch(from: touchedView, heldFor: latestTime - downTime)
+    }
+
+    override func mayBegin() -> Bool { mayTakeTouch && super.mayBegin() }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesEnded(touches, with: event)
@@ -967,5 +1039,117 @@ final class ScrollIndicatorView: UIView {
         case .default: color = appearance == .dark ? RGBA(r: 255, g: 255, b: 255, a: 0.35) : RGBA(r: 0, g: 0, b: 0, a: 0.35)
         }
         list.append(.fillRRect(rect, cornerRadius: 1.5, color))
+    }
+}
+
+extension UIScrollView {
+    /// The first responder resigns for a drag, the keyboard going with it (a scroll view that
+    /// is itself first responder stays).
+    ///
+    /// iOS 16's `.onDrag` keeps the input accessory view docked at the bottom with the keyboard
+    /// gone, and `.onDragWithAccessory` takes both. A page cannot keep a text field editing with
+    /// the browser's keyboard closed, so here both close the keyboard and the accessory.
+    func dismissKeyboardForDrag() {
+        if keyboardDismissMode == .onDrag {
+            // Stub only (SwiftUI Web): the input accessory view goes with the keyboard, since a
+            // page can't keep a field editing with the browser's keyboard closed.
+            _WebStub.pageOnly("UIScrollView.KeyboardDismissMode.onDrag", "the input accessory view goes with the keyboard, as with .onDragWithAccessory")
+        }
+        if let responder = UIKitScene.shared.firstResponder, responder !== self { _ = responder.resignFirstResponder() }
+    }
+
+    /// The interactive modes: the keyboard goes once the dragging finger reaches it (or, with
+    /// `.interactiveWithAccessory`, reaches the accessory view above it). With no on-screen
+    /// keyboard, as on a desktop or with a hardware keyboard, a drag leaves the editing alone,
+    /// as UIKit's does.
+    ///
+    /// On iOS the keyboard follows the finger down and comes back if the finger goes up again.
+    /// A page can't move the browser's keyboard, so it closes when the finger reaches it.
+    func dismissKeyboardIfReached(_ pan: UIPanGestureRecognizer) {
+        guard let keyboard = UIKitScene.shared.keyboardFrame, let responder = UIKitScene.shared.firstResponder, responder !== self else { return }
+        var top = keyboard.minY
+        if keyboardDismissMode == .interactiveWithAccessory, let accessory = responder.inputAccessoryView, accessory.window != nil {
+            top = min(top, accessory.convert(accessory.bounds, to: nil).minY)
+        }
+        guard pan.location(in: nil).y >= top else { return }
+        // Stub only (SwiftUI Web): the keyboard doesn't follow the finger, since a page can't
+        // move the browser's keyboard; it closes when the finger reaches it.
+        _WebStub.pageOnly("UIScrollView.KeyboardDismissMode.interactive", "the keyboard doesn't follow the finger; it closes when the drag reaches it")
+        _ = responder.resignFirstResponder()
+    }
+}
+
+extension UIScrollView {
+    /// Whether the drag starting now may take the touch from the content: a touch that moved
+    /// within `delaysContentTouches`' 0.15 s never reached the content, so it may; one that
+    /// rested longer reached it, and then `canCancelContentTouches` and `touchesShouldCancel(in:)`
+    /// decide.
+    func panMayTakeTouch(from view: UIView?, heldFor seconds: Double) -> Bool {
+        guard let view, view !== self, view.isDescendant(of: self) else { return true }
+        if delaysContentTouches, seconds < 0.15 { return true }
+        return canCancelContentTouches && touchesShouldCancel(in: view)
+    }
+
+    /// A hardware keyboard's scrolling keys (iOS 17, modelled, not measured): the arrows move
+    /// 40 pt, Page Up and Down and the space bar (with Shift, up) a page less 40 pt, Home and
+    /// End, or ⌘ with the up and down arrows, to the ends; animated. False when it did not move.
+    func scroll(for key: UIKey) -> Bool {
+        guard allowsKeyboardScrolling, isScrollEnabled else { return false }
+        let line: CGFloat = 40
+        let page = max(line, bounds.height - line)
+        let command = key.modifierFlags.contains(.command)
+        let top = -adjustedContentInset.top, bottom = CGFloat.greatestFiniteMagnitude
+        var target = contentOffset
+        switch key.key {
+        case .downArrow: target.y = command ? bottom : target.y + line
+        case .upArrow: target.y = command ? top : target.y - line
+        case .rightArrow: target.x += line
+        case .leftArrow: target.x -= line
+        case .pageDown: target.y += page
+        case .pageUp: target.y -= page
+        case .space: target.y += key.modifierFlags.contains(.shift) ? -page : page
+        case .home: target.y = top
+        case .end: target.y = bottom
+        default: return false
+        }
+        target = clamped(target)
+        guard target != contentOffset else { return false }
+        setContentOffset(target, animated: true)
+        return true
+    }
+}
+
+/// iOS 26's edge effect, where scrolled content passes under a bar at one of the scroll view's
+/// edges: its style and whether it shows. The scroll views here draw no edge effect yet, as
+/// SwiftUI's `scrollEdgeEffectStyle(_:for:)`, so both are kept and change nothing drawn.
+@preconcurrency @MainActor
+public final class UIScrollEdgeEffect {
+    /// How the content fades under the bar.
+    public struct Style: Hashable, Sendable {
+        let name: String
+        /// The system's choice for the bar above.
+        public static let automatic = Style(name: "automatic")
+        /// A gradual fade and blur.
+        public static let soft = Style(name: "soft")
+        /// A sharp line where the content meets the bar.
+        public static let hard = Style(name: "hard")
+    }
+    public var style: Style = .automatic
+    public var isHidden = false
+    init() {}
+}
+
+extension UIScrollView {
+    /// iOS 26's edge effects at the four edges (kept; `UIScrollEdgeEffect`).
+    public var topEdgeEffect: UIScrollEdgeEffect { edgeEffect(0) }
+    public var leftEdgeEffect: UIScrollEdgeEffect { edgeEffect(1) }
+    public var bottomEdgeEffect: UIScrollEdgeEffect { edgeEffect(2) }
+    public var rightEdgeEffect: UIScrollEdgeEffect { edgeEffect(3) }
+
+    private func edgeEffect(_ edge: Int) -> UIScrollEdgeEffect {
+        if let effect = edgeEffects[edge] { return effect }
+        let effect = UIScrollEdgeEffect()
+        edgeEffects[edge] = effect
+        return effect
     }
 }
