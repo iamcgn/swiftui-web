@@ -134,6 +134,8 @@ jobs:
           for pkg in Packages/UIKitWeb Packages/WebGraphics Packages/LinuxHost Packages/WebKitHost; do
             scripts/swift-retry-crash.sh swift package resolve --package-path "$pkg"
           done
+      - name: SQLite's WAL mode on wasm — the in-memory index and file locks shared by the page's connections (Sources/SQLite3Snapshots/WALSharedMemory.c, built natively as on wasm)
+        run: scripts/test-sqlite-wal-memory.sh .build/native/checkouts/swift-toolchain-sqlite
       - name: Built page data (native Landing/Progress runs and the gist export generate it first)
         run: scripts/check-built-pages.sh
       - name: Native tests
