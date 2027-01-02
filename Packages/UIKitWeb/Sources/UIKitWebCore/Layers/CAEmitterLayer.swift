@@ -192,9 +192,11 @@ open class CAEmitterLayer: CALayer {
     open var seed: UInt32 = 0 { didSet { random = EmitterRandom(seed: seed) } }
 
     public required init() { super.init() }
-    public override init(layer: Any) {
-        super.init(layer: layer)
-        guard let other = layer as? CAEmitterLayer else { return }
+    public override init(layer: Any) { super.init(layer: layer) }
+
+    override func copyLayerState(from other: CALayer) {
+        super.copyLayerState(from: other)
+        guard let other = other as? CAEmitterLayer else { return }
         emitterCells = other.emitterCells
         birthRate = other.birthRate; lifetime = other.lifetime; velocity = other.velocity
         scale = other.scale; spin = other.spin
@@ -242,7 +244,7 @@ open class CAEmitterLayer: CALayer {
 
     /// Joins the scene's clock while there are particles to make or move.
     func startEmitting() {
-        guard !registered, isEmitting || !particles.isEmpty, effectiveSpeed != 0 else { return }
+        guard !registered, !isPresentationLayer, isEmitting || !particles.isEmpty, effectiveSpeed != 0 else { return }
         registered = true
         UIKitScene.shared.spinners.append(WeakActivityIndicator(view: self))
         UIKitScene.shared.setNeedsFrame()

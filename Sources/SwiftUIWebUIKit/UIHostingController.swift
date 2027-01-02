@@ -302,6 +302,7 @@ final class _UIHostingView<Content: View>: UIView {
     override func _hostedTextField(_ semanticsIdentifier: Int, didChange text: String) { runtime.textField(semanticsIdentifier, didChange: text) }
     override func _hostedTextFieldDidSubmit(_ semanticsIdentifier: Int) { runtime.textFieldDidSubmit(semanticsIdentifier) }
     override func _hostedTextField(_ semanticsIdentifier: Int, focused: Bool) { runtime.textField(semanticsIdentifier, focused: focused) }
+    override func _hostedTextField(_ semanticsIdentifier: Int, markedRange range: Range<Int>?) { runtime.textField(semanticsIdentifier, markedRange: range) }
     override func _hostedTextFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool { runtime.textFieldTakesPaste(semanticsIdentifier) }
     override func _hostedTextField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem]) { runtime.textField(semanticsIdentifier, paste: items) }
     override var _hostedFocusedTextFieldIdentifier: Int? { runtime.focusedTextFieldIdentifier }

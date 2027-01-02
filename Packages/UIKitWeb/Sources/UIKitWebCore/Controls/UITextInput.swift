@@ -129,6 +129,62 @@ public protocol UITextInput: UIKeyInput {
     func beginFloatingCursor(at point: CGPoint)
     func updateFloatingCursor(at point: CGPoint)
     func endFloatingCursor()
+    // The rest of UITextInput, each with a default below for views that leave it out.
+    var markedTextStyle: [NSAttributedString.Key: Any]? { get set }
+    func position(from position: UITextPosition, in direction: UITextLayoutDirection, offset: Int) -> UITextPosition?
+    func position(within range: UITextRange, farthestIn direction: UITextLayoutDirection) -> UITextPosition?
+    func characterRange(byExtending position: UITextPosition, in direction: UITextLayoutDirection) -> UITextRange?
+    func baseWritingDirection(for position: UITextPosition, in direction: UITextStorageDirection) -> NSWritingDirection
+    func setBaseWritingDirection(_ writingDirection: NSWritingDirection, for range: UITextRange)
+    func closestPosition(to point: CGPoint, within range: UITextRange) -> UITextPosition?
+    func characterRange(at point: CGPoint) -> UITextRange?
+    func shouldChangeText(in range: UITextRange, replacementText text: String) -> Bool
+    func position(within range: UITextRange, atCharacterOffset offset: Int) -> UITextPosition?
+    func characterOffset(of position: UITextPosition, within range: UITextRange) -> Int
+    var textInputView: UIView { get }
+    var selectionAffinity: UITextStorageDirection { get set }
+    func setAttributedMarkedText(_ markedText: NSAttributedString?, selectedRange: NSRange)
+    func insertText(_ text: String, alternatives: [String], style: UITextAlternativeStyle)
+    func textStyling(at position: UITextPosition, in direction: UITextStorageDirection) -> [NSAttributedString.Key: Any]?
+    func insertDictationResult(_ dictationResult: [UIDictationPhrase])
+    func dictationRecordingDidEnd()
+    func dictationRecognitionFailed()
+    func insertDictationResultPlaceholder() -> Any
+    func frame(forDictationResultPlaceholder placeholder: Any) -> CGRect
+    func removeDictationResultPlaceholder(_ placeholder: Any, willInsertResult: Bool)
+    func insertTextPlaceholder(with size: CGSize) -> UITextPlaceholder
+    func remove(_ textPlaceholder: UITextPlaceholder)
+    func editMenu(for textRange: UITextRange, suggestedActions: [UIMenuElement]) -> UIMenu?
+    func willPresentEditMenu(with animator: any UIEditMenuInteractionAnimating)
+    func willDismissEditMenu(with animator: any UIEditMenuInteractionAnimating)
+}
+
+/// How an inserted text's alternatives are shown (`insertText(_:alternatives:style:)`).
+public enum UITextAlternativeStyle: Int, Sendable { case none = 0, lowConfidence }
+
+/// A phrase of dictated text and the other readings of it.
+@preconcurrency @MainActor
+open class UIDictationPhrase {
+    open var text: String
+    open var alternativeInterpretations: [String]?
+    public init(text: String = "", alternativeInterpretations: [String]? = nil) {
+        self.text = text
+        self.alternativeInterpretations = alternativeInterpretations
+    }
+}
+
+/// A placeholder that holds a place in the text for content still to come.
+@preconcurrency @MainActor
+open class UITextPlaceholder {
+    open var rects: [UITextSelectionRect] { [] }
+    public init() {}
+}
+
+/// The animator an edit menu passes to its presentation and dismissal callbacks.
+@preconcurrency @MainActor
+public protocol UIEditMenuInteractionAnimating: AnyObject {
+    func addAnimations(_ animations: @escaping () -> Void)
+    func addCompletion(_ completion: @escaping () -> Void)
 }
 
 /// The selection rectangle `selectionRects(for:)` returns by default.
@@ -158,6 +214,60 @@ extension UITextInput {
         selectedTextRange = textRange(from: position, to: position)
     }
     public func endFloatingCursor() {}
+    public var markedTextStyle: [NSAttributedString.Key: Any]? { get { nil } set {} }
+    /// A step left or right along the text, as a position offset back or forward; up and down
+    /// (a line above or below) have no default.
+    public func position(from position: UITextPosition, in direction: UITextLayoutDirection, offset: Int) -> UITextPosition? {
+        switch direction {
+        case .left: return self.position(from: position, offset: -offset)
+        case .right: return self.position(from: position, offset: offset)
+        case .up, .down: return nil
+        }
+    }
+    public func position(within range: UITextRange, farthestIn direction: UITextLayoutDirection) -> UITextPosition? {
+        direction == .left || direction == .up ? range.start : range.end
+    }
+    public func characterRange(byExtending position: UITextPosition, in direction: UITextLayoutDirection) -> UITextRange? {
+        direction == .left || direction == .up ? textRange(from: beginningOfDocument, to: position) : textRange(from: position, to: endOfDocument)
+    }
+    public func baseWritingDirection(for position: UITextPosition, in direction: UITextStorageDirection) -> NSWritingDirection { .natural }
+    public func setBaseWritingDirection(_ writingDirection: NSWritingDirection, for range: UITextRange) {}
+    public func closestPosition(to point: CGPoint, within range: UITextRange) -> UITextPosition? {
+        guard let position = closestPosition(to: point) else { return nil }
+        if compare(position, to: range.start) == .orderedAscending { return range.start }
+        if compare(position, to: range.end) == .orderedDescending { return range.end }
+        return position
+    }
+    /// The character at a point: from its closest position to the next.
+    public func characterRange(at point: CGPoint) -> UITextRange? {
+        guard let start = closestPosition(to: point) else { return nil }
+        return textRange(from: start, to: self.position(from: start, offset: 1) ?? start)
+    }
+    public func shouldChangeText(in range: UITextRange, replacementText text: String) -> Bool { true }
+    public func position(within range: UITextRange, atCharacterOffset offset: Int) -> UITextPosition? {
+        guard let position = self.position(from: range.start, offset: offset), compare(position, to: range.end) != .orderedDescending else { return nil }
+        return position
+    }
+    public func characterOffset(of position: UITextPosition, within range: UITextRange) -> Int { self.offset(from: range.start, to: position) }
+    public var textInputView: UIView { (self as? UIView) ?? UIView() }
+    public var selectionAffinity: UITextStorageDirection { get { .forward } set {} }
+    public func setAttributedMarkedText(_ markedText: NSAttributedString?, selectedRange: NSRange) {
+        setMarkedText(markedText?.string, selectedRange: selectedRange)
+    }
+    public func insertText(_ text: String, alternatives: [String], style: UITextAlternativeStyle) { insertText(text) }
+    public func textStyling(at position: UITextPosition, in direction: UITextStorageDirection) -> [NSAttributedString.Key: Any]? { nil }
+    /// Dictated phrases are typed as their text; a page has no dictation of its own to show.
+    public func insertDictationResult(_ dictationResult: [UIDictationPhrase]) { insertText(dictationResult.map(\.text).joined()) }
+    public func dictationRecordingDidEnd() {}
+    public func dictationRecognitionFailed() {}
+    public func insertDictationResultPlaceholder() -> Any { UITextPlaceholder() }
+    public func frame(forDictationResultPlaceholder placeholder: Any) -> CGRect { .zero }
+    public func removeDictationResultPlaceholder(_ placeholder: Any, willInsertResult: Bool) {}
+    public func insertTextPlaceholder(with size: CGSize) -> UITextPlaceholder { UITextPlaceholder() }
+    public func remove(_ textPlaceholder: UITextPlaceholder) {}
+    public func editMenu(for textRange: UITextRange, suggestedActions: [UIMenuElement]) -> UIMenu? { nil }
+    public func willPresentEditMenu(with animator: any UIEditMenuInteractionAnimating) {}
+    public func willDismissEditMenu(with animator: any UIEditMenuInteractionAnimating) {}
     public var markedTextRange: UITextRange? { nil }
     public func setMarkedText(_ markedText: String?, selectedRange: NSRange) {}
     public func unmarkText() {}

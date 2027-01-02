@@ -794,6 +794,17 @@ public final class UIKitScene: HostedScene {
         relayHostSelection(start: start, end: end, to: view)
     }
 
+    /// The host's input method is composing `range` (UTF-16 offsets) in a field, or stopped.
+    public func textField(_ semanticsIdentifier: Int, markedRange range: Range<Int>?) {
+        if let host = hostingView(handling: semanticsIdentifier) { host._hostedTextField(semanticsIdentifier, markedRange: range); setNeedsFrame(); return }
+        switch view(withSemanticsIdentifier: semanticsIdentifier) {
+        case let field as UITextField: field.hostDidMark(range)
+        case let textView as UITextView: textView.hostDidMark(range)
+        default: return
+        }
+        setNeedsFrame()
+    }
+
     public func textFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool {
         if let host = hostingView(handling: semanticsIdentifier) { return host._hostedTextFieldTakesPaste(semanticsIdentifier) }
         return view(withSemanticsIdentifier: semanticsIdentifier)?._takesHostPaste ?? false

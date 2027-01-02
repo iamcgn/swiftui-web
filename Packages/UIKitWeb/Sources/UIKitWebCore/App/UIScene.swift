@@ -280,6 +280,8 @@ extension UIKitScene {
         let application = UIApplication.shared
         application.delegate = delegate
         _ = delegate.application(application, willFinishLaunchingWithOptions: launchOptions)
+        // The per-controller state comes back between the two launch callbacks, as on iOS.
+        if sceneDelegateType == nil { restoreControllerState() }
         _ = delegate.application(application, didFinishLaunchingWithOptions: launchOptions)
         NotificationCenter.default.post(name: UIApplication.didFinishLaunchingNotification, object: application)
         // The main menu (Containers/MenuBuilder.swift): the delegate's `buildMenu(with:)` runs once the app is up.
@@ -430,6 +432,7 @@ extension UIKitScene {
             saveStateRestorationActivity()
             application.delegate?.applicationDidEnterBackground(application)
             NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: application)
+            saveControllerRestoration()
             return
         }
         if !previous.visible && hostIsVisible {
