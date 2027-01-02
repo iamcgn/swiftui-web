@@ -555,6 +555,53 @@ import Foundation
         #expect(first.alpha == 0)
     }
 
+    struct MarkKey: TransactionKey { static let defaultValue = "none" }
+    final class TransactionLog { var entries: [String] = [] }
+
+    struct KeyedBox: UIViewRepresentable {
+        let count: Int
+        let log: TransactionLog
+        func makeUIView(context: Context) -> UIView { UIView() }
+        func updateUIView(_ uiView: UIView, context: Context) {
+            let t = context.transaction
+            log.entries.append("\(count) \(t[MarkKey.self]) \(t.disablesAnimations) \(t.isContinuous)")
+        }
+    }
+
+    struct KeyedScreen: View {
+        let model: AnimationModel
+        let log: TransactionLog
+        var body: some View {
+            VStack {
+                KeyedBox(count: model.wide ? 1 : 0, log: log).frame(width: 50, height: 20)
+                KeyedBox(count: model.wide ? 1 : 0, log: log).frame(width: 50, height: 20)
+                    .transaction { $0[MarkKey.self] += " scoped" }
+            }
+        }
+    }
+
+    /// `context.transaction` is the whole transaction of the state change: a custom key and the
+    /// flags set with `withTransaction`, as an enclosing `transaction` closure changed them.
+    @Test func theContextTransactionCarriesTheStateChangesKeysAndFlags() {
+        let model = AnimationModel()
+        let log = TransactionLog()
+        let r = iOSRuntime()
+        r.mount(KeyedScreen(model: model, log: log))
+        r.layout(in: Self.size)
+        #expect(log.entries == ["0 none false false", "0 none false false"])
+        var transaction = Transaction()
+        transaction[MarkKey.self] = "mark"
+        transaction.disablesAnimations = true
+        transaction.isContinuous = true
+        withTransaction(transaction) { model.wide = true }
+        r.layout(in: Self.size)
+        #expect(log.entries.suffix(2) == ["1 mark true true", "1 mark scoped true true"])
+        // The next change, made without one, gets a transaction of its own.
+        model.wide = false
+        r.layout(in: Self.size)
+        #expect(log.entries.suffix(2) == ["0 none false false", "0 none scoped false false"])
+    }
+
     /// A view whose intrinsic size the app changes on its own.
     final class GrowingView: UIView {
         var height: CGFloat = 40 { didSet { invalidateIntrinsicContentSize() } }

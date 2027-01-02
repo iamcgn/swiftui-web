@@ -26,6 +26,18 @@ extension EnvironmentValues {
 
     /// The idiom this platform prefers in a catalog.
     package var assetIdiom: String { "mac" }
+
+    /// Whether the display shows Display P3 (`Runtime.hostSupportsDisplayP3`): an asset colour
+    /// set with an entry for each gamut gives its display-P3 one, as UIKit and AppKit choose by
+    /// the display's gamut.
+    package var _displaySupportsP3: Bool {
+        get { self[DisplaySupportsP3Key.self] }
+        set { self[DisplaySupportsP3Key.self] = newValue }
+    }
+}
+
+package struct DisplaySupportsP3Key: EnvironmentKey {
+    package static let defaultValue = false
 }
 
 package struct ColorSchemeKey: EnvironmentKey {

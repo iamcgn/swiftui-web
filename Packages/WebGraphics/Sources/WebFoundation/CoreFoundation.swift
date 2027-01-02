@@ -167,7 +167,7 @@ public func CFDateGetTypeID() -> CFTypeID { 42 }
 public func CFGetTypeID(_ cf: CFTypeRef!) -> CFTypeID {
     guard let cf else { return CFNullGetTypeID() }
     if let number = cf as? NSNumber {
-        return number.objCType.pointee == CChar(UInt8(ascii: "c")) ? CFBooleanGetTypeID() : CFNumberGetTypeID()
+        return number._webIsBoolean ? CFBooleanGetTypeID() : CFNumberGetTypeID()
     }
     switch cf {
     case is Bool: return CFBooleanGetTypeID()
@@ -226,19 +226,24 @@ public enum CFNumberType: CFIndex, Sendable {
     public static var maxType: CFNumberType { .cgFloatType }
 }
 
-/// The type a number was made with: a 64-bit integer, a double, or a char for a boolean (as
-/// `NSNumber(value: true)` reads on Apple's platforms). An unsigned integer reads as a signed 64-bit
-/// one, as Core Foundation stores it.
+/// The type a number is stored as, by the width it was made with (`objCType`): 8, 16, 32 or 64
+/// bits, a float or a double, or a char for a boolean (as `NSNumber(value: true)` reads on
+/// Apple's platforms). An unsigned integer reads as the next wider signed one, as Core
+/// Foundation stores it.
 public func CFNumberGetType(_ number: NSNumber!) -> CFNumberType {
+    if number._webIsBoolean { return .charType }
     switch number.objCType.pointee {
     case CChar(UInt8(ascii: "d")): return .float64Type
-    case CChar(UInt8(ascii: "c")): return .charType
+    case CChar(UInt8(ascii: "f")): return .float32Type
+    case CChar(UInt8(ascii: "c")): return .sInt8Type
+    case CChar(UInt8(ascii: "s")): return .sInt16Type
+    case CChar(UInt8(ascii: "i")): return .sInt32Type
     default: return .sInt64Type
     }
 }
 
 /// Whether the number holds a floating-point value.
-public func CFNumberIsFloatType(_ number: NSNumber!) -> Bool { CFNumberGetType(number) == .float64Type }
+public func CFNumberIsFloatType(_ number: NSNumber!) -> Bool { [.float32Type, .float64Type].contains(CFNumberGetType(number)) }
 
 // The Info.plist keys an app reads with `Bundle.main.object(forInfoDictionaryKey:)`
 // (Clendar's `kCFBundleNameKey as String`), implicitly unwrapped as Apple declares them.

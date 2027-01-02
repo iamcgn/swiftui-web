@@ -55,5 +55,23 @@ private struct RankedStack: Layout {
         #expect(runtime.probeFrames["green"]?.minY == top + 20)
         #expect(runtime.probeFrames["red"]?.minY == top + 40)
     }
+
+    /// Subviews handed to a layout through `ForEach(subviews:)` carry the values their writers
+    /// set (the structural pass took the writers off the views), and a writer around the
+    /// subview still wins.
+    @Test func subviewsCarryTheirContainerValuesToALayout() {
+        let log = RankLog()
+        let runtime = Runtime()
+        runtime.textEngine = RecordedTextEngine(entries: [:])
+        let rows = TupleView((Color.red.containerValue(\.layoutRank, 2).containerValue(\.layoutTitle, "red"), Color.green.containerValue(\.layoutRank, 1), Color.blue))
+        runtime.mount(RankedStack(log: log) {
+            ForEach(subviews: rows) { subview in
+                if subview.id == Subview.ID(value: 2) { subview.containerValue(\.layoutRank, 4) } else { subview }
+            }
+        })
+        runtime.layout(in: CGSize(width: 200, height: 200))
+        #expect(log.ranks == [2, 1, 4])
+        #expect(log.titles == ["red", "untitled", "untitled"])
+    }
 }
 #endif

@@ -9,10 +9,31 @@ package struct Tween {
     package let to: [Double]
     package let animation: Animation
     package let start: Double
+    /// Each value's velocity when the tween starts (units per second), tracked during the
+    /// interaction before it (`Transaction.tracksVelocity`); a spring starts moving with it.
+    package var velocity: [Double]?
+
+    package init(from: [Double], to: [Double], animation: Animation, start: Double, velocity: [Double]? = nil) {
+        self.from = from
+        self.to = to
+        self.animation = animation
+        self.start = start
+        self.velocity = velocity
+    }
 
     package func value(at time: Double) -> [Double] {
         let t = animation.value(at: time - start)
-        return zip(from, to).map { $0 + ($1 - $0) * t }
+        guard let velocity, velocity.count == from.count, animation.repeatCount == 1,
+              case .spring(let omega, let zeta, let initial) = animation.curve else {
+            return zip(from, to).map { $0 + ($1 - $0) * t }
+        }
+        // A spring's motion is linear in its initial velocity: the response with one unit of the
+        // travel per second more, less the response, is what each point per second adds (the
+        // spring's time runs at the animation's speed, so a velocity is that much slower in it).
+        var faster = animation
+        faster.curve = .spring(omega: omega, zeta: zeta, velocity: initial + 1)
+        let perVelocity = (faster.value(at: time - start) - t) / animation.speed
+        return (0..<from.count).map { from[$0] + (to[$0] - from[$0]) * t + velocity[$0] * perVelocity }
     }
 
     package func isFinished(at time: Double) -> Bool { animation.isFinished(at: time - start) }
@@ -190,6 +211,37 @@ extension Runtime {
     }
 }
 
+extension Runtime {
+    /// The transaction of the update applied now at `node`, as a `transaction` closure and a
+    /// representable's context see it: the one whose state change is being applied (its
+    /// custom keys and flags, `withTransaction`), as the nearest enclosing `transaction` scope
+    /// changed it in this pass, with `animation` (the animation that reaches the node).
+    package func transactionOfUpdate(at node: ViewNode?, animation: Animation?) -> Transaction {
+        var transaction = updateTransaction ?? Transaction()
+        if activeAnimationScopes > 0 {
+            let target = upcomingLayoutPass
+            var current = node
+            while let candidate = current {
+                if let scope = candidate as? any _TransactionScoping, scope.scopeGeneration == target, let scoped = scope.scopeTransaction {
+                    transaction = scoped
+                    break
+                }
+                current = candidate.parent
+            }
+        }
+        transaction.animation = animation
+        return transaction
+    }
+}
+
+/// A `transaction` scope: the transaction its closure made in its last update, which the
+/// subtree's updates of that pass see.
+@MainActor
+package protocol _TransactionScoping: AnyObject {
+    var scopeTransaction: Transaction? { get }
+    var scopeGeneration: UInt64 { get }
+}
+
 /// A node that supplies an animation to the subtree changes that follow one of its updates.
 @MainActor
 package protocol _AnimationScoping: AnyObject {
@@ -232,9 +284,10 @@ package final class AnimationScopeNode<Content: View, Value: Equatable>: TypedNo
 }
 
 @MainActor
-package final class TransactionScopeNode<Content: View>: TypedNode<ModifiedContent<Content, _TransactionModifier>>, _AnimationScoping {
+package final class TransactionScopeNode<Content: View>: TypedNode<ModifiedContent<Content, _TransactionModifier>>, _AnimationScoping, _TransactionScoping {
     package private(set) var child: TypedNode<Content>!
     package private(set) var scopeAnimation: Animation?
+    package private(set) var scopeTransaction: Transaction?
     package private(set) var scopeGeneration: UInt64 = 0
 
     init(_ context: _NodeContext<ModifiedContent<Content, _TransactionModifier>>) {
@@ -250,10 +303,12 @@ package final class TransactionScopeNode<Content: View>: TypedNode<ModifiedConte
         self.environment = environment
         clearNeedsUpdate()
         if !unchanged {
-            var transaction = Transaction()
-            transaction.animation = runtime.updateAnimation
+            // The closure gets the update's whole transaction (custom keys, `disablesAnimations`,
+            // `isContinuous`, the scroll anchor), as an enclosing scope left it.
+            var transaction = runtime.transactionOfUpdate(at: parent, animation: runtime.updateAnimation)
             view.modifier.transform(&transaction)
             scopeAnimation = transaction.disablesAnimations ? nil : transaction.animation
+            scopeTransaction = transaction
             scopeGeneration = runtime.upcomingLayoutPass
         }
         child.update(view: view.content, environment: environment, force: force)
@@ -476,11 +531,12 @@ extension ViewNode {
         for child in structuralChildren { child.markExiting() }
     }
 
-    /// Starts a frame tween from `from` to the current frame.
-    package func beginFrameTween(from: CGRect, animation: Animation) {
+    /// Starts a frame tween from `from` to the current frame, with the frame's velocity when
+    /// an interaction tracked one.
+    package func beginFrameTween(from: CGRect, animation: Animation, velocity: [Double]? = nil) {
         let presentation = self.presentation ?? NodePresentation()
         presentation.frame = Tween(from: [from.minX, from.minY, from.width, from.height], to: [frame.minX, frame.minY, frame.width, frame.height],
-                                   animation: animation, start: runtime.animationClock)
+                                   animation: animation, start: runtime.animationClock, velocity: velocity)
         self.presentation = presentation
         runtime.register(animating: self)
     }
@@ -540,5 +596,62 @@ extension ViewNode {
     package var presentedTransitionScale: CGFloat {
         guard let transition = presentation?.transition, transition.effects.scale != 1 else { return 1 }
         return 1 + (transition.effects.scale - 1) * CGFloat(transition.factor(at: runtime.animationClock))
+    }
+}
+
+// MARK: - Velocity tracking
+
+/// What a tracked velocity belongs to: a node's frame or its geometry effect's parameters.
+package struct _VelocityKey: Hashable {
+    package enum Channel: Hashable { case frame, effect }
+    package let node: ObjectIdentifier
+    package let channel: Channel
+}
+
+/// A tracked value: the last one a change under `tracksVelocity` set, when (the input event's
+/// time), and the velocity from the one before.
+package struct _VelocityTrack {
+    package weak var node: ViewNode?
+    package var value: [Double]
+    package var time: Double
+    package var velocity: [Double]?
+}
+
+extension Runtime {
+    /// Records a change made without an animation. Under a transaction that tracks velocity
+    /// (SwiftUI's gesture `onChanged` and `updating` callbacks set `tracksVelocity`), the value
+    /// and the time of the input event that made it are kept, and the velocity from the value
+    /// before; any other change ends the tracking, as the animation of a later change would.
+    package func trackVelocity(of node: ViewNode, _ channel: _VelocityKey.Channel, value: @autoclosure () -> [Double]) {
+        guard let transaction = updateTransaction, transaction.tracksVelocity else {
+            if !velocityTracks.isEmpty { velocityTracks[_VelocityKey(node: ObjectIdentifier(node), channel: channel)] = nil }
+            return
+        }
+        let key = _VelocityKey(node: ObjectIdentifier(node), channel: channel)
+        // Samples are timed by the pointer event being handled: hosts stamp each one with a
+        // monotonic time. Two changes at one time give no velocity; the later value stands.
+        let time = lastPointerTime
+        let value = value()
+        if var track = velocityTracks[key], track.node === node, track.value.count == value.count {
+            if time > track.time {
+                let elapsed = time - track.time
+                track.velocity = zip(value, track.value).map { ($0 - $1) / elapsed }
+                track.time = time
+            }
+            track.value = value
+            velocityTracks[key] = track
+        } else {
+            velocityTracks = velocityTracks.filter { $0.value.node != nil }
+            velocityTracks[key] = _VelocityTrack(node: node, value: value, time: time, velocity: nil)
+        }
+    }
+
+    /// The velocity tracked for a node's frame or effect, which the animation of the change
+    /// that ends the interaction starts with; the tracking ends.
+    package func takeVelocity(of node: ViewNode, _ channel: _VelocityKey.Channel) -> [Double]? {
+        guard !velocityTracks.isEmpty else { return nil }
+        let key = _VelocityKey(node: ObjectIdentifier(node), channel: channel)
+        guard let track = velocityTracks.removeValue(forKey: key), track.node === node else { return nil }
+        return track.velocity
     }
 }

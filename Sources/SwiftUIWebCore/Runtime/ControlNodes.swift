@@ -1013,11 +1013,10 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         guard editing else { return }
         let previousMetrics = PlatformMetrics.select(environment.platformProfile)
         defer { PlatformMetrics.current = previousMetrics }
-        if let grab {
-            set(point.x == grab.startX ? grab.value : value(grabbed: grab.value, movedBy: point.x - grab.startX))
-            return
-        }
-        set(value(at: point))
+        let target = grab.map { point.x == $0.startX ? $0.value : value(grabbed: $0.value, movedBy: point.x - $0.startX) } ?? value(at: point)
+        // Dragging the thumb is a continuous action: its values change in a transaction that
+        // says so (`Transaction.isContinuous`, which Apple documents for dragging a slider).
+        withTransaction(\.isContinuous, true) { set(target) }
     }
     package func pressEnded(inside: Bool) {
         guard editing else { return }
@@ -1211,7 +1210,11 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
         // A millisecond of slack: the clock accumulates frame times, which never land exactly.
         guard now - press.start >= PlatformMetrics.stepperRepeatDelay - 0.001, now - press.last >= PlatformMetrics.stepperRepeatInterval - 0.001 else { return }
         held = (press.increments, press.start, now)
-        if press.increments { view.increment.run() } else { view.decrement.run() }
+        // The steps of a held press are a continuous action (`Transaction.isContinuous`, which
+        // Apple documents for pressing and holding a stepper); the first step is a tap's.
+        withTransaction(\.isContinuous, true) {
+            if press.increments { view.increment.run() } else { view.decrement.run() }
+        }
         runtime.setNeedsDisplay()
     }
 

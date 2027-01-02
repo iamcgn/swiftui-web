@@ -3,9 +3,11 @@
 // retiring one moves to the new frame), so a view that changes place in the hierarchy glides
 // there; a non-source view paints at the source's frame.
 
-/// A property wrapper giving a view a persistent namespace for matched geometry ids.
+/// A property wrapper giving a view a persistent namespace for matched geometry ids. Sendable,
+/// as Apple's is, so a namespace can be captured by a `@Sendable` closure or passed to another
+/// isolation (its box is main-actor bound, which makes it Sendable).
 @propertyWrapper
-public struct Namespace: DynamicProperty {
+public struct Namespace: DynamicProperty, Sendable {
     /// A namespace's identity.
     public struct ID: Hashable, Sendable {
         package let value: Int

@@ -97,12 +97,25 @@ extension Color {
 
     /// The colour's components in `environment`: its appearance, accent and asset catalog.
     /// A Display P3 or linear colour outside sRGB's gamut keeps its extended components, as
-    /// `Resolved(colorSpace:red:green:blue:opacity:)` gives them (#1132).
+    /// `Resolved(colorSpace:red:green:blue:opacity:)` gives them (#1132), and so does an asset
+    /// colour, from the set's entry for the appearance and the display's gamut (painting cuts it
+    /// to sRGB's gamut, as a standard-range surface shows it).
     /// Disfavoured, so code in this package that resolves to `RGBA` keeps doing so.
     @_disfavoredOverload
     public func resolve(in environment: EnvironmentValues) -> Resolved {
-        if case let .extended(r, g, b, a) = storage {
+        switch storage {
+        case let .extended(r, g, b, a):
             return Resolved(red: Float(r), green: Float(g), blue: Float(b), opacity: Float(a * opacityMultiplier))
+        case let .named(name):
+            let catalog = environment.assetCatalog, scheme = environment.colorScheme, idiom = environment.assetIdiom
+            let p3 = environment._displaySupportsP3
+            // A set that names a system colour resolves as that colour, below.
+            if catalog.colorReference(named: name, scheme: scheme, idiom: idiom, displayP3: p3) == nil,
+               let c = catalog.extendedColor(named: name, scheme: scheme, idiom: idiom, displayP3: p3) {
+                return Resolved(red: Float(c.red), green: Float(c.green), blue: Float(c.blue), opacity: Float(c.alpha * opacityMultiplier))
+            }
+        default:
+            break
         }
         return Resolved(resolve(in: environment) as RGBA)
     }

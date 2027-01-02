@@ -99,6 +99,69 @@ import SwiftUIWebHeadless
         #expect(ThreeMenus(showsHelp: true)._commandMenus.map(\.title) == ["One", "Two", nil, "Extra"])
     }
 
+    /// Commands whose body is an optional menu, one of two menus, and a group holding an `if let`.
+    struct OptionalMenus: Commands {
+        let extra: CommandMenu<Button<Text>>?
+        let useFirst: Bool
+        let title: String?
+        var choice: _ConditionalContent<CommandMenu<Button<Text>>, CommandMenu<Button<Text>>> {
+            useFirst ? .init(storage: .trueContent(CommandMenu("First") { Button("1") {} }))
+                : .init(storage: .falseContent(CommandMenu("Second") { Button("2") {} }))
+        }
+        var body: some Commands {
+            extra
+            choice
+            Group {
+                if let title {
+                    CommandMenu(title) { Button("T") {} }
+                }
+            }
+        }
+    }
+
+    @Test func optionalAndConditionalCommands() {
+        // As SwiftUI's, an optional of commands and a choice between two are commands: nil adds
+        // no menu, and the choice adds the branch it holds.
+        let none = OptionalMenus(extra: nil, useFirst: true, title: nil)._commandMenus.map(\.title)
+        #expect(none == ["First"])
+        let all = OptionalMenus(extra: CommandMenu("Extra") { Button("E") {} }, useFirst: false, title: "Named")._commandMenus.map(\.title)
+        #expect(all == ["Extra", "Second", "Named"])
+    }
+
+    /// Toolbar content whose body is an optional item and a choice between two.
+    struct OptionalItems: ToolbarContent {
+        let share: ToolbarItem<Never, Text>?
+        let editing: Bool
+        let title: String?
+        var choice: _ConditionalContent<ToolbarItem<Never, Text>, ToolbarItem<Never, Text>> {
+            editing ? .init(storage: .trueContent(ToolbarItem(placement: .confirmationAction) { Text("Done") }))
+                : .init(storage: .falseContent(ToolbarItem(placement: .primaryAction) { Text("Edit") }))
+        }
+        var body: some ToolbarContent {
+            share
+            choice
+            if let title {
+                ToolbarItem(placement: .principal) { Text(title) }
+            }
+        }
+    }
+
+    @Test func optionalAndConditionalToolbarContent() {
+        let none = OptionalItems(share: nil, editing: true, title: nil)._toolbarItems.map(\.placement)
+        #expect(none == [.confirmationAction])
+        let all = OptionalItems(share: ToolbarItem(placement: .bottomBar) { Text("Share") }, editing: false, title: "Title")._toolbarItems.map(\.placement)
+        #expect(all == [.bottomBar, .primaryAction, .principal])
+        // A customizable item's optional and choice are customizable content too.
+        let customizable: ToolbarItem<String, Text>? = ToolbarItem(id: "share") { Text("Share") }
+        let customizableItems = customizableContent(customizable)._toolbarItems
+        #expect(customizableItems.count == 1)
+        let missing: ToolbarItem<String, Text>? = nil
+        let missingItems = customizableContent(missing)._toolbarItems
+        #expect(missingItems.isEmpty)
+    }
+
+    private func customizableContent<C: CustomizableToolbarContent>(_ content: C) -> C { content }
+
     @ToolbarContentBuilder private func toolbarItems(extra: Bool) -> some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { Text("Edit") }
         ToolbarItem(placement: .principal) { Text("Title") }

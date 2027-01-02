@@ -19,7 +19,7 @@ Apple docs: [draggable(_:)](https://developer.apple.com/documentation/swiftui/vi
 | `onDrag` / `onDrop` (`NSItemProvider`), `DropDelegate`, `DropInfo`, `DropProposal` | not portable: `NSItemProvider` and `NSString` do not exist on wasm, so these forms cannot compile there |
 | `FileRepresentation` (`SentTransferredFile`, `ReceivedTransferredFile`) | implemented with synchronous closures (Apple's are `async`): a drag's payload must be ready when the host hands it to the system. A received file is a temporary file (a `memory:` URL on wasm, read by `Data(contentsOf:)`) |
 | Drags to and from other apps and the browser page | implemented (2026-10-11, below): the browser host's HTML5 drag, the AppKit host's `NSDraggingSession` and dragged types |
-| `ForEach.dropDestination(for:action:isTargeted:)` (the action's `Int` is the insertion offset), `onInsert(of:perform:)` (the values, not item providers) | implemented: a drop between a list's rows; the list paints an insertion line (approximate, unmeasured) |
+| `ForEach.dropDestination(for:action:isTargeted:)` (the action's `Int` is the insertion offset), `onInsert(of:perform:)` (an item provider per dropped item of its content types) | implemented: a drop between a list's rows; the list paints an insertion line (approximate, unmeasured) |
 | `exportableToServices(_:)`, `exportableToServices(_:onEdit:)` | accepted without effect: there are no system services in a browser and the native host does not register with them |
 | `importsItemProviders`, `PasteButton(supportedContentTypes:payloadAction:)` | missing (`NSItemProvider`) |
 

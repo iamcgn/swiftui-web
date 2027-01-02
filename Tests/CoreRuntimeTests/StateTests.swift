@@ -233,4 +233,42 @@ private struct Point: Equatable { var x = 0; var y = 0 }
         runtime.flush()
         #expect(remounts == 1 && texts() == ["6"])
     }
+
+    final class Shared: ObservableObject {
+        @Published var count = 0
+    }
+    struct Scenes: App {
+        @StateObject var model = Shared()
+        var body: some Scene {
+            WindowGroup { Text("main \(model.count)") }
+                .commands { CommandMenu("Tools") { Button("Count \(model.count)") {} } }
+            Window("Inspector", id: "inspector") { Text("inspector \(model.count)") }
+        }
+    }
+
+    /// SwiftUI evaluates the app's body again on an app-level change and updates every scene:
+    /// an open secondary window and the commands show the new value, updated in place.
+    @Test func appStateChangeUpdatesEveryWindowAndTheCommands() throws {
+        Scenes._resetInstance()
+        defer { Scenes._resetInstance() }
+        let runtime = Runtime()
+        runtime.installWindows(Scenes._windows())
+        runtime.mount(Scenes._rootView())
+        _appRemount = (runtime, { runtime.mount(Scenes._rootView()) })
+        defer { _appRemount = nil }
+        #expect(runtime.openWindow(id: "inspector", value: nil))
+        runtime.flush()
+        let window = try #require(runtime.presentations.first)
+        let windowText = { window.descendants(where: { $0 is TextNode }).compactMap { $0 as? TextNode } }
+        let before = windowText().first
+        let labels = { runtime.commandMenus.flatMap(\.items).compactMap(\.label) }
+        #expect(windowText().map(\.view.resolvedString) == ["inspector 0"])
+        #expect(labels() == ["Count 0"])
+        Scenes._instance.model.count = 3
+        runtime.flush()
+        let after = windowText()
+        #expect(after.map(\.view.resolvedString) == ["inspector 3"])
+        #expect(after.first === before)   // updated in place, not mounted again
+        #expect(labels() == ["Count 3"])
+    }
 }

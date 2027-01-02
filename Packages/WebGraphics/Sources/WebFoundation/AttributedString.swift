@@ -247,8 +247,10 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
         })
     }
 
-    /// What a localized attributed string does beyond its text (Foundation marks each
-    /// interpolated value with its replacement index when asked; here the option is kept).
+    /// What a localized attributed string does beyond its text: with
+    /// `applyReplacementIndexAttribute`, each interpolated value's characters carry its
+    /// `replacementIndex`, its place among the values counted from 1, as Foundation marks them
+    /// (macOS 27: no value carries 0, and the first value isn't 0).
     public struct LocalizationOptions: Hashable, Sendable {
         public var applyReplacementIndexAttribute: Bool
         public init() { applyReplacementIndexAttribute = false }
@@ -272,9 +274,80 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
     }
 
     /// `text` as a localized attributed string: read as Markdown with the values in place, as
-    /// Foundation reads it.
+    /// Foundation reads it, each value marked with its replacement index when the options ask.
     private init(_localized text: String, value: String.LocalizationValue, options: LocalizationOptions) {
-        self.init(_localizedMarkdown: text)
+        guard options.applyReplacementIndexAttribute, !value._arguments.isEmpty else {
+            self.init(_localizedMarkdown: text)
+            return
+        }
+        let characters = Array(text)
+        // Where each value sits in the text, in characters: as interpolated when the text is the
+        // literal's; in a table's entry, the first of its text not already taken by another.
+        var spans: [(index: Int, range: Range<Int>)] = []
+        if text == value.key {
+            spans = value._arguments.enumerated().map { (index: $0.offset + 1, range: $0.element) }
+        } else {
+            let key = Array(value.key)
+            for (index, argument) in value._arguments.enumerated() where argument.upperBound <= key.count && !argument.isEmpty {
+                let needle = Array(key[argument])
+                var start = 0
+                while start + needle.count <= characters.count {
+                    let range = start..<start + needle.count
+                    if Array(characters[range]) == needle, !spans.contains(where: { $0.range.overlaps(range) }) {
+                        spans.append((index: index + 1, range: range))
+                        break
+                    }
+                    start += 1
+                }
+            }
+        }
+        // Each value between markers the Markdown reader passes through as text: one opening
+        // mark per value (private use scalars from U+F0000) and one closing mark (U+10FFFD).
+        var marked = ""
+        var offset = 0
+        for span in spans.sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) where span.range.lowerBound >= offset && span.range.upperBound <= characters.count {
+            marked += String(characters[offset..<span.range.lowerBound])
+            marked.unicodeScalars.append(Unicode.Scalar(0xF0000 + UInt32(span.index))!)
+            marked += String(characters[span.range])
+            marked.unicodeScalars.append(Self._replacementEnd)
+            offset = span.range.upperBound
+        }
+        marked += String(characters[offset...])
+        self.init(_localizedMarkdown: marked)
+        _runs = Self._markingReplacements(_runs)
+    }
+
+    /// The closing mark of a value in a localized string being marked.
+    private static let _replacementEnd = Unicode.Scalar(UInt32(0x10FFFD))!
+
+    /// The runs with the replacement marks taken out and the characters between an opening mark
+    /// and the closing one given that value's replacement index.
+    private static func _markingReplacements(_ runs: [_Run]) -> [_Run] {
+        var result: [_Run] = []
+        var current: Int?
+        for run in runs {
+            var segment = String.UnicodeScalarView()
+            func flush() {
+                guard !segment.isEmpty else { return }
+                var attributes = run.attributes
+                if let current { attributes[AttributeScopes.FoundationAttributes.ReplacementIndexAttribute.self] = current }
+                result.append(_Run(String(segment), attributes: attributes))
+                segment = String.UnicodeScalarView()
+            }
+            for scalar in run.string.unicodeScalars {
+                if scalar == _replacementEnd {
+                    flush()
+                    current = nil
+                } else if (0xF0000...0xFFFFD).contains(scalar.value) {
+                    flush()
+                    current = Int(scalar.value - 0xF0000)
+                } else {
+                    segment.append(scalar)
+                }
+            }
+            flush()
+        }
+        return _joined(result)
     }
 
     /// The string a localized string resource names, read as inline Markdown. Disfavoured, so an

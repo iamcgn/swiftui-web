@@ -80,6 +80,27 @@ fileprivate struct EndsRotor: View {
     }
 }
 
+/// Rotor entries in a `Group`, one of them behind an `if`: the group's entries join the rotor's.
+fileprivate struct GroupedRotor: View {
+    @Namespace private var namespace
+    let showsFooter: Bool
+    var body: some View {
+        VStack {
+            Text("Header").accessibilityRotorEntry(id: "header", in: namespace)
+            Text("Footer").accessibilityRotorEntry(id: "footer", in: namespace)
+        }
+        .accessibilityRotor("Grouped") {
+            Group {
+                AccessibilityRotorEntry("Top", id: "header", in: namespace)
+                if showsFooter {
+                    AccessibilityRotorEntry("Bottom", id: "footer", in: namespace)
+                }
+            }
+            AccessibilityRotorEntry("Top again", id: "header", in: namespace)
+        }
+    }
+}
+
 fileprivate struct NumberName { let number: Int; let name: String }
 
 private func rowValue<C: TableColumnContent>(of content: C.Type) -> Any.Type { C.TableRowValue.self }
@@ -97,6 +118,21 @@ private func comparator<C: TableColumnContent>(of content: C.Type) -> Any.Type {
             SemanticsRotor(label: "Ends", entries: [.init(label: "Top", target: header.identifier), .init(label: "Bottom", target: footer.identifier)]),
             SemanticsRotor(label: "TrackedContent", entries: [.init(label: "Only the footer", target: footer.identifier)]),
         ])
+    }
+
+    @Test func groupedRotorEntriesJoinTheRotor() {
+        for showsFooter in [true, false] {
+            let runtime = Runtime()
+            runtime.mount(GroupedRotor(showsFooter: showsFooter))
+            runtime.layout(in: CGSize(width: 320, height: 300))
+            let tree = runtime.semanticsTree()
+            let header = tree.first { $0.label == "Header" }!, footer = tree.first { $0.label == "Footer" }!
+            let holder = tree.first { !$0.rotors.isEmpty }!
+            let entries: [SemanticsRotor.Entry] = showsFooter
+                ? [.init(label: "Top", target: header.identifier), .init(label: "Bottom", target: footer.identifier), .init(label: "Top again", target: header.identifier)]
+                : [.init(label: "Top", target: header.identifier), .init(label: "Top again", target: header.identifier)]
+            #expect(holder.rotors == [SemanticsRotor(label: "Grouped", entries: entries)])
+        }
     }
 
     @Test func graphValuesReachTheirParts() {

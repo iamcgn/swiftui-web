@@ -63,14 +63,48 @@ extension Layout {
         return spacing
     }
 
+    /// Apple documents the default as merging the subviews' guides (`_mergedSubviewGuide`).
     public func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
                                   subviews: Self.Subviews, cache: inout Self.Cache) -> CGFloat? {
-        nil
+        _mergedSubviewGuide(guide.key, in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
     }
 
     public func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
                                   subviews: Self.Subviews, cache: inout Self.Cache) -> CGFloat? {
-        nil
+        _mergedSubviewGuide(guide.key, in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
+    }
+
+    /// The default guide of a layout that doesn't answer for it: "the protocol's default
+    /// implementation merges the subviews' guides" (Apple's documentation of
+    /// `explicitAlignment`). The subviews that have an explicit value for the guide (an
+    /// `alignmentGuide`, a text's baseline, a nested layout's answer) give it where the layout
+    /// would place them in `bounds`, found by running `placeSubviews` with the placements
+    /// recorded rather than made; the values merge by the guide's rule (the mean, the topmost
+    /// first baseline, the bottommost last one), and with none the guide has no explicit value
+    /// and behaves as any view's. An edge or centre guide stops at the container, as it does at
+    /// a stack (layout/guide-crossing, macOS 27.0.1).
+    package func _mergedSubviewGuide(_ guide: AlignmentKey, in bounds: CGRect, proposal: ProposedViewSize,
+                                     subviews: Self.Subviews, cache: inout Self.Cache) -> CGFloat? {
+        guard let first = subviews.first, !guide.isEdgeOrCentre else { return nil }
+        let container = ObjectIdentifier(first.container)
+        // A layout that asks for its own guides while placing gets none.
+        guard LayoutSubview._recordedPlacements[container] == nil else { return nil }
+        LayoutSubview._recordedPlacements[container] = [:]
+        placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
+        let placements = LayoutSubview._recordedPlacements.removeValue(forKey: container) ?? [:]
+        var values: [CGFloat] = []
+        for subview in subviews {
+            guard let placed = placements[subview.index] else { continue }
+            let dimensions = subview.dimensions(in: placed.proposal)
+            guard let value = dimensions.explicitValue(guide) else { continue }
+            let origin = guide.axis == .horizontal
+                ? placed.position.x - dimensions.width * placed.anchor.x
+                : placed.position.y - dimensions.height * placed.anchor.y
+            values.append(origin + value)
+        }
+        if guide == VerticalAlignment.firstTextBaseline.key { return values.min() }
+        if guide == VerticalAlignment.lastTextBaseline.key { return values.max() }
+        return guide.merged(values)
     }
 }
 
@@ -142,12 +176,29 @@ public struct LayoutSubview: Equatable, Sendable {
 
     /// Assigns a position and proposed size to the subview.
     public func place(at position: CGPoint, anchor: UnitPoint = .topLeading, proposal: ProposedViewSize) {
+        let key = ObjectIdentifier(container)
+        if Self._recordedPlacements[key] != nil {
+            // The container's default guides are finding where its layout puts this subview.
+            Self._recordedPlacements[key]?[index] = _RecordedPlacement(position: position, anchor: anchor, proposal: proposal)
+            return
+        }
         onMain { node.place(at: position, anchor: anchor, proposal: proposal, by: container) }
     }
+
+    /// Where a layout placed its subviews while its default guides were being found, by
+    /// container and subview index; layout runs on the main actor only.
+    nonisolated(unsafe) package static var _recordedPlacements: [ObjectIdentifier: [Int: _RecordedPlacement]] = [:]
 
     public static func == (lhs: LayoutSubview, rhs: LayoutSubview) -> Bool {
         lhs.node === rhs.node
     }
+}
+
+/// A placement recorded instead of made (`Layout._mergedSubviewGuide`).
+package struct _RecordedPlacement {
+    package let position: CGPoint
+    package let anchor: UnitPoint
+    package let proposal: ProposedViewSize
 }
 
 /// A collection of proxy values that represent the subviews of a layout view.
@@ -230,10 +281,19 @@ public struct AnyLayout: Layout {
     private let placeBox: (CGRect, ProposedViewSize, LayoutSubviews, inout Any) -> Void
     private let horizontalGuideBox: (HorizontalAlignment, CGRect, ProposedViewSize, LayoutSubviews, inout Any) -> CGFloat?
     private let verticalGuideBox: (VerticalAlignment, CGRect, ProposedViewSize, LayoutSubviews, inout Any) -> CGFloat?
+    /// The erased layout's animatable data, and the erasure of the layout with data set.
+    private let animatableBox: (get: () -> _AnyAnimatableData, set: (_AnyAnimatableData) -> AnyLayout)
 
     /// Creates an instance that type-erases `layout`.
     public init<L: Layout>(_ layout: L) {
         base = layout
+        animatableBox = (get: { _AnyAnimatableData(layout.animatableData) }, set: { data in
+            // Data of another layout type (a swap of the erased layout) leaves this one as it is.
+            guard let typed = data._base(as: L.AnimatableData.self) else { return AnyLayout(layout) }
+            var changed = layout
+            changed.animatableData = typed
+            return AnyLayout(changed)
+        })
         makeCacheBox = { layout.makeCache(subviews: $0) }
         updateCacheBox = { cache, subviews in
             var typed = cache as! L.Cache
@@ -319,5 +379,75 @@ public struct AnyLayout: Layout {
         withFreshCache(&cache, subviews: subviews) { verticalGuideBox(guide, bounds, proposal, subviews, &$0) }
     }
 
-    public typealias AnimatableData = EmptyAnimatableData
+    /// The erased layout's animatable data, type-erased, as SwiftUI's: an animation of the
+    /// wrapped layout's parameters tweens through the `AnyLayout` too.
+    public typealias AnimatableData = _AnyAnimatableData
+
+    public var animatableData: _AnyAnimatableData {
+        get { animatableBox.get() }
+        set { self = animatableBox.set(newValue) }
+    }
+}
+
+/// Type-erased animatable data (`AnyLayout`'s): a value of any `VectorArithmetic` type, with
+/// the arithmetic of that type. `zero` holds no value and acts as every type's zero; values
+/// of two different types don't combine (their difference is zero, so nothing tweens between
+/// them, and a sum keeps the right-hand value).
+public struct _AnyAnimatableData: VectorArithmetic {
+    package var base: (any VectorArithmetic)?
+
+    package init(base: (any VectorArithmetic)?) { self.base = base }
+
+    public init<V: VectorArithmetic>(_ value: V) { base = value }
+
+    /// The value as `V`: the zero of `V` for `zero`, nil for a value of another type.
+    package func _base<V: VectorArithmetic>(as type: V.Type) -> V? {
+        guard let base else { return V.zero }
+        return base as? V
+    }
+
+    public static var zero: _AnyAnimatableData { _AnyAnimatableData(base: nil) }
+
+    public static func + (lhs: _AnyAnimatableData, rhs: _AnyAnimatableData) -> _AnyAnimatableData {
+        guard let left = lhs.base else { return rhs }
+        guard let right = rhs.base else { return lhs }
+        func add<V: VectorArithmetic>(_ left: V) -> _AnyAnimatableData {
+            guard let right = right as? V else { return rhs }
+            return _AnyAnimatableData(left + right)
+        }
+        return add(left)
+    }
+
+    public static func - (lhs: _AnyAnimatableData, rhs: _AnyAnimatableData) -> _AnyAnimatableData {
+        guard let right = rhs.base else { return lhs }
+        func subtract<V: VectorArithmetic>(_ right: V) -> _AnyAnimatableData {
+            guard let left = lhs._base(as: V.self) else { return .zero }
+            return _AnyAnimatableData(left - right)
+        }
+        return subtract(right)
+    }
+
+    public static func += (lhs: inout _AnyAnimatableData, rhs: _AnyAnimatableData) { lhs = lhs + rhs }
+    public static func -= (lhs: inout _AnyAnimatableData, rhs: _AnyAnimatableData) { lhs = lhs - rhs }
+
+    public mutating func scale(by rhs: Double) {
+        guard let value = base else { return }
+        func scaled<V: VectorArithmetic>(_ value: V) -> any VectorArithmetic { value.scaled(by: rhs) }
+        base = scaled(value)
+    }
+
+    public var magnitudeSquared: Double { base?.magnitudeSquared ?? 0 }
+
+    public static func == (lhs: _AnyAnimatableData, rhs: _AnyAnimatableData) -> Bool {
+        guard let left = lhs.base else { return rhs.base.map { $0.isZeroOfItsType } ?? true }
+        func equal<V: VectorArithmetic>(_ left: V) -> Bool {
+            guard let right = rhs._base(as: V.self) else { return false }
+            return left == right
+        }
+        return equal(left)
+    }
+}
+
+extension VectorArithmetic {
+    fileprivate var isZeroOfItsType: Bool { self == .zero }
 }

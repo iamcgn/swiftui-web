@@ -2,7 +2,10 @@
 // registration (an enum with a compiler-unique name conforming to `_PreviewRegistration`);
 // natively `_PreviewRegistry.all` finds them in the binary's conformance records, the wasm
 // gallery lists them from a generated index; `PreviewTrait`s carry layouts and
-// `PreviewModifier`s; the older `PreviewProvider` and its modifiers compile.
+// `PreviewModifier`s. The older `PreviewProvider` is found the same way, each view its
+// `previews` lists at the top becoming a preview, and the `preview*` modifiers record what they
+// ask for on the view, where the gallery reads them.
+@_spi(Reflection) import Swift
 #if os(WASI)
 import WebFoundation
 #else
@@ -46,6 +49,7 @@ public struct PreviewTrait<T>: Sendable {
         case orientation(String)
         case modifier(_PreviewModifierBox)
         case device(String)
+        case context(_PreviewContextBox)
     }
     nonisolated package let kind: Kind
     nonisolated package init(_ kind: Kind) { self.kind = kind }
@@ -60,6 +64,11 @@ public struct PreviewTrait<T>: Sendable {
 /// A preview modifier as a trait keeps it: made on the main actor and only used there.
 package struct _PreviewModifierBox: @unchecked Sendable {
     package let modifier: any PreviewModifier
+}
+
+/// A `previewContext` value as a trait keeps it (made and read on the main actor).
+package struct _PreviewContextBox: @unchecked Sendable {
+    package let context: any PreviewContext
 }
 
 extension PreviewTrait where T == Preview.ViewTraits {
@@ -108,12 +117,16 @@ public struct _Preview: Sendable {
     public let file: String
     public let line: Int
     public let body: @MainActor @Sendable () -> any View
+    /// The platform a `PreviewProvider` asks for (nil for a `#Preview`, and by default).
+    public let platform: PreviewPlatform?
 
-    public init(name: String?, traits: [PreviewTrait<Preview.ViewTraits>], file: String, line: Int, @ViewBuilder body: @escaping @MainActor @Sendable () -> any View) {
+    public init(name: String?, traits: [PreviewTrait<Preview.ViewTraits>], file: String, line: Int, platform: PreviewPlatform? = nil,
+                @ViewBuilder body: @escaping @MainActor @Sendable () -> any View) {
         self.name = name
         self.traits = traits
         self.file = file
         self.line = line
+        self.platform = platform
         self.body = body
     }
 
@@ -122,6 +135,40 @@ public struct _Preview: Sendable {
 
     /// The size the traits fix, if any (`sizeThatFitsLayout` and the orientations fix none).
     public var fixedSize: CGSize? { traits.lazy.compactMap(\.fixedSize).first }
+
+    /// Whether the traits ask for the size the content fits (`sizeThatFitsLayout`,
+    /// `previewLayout(.sizeThatFits)`).
+    public var sizeThatFits: Bool {
+        traits.contains { if case .sizeThatFits = $0.kind { return true } else { return false } }
+    }
+
+    /// The orientation the traits ask for (`portrait`, `landscapeLeft`, ...), by name.
+    public var orientation: String? {
+        traits.lazy.compactMap { trait -> String? in if case .orientation(let name) = trait.kind { return name } else { return nil } }.first
+    }
+
+    /// The device `previewDevice` names, if any.
+    public var device: String? {
+        traits.lazy.compactMap { trait -> String? in if case .device(let name) = trait.kind { return name } else { return nil } }.first
+    }
+
+    /// The contexts `previewContext` gives the preview (WidgetKit's widget size, say).
+    @MainActor public var contexts: [any PreviewContext] {
+        traits.compactMap { trait -> (any PreviewContext)? in if case .context(let box) = trait.kind { return box.context } else { return nil } }
+    }
+
+    /// The platform to show the preview on: the provider's, else the one its device is for (an
+    /// iPhone, iPad or iPod touch is iOS, a Mac macOS, an Apple TV tvOS, an Apple Watch
+    /// watchOS), else nil, which leaves it to whoever shows it.
+    public var platformHint: PreviewPlatform? {
+        if let platform { return platform }
+        guard let device else { return nil }
+        if device.hasPrefix("iPhone") || device.hasPrefix("iPad") || device.hasPrefix("iPod") { return .iOS }
+        if device.hasPrefix("Mac") { return .macOS }
+        if device.hasPrefix("Apple TV") { return .tvOS }
+        if device.hasPrefix("Apple Watch") { return .watchOS }
+        return nil
+    }
 
     /// The preview's content with its modifiers applied (`_PreviewHost` makes the contexts).
     @MainActor public func makeView() -> AnyView {
@@ -178,8 +225,10 @@ struct _PreviewHost: View {
     }
 }
 
-/// A type that produces previews (the older API); `PreviewProvider.previews` can be listed by
-/// the generated index like a `#Preview`.
+/// A type that produces previews (the older API): found as `#Preview`s are (the binary's
+/// conformance records natively, the generated index in the gallery), each view `previews` lists
+/// at the top (in a `Group`, a list of views or a `ForEach`) being a preview of its own
+/// (`_PreviewRegistry.previews(of:)`).
 public protocol PreviewProvider {
     associatedtype Previews: View
     @ViewBuilder @MainActor static var previews: Previews { get }
@@ -199,7 +248,7 @@ public enum PreviewPlatform: Hashable, Sendable {
     case watchOS
 }
 
-/// A device a preview targets (ignored: the gallery renders the macOS or iOS profile).
+/// A device a preview targets (the gallery shows an iPhone's or iPad's on the iOS profile).
 public struct PreviewDevice: RawRepresentable, ExpressibleByStringLiteral, Sendable {
     public typealias StringLiteralType = String
     public typealias ExtendedGraphemeClusterLiteralType = String
@@ -217,18 +266,150 @@ public enum PreviewLayout: Sendable {
 }
 
 extension View {
-    /// Overrides the device for a `PreviewProvider` preview (accepted; the gallery shows the
-    /// profile it runs).
-    nonisolated public func previewDevice(_ value: PreviewDevice?) -> some View { self }
-    /// Overrides the layout of a `PreviewProvider` preview (accepted).
-    nonisolated public func previewLayout(_ value: PreviewLayout) -> some View { self }
-    /// Names a `PreviewProvider` preview (accepted).
-    nonisolated public func previewDisplayName(_ value: String?) -> some View { self }
-    /// Gives a `PreviewProvider` preview a context, such as WidgetKit's widget size (accepted).
-    nonisolated public func previewContext<C: PreviewContext>(_ value: C) -> some View { self }
-    /// Turns a `PreviewProvider` preview to an orientation (accepted; the gallery shows the
-    /// profile's own).
-    nonisolated public func previewInterfaceOrientation(_ value: InterfaceOrientation) -> some View { self }
+    /// Overrides the device for a `PreviewProvider` preview (recorded; the gallery shows an
+    /// iPhone's or iPad's on the iOS profile).
+    nonisolated public func previewDevice(_ value: PreviewDevice?) -> some View { _PreviewAttributed(content: self, attribute: .device(value)) }
+    /// Overrides the layout of a `PreviewProvider` preview: the gallery shows it at the fixed
+    /// size, or at the size its content fits.
+    nonisolated public func previewLayout(_ value: PreviewLayout) -> some View { _PreviewAttributed(content: self, attribute: .layout(value)) }
+    /// Names a `PreviewProvider` preview (the gallery's name for it).
+    nonisolated public func previewDisplayName(_ value: String?) -> some View { _PreviewAttributed(content: self, attribute: .displayName(value)) }
+    /// Gives a `PreviewProvider` preview a context, such as WidgetKit's widget size (recorded:
+    /// `_Preview.contexts`).
+    nonisolated public func previewContext<C: PreviewContext>(_ value: C) -> some View { _PreviewAttributed(content: self, attribute: .context(value)) }
+    /// Turns a `PreviewProvider` preview to an orientation (recorded; the gallery turns a preview
+    /// without a layout of its own to it).
+    nonisolated public func previewInterfaceOrientation(_ value: InterfaceOrientation) -> some View { _PreviewAttributed(content: self, attribute: .orientation(value)) }
+}
+
+/// What a `preview*` modifier asks of a `PreviewProvider` preview.
+public enum _PreviewAttribute {
+    case displayName(String?)
+    case layout(PreviewLayout)
+    case device(PreviewDevice?)
+    case orientation(InterfaceOrientation)
+    case context(any PreviewContext)
+}
+
+/// A view with a `preview*` modifier's request on it; it draws its content unchanged (the
+/// request is a class so the runtime's field reflection ignores it).
+public struct _PreviewAttributed<Content> {
+    package let content: Content
+    package let request: _PreviewAttributeBox
+
+    package init(content: Content, attribute: _PreviewAttribute) {
+        self.content = content
+        request = _PreviewAttributeBox(attribute)
+    }
+}
+
+extension _PreviewAttributed: View where Content: View {
+    public var body: some View { content }
+}
+
+/// Holds a `preview*` modifier's request.
+public final class _PreviewAttributeBox {
+    package let attribute: _PreviewAttribute
+    package init(_ attribute: _PreviewAttribute) { self.attribute = attribute }
+}
+
+/// What a preview's `preview*` modifiers ask for, read off its view: through other modifiers,
+/// as Apple's preview traits pass through them, and the outermost of each kind winning; every
+/// context is kept.
+public struct _PreviewAttributes {
+    public var displayName: String?
+    public var layout: PreviewLayout?
+    public var device: PreviewDevice?
+    public var orientation: InterfaceOrientation?
+    public var contexts: [any PreviewContext] = []
+
+    public init() {}
+
+    @MainActor public init(of view: any View) {
+        var requests: [_PreviewAttribute] = []
+        var current: any View = view
+        while true {
+            if let attributed = current as? any _PreviewAttributeCarrying {
+                requests.append(attributed._previewAttribute)
+                current = attributed._previewContent
+            } else if let modified = current as? any _PreviewLookThrough {
+                current = modified._previewContent
+            } else {
+                break
+            }
+        }
+        for request in requests.reversed() {
+            switch request {
+            case .displayName(let name): displayName = name
+            case .layout(let value): layout = value
+            case .device(let value): device = value
+            case .orientation(let value): orientation = value
+            case .context(let context): contexts.insert(context, at: 0)
+            }
+        }
+    }
+
+    /// The traits these ask for, as a `#Preview`'s traits would say them.
+    @MainActor public var traits: [PreviewTrait<Preview.ViewTraits>] {
+        var traits: [PreviewTrait<Preview.ViewTraits>] = []
+        switch layout {
+        case .fixed(let width, let height)?: traits.append(.fixedLayout(width: Double(width), height: Double(height)))
+        case .sizeThatFits?: traits.append(.sizeThatFitsLayout)
+        case .device?, nil: break
+        }
+        if let orientation { traits.append(PreviewTrait(.orientation(orientation.id))) }
+        if let device { traits.append(PreviewTrait(.device(device.rawValue))) }
+        for context in contexts { traits.append(PreviewTrait(.context(_PreviewContextBox(context: context)))) }
+        return traits
+    }
+}
+
+/// A view carrying a `preview*` modifier's request.
+@MainActor
+public protocol _PreviewAttributeCarrying {
+    var _previewAttribute: _PreviewAttribute { get }
+    var _previewContent: any View { get }
+}
+
+extension _PreviewAttributed: _PreviewAttributeCarrying where Content: View {
+    public var _previewAttribute: _PreviewAttribute { request.attribute }
+    public var _previewContent: any View { content }
+}
+
+/// A view that preview requests are read through (a modified view).
+@MainActor
+public protocol _PreviewLookThrough {
+    var _previewContent: any View { get }
+}
+
+extension ModifiedContent: _PreviewLookThrough where Content: View, Modifier: ViewModifier {
+    public var _previewContent: any View { content }
+}
+
+/// A view whose children are separate previews when it is a `PreviewProvider`'s `previews`.
+@MainActor
+public protocol _PreviewList {
+    var _previewItems: [any View] { get }
+}
+
+extension Group: _PreviewList where Content: View {
+    public var _previewItems: [any View] { [content] }
+}
+
+extension TupleView: _PreviewList {
+    public var _previewItems: [any View] {
+        var items: [any View] = []
+        let value = self.value
+        _ = _forEachFieldWithKeyPath(of: T.self, options: []) { _, keyPath in
+            if let view = value[keyPath: keyPath] as? any View { items.append(view) }
+            return true
+        }
+        return items
+    }
+}
+
+extension ForEach: _PreviewList where Content: View {
+    public var _previewItems: [any View] { data.map { content($0) } }
 }
 
 /// The orientation of the interface from the user's point of view, as a preview asks for it.
@@ -283,17 +464,50 @@ public enum _PreviewRegistry {
         var previews = registered
         var seen = Set(previews.map { "\($0.file):\($0.line)" })
         for type in conformers() {
-            let preview = type.preview
-            let key = "\(preview.file):\(preview.line)"
-            if seen.insert(key).inserted { previews.append(preview) }
+            let found: [_Preview]
+            if let registration = type as? any _PreviewRegistration.Type {
+                found = [registration.preview]
+            } else if let provider = type as? any PreviewProvider.Type {
+                found = Self.previews(of: provider)
+            } else {
+                continue
+            }
+            for preview in found where seen.insert("\(preview.file):\(preview.line)").inserted { previews.append(preview) }
         }
         return previews.sorted { ($0.file, $0.line) < ($1.file, $1.line) }
     }
 
+    /// A `PreviewProvider`'s previews, one for each view its `previews` lists at the top: the
+    /// views of a `Group` or of a list of views, and the elements of a `ForEach` (a device
+    /// each, say), as Xcode's canvas shows them one by one. Each is named by its
+    /// `previewDisplayName`, with the layout, device, orientation and contexts its `preview*`
+    /// modifiers ask for and the provider's platform; its file is the provider's type and its
+    /// line its place in the list, so the generated index and the conformance scan agree.
+    @MainActor public static func previews(of provider: any PreviewProvider.Type) -> [_Preview] {
+        func open<P: PreviewProvider>(_: P.Type) -> [_Preview] {
+            let file = String(reflecting: P.self)
+            let platform = P.platform
+            return items(of: P.previews).enumerated().map { index, item in
+                let attributes = _PreviewAttributes(of: item)
+                let box = _PreviewViewBox(item)
+                return _Preview(name: attributes.displayName, traits: attributes.traits, file: file, line: index + 1, platform: platform) {
+                    return box.view
+                }
+            }
+        }
+        return open(provider)
+    }
+
+    /// The views a `previews` value lists at the top, through groups, lists and `ForEach`es.
+    @MainActor private static func items(of view: any View) -> [any View] {
+        if let list = view as? any _PreviewList { return list._previewItems.flatMap { items(of: $0) } }
+        return [view]
+    }
+
     #if canImport(MachO)
-    /// The `_PreviewRegistration` conformers in every loaded Mach-O image.
-    private static func conformers() -> [any _PreviewRegistration.Type] {
-        var result: [any _PreviewRegistration.Type] = []
+    /// The `_PreviewRegistration` and `PreviewProvider` conformers in every loaded Mach-O image.
+    private static func conformers() -> [Any.Type] {
+        var result: [Any.Type] = []
         for index in 0..<_dyld_image_count() {
             guard let header = _dyld_get_image_header(index) else { continue }
             var size: UInt = 0
@@ -303,7 +517,7 @@ public enum _PreviewRegistry {
             for offset in stride(from: 0, to: Int(size), by: 4) {
                 let entry = base.advanced(by: offset)
                 let descriptor = entry.advanced(by: Int(entry.load(as: Int32.self)))
-                guard let proto = relativeIndirectable(descriptor), contextName(proto) == "_PreviewRegistration" else { continue }
+                guard let proto = relativeIndirectable(descriptor), ["_PreviewRegistration", "PreviewProvider"].contains(contextName(proto)) else { continue }
                 // The conformance's flags: bits 3–5 say how the type is referenced.
                 let flags = descriptor.load(fromByteOffset: 12, as: UInt32.self)
                 let kind = (flags >> 3) & 0x7
@@ -311,12 +525,15 @@ public enum _PreviewRegistry {
                 let typeField = descriptor.advanced(by: 4)
                 var typeDescriptor = typeField.advanced(by: Int(typeField.load(as: Int32.self)))
                 if kind == 1 { typeDescriptor = typeDescriptor.load(as: UnsafeRawPointer.self) }
+                // A generic type's accessor takes its arguments, which no conformance gives: skip it
+                // (the context descriptor's flags, its first word, have the generic bit 0x80).
+                guard typeDescriptor.load(as: UInt32.self) & 0x80 == 0 else { continue }
                 // The type descriptor's metadata accessor (its fourth word; it takes a size_t) hands back the
                 // metadata; the second return word (the state) is dropped.
                 let accessField = typeDescriptor.advanced(by: 12)
                 let accessor = unsafeBitCast(accessField.advanced(by: Int(accessField.load(as: Int32.self))), to: (@convention(c) (CUnsignedLong) -> UnsafeRawPointer).self)
                 let metadata = unsafeBitCast(accessor(0), to: Any.Type.self)
-                if let registration = metadata as? any _PreviewRegistration.Type { result.append(registration) }
+                if metadata is any _PreviewRegistration.Type || metadata is any PreviewProvider.Type { result.append(metadata) }
             }
         }
         return result
@@ -336,6 +553,12 @@ public enum _PreviewRegistry {
         return String(cString: field.advanced(by: Int(field.load(as: Int32.self))).assumingMemoryBound(to: CChar.self))
     }
     #else
-    private static func conformers() -> [any _PreviewRegistration.Type] { [] }
+    private static func conformers() -> [Any.Type] { [] }
     #endif
+}
+
+/// A preview's view, made once and handed to each render (a `PreviewProvider`'s are values).
+private final class _PreviewViewBox: @unchecked Sendable {
+    let view: any View
+    init(_ view: any View) { self.view = view }
 }

@@ -416,8 +416,8 @@ extension Publisher {
     /// Combine stops in the debugger on a failure; here the failure passes through.
     @_disfavoredOverload func breakpointOnError() -> _Pipe<Output, Failure> { breakpoint() }
 
-    /// Values the downstream hasn't asked for yet are kept for it, as a buffer keeps them;
-    /// `size` and `whenFull` are not enforced (values arrive as they are published).
+    /// Values the downstream hasn't asked for yet are kept for it, at most `size` of them; a
+    /// value past that drops the newest, the oldest, or fails, as `whenFull` says.
     @_disfavoredOverload func buffer(size: Int, prefetch: Publishers.PrefetchStrategy, whenFull: Publishers.BufferingStrategy<Failure>) -> _Pipe<Output, Failure> {
         let full: _BufferFull
         switch whenFull {

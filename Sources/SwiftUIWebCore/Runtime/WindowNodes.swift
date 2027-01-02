@@ -30,6 +30,43 @@ extension Runtime {
         root.reapply?(rootEnvironment)
     }
 
+    /// Takes the app's scenes from another read of its body (an app-level `@State`,
+    /// `@StateObject` or `@Environment` changed, decision 0021). SwiftUI evaluates the app's
+    /// body again and updates every scene: windows opened later use the new scenes, each open
+    /// window's root updates in place from its scene's new content (its views' state kept), and
+    /// the commands update in place, so a menu item that reads app state shows the new value.
+    /// A window whose scene the new read no longer declares keeps its content.
+    public func updateWindows(_ descriptors: [_WindowDescriptor]) {
+        windowDescriptors = descriptors
+        updateCommands(documentCommands() + descriptors.flatMap(\.commands))
+        for index in openWindows.indices {
+            let window = openWindows[index]
+            guard let descriptor = descriptors.first(where: { Self.isSameScene($0, window.descriptor) }) else { continue }
+            openWindows[index] = OpenWindow(identity: window.identity, descriptor: descriptor, value: window.value, box: window.box, node: window.node)
+            let box = window.box
+            window.node.update(view: descriptor.make(box))
+            if box?.onChange != nil {
+                box?.onChange = { [weak node = window.node, weak self] in
+                    guard let node, let self else { return }
+                    node.update(view: descriptor.make(box))
+                    self.requestLayout()
+                }
+            }
+        }
+        requestLayout()
+    }
+
+    /// Whether two descriptors, from two reads of the app's body, describe the same scene: the
+    /// same kind and id, over the same type of value, both or neither a document group.
+    private static func isSameScene(_ a: _WindowDescriptor, _ b: _WindowDescriptor) -> Bool {
+        guard a.kind == b.kind, a.id == b.id, (a.documentType == nil) == (b.documentType == nil) else { return false }
+        switch (a.valueType, b.valueType) {
+        case (nil, nil): return true
+        case let (x?, y?): return ObjectIdentifier(x) == ObjectIdentifier(y)
+        default: return false
+        }
+    }
+
     /// The window scene for `id` (or the first value-typed group matching `value`).
     package func windowDescriptor(id: String?, value: Any?) -> _WindowDescriptor? {
         if let id { return windowDescriptors.first { $0.id == id && $0.kind != .menuBarExtra } }

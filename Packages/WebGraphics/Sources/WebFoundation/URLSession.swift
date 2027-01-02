@@ -434,7 +434,7 @@ public func ~= (code: URLError.Code, error: any Error) -> Bool {
     return false
 }
 
-public struct URLError: Error, Hashable, @unchecked Sendable, CustomStringConvertible, LocalizedError {
+public struct URLError: Error, Hashable, @unchecked Sendable, CustomStringConvertible, LocalizedError, CustomNSError {
     public struct Code: RawRepresentable, Hashable, Sendable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
@@ -507,6 +507,9 @@ public struct URLError: Error, Hashable, @unchecked Sendable, CustomStringConver
     }
 
     public var errorCode: Int { code.rawValue }
+    /// Bridged to `NSError` in Foundation's URL domain with its code and user info, as Foundation's is.
+    public static var errorDomain: String { NSURLErrorDomain }
+    public var errorUserInfo: [String: Any] { userInfo }
     public var failingURL: URL? { userInfo["NSErrorFailingURLKey"] as? URL }
     /// The address that failed, as text.
     public var failureURLString: String? { userInfo["NSErrorFailingURLStringKey"] as? String ?? failingURL?.absoluteString }

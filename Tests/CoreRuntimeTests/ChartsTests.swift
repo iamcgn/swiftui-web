@@ -313,6 +313,116 @@ import Charts
         #expect(scale.domain == 10...15)
     }
 
+    /// `chartScrollPosition(initialX:)` with a category on a scrollable axis of categories: the
+    /// visible length's categories from that one fill the axis, the others lie outside it and
+    /// have no marks, as Apple's chart starts scrolled to the category.
+    @Test func aScrollableAxisOfCategoriesStartsAtTheInitialCategory() {
+        let names = ["A", "B", "C", "D", "E", "F"]
+        let chart = Chart {
+            ForEach(names, id: \.self) { name in BarMark(x: .value("Name", name), y: .value("Amount", 1.0)) }
+        }
+        .chartYAxis(.hidden).chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 2).chartScrollPosition(initialX: "C")
+        let (_, commands) = render(chart, size: CGSize(width: 160, height: 100))
+        #expect(drawn(commands) == ["C", "D"])
+
+        var configuration = _ChartConfiguration()
+        configuration.scrollableAxes = .horizontal
+        configuration.xVisibleLength = 2
+        configuration.xScrollCategory = "E"
+        let model = _ChartModel(records: records {
+            ForEach(names, id: \.self) { name in BarMark(x: .value("Name", name), y: .value("Amount", 1.0)) }
+        }, configuration: configuration)
+        // "E" would leave one band empty at the end, so the window stops at the last two.
+        #expect(model.x.categoryWindow?.start == 4 && model.x.categoryWindow?.count == 2)
+        #expect(model.x.fraction(of: .category("E")) == 0.25 && model.x.fraction(of: .category("F")) == 0.75)
+        #expect(model.x.value(at: 0.6) == .category("F"))
+        // Without a visible length every category shows, even with an initial category.
+        configuration.xVisibleLength = nil
+        let all = _ChartModel(records: records {
+            ForEach(names, id: \.self) { name in BarMark(x: .value("Name", name), y: .value("Amount", 1.0)) }
+        }, configuration: configuration)
+        #expect(all.x.categoryWindow == nil)
+    }
+
+    @Observable final class ScrollPick: @unchecked Sendable { var category = "C" }
+
+    /// A chart of six categories, two in view, whose scroll position binding holds a category.
+    struct CategoryScroller: View {
+        let pick: ScrollPick
+        var body: some View {
+            let current = pick.category
+            Chart {
+                ForEach(["A", "B", "C", "D", "E", "F"], id: \.self) { name in BarMark(x: .value("Name", name), y: .value("Amount", 1.0)) }
+            }
+            .chartYAxis(.hidden).chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 2)
+            .chartScrollPosition(x: Binding(get: { current }, set: { pick.category = $0 }))
+            .frame(width: 160, height: 100)
+            ._probe("chart")
+        }
+    }
+
+    /// `chartScrollPosition(x:)` with a category binding on a scrollable axis of categories:
+    /// the window starts at the binding's category, setting the binding scrolls there, and a
+    /// drag sets the binding to the category the window then starts at.
+    @Test func aCategoryScrollPositionBindingIsFollowed() throws {
+        let pick = ScrollPick()
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(CategoryScroller(pick: pick))
+        let size = CGSize(width: 160, height: 100)
+        runtime.layout(in: size)
+        #expect(drawn(runtime.render(scale: 2).commands) == ["C", "D"])
+        pick.category = "E"
+        runtime.layout(in: size)
+        #expect(drawn(runtime.render(scale: 2).commands) == ["E", "F"])
+        // Dragging right by about half the plot's width shows the category before.
+        let chart = try #require(runtime.probeFrames["chart"])
+        let start = CGPoint(x: chart.midX - 40, y: chart.minY + 20)
+        runtime.pointerDown(at: start)
+        runtime.pointerMoved(to: CGPoint(x: start.x + 10, y: start.y))
+        runtime.pointerMoved(to: CGPoint(x: start.x + 80, y: start.y))
+        runtime.pointerUp(at: CGPoint(x: start.x + 80, y: start.y))
+        #expect(pick.category == "D")
+        runtime.layout(in: size)
+        // A long drag right stops at the first category.
+        runtime.pointerDown(at: start)
+        runtime.pointerMoved(to: CGPoint(x: start.x + 10, y: start.y))
+        // (About 70 points moves one category, so from D this is well past the first.)
+        runtime.pointerMoved(to: CGPoint(x: start.x + 320, y: start.y))
+        runtime.pointerUp(at: CGPoint(x: start.x + 320, y: start.y))
+        #expect(pick.category == "A")
+        runtime.layout(in: size)
+        #expect(drawn(runtime.render(scale: 2).commands) == ["A", "B"])
+    }
+
+    /// `chartScrollPosition(initialY:)` on a scrollable axis of dates with a visible length,
+    /// which runs down the axis: the window starts at the date, and at rest (no start) at the
+    /// earliest date, the top. Without a visible length the axis shows its whole domain.
+    @Test func aScrollableDateYAxisStartsAtTheInitialDate() {
+        let day = 86_400.0
+        func model(start: Date?, length: Double? = 7 * 86_400) -> _ChartModel {
+            var configuration = _ChartConfiguration()
+            configuration.scrollableAxes = .vertical
+            configuration.yVisibleLength = length
+            configuration.yScrollStart = start?.timeIntervalSinceReferenceDate
+            var model = _ChartModel(records: records {
+                ForEach(0..<30, id: \.self) { i in
+                    PointMark(x: .value("Steps", Double(i % 5)), y: .value("Day", Date(timeIntervalSinceReferenceDate: Double(i) * day)))
+                }
+            }, configuration: configuration)
+            _ChartModel.finish(&model.y, length: 200, marks: nil, fixedDomain: false)
+            return model
+        }
+        let started = model(start: Date(timeIntervalSinceReferenceDate: 10 * day))
+        #expect(started.y.kind == .temporal && started.y.window != nil)
+        #expect(started.y.domain == (10 * day)...(17 * day), "\(started.y.domain)")
+        let atRest = model(start: nil)
+        let whole = atRest.y.wholeDomain ?? atRest.y.domain
+        #expect(atRest.y.domain == whole.lowerBound...(whole.lowerBound + 7 * day), "\(atRest.y.domain)")
+        let unwindowed = model(start: Date(timeIntervalSinceReferenceDate: 10 * day), length: nil)
+        #expect(unwindowed.y.window == nil && unwindowed.y.wholeDomain == nil)
+    }
+
     /// A mark's shadow, blur and clip shape reach the canvas, and a style aligned with the
     /// plot area fills the plot through the mark's outline (`charts/mark-effects`).
     @Test func marksTakeEffects() {

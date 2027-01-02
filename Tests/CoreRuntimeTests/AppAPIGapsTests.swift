@@ -75,7 +75,7 @@ import WebCombine
         #expect(transition.effects(insertion: true).isIdentity)
     }
 
-    // Harbour's IndicatorsKit: `.transition(.blurReplace)` fades and scales (the blur is not painted).
+    // Harbour's IndicatorsKit: `.transition(.blurReplace)` fades and scales (and blurs: CustomTransitionTests).
     @Test func blurReplaceFadesAndScales() {
         let downUp = AnyTransition.blurReplace
         #expect(downUp.effects(insertion: true).fades && downUp.effects(insertion: true).scale == 0.8)

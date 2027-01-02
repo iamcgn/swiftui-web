@@ -77,6 +77,45 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["row"]?.width == 40 && !r.isAnimating)
     }
 
+    struct ErasedRow: View {
+        let model: Model
+        var body: some View {
+            AnyLayout(Gapped(gap: model.gap)) {
+                Color.red.frame(width: 20, height: 10)._probe("a")
+                Color.blue.frame(width: 20, height: 10)._probe("b")
+            }
+            ._probe("row")
+        }
+    }
+
+    /// `AnyLayout` forwards the erased layout's animatable data, so its parameters tween
+    /// through the erasure as they do unerased.
+    @Test func anErasedLayoutsParametersTween() {
+        var erased = AnyLayout(Gapped(gap: 10))
+        #expect(erased.animatableData == AnyLayout.AnimatableData(CGFloat(10)))
+        erased.animatableData = AnyLayout.AnimatableData(CGFloat(25))
+        #expect((erased.base as? Gapped)?.gap == 25)
+        let halfway = AnyLayout.AnimatableData(CGFloat(10)).interpolated(towards: AnyLayout.AnimatableData(CGFloat(30)), amount: 0.5)
+        #expect(halfway == AnyLayout.AnimatableData(CGFloat(20)) && AnyLayout.AnimatableData.zero == AnyLayout.AnimatableData(CGFloat(0)))
+        // Data of two layout types don't combine: nothing tweens between them.
+        #expect((AnyLayout.AnimatableData(CGFloat(10)) - AnyLayout.AnimatableData(EmptyAnimatableData())).magnitudeSquared == 0)
+
+        let model = Model()
+        let r = Runtime()
+        r.mount(ErasedRow(model: model))
+        layout(r)
+        #expect(r.probeFrames["row"]?.width == 50)
+        withAnimation(.linear(duration: 1)) { model.gap = 30 }
+        layout(r)
+        #expect(r.isAnimating && r.probeFrames["row"]?.width == 50)
+        r.advanceAnimations(elapsed: 0.5)
+        layout(r)
+        #expect(r.probeFrames["row"]?.width == 60 && r.probeFrames["b"]?.minX == r.probeFrames["a"]!.minX + 40)
+        r.advanceAnimations(elapsed: 0.5)
+        layout(r)
+        #expect(r.probeFrames["row"]?.width == 70 && !r.isAnimating)
+    }
+
     @Test func cachesAreMadeOnceAndUpdated() {
         Gapped.made = 0
         Gapped.updated = 0

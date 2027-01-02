@@ -32,8 +32,10 @@ def brace_delta(line):
 
 
 PREVIEW = re.compile(r'^#Preview\((.*)\)\s*\{\s*$')
+# A public `PreviewProvider` at file scope (the gallery's module can name only public types).
+PROVIDER = re.compile(r'^public\s+struct\s+(\w+)\s*:\s*(?:[\w.]+\s*,\s*)*PreviewProvider\b')
 
-fixtures, files, previews = [], {}, []
+fixtures, files, previews, providers = [], {}, [], []
 for path in sorted(p for source in sources for p in source.rglob("*.swift")):
     lines = path.read_text().split("\n")
     rel = path.relative_to(root).as_posix()
@@ -57,6 +59,10 @@ for path in sorted(p for source in sources for p in source.rglob("*.swift")):
                 depth += brace_delta(lines[end])
             body = "\n".join(lines[index + 1:end])
             previews.append((rel, index + 1, name, traits, body))
+            continue
+        provider = PROVIDER.match(line)
+        if provider:
+            providers.append(provider.group(1))
             continue
         m = DECL.match(line)
         if not m: continue
@@ -112,12 +118,15 @@ with out.open("w") as f:
     f.write('            let header = record.prefix { $0 != "\\n" }\n')
     f.write("            return (String(header), String(record.dropFirst(header.count + 1)))\n        }\n    }\n}\n\n")
     # The preview index: the fixtures' `#Preview` blocks as `_Preview`s the gallery registers.
-    f.write("/// The fixtures' `#Preview` blocks (sw-previews): the wasm build reads no conformance records,\n")
-    f.write("/// so the gallery registers these with `_PreviewRegistry`.\n")
+    f.write("/// The fixtures' `#Preview` blocks and `PreviewProvider`s (sw-previews): the wasm build reads no\n")
+    f.write("/// conformance records, so the gallery registers these with `_PreviewRegistry`.\n")
     f.write("enum GeneratedPreviews {\n    @MainActor static let all: [_Preview] = [\n")
     for rel, line, name, traits, body in previews:
         common = min((len(l) - len(l.lstrip()) for l in body.split("\n") if l.strip()), default=0)
         indented = "\n".join(("            " + l[common:]) if l.strip() else "" for l in body.split("\n"))
         f.write(f'        _Preview(name: {name}, traits: {traits}, file: "{rel}", line: {line}) {{\n{indented}\n        }},\n')
-    f.write("    ]\n}\n")
-print(f"{len(fixtures)} fixture sources and {len(previews)} previews from {len(files)} files -> {out.relative_to(root)} and {asset.relative_to(root)}", file=sys.stderr)
+    f.write("    ]\n")
+    for provider in providers:
+        f.write(f"        + _PreviewRegistry.previews(of: {provider}.self)\n")
+    f.write("}\n")
+print(f"{len(fixtures)} fixture sources and {len(previews) + len(providers)} previews from {len(files)} files -> {out.relative_to(root)} and {asset.relative_to(root)}", file=sys.stderr)

@@ -297,9 +297,9 @@ extension PushTransition: Transition, _AnyTransitionConvertible {
 }
 
 extension BlurReplaceTransition: Transition, _AnyTransitionConvertible {
-    /// Fades and scales, as `AnyTransition.blurReplace(_:)` does; the blur is not painted.
+    /// Blurs, scales and fades, as `AnyTransition.blurReplace(_:)` does.
     public func body(content: Content, phase: TransitionPhase) -> some View {
-        _anyTransition._body(content, phase: phase)
+        _anyTransition._body(content.blur(radius: phase.isIdentity ? 0 : Self.blurRadius), phase: phase)
     }
     nonisolated package var _anyTransition: AnyTransition { .blurReplace(configuration) }
 }
@@ -368,7 +368,7 @@ extension Transition where Self == PushTransition {
 }
 
 extension Transition where Self == BlurReplaceTransition {
-    /// Blurs and scales the view as it is inserted and removed (fades and scales here).
+    /// Blurs, scales and fades the view as it is inserted and removed.
     public static var blurReplace: BlurReplaceTransition { BlurReplaceTransition() }
     /// The blur replace transition with `configuration`'s scaling.
     public static func blurReplace(_ configuration: BlurReplaceTransition.Configuration = .downUp) -> BlurReplaceTransition {

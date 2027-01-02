@@ -14,11 +14,13 @@ extension ViewNode {
         guard old != new else { return }
         if let animation = runtime.effectiveUpdateAnimation(for: self) {
             let presentation = self.presentation ?? NodePresentation()
-            presentation.effect = Tween(from: old, to: new, animation: animation, start: runtime.animationClock)
+            presentation.effect = Tween(from: old, to: new, animation: animation, start: runtime.animationClock,
+                                        velocity: runtime.takeVelocity(of: self, .effect))
             self.presentation = presentation
             runtime.register(animating: self)
         } else {
             presentation?.effect = nil
+            runtime.trackVelocity(of: self, .effect, value: new)
         }
     }
 

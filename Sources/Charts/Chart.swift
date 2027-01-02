@@ -156,12 +156,12 @@ extension _ChartBody {
         guard let behavior = configuration.scrollTargetBehavior, let origin = dragOrigin else { return }
         let axes = configuration.scrollableAxes
         let x = axes.contains(.horizontal) ? _ChartScrollAxis(proxy.model.x, points: area.width, fromEnd: false) : nil
-        let y = axes.contains(.vertical) ? _ChartScrollAxis(proxy.model.y, points: area.height, fromEnd: true) : nil
+        let y = axes.contains(.vertical) ? _ChartScrollAxis(proxy.model.y, points: area.height, fromEnd: proxy.model.y.kind == .quantitative) : nil
         guard x != nil || y != nil else { return }
         // The content follows the finger, so a throw to the left moves the x window later and a
         // throw down moves the y window higher (its offset from the top smaller).
         let restX = x.map { $0.clamped(Double(origin.x) - Double(drag.predictedEndTranslation.width) / $0.pointsPerValue) }
-        let restY = y.map { $0.clamped(Double(origin.y) + Double(drag.predictedEndTranslation.height) / $0.pointsPerValue) }
+        let restY = y.map { $0.clamped(Double(origin.y) + ($0.fromEnd ? 1 : -1) * Double(drag.predictedEndTranslation.height) / $0.pointsPerValue) }
         let rest = CGRect(x: x.flatMap { axis in restX.map { axis.offset(ofStart: $0) } } ?? 0,
                           y: y.flatMap { axis in restY.map { axis.offset(ofStart: $0) } } ?? 0,
                           width: area.width, height: area.height)
@@ -190,6 +190,8 @@ extension _ChartBody {
         let configuration = self.configuration
         let model = self.model
         func window(_ scale: _Scale, length: Double?, start: Double?, fromEnd: Bool) -> (start: Double, length: Double, low: Double, high: Double)? {
+            // An axis of categories scrolls by categories, its start an index.
+            if let shown = scale.categoryWindow { return (shown.start, shown.count, 0, Double(scale.categories.count)) }
             guard scale.kind != .nominal else { return nil }
             let low = scale.domain.lowerBound, high = scale.domain.upperBound
             let shown = min(length.flatMap { $0 > 0 ? $0 : nil } ?? (high - low) / 3, high - low)
@@ -197,17 +199,36 @@ extension _ChartBody {
             return (start ?? (fromEnd ? high - shown : low), shown, low, high)
         }
         let x = configuration.scrollableAxes.contains(.horizontal) ? window(model.x, length: configuration.xVisibleLength, start: configuration.xScrollStart, fromEnd: false) : nil
-        let y = configuration.scrollableAxes.contains(.vertical) ? window(model.y, length: configuration.yVisibleLength, start: configuration.yScrollStart, fromEnd: true) : nil
+        // Numbers run up a vertical axis; dates and categories run down it, so dragging down
+        // shows earlier ones.
+        let yRunsUp = model.y.kind == .quantitative
+        let y = configuration.scrollableAxes.contains(.vertical) ? window(model.y, length: configuration.yVisibleLength, start: configuration.yScrollStart, fromEnd: yRunsUp) : nil
         let origin = dragOrigin ?? CGPoint(x: x?.start ?? 0, y: y?.start ?? 0)
         if dragOrigin == nil { dragOrigin = origin }
         if let x, area.width > 0 {
             let start = min(max(Double(origin.x) - Double(translation.width) / Double(area.width) * x.length, x.low), x.high - x.length)
-            if let binding = configuration.xScrollBinding { binding.write(start) } else { scrolledX = start }
+            if let binding = configuration.xScrollBinding, !model.x.isNominal { binding.write(start) } else {
+                scrolledX = start
+                if let binding = configuration.xScrollBinding { Self.writeCategory(nearest: start, of: model.x, to: binding) }
+            }
         }
         if let y, area.height > 0 {
-            let start = min(max(Double(origin.y) + Double(translation.height) / Double(area.height) * y.length, y.low), y.high - y.length)
-            if let binding = configuration.yScrollBinding { binding.write(start) } else { scrolledY = start }
+            let moved = Double(translation.height) / Double(area.height) * y.length
+            let start = min(max(Double(origin.y) + (yRunsUp ? moved : -moved), y.low), y.high - y.length)
+            if let binding = configuration.yScrollBinding, !model.y.isNominal { binding.write(start) } else {
+                scrolledY = start
+                if let binding = configuration.yScrollBinding { Self.writeCategory(nearest: start, of: model.y, to: binding) }
+            }
         }
+    }
+
+    /// A scroll along an axis of categories sets the binding to the category its window starts
+    /// nearest (the start is an index into the categories, fractional while the drag moves).
+    private static func writeCategory(nearest start: Double, of scale: _Scale, to binding: _ChartScrollBinding) {
+        let categories = scale.categories
+        guard !categories.isEmpty, start.isFinite else { return }
+        let category = categories[min(max(Int(start.rounded()), 0), categories.count - 1)]
+        if binding.readCategory() != category { binding.writeCategory(category) }
     }
 }
 
@@ -228,6 +249,14 @@ struct _ChartBody: View {
         var configuration = givenConfiguration
         if let start = configuration.xScrollBinding?.read() ?? scrolledX { configuration.xScrollStart = start }
         if let start = configuration.yScrollBinding?.read() ?? scrolledY { configuration.yScrollStart = start }
+        // A drag along an axis of categories starts its window where the drag left it, not at
+        // the initial category any more.
+        if scrolledX != nil { configuration.xScrollCategory = nil }
+        if scrolledY != nil { configuration.yScrollCategory = nil }
+        // On an axis of categories a binding holds a category: the window starts there, unless
+        // a drag's finer start is the one that wrote it (`_ChartModel.categoryWindow`).
+        if let category = configuration.xScrollBinding?.readCategory() { configuration.xScrollCategory = category }
+        if let category = configuration.yScrollBinding?.readCategory() { configuration.yScrollCategory = category }
         let marks = records.filter { $0.kind != .sector }
         // Only rules are measured; the other marks keep both axes.
         guard !marks.isEmpty, marks.allSatisfy({ $0.kind == .rule }) else { return configuration }
@@ -960,7 +989,7 @@ package struct _ChartPainter {
             // Along a scrollable axis the marks end at the plot's edges (measured,
             // `charts/axis-styles`: a point on the edge is cut in half; across it, a point on
             // the plot's top is whole).
-            let across = model.x.window != nil, down = model.y.window != nil
+            let across = model.x.window != nil || model.x.categoryWindow != nil, down = model.y.window != nil || model.y.categoryWindow != nil
             let whole = context
             if across || down {
                 let far: CGFloat = 100_000

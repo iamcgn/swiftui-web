@@ -52,6 +52,23 @@ package enum _ZoneRule: Hashable, Sendable {
         }
     }
 
+    /// An instant near `utc` in the zone's standard time, or in its daylight-saving time when
+    /// `daylight`: `utc` itself when it is one, else the 1st of January or of July of its year
+    /// (a zone that saves daylight does so on one of the two, in either hemisphere), else `utc`
+    /// (a zone that saves none has no daylight time to name). The host names the form in force at
+    /// an instant; Foundation names a zone's standard and daylight forms whatever the date.
+    package func nameInstant(daylight: Bool, near utc: Double) -> Double {
+        guard case .named = self else { return utc }
+        func fits(_ time: Double) -> Bool { (offset(at: time) != standardOffset(at: time)) == daylight }
+        if fits(utc) { return utc }
+        let year = _Gregorian.civil(days: _Gregorian.dayNumber(seconds: utc)).year
+        for month in [1, 7] {
+            let time = _Gregorian.seconds(days: _Gregorian.days(year: year, month: month, day: 1))
+            if fits(time) { return time }
+        }
+        return utc
+    }
+
     /// The next instant the offset changes after `utc`, within the following two years.
     package func nextTransition(after utc: Double) -> Double? {
         guard case .named(let identifier) = self else { return nil }

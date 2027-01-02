@@ -277,10 +277,7 @@ public struct simd_quatf: Sendable, Equatable, CustomStringConvertible {
 
 // MARK: Functions
 
-public func simd_make_float3(_ x: Float, _ y: Float, _ z: Float) -> simd_float3 { simd_float3(x, y, z) }
-public func simd_make_float3(_ v: simd_float4) -> simd_float3 { simd_float3(v.x, v.y, v.z) }
-public func simd_make_float4(_ x: Float, _ y: Float, _ z: Float, _ w: Float) -> simd_float4 { simd_float4(x, y, z, w) }
-public func simd_make_float4(_ v: simd_float3, _ w: Float) -> simd_float4 { simd_float4(v, w) }
+// `simd_make_float3`, `simd_make_float4` and the other constructors are in SIMDVectorNames.swift.
 
 public func simd_mul(_ m: simd_float3x3, _ v: simd_float3) -> simd_float3 { m * v }
 public func simd_mul(_ m: simd_float4x4, _ v: simd_float4) -> simd_float4 { m * v }

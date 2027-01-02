@@ -324,7 +324,13 @@ public struct _ChangedGesture<G: Gesture>: Gesture {
     public var body: Never { fatalError() }
     @MainActor public func _makeRecognizer() -> _GestureRecognizer<G.Value> {
         let recognizer = base._makeRecognizer()
-        recognizer.changedHandlers.append(action)
+        // The changes the action makes track velocity, as SwiftUI's `onChanged` callbacks do,
+        // so an animation that ends the interaction (a spring in `onEnded`) starts moving as
+        // the finger did (`Transaction.tracksVelocity`).
+        let action = action
+        recognizer.changedHandlers.append { value in
+            withTransaction(\.tracksVelocity, true) { action(value) }
+        }
         return recognizer
     }
 }
@@ -378,7 +384,10 @@ public struct GestureStateGesture<Base: Gesture, State>: Gesture {
         let update: @MainActor (Base.Value, inout State, inout Transaction) -> Void = body
         recognizer.changedHandlers.append { value in
             var current = state.wrappedValue
+            // An `updating` callback's transaction tracks velocity from the start, as SwiftUI's
+            // does (`Transaction.tracksVelocity`); the callback may change it.
             var transaction = Transaction()
+            transaction.tracksVelocity = true
             update(value, &current, &transaction)
             state._set(current, transaction: transaction)
         }

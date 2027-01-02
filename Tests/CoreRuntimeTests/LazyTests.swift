@@ -48,6 +48,43 @@ private struct Pinned: View {
     }
 }
 
+/// A row whose state object counts how often it is made, with its appear and disappear.
+private final class TrackedModel: ObservableObject {
+    nonisolated(unsafe) static var made: [Int: Int] = [:]
+    nonisolated(unsafe) static var events: [String] = []
+    init(_ index: Int) { Self.made[index, default: 0] += 1 }
+}
+
+private struct TrackedRow: View {
+    let index: Int
+    @StateObject private var model: TrackedModel
+    init(index: Int) {
+        self.index = index
+        _model = StateObject(wrappedValue: TrackedModel(index))
+    }
+    var body: some View {
+        Color.blue.frame(width: 100, height: 20)._probe("t\(index)")
+            .onAppear { TrackedModel.events.append("appear \(index)") }
+            .onDisappear { TrackedModel.events.append("disappear \(index)") }
+    }
+}
+
+private struct TrackedRows: View {
+    let target: Target
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<200, id: \.self) { index in TrackedRow(index: index).id(index) }
+                }
+            }
+            .onChange(of: target.id) { _, id in
+                if let id { proxy.scrollTo(id, anchor: .top) }
+            }
+        }
+    }
+}
+
 @Suite @MainActor struct LazyTests {
     private let size = CGSize(width: 300, height: 200)
 
@@ -114,6 +151,54 @@ private struct Pinned: View {
         // Probes read geometry, so a fixture scroll always lays out; the rows ahead are created.
         #expect(runtime.fullLayoutCount > layouts)
         #expect(runtime.probeFrames["row20"] != nil)
+    }
+
+    /// SwiftUI releases a lazy stack's elements once they are well out of view: their state
+    /// goes (a state object is made again when the row comes back) and `onDisappear` runs,
+    /// after the row's `onAppear`. What is in view does not move, and a reader scroll still
+    /// reaches a released row.
+    @Test func releasesRowsScrolledWellOutOfView() {
+        TrackedModel.made = [:]
+        TrackedModel.events = []
+        let target = Target()
+        let runtime = Runtime()
+        runtime.mount(TrackedRows(target: target))
+        runtime.layout(in: size)
+        runtime.flush()
+        #expect(TrackedModel.made[0] == 1 && TrackedModel.made[19] == 1 && TrackedModel.made[20] == nil)
+        // 1 000 down: rows 40–69 are made (a viewport either side of the visible 50–59); rows
+        // 0–19, more than two viewports above, are released.
+        runtime.scrollWheel(by: CGSize(width: 0, height: 1000), at: CGPoint(x: 150, y: 100))
+        runtime.layout(in: size)
+        runtime.flush()
+        #expect(runtime.probeFrames["t50"]?.minY == 0)
+        #expect(runtime.probeFrames["t59"]?.minY == 180)
+        let events = TrackedModel.events
+        #expect(events.contains("disappear 0") && events.contains("disappear 19"))
+        #expect(!events.contains("disappear 40") && !events.contains("disappear 50"))
+        let appeared = events.firstIndex(of: "appear 0"), disappeared = events.firstIndex(of: "disappear 0")
+        #expect(appeared != nil && disappeared != nil && appeared! < disappeared!)
+        // Laid out again at the same offset, the rows in view stay put; the released rows are
+        // placeholders now, placed with no probe of their own.
+        runtime.layout(in: CGSize(width: 300, height: 201))
+        runtime.layout(in: size)
+        #expect(runtime.probeFrames["t50"]?.minY == 0)
+        #expect(runtime.probeFrames["t0"] == nil && runtime.probeFrames["t19"] == nil)
+        // Back at the top: row 0 is made afresh, with a new state object; the rows near 50 go.
+        runtime.scrollWheel(by: CGSize(width: 0, height: -1000), at: CGPoint(x: 150, y: 100))
+        runtime.layout(in: size)
+        runtime.flush()
+        #expect(runtime.probeFrames["t0"]?.minY == 0)
+        #expect(TrackedModel.made[0] == 2 && TrackedModel.made[50] == 1)
+        #expect(TrackedModel.events.contains("disappear 50"))
+        // A reader scroll reaches a row released earlier (or never made) where it belongs.
+        target.id = 55
+        runtime.layout(in: size)
+        #expect(runtime.probeFrames["t55"]?.minY == 0)
+        #expect(TrackedModel.made[55] == 2)
+        target.id = 150
+        runtime.layout(in: size)
+        #expect(runtime.probeFrames["t150"]?.minY == 0)
     }
 
     @Test func pinsHeadersAndFooters() {

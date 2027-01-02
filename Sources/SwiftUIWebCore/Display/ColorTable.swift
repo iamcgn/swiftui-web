@@ -139,18 +139,21 @@ extension Color {
         case .system(.accentColor):
             // The app's accent: its catalog's `AccentColor` set (Xcode's ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME)
             // when it has one, the platform's blue otherwise.
-            base = environment.assetCatalog.color(named: "AccentColor", scheme: environment.colorScheme, idiom: environment.assetIdiom)
+            base = environment.assetCatalog.color(named: "AccentColor", scheme: environment.colorScheme, idiom: environment.assetIdiom,
+                                                  displayP3: environment._displaySupportsP3)
                 ?? environment.platformProfile.resolve(.accentColor, scheme: environment.colorScheme)
         case .system(let system):
             base = environment.platformProfile.resolve(system, scheme: environment.colorScheme)
         case .named(let name):
-            if let reference = environment.assetCatalog.colorReference(named: name, scheme: environment.colorScheme, idiom: environment.assetIdiom),
+            if let reference = environment.assetCatalog.colorReference(named: name, scheme: environment.colorScheme, idiom: environment.assetIdiom,
+                                                                       displayP3: environment._displaySupportsP3),
                let system = Color.SystemColor(catalogReference: reference) {
                 // A colour set that names a system colour is that colour, here and now (#1063).
                 base = Color(storage: .system(system)).resolve(in: environment)
             } else {
                 // A missing colour set draws nothing (an assumption, see Docs/elements/Image.md).
-                base = environment.assetCatalog.color(named: name, scheme: environment.colorScheme, idiom: environment.assetIdiom) ?? .clear
+                base = environment.assetCatalog.color(named: name, scheme: environment.colorScheme, idiom: environment.assetIdiom,
+                                                      displayP3: environment._displaySupportsP3) ?? .clear
             }
         case .dynamic(let light, let dark):
             base = environment.colorScheme == .dark ? dark : light

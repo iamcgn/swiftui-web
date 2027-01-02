@@ -21,22 +21,11 @@ package struct PrivacySensitiveKey: EnvironmentKey {
     package static let defaultValue = false
 }
 
-package struct PrivacyPlainLayoutKey: EnvironmentKey {
-    package static let defaultValue = true
-}
-
 package struct PlaceholderInkKey: EnvironmentKey {
     package static let defaultValue: Color? = nil
 }
 
 extension EnvironmentValues {
-    /// Whether privacy-sensitive content keeps its plain layout under the bars: only when
-    /// `privacySensitive` was applied to the text or control itself (redacted/privacy-nesting).
-    package var _privacyKeepsPlainLayout: Bool {
-        get { self[PrivacyPlainLayoutKey.self] }
-        set { self[PrivacyPlainLayoutKey.self] = newValue }
-    }
-
     /// The colour a control gives its label's placeholder bars, alpha included (a prominent
     /// button's white, a segment's title ink); nil: the placeholder ink.
     package var _placeholderInk: Color? {
@@ -59,17 +48,17 @@ extension EnvironmentValues {
     /// spaces at their own): the placeholder reason on content that is not privacy-sensitive
     /// (measured: a `privacySensitive` text under `.placeholder` alone draws as itself).
     ///
-    /// Under the privacy reason, sensitive content takes the placeholder layout too unless
-    /// `privacySensitive` sits on the text or control itself (redacted/privacy-nesting, macOS
-    /// 27.0.1: "Bordered" is 56 wide marked itself and 50.5 inside a marked stack, group or
-    /// padding; a button 80 and 74.5).
+    /// Under the privacy reason, sensitive content takes the placeholder layout too, wherever the
+    /// mark sits (redacted/privacy-nesting, macOS 27.0.1: "Bordered" is 50.5 wide inside a marked
+    /// stack and its bar 50 marked itself), except while the `privacySensitive` modifier measures
+    /// it as it is unredacted for its own frame (`_PrivacyMeasurement`).
     package var _usesPlaceholderLayout: Bool {
         if redactionReasons.contains(.placeholder) && !_isPrivacySensitive { return true }
-        return redactionReasons.contains(.privacy) && _isPrivacySensitive && !_privacyKeepsPlainLayout
+        return redactionReasons.contains(.privacy) && _isPrivacySensitive && !_PrivacyMeasurement.unredacted
     }
 
     /// Whether text and images draw as placeholder bars: the placeholder layout, or the privacy
-    /// reason on privacy-sensitive content (which keeps its plain layout under the bars).
+    /// reason on privacy-sensitive content.
     package var _drawsPlaceholders: Bool {
         _usesPlaceholderLayout || (redactionReasons.contains(.privacy) && _isPrivacySensitive)
     }
@@ -91,13 +80,11 @@ extension View {
         environment(\.redactionReasons, RedactionReasons())
     }
 
-    /// Marks the view as containing sensitive data, redacted under the privacy reason.
+    /// Marks the view as containing sensitive data, redacted under the privacy reason: the
+    /// content takes the placeholder layout, centred in the size it has unredacted, which the
+    /// view keeps (Docs/elements/Redaction.md, "Where privacySensitive sits").
     nonisolated public func privacySensitive(_ sensitive: Bool = true) -> some View {
-        // A text, an image or a view with a body of its own (a button, a toggle, a label)
-        // marked directly, or through environment modifiers such as `font`, keeps its plain
-        // layout; inside a marked stack, group or padding it takes the placeholder layout.
-        let direct = _privacyMarkKeepsPlainLayout(Self.self)
-        return environment(\._isPrivacySensitive, sensitive).environment(\._privacyKeepsPlainLayout, direct)
+        environment(\._isPrivacySensitive, sensitive).modifier(_PrivacySensitiveLayout(sensitive: sensitive))
     }
 }
 
@@ -173,24 +160,25 @@ package enum _Placeholder {
     }
 }
 
-/// Whether a view marked `privacySensitive` keeps its plain layout under the privacy reason
-/// (Docs/elements/Redaction.md, "Where privacySensitive sits").
-package protocol _PrivacyLayoutDeciding {
-    static var _privacyKeepsPlainLayout: Bool { get }
+/// `privacySensitive(_:)`'s own frame (`PrivacySensitiveNode`): under the privacy reason the
+/// marked view keeps the size its content has unredacted and centres the redacted content in it
+/// (macOS 27.0.1: a text marked itself has a 56 pt frame around a 50 pt bar, a button an 80 pt
+/// frame around a 74.5 pt bezel, a marked `VStack` 56 with its 50.5 pt text 2.75 in).
+public struct _PrivacySensitiveLayout: Equatable {
+    package let sensitive: Bool
+    package init(sensitive: Bool) { self.sensitive = sensitive }
 }
 
-package protocol _EnvironmentWritingModifier {}
-extension _EnvironmentKeyWritingModifier: _EnvironmentWritingModifier {}
-extension _EnvironmentKeyTransformModifier: _EnvironmentWritingModifier {}
-
-extension ModifiedContent: _PrivacyLayoutDeciding {
-    package static var _privacyKeepsPlainLayout: Bool {
-        guard Modifier.self is any _EnvironmentWritingModifier.Type, let content = Content.self as? any View.Type else { return false }
-        return _privacyMarkKeepsPlainLayout(content)
+extension _PrivacySensitiveLayout: ViewModifier {
+    public typealias Body = Never
+    public static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
+        PrivacySensitiveNode(context)
     }
 }
 
-package func _privacyMarkKeepsPlainLayout<V: View>(_ type: V.Type) -> Bool {
-    if let deciding = type as? any _PrivacyLayoutDeciding.Type { return deciding._privacyKeepsPlainLayout }
-    return V.self == Text.self || V.self == Image.self || V.Body.self != Never.self
+/// Set while a `privacySensitive` view measures its content as it is unredacted: sensitive
+/// content then lays out plainly (`_usesPlaceholderLayout`). Layout runs on the main actor and
+/// the flag is set and cleared within one synchronous measurement.
+package enum _PrivacyMeasurement {
+    nonisolated(unsafe) package static var unredacted = false
 }

@@ -49,6 +49,18 @@ extension Group: Commands where Content: Commands {
     nonisolated public var _commandMenus: [_CommandMenuData] { content._commandMenus }
 }
 
+/// A group of rotor entries: its entries join the enclosing rotor's, in order (SwiftUI's
+/// `Group: AccessibilityRotorContent`, used to share an `if` or a `ForEach` over several).
+extension Group: AccessibilityRotorContent where Content: AccessibilityRotorContent {
+    /// Creates a group of rotor content.
+    public init(@AccessibilityRotorContentBuilder content: () -> Content) {
+        self.init(_content: content())
+    }
+
+    public var body: Never { return fatalError("Group has no body") }
+    nonisolated public var _rotorEntries: [_AccessibilityRotor.Entry] { content._rotorEntries }
+}
+
 /// A group of scenes: its windows are its content's, as if the scenes sat in the enclosing
 /// builder (SwiftUI's `Group: Scene`, used to share a scene modifier or an `if` over several).
 extension Group: Scene where Content: Scene {

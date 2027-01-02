@@ -12,7 +12,7 @@ Apple docs: [Preview(_:body:)](https://developer.apple.com/documentation/swiftui
 | `PreviewModifier` (`makeSharedContext`, `body(content:context:)`), `PreviewModifierContent` | implemented: `_PreviewHost` awaits each modifier's shared context once and wraps the body |
 | `_PreviewRegistry.all` | the app's previews: natively the `_PreviewRegistration` conformers read from the loaded images' Swift conformance records (`__TEXT,__swift5_proto`, Apple platforms); on wasm and Linux the ones registered (`_PreviewRegistry.registered`, filled by a generated index) |
 | The gallery | shows the fixtures' `#Preview` blocks as `preview/<name>` fixtures at their fixed layout or 360 × 200 (`scripts/gen-fixture-sources.py` emits `GeneratedPreviews` from the source text; `demo/` previews `Card` and `Card, fixed`) |
-| `PreviewProvider`, `previewLayout`, `previewDevice`, `previewDisplayName`, `PreviewDevice`, `PreviewLayout` | compile; accepted without effect (a `PreviewProvider`'s previews are not listed) |
+| `PreviewProvider`, `previewLayout`, `previewDevice`, `previewDisplayName`, `previewInterfaceOrientation`, `previewContext`, `PreviewDevice`, `PreviewLayout`, `PreviewPlatform` | 2027-01-01: a provider is found as a `#Preview` is (the conformance records natively, `GeneratedPreviews` in the gallery, whose generator lists public providers of the fixtures), and `_PreviewRegistry.previews(of:)` makes one `_Preview` for each view `previews` lists at the top (through `Group`s, lists of views and `ForEach`es). The `preview*` modifiers wrap the view in `_PreviewAttributed`, which draws its content unchanged; `_PreviewAttributes(of:)` reads them through other modifiers, the outermost of each kind winning, into the preview's name, traits (`fixedLayout`, `sizeThatFitsLayout`, the orientation, the device, the contexts) and platform. The gallery sizes a preview by its fixed layout, turns its default card upright for a portrait orientation, and shows it on the iOS profile when the provider's platform, or else its device (an iPhone, iPad or iPod touch), is iOS (`demo/` provider `PreviewCardPreviews`) |
 
 ## Behaviour
 
@@ -44,8 +44,12 @@ registered index without duplicates; the gallery shows `preview/card` and `previ
 
 ## Not yet covered
 
-Listing a `PreviewProvider`'s previews, device and orientation traits with effect, conformance
-records on wasm and Linux (the generated index stands in).
+A device's own size and screen (the gallery shows the platform's profile at the card size), a
+`sizeThatFits` layout in the gallery (a fixture has a size of its own, so the card's is used),
+a preview modifier inside a custom view's body (only modifiers around the listed view are read:
+reading a body needs the runtime), conformance records on wasm and Linux (the generated index
+stands in), and `PreviewProvider`s that are not public in the gallery's index (its module can
+name only public types).
 
 ## @Entry (2026-10-04)
 

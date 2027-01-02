@@ -167,9 +167,15 @@ package indirect enum _PlistValue {
         case let string as Substring: self = .string(String(string))
         case let flag as Bool: self = .bool(flag)
         case let number as NSNumber:
+            // A boolean by what it holds here, where "c" is an Int8's objCType too.
+            #if os(WASI)
+            let boolean = number._webIsBoolean
+            #else
+            let boolean = number.objCType.pointee == 0x63
+            #endif
+            if boolean { self = .bool(number.boolValue); break }
             switch number.objCType.pointee {
-            case 0x63: self = .bool(number.boolValue)
-            case 0x64: self = .real(number.doubleValue)
+            case 0x64, 0x66: self = .real(number.doubleValue)
             case 0x51: self = .unsigned(number.uint64Value)
             default: self = .integer(number.int64Value)
             }

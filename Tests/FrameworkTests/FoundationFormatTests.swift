@@ -90,6 +90,29 @@ extension Locale: CurrencyNaming {}
         #expect(try IntegerParseStrategy(format: IntegerFormatStyle<Int>(locale: english), lenient: true).parse("7") == 7)
     }
 
+    // Not lenient, the text must be written as the style writes it: whole groups, and the
+    // style's own percent sign or currency symbol (Foundation's strict parsing).
+    @Test func strictReadingWantsTheStylesText() throws {
+        #expect(try Double("1,234.5", format: .number.locale(english), lenient: false) == 1234.5)
+        #expect(try Double("1234.5", format: .number.locale(english), lenient: false) == 1234.5)
+        #expect(try Int("1,234,567", format: .number.locale(english), lenient: false) == 1_234_567)
+        #expect(try Double("25%", format: .percent.locale(english), lenient: false) == 0.25)
+        #expect(try Int("25%", format: .percent.locale(english), lenient: false) == 25)
+        #expect(try Double("$12.50", format: .currency(code: "USD").locale(english), lenient: false) == 12.5)
+        #expect(throws: (any Error).self) { try Int("1,23,4", format: .number.locale(english), lenient: false) }
+        #expect(throws: (any Error).self) { try Int("12,34", format: .number.locale(english), lenient: false) }
+        #expect(throws: (any Error).self) { try Double("25", format: .percent.locale(english), lenient: false) }
+        #expect(throws: (any Error).self) { try Double("12.50", format: .currency(code: "USD").locale(english), lenient: false) }
+        let strict = FloatingPointParseStrategy(format: FloatingPointFormatStyle<Double>(locale: english), lenient: false)
+        #expect(!strict.lenient)
+        #expect(throws: (any Error).self) { try strict.parse("1,2,3") }
+        #if os(WASI)
+        // Lenient, grouping separators may stand anywhere between digits (ours; Linux's
+        // Foundation refuses this one even when lenient, so it isn't held to it natively).
+        #expect(try Int("1,23,4", format: .number.locale(english)) == 1234)
+        #endif
+    }
+
     #if os(WASI)
     /// A 64-bit integer past a Double's 53 bits reads back digit for digit.
     @Test func longIntegersReadBackExactly() throws {
@@ -127,6 +150,30 @@ extension Locale: CurrencyNaming {}
         #expect(Decimal(string: "1234")!.formatted(.number.notation(.scientific).locale(english)) == "1.234E3")
         #expect(Decimal(string: "2.25")!.formatted(.number.rounded(rule: .up, increment: 1).locale(english)) == "3")
         #expect(Decimal(string: "2.5")!.formatted(.number.rounded(rule: .down).precision(.fractionLength(0)).locale(english)) == "2")
+    }
+
+    // An amount's sign on a Decimal style too, and the accounting form as the locale writes it:
+    // in parentheses in English, with its minus in German (CLDR's German accounting pattern).
+    @Test func decimalAmountsTakeASignStrategy() {
+        let dollars = Decimal.FormatStyle.Currency(code: "USD").locale(english)
+        #expect(Decimal(string: "-3")!.formatted(dollars.sign(strategy: .accounting)) == "($3.00)")
+        #expect(Decimal(string: "3")!.formatted(dollars.sign(strategy: .always())) == "+$3.00")
+        #expect(Decimal(string: "-3")!.formatted(dollars.sign(strategy: .never)) == "$3.00")
+        let german = Locale(identifier: "de_DE")
+        let euros = Decimal.FormatStyle.Currency(code: "EUR").locale(german).sign(strategy: .accounting)
+        #expect(Decimal(string: "-1234.5")!.formatted(euros) == "-1.234,50\u{00A0}€")
+        #expect((-1234.5).formatted(.currency(code: "EUR").sign(strategy: .accounting).locale(german)) == "-1.234,50\u{00A0}€")
+    }
+
+    // Whole digits at an integer length: zeros before a short value, the highest digits of a
+    // long one dropped, as ICU's integer width writes them.
+    @Test func integerLengths() {
+        #expect(5.formatted(.number.precision(.integerLength(2)).locale(english)) == "05")
+        #expect(12345.formatted(.number.precision(.integerLength(1...3)).locale(english)) == "345")
+        #expect(1234.5.formatted(.number.precision(.integerLength(2)).locale(english)) == "34.5")
+        #expect(7.5.formatted(.number.precision(.integerAndFractionLength(integer: 3, fraction: 2)).locale(english)) == "007.50")
+        #expect(12.0.formatted(.number.precision(.integerAndFractionLength(integerLimits: 1..., fractionLimits: 1...2)).locale(english)) == "12.0")
+        #expect(Decimal(string: "3.25")!.formatted(.number.precision(.integerLength(3...)).locale(english)) == "003.25")
     }
 
     // FoodTruck's sales charts: significant digits round whole digits and pad to the minimum.
@@ -683,6 +730,29 @@ extension Locale: CurrencyNaming {}
 #endif
 
 #if canImport(Darwin)
+/// Foundation's ranges across days with times: each end written whole, as the single date is,
+/// the text WasmFoundationTests holds the wasm formatter to.
+@Suite struct AppleDateRangeTests {
+    @Test func rangesAcrossDaysKeepEachEndWhole() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "GMT")!
+        let ten = Date(timeIntervalSince1970: 1_767_434_400)   // 2026-01-03 10:00Z
+        let formatter = DateIntervalFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        #expect(formatter.string(from: ten, to: ten.addingTimeInterval(86_400 + 3600)) == "Jan 3, 2026 at 10:00\u{202F}AM\u{2009}–\u{2009}Jan 4, 2026 at 11:00\u{202F}AM")
+        #expect(formatter.string(from: ten, to: ten.addingTimeInterval(400 * 86_400)) == "Jan 3, 2026 at 10:00\u{202F}AM\u{2009}–\u{2009}Feb 7, 2027 at 10:00\u{202F}AM")
+        formatter.dateStyle = .short
+        #expect(formatter.string(from: ten, to: ten.addingTimeInterval(40 * 86_400)) == "1/3/26, 10:00\u{202F}AM\u{2009}–\u{2009}2/12/26, 10:00\u{202F}AM")
+        var dated = Date.IntervalFormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated).year().hour().minute()
+        dated.locale = Locale(identifier: "en_US")
+        #expect((ten..<ten.addingTimeInterval(86_400 + 5 * 3600)).formatted(dated) == "Jan 3, 2026 at 10:00\u{202F}AM\u{2009}–\u{2009}Jan 4, 2026 at 3:00\u{202F}PM")
+    }
+}
+
 /// What Apple's length, mass and energy formatters choose for a value in meters, kilograms or
 /// joules in four locales, printed as QPROBE lines so that the wasm formatters' unit thresholds
 /// can be set to Apple's (QuantityFormatters.swift says they are not yet measured).

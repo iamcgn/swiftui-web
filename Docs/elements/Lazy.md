@@ -11,7 +11,7 @@ Apple docs: [LazyVStack](https://developer.apple.com/documentation/swiftui/lazyv
 | `LazyVStack(alignment:spacing:pinnedViews:content:)`, `LazyHStack(…)`, `PinnedScrollableViews` (`sectionHeaders`, `sectionFooters`) | implemented: stacks that fill the axis across them; inside a scroll view a `ForEach` creates its elements as they come within a viewport of the visible region; `pinnedViews` pins the sections' headers and footers to the scroll view's edges (2026-09-19) |
 | `LazyVGrid(columns:alignment:spacing:pinnedViews:content:)`, `LazyHGrid(rows:…)`, `GridItem(_:spacing:alignment:)`, `GridItem.Size` (`.fixed`, `.flexible(minimum:maximum:)`, `.adaptive(minimum:maximum:)`) | implemented, eager |
 | `Section` headers and footers inside lazy grids | implemented: a line of their own spanning the grid, aligned by the grid's alignment (`lazy/grid-sections`) |
-| Laziness | implemented for `ForEach` inside a lazy stack or grid inside a scroll view: elements beyond the first are placeholders sized by the created ones' average until they come within a viewport of the visible region; `scrollTo` and `scrollPosition` to an element not created yet create it where its placeholder sits. Static children and `ForEach` outside scroll views are eager. Created elements are kept (Apple releases the ones scrolled away) |
+| Laziness | implemented for `ForEach` inside a lazy stack or grid inside a scroll view: elements beyond the first are placeholders sized by the created ones' average until they come within a viewport of the visible region; `scrollTo` and `scrollPosition` to an element not created yet create it where its placeholder sits. Static children and `ForEach` outside scroll views are eager. Elements more than two viewports past the visible region are released, as Apple releases the ones scrolled away (2027-01-01; the distance is ours, not measured); a list keeps its rows |
 
 ## Behaviour
 
@@ -58,7 +58,14 @@ along each scroll axis, forgets the memoised sizes and places the content again 
 rounds, and again after a `scrollTo`). A frame that only scrolled moves the content unless a
 placeholder has entered the window, in which case it lays out. `scrollTo` to an element not yet
 created (its `ForEach` identity, or the `id(_:)` at the top of its content, read from the view
-value without a node) creates it where its placeholder sits. Elements are never released.
+value without a node) creates it where its placeholder sits. After a full layout the scroll
+view asks each lazy stack's or grid's `ForEach` to release the elements wholly outside the
+visible region grown by two viewports (one more than the creation window, so an element at its
+edge is not made and released on alternate frames): the subtree unmounts (its state goes, an
+`onDisappear` runs) and a placeholder that keeps the element's memoised sizes and spacing stands
+for it, so the content keeps its extent and the offset what is in view. An element of several
+layout children, and a list's rows, are kept. A frame that only moves the content releases
+nothing, nor do the placements a `scrollTo` makes.
 
 **Pinning.** With `pinnedViews`, the container lays out on every scroll frame (`readsGeometry`)
 and, after placing the stack, walks the sections among the layout container's content: a

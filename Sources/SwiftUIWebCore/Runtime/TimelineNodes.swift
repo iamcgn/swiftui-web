@@ -4,8 +4,8 @@ import WebFoundation   // never full Foundation on wasm: it links ICU (decisions
 import Foundation
 #endif
 
-// TimelineView runtime: renders its content for the current date and wakes for the next
-// scheduled date with a main-actor Task (the animation schedule re-renders every host frame).
+// TimelineView runtime: renders its content for the schedule's current date and wakes for the
+// next scheduled date with a main-actor Task (the animation schedule re-renders every host frame).
 // While the host is hidden (`Runtime.hostIsVisible` false: a background tab, a miniaturised
 // window) a timeline pauses — its wakes land without re-rendering and the animation schedule
 // leaves the frame clock — and renders the current date once the host shows again (sw-timeline).
@@ -21,6 +21,8 @@ package final class TimelineNode<Schedule: TimelineSchedule, Content: View>: Typ
     package private(set) var child: TypedNode<Content>!
     package private(set) var date = Date()
     private var wake: Task<Void, Never>?
+    /// The mode the pending wake was found in: a change of mode finds the next date again.
+    private var wakeMode: TimelineScheduleMode?
     private var isAnimation: Bool { view.schedule is AnimationTimelineSchedule }
     private var isPaused: Bool { (view.schedule as? AnimationTimelineSchedule)?.paused ?? false }
     private var lastFrameDate: Date?
@@ -28,12 +30,31 @@ package final class TimelineNode<Schedule: TimelineSchedule, Content: View>: Typ
     /// A wake that landed while the host was hidden: the content is stale until it shows.
     private var missedWhileHidden = false
 
+    /// SwiftUI runs its timelines in the low-frequency mode while the display is dimmed for
+    /// Always On, which is also when it sets `isLuminanceReduced`; a page is never dimmed, so
+    /// this is the mode only under a view (or a preview) that sets the value itself.
+    private var mode: TimelineScheduleMode { environment.isLuminanceReduced ? .lowFrequency : .normal }
+
+    /// The context's cadence follows the mode, not the schedule: live while the display is
+    /// normal, whatever the schedule, and seconds in the low-frequency mode, where the timeline
+    /// updates no more than once a second.
+    private var cadence: TimelineViewDefaultContext.Cadence { mode == .lowFrequency ? .seconds : .live }
+
     init(_ context: _NodeContext<TimelineView<Schedule, Content>>) {
         super.init(view: context.view, parent: context.parent, runtime: context.runtime, environment: context.environment)
-        date = Date()
+        date = currentDate(at: Date())
         child = Content._makeNode(_NodeContext(view: makeContent(), parent: self, environment: context.environment))
         runtime.registerTimeline(self)
         scheduleNext()
+    }
+
+    /// The schedule's latest date at or before `now`, or `now` itself when the schedule has
+    /// none yet (the animation schedule's date is always the frame's). So `.everyMinute` renders
+    /// the start of the minute, and an explicit schedule whose dates have all passed renders its
+    /// last one once and stops.
+    private func currentDate(at now: Date) -> Date {
+        guard !isAnimation else { return now }
+        return _timelineStep(view.schedule, at: now, mode: mode).current ?? now
     }
 
     /// The host hid or showed: a hidden timeline stops, a shown one that missed wakes renders now.
@@ -41,7 +62,7 @@ package final class TimelineNode<Schedule: TimelineSchedule, Content: View>: Typ
         if runtime.hostIsVisible {
             if missedWhileHidden || isAnimation {
                 missedWhileHidden = false
-                date = Date()
+                date = currentDate(at: Date())
                 invalidate()
             }
         } else if isAnimation {
@@ -50,7 +71,7 @@ package final class TimelineNode<Schedule: TimelineSchedule, Content: View>: Typ
     }
 
     private func makeContent() -> Content {
-        view.content.make(TimelineViewDefaultContext(date: date, cadence: isAnimation ? .live : .seconds))
+        view.content.make(TimelineViewDefaultContext(date: date, cadence: cadence))
     }
 
     override package func update(view: TimelineView<Schedule, Content>, environment: EnvironmentValues, force: Bool) {
@@ -70,27 +91,40 @@ package final class TimelineNode<Schedule: TimelineSchedule, Content: View>: Typ
 
     private func scheduleNext() {
         if isAnimation {
-            wake?.cancel(); wake = nil
+            wake?.cancel(); wake = nil; wakeMode = nil
             if isPaused || !runtime.hostIsVisible { runtime.unsubscribeFrames(self) } else { runtime.subscribeFrames(self) }
             return
         }
-        guard wake == nil else { return }
-        // `lowFrequency` is accepted but never asked for: the web has no always-on display mode.
-        let next = AnyTimelineSchedule(view.schedule).entries(from: date.addingTimeInterval(0.0005), mode: .normal).first
-        guard let next else { return }
-        let delay = max(0, next.timeIntervalSince(Date()))
+        let mode = self.mode
+        guard wake == nil || wakeMode != mode else { return }
+        wake?.cancel(); wake = nil
+        // The first date after both now and the rendered one; in the low-frequency mode, none
+        // sooner than a second after the rendered date.
+        let now = Date()
+        let after = max(now, date)
+        let earliest: Date? = mode == .lowFrequency ? date.addingTimeInterval(1) : nil
+        guard let next = _timelineStep(view.schedule, at: after, notBefore: earliest, mode: mode).next else { return }
+        wakeMode = mode
+        // A far date is slept towards a day at a time (a sleep's nanoseconds are a UInt64).
+        let delay = min(max(0, next.timeIntervalSince(now)), 86_400)
         wake = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
             self.wake = nil
             guard self.runtime.hostIsVisible else { self.missedWhileHidden = true; return }
-            self.date = next
+            let woken = Date()
+            guard woken.addingTimeInterval(0.001) >= next else { self.scheduleNext(); return }
+            // The latest entry by now: a wake that came late (a busy or suspended page) skips
+            // the dates it missed rather than rendering each of them in turn.
+            let current = _timelineStep(self.view.schedule, at: max(woken, next), mode: mode).current
+            self.date = max(current ?? next, next)
             self.invalidate()
         }
     }
 
     package func frameDidAdvance() {
-        let minimum = (view.schedule as? AnimationTimelineSchedule)?.minimumInterval ?? 0
+        var minimum = (view.schedule as? AnimationTimelineSchedule)?.minimumInterval ?? 0
+        if mode == .lowFrequency { minimum = max(minimum, 1) }
         let now = Date()
         if let last = lastFrameDate, now.timeIntervalSince(last) < minimum { return }
         lastFrameDate = now

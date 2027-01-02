@@ -340,6 +340,27 @@ import Foundation
         #expect(_DatePattern.styleSkeleton(date: 1, time: 0) == "yMd")
         #expect(_DatePattern.styleSkeleton(date: 0, time: 3) == "jmmssz")
     }
+
+    /// A range in a language other than English goes to the host's `formatRange` with its
+    /// skeleton and both ends; English, a fixed offset and ends out of order stay here.
+    @Test func rangesOtherThanEnglishGoToTheHost() {
+        let host: (String, String, String, Double, Double) -> String? = { locale, skeleton, zone, start, end in
+            "\(locale) \(skeleton) \(zone) \(Int(start))-\(Int(end))"
+        }
+        func text(_ identifier: String, _ language: String?, _ skeleton: String, _ zone: String = "UTC", _ start: Double = 0, _ end: Double = 86_400) -> String? {
+            _DatePattern.rangeThroughHost(localeIdentifier: identifier, language: language, skeleton: skeleton, zone: zone, start: start, end: end, host: host)
+        }
+        #expect(text("de_DE", "de", "yMMMd") == "de-DE yMMMd UTC 0-86400")
+        #expect(text("ja_JP@calendar=gregorian", "ja", _DatePattern.formatterStyleSkeleton(date: 2, time: 1), "Asia/Tokyo") == "ja-JP yMMMdjmm Asia/Tokyo 0-86400")
+        #expect(text("en_US", "en", "yMMMd") == nil)
+        #expect(text("de_DE", "de", "yMMMd", "GMT+0100") == nil)
+        #expect(text("de_DE", "de", "yMMMd", "UTC", 86_400, 0) == nil)
+        #expect(_DatePattern.rangeThroughHost(localeIdentifier: "de_DE", language: "de", skeleton: "yMMMd", zone: "UTC", start: 0, end: 1, host: nil) == nil)
+        // DateFormatter's styles as skeletons: the short date with a two-digit year.
+        #expect(_DatePattern.formatterStyleSkeleton(date: 1, time: 1) == "yyMdjmm")
+        #expect(_DatePattern.formatterStyleSkeleton(date: 4, time: 4) == "yMMMMEEEEdjmmsszzzz")
+        #expect(_DatePattern.formatterStyleSkeleton(date: 0, time: 0) == "")
+    }
 }
 
 @Suite struct NumberFormattingTests {
@@ -453,6 +474,44 @@ import Foundation
             for value in [1.9, 2.5, -1.9, -2.5, 3.5, 0.2] {
                 let expected = value.formatted(.number.precision(.fractionLength(0)).rounded(rule: rule).locale(locale))
                 #expect(whole.format(value) == expected, "\(value) \(rule)")
+            }
+        }
+    }
+
+    /// Whole digits at an integer length (the fields `precision(.integerLength(_:))` and
+    /// `integerAndFractionLength` set; the styles' methods are wasm-only): zeros before a short
+    /// value, the highest digits of a long one dropped, as ICU's integer width writes them.
+    @Test func integerLengthsMatchFoundation() {
+        let locale = Locale(identifier: "en_US")
+        func digits(_ minimum: Int, _ maximum: Int?, fraction: Int? = nil) -> _NumberFormatting {
+            var style = _NumberFormatting()
+            style.minimumIntegerDigits = minimum
+            style.maximumIntegerDigits = maximum
+            if let fraction { style.minimumFractionDigits = fraction; style.maximumFractionDigits = fraction }
+            return style
+        }
+        for value in [5.0, 1234.5, 0.5, 12.25, -7.5, 100.0, 98765.0] {
+            #expect(digits(2, 2).format(value) == value.formatted(.number.precision(.integerLength(2)).locale(locale)), "\(value) two")
+            #expect(digits(1, 3).format(value) == value.formatted(.number.precision(.integerLength(1...3)).locale(locale)), "\(value) one to three")
+            #expect(digits(4, nil).format(value) == value.formatted(.number.precision(.integerLength(4...)).locale(locale)), "\(value) four on")
+            #expect(digits(3, 3, fraction: 1).format(value)
+                == value.formatted(.number.precision(.integerAndFractionLength(integer: 3, fraction: 1)).locale(locale)), "\(value) three and one")
+        }
+        for value in [7, 1234, -42, 0] {
+            #expect(digits(2, 2).format(value) == value.formatted(.number.precision(.integerLength(2)).locale(locale)), "\(value) two")
+            #expect(digits(5, nil).format(value) == value.formatted(.number.precision(.integerLength(5...)).locale(locale)), "\(value) five on")
+        }
+    }
+
+    /// A negative amount in accounting form: in parentheses in English, with its minus in
+    /// German, whose accounting pattern is its standard one.
+    @Test func accountingFollowsTheLocale() {
+        for identifier in ["en_US", "de_DE"] {
+            let locale = Locale(identifier: identifier)
+            var euros = _NumberFormatting(style: .currency("EUR")).localized(locale)
+            euros.signDisplay = .accounting(always: false, includingZero: false)
+            for value in [-1234.5, 12.0] {
+                #expect(euros.format(value) == value.formatted(.currency(code: "EUR").sign(strategy: .accounting).locale(locale)), "\(identifier) \(value)")
             }
         }
     }

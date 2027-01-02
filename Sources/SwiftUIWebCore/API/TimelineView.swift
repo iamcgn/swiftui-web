@@ -6,9 +6,12 @@ import Foundation
 
 /// A view that updates according to a schedule that you provide (`Docs/elements/TimelineView.md`).
 ///
-/// Periodic, explicit and every-minute schedules wake through a main-actor `Task` sleeping
-/// until the next date; the `.animation` schedule re-renders on every host frame (Foundation's
-/// `Timer`/`RunLoop` do not fire on wasm, so nothing here depends on them).
+/// Periodic, explicit, every-minute and custom schedules wake through a main-actor `Task`
+/// sleeping until the next date (on wasm the JavaScript event loop's own timers drive
+/// `Task.sleep`); the `.animation` schedule re-renders on every host frame. Foundation's
+/// `Timer`/`RunLoop` do not fire on wasm, so nothing here depends on them. The content renders
+/// with the schedule's latest date at or before now, and a view whose environment has
+/// `isLuminanceReduced` set runs in the `.lowFrequency` mode.
 public struct TimelineView<Schedule: TimelineSchedule, Content: View>: View {
     package let schedule: Schedule
     package let content: _TimelineContentBox<Content>
@@ -90,9 +93,12 @@ public struct PeriodicTimelineSchedule: TimelineSchedule, Sendable {
     }
 
     public func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
-        // The first entry at or after `startDate` on the period's grid.
+        // From the period's boundary at or before `startDate` (never before the schedule's own
+        // start), so that a timeline showing at any moment renders the entry it is in: the
+        // first render of `.periodic(from: .now, by:)` is its start date (timeline/basic), as
+        // every-minute's is the start of the current minute.
         let elapsed = startDate.timeIntervalSince(start)
-        let steps = elapsed <= 0 ? 0 : (elapsed / interval).rounded(.up)
+        let steps = elapsed <= 0 ? 0 : (elapsed / interval).rounded(.down)
         return Entries(next_: start.addingTimeInterval(steps * interval), interval: interval)
     }
 }
@@ -147,6 +153,24 @@ public struct AnimationTimelineSchedule: TimelineSchedule, Sendable {
             return current
         }
     }
+}
+
+/// Where a schedule stands at `now`: its latest entry at or before `now` (nil when every entry
+/// it gives is later) and its first entry after `now` that is no earlier than `earliest` (nil
+/// when it has run out). The walk is bounded, so a sequence that repeats a past date forever
+/// or lists a great many of them cannot hold the main actor.
+package func _timelineStep<S: TimelineSchedule>(_ schedule: S, at now: Date, notBefore earliest: Date? = nil,
+                                                mode: TimelineScheduleMode) -> (current: Date?, next: Date?) {
+    var current: Date?
+    var iterator = schedule.entries(from: now, mode: mode).makeIterator()
+    var steps = 0
+    while steps < 100_000, let entry = iterator.next() {
+        steps += 1
+        if entry <= now { current = entry; continue }
+        if let earliest, entry < earliest { continue }
+        return (current, entry)
+    }
+    return (current, nil)
 }
 
 /// A type-erased schedule (the runtime's view of any schedule).

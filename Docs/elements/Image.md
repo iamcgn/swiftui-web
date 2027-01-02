@@ -388,14 +388,20 @@ ignores an undeclared `.xcassets` and copies a declared one verbatim, so either 
   `extended-srgb` are used as written (1.2, -0.1, 0.5 paints 255, 0, 128); `gray-gamma-22`
   and `extended-gray` use their `white` for all three components (0.4 paints 102). A name
   the catalog lacks resolves to clear (0, 0, 0, 0). Here the sets are converted the same
-  way when read (`RGBA(catalogColorSpace:)`); `display-gamut` is recorded and nothing reads
-  it, and a resolved colour is kept inside sRGB (SwiftUI's `resolve(in:)` reports the
-  extended components).
+  way when read (`RGBA(catalogColorSpace:)`). Since 2027-01-01 a resolved colour keeps the
+  extended components, as SwiftUI's `resolve(in:)` reports them (`extendedColor(named:)`:
+  P3 red resolves to 1.0931, -0.2266, -0.1504 and still paints 255, 0, 0), and a set whose
+  Gamut is "sRGB and Display P3" gives its `display-gamut` `display-P3` entry on a Display P3
+  display and its `sRGB` one elsewhere, after the idiom and the appearance have chosen
+  (`Runtime.hostSupportsDisplayP3`, which the canvas host sets from `(color-gamut: p3)`;
+  `AssetColorGamutTests`). The page still paints in sRGB, so the P3 entry paints cut to
+  sRGB's gamut. Not measured against a wide-gamut Mac: the choice follows UIKit's and
+  AppKit's documented trait matching.
 
 ## Not yet covered
 
 SF Symbol glyphs themselves (stand-ins only), symbols beyond the 240 measured (sizes fall back to
 the star's), layers beyond a container and its glyph (badges, slashes, several colours), `Image` from
-`CGImage`/`NSImage`, `Color("name")` for a missing name (assumed clear), Display P3 as a wider
-gamut, a PDF set's vector data at scales beyond 3× (rasterised), symbol sets and sprite atlases
+`CGImage`/`NSImage`, `Color("name")` for a missing name (assumed clear), painting Display P3
+as a wider gamut (the canvas is sRGB), a PDF set's vector data at scales beyond 3× (rasterised), symbol sets and sprite atlases
 in a catalog.

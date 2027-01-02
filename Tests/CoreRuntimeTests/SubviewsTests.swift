@@ -90,5 +90,70 @@ extension ContainerValues {
         sections.layout(in: CGSize(width: 100, height: 50))
         #expect(sections.probeFrames["s-0"]?.width == 20 && sections.probeFrames["s-1"]?.width == 10)
     }
+
+    /// A subview handed on to another container keeps its identity and container values, and a
+    /// `ForEach` element keeps its id as the tag a selection matches.
+    @Test func subviewsHandedOnKeepTheirValues() {
+        let inner = TupleView((Text("a").containerValue(\.testWeight, 7), Text("b").tag("beta")))
+        let handed = _Subviews.subviews(of: ForEach(subviews: inner) { $0 })
+        #expect(handed.map(\.containerValues.testWeight) == [7, 1])
+        #expect(handed[1].containerValues.tag(for: String.self) == "beta")
+        #expect(handed.map(\.id) == [Subview.ID(value: 0), Subview.ID(value: 1)])
+        let elements = _Subviews.subviews(of: ForEach(["x", "y"], id: \.self) { Text($0).id("inner-\($0)") })
+        #expect(elements[0].containerValues.implicitTag == AnyHashable("x") && elements[0].id == Subview.ID(value: "inner-x"))
+        #expect(elements[1].containerValues.tag == nil)
+    }
+
+    @Observable final class Choice: @unchecked Sendable {
+        var scene = 2
+        var flavor = "b"
+        var row: Int?
+    }
+
+    /// A picker over `ForEach(subviews:)` reads each subview's tag, set with `tag(_:)` or, for a
+    /// `ForEach` element, its id, as SwiftUI's picker reads the tag container value.
+    @Test func pickersReadTheSubviewsTags() throws {
+        let model = Choice()
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(VStack {
+            Picker("Scene", selection: Binding(get: { model.scene }, set: { model.scene = $0 })) {
+                ForEach(subviews: TupleView((Text("Cubes").tag(1), Text("Particles").tag(2), Text("Fractal").tag(3)))) { $0 }
+            }
+            .pickerStyle(.segmented)
+            Picker("Flavor", selection: Binding(get: { model.flavor }, set: { model.flavor = $0 })) {
+                ForEach(subviews: ForEach(["a", "b", "c"], id: \.self) { Text("Flavor \($0)") }) { $0 }
+            }
+            .pickerStyle(.radioGroup)
+        })
+        runtime.layout(in: CGSize(width: 400, height: 200))
+        let picker = try #require(runtime.semanticsTree().first { $0.role == .segmented })
+        let selected: [Bool] = picker.choices.map(\.isSelected)
+        #expect(selected == [false, true, false])
+        runtime.selectChoice(semanticsIdentifier: picker.identifier, index: 2)
+        #expect(model.scene == 3)
+        let group = try #require(runtime.semanticsTree().first { $0.role == .radioGroup })
+        let flavors: [Bool] = group.choices.map(\.isSelected)
+        #expect(flavors == [false, true, false])
+        runtime.selectChoice(semanticsIdentifier: group.identifier, index: 0)
+        #expect(model.flavor == "a")
+    }
+
+    /// A list's selection matches the tags its rows carry through `ForEach(subviews:)`.
+    @Test func listsReadTheSubviewsTags() throws {
+        let model = Choice()
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(List(selection: Binding(get: { model.row }, set: { model.row = $0 })) {
+            ForEach(subviews: TupleView((Text("First").tag(10), Text("Second").tag(20)))) { $0 }
+        })
+        let size = CGSize(width: 300, height: 200)
+        runtime.layout(in: size)
+        let frame = try #require(runtime.semanticsTree().first { $0.label == "Second" }).frame
+        runtime.pointerDown(at: CGPoint(x: frame.midX, y: frame.midY))
+        runtime.pointerUp(at: CGPoint(x: frame.midX, y: frame.midY))
+        runtime.layout(in: size)
+        #expect(model.row == 20)
+    }
 }
 #endif

@@ -78,6 +78,12 @@ open class ViewNode {
     package func invalidate() {
         guard isMounted else { return }
         if let transaction = Transaction._current {
+            // The whole transaction, for the `transaction` closures and representable contexts
+            // of the update that applies the change (its completions are claimed below, not
+            // handed on with it).
+            var recorded = transaction
+            recorded._completions = []
+            runtime.pendingTransaction = recorded
             if !transaction.disablesAnimations, let animation = transaction.animation {
                 runtime.pendingAnimation = animation
                 if animation.repeatCount == 0 { runtime.pendingRepeatingScopes.append(WeakNode(node: self)) }
@@ -224,6 +230,13 @@ open class ViewNode {
         planCache.removeAll(keepingCapacity: true)
     }
 
+    /// The sizes memoised in the current layout pass, by proposal: a lazy element released
+    /// mid-layout hands them to the placeholder that stands for it.
+    package final var memoisedSizes: [ProposedViewSize: CGSize] {
+        refreshSizeMemo()
+        return sizeCache
+    }
+
     /// The memos go when the runtime's layout generation moved on.
     private func refreshSizeMemo() {
         let generation = runtime.layoutGeneration
@@ -270,9 +283,10 @@ open class ViewNode {
         frame = CGRect(origin: origin, size: size)
         if let previous, frame != oldTarget {
             if let animation = runtime.effectiveLayoutAnimation(for: self) {
-                beginFrameTween(from: previous, animation: animation)
+                beginFrameTween(from: previous, animation: animation, velocity: runtime.takeVelocity(of: self, .frame))
             } else {
                 presentation?.frame = nil
+                runtime.trackVelocity(of: self, .frame, value: [frame.minX, frame.minY, frame.width, frame.height])
             }
         }
         hasBeenPlaced = true

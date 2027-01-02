@@ -40,14 +40,22 @@ extension RGBA {
     /// `extended-srgb`, and the grays, whose white is all three components) are sRGB as
     /// written. Every component is cut to 0...1.
     public init(catalogColorSpace space: String, red: Double, green: Double, blue: Double, alpha: Double = 1) {
+        let extended = RGBA(extendedCatalogColorSpace: space, red: red, green: green, blue: blue, alpha: alpha)
         func unit(_ value: Double) -> Double { min(max(value, 0), 1) }
+        self.init(red: unit(extended.red), green: unit(extended.green), blue: unit(extended.blue), alpha: alpha)
+    }
+
+    /// The same components in extended sRGB, not cut: past 0...1 for a colour outside sRGB's
+    /// gamut (a Display P3 red is 1.0931, -0.2266, -0.1504; an extended sRGB one as written).
+    public init(extendedCatalogColorSpace space: String, red: Double, green: Double, blue: Double, alpha: Double = 1) {
         switch space {
         case "display-p3":
-            self.init(displayP3Red: red, green: green, blue: blue, alpha: alpha)
+            let c = Self.extendedSRGB(displayP3: red, green, blue)
+            self.init(red: c.red, green: c.green, blue: c.blue, alpha: alpha)
         case "extended-linear-srgb", "linear-srgb":
-            self.init(red: unit(Self.sRGBEncoded(red)), green: unit(Self.sRGBEncoded(green)), blue: unit(Self.sRGBEncoded(blue)), alpha: alpha)
+            self.init(red: Self.sRGBEncoded(red), green: Self.sRGBEncoded(green), blue: Self.sRGBEncoded(blue), alpha: alpha)
         default:
-            self.init(red: unit(red), green: unit(green), blue: unit(blue), alpha: alpha)
+            self.init(red: red, green: green, blue: blue, alpha: alpha)
         }
     }
 }

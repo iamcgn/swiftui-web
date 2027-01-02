@@ -19,6 +19,9 @@ public struct ContainerValues {
     private var storage: [ObjectIdentifier: Any] = [:]
     /// The `tag(_:)` of the child, if any.
     package var tag: AnyHashable?
+    /// The tag a `ForEach` gives each of its elements, its id (a picker's or list's selection
+    /// matches it when the child has no `tag(_:)` of its own, as SwiftUI's does).
+    package var implicitTag: AnyHashable?
 
     public init() {}
 
@@ -31,6 +34,14 @@ public struct ContainerValues {
     public func tag<V: Hashable>(for type: V.Type) -> V? { tag?.base as? V }
     /// Whether the child was tagged with `value`.
     public func hasTag<V: Hashable>(_ value: V) -> Bool { tag == AnyHashable(value) }
+
+    /// Whether any `containerValue(_:_:)` writer set a value.
+    package var hasWrittenValues: Bool { !storage.isEmpty }
+
+    /// These values with `other`'s written values over them (its tags are not taken).
+    package mutating func merge(_ other: ContainerValues) {
+        storage.merge(other.storage) { _, new in new }
+    }
 }
 
 /// Values are stored type-erased.
@@ -124,10 +135,30 @@ public struct Subview: View {
         self.containerValues = containerValues
     }
 
-    public var body: AnyView { content }
+    /// The child, carrying the values it set for its container to whatever container shows it,
+    /// as SwiftUI's subview does: its tag (or its `ForEach` element's id) to a `Picker`'s,
+    /// `List`'s or `TabView`'s selection, and its `containerValue(_:_:)` values to a custom
+    /// layout's `LayoutSubview.containerValues` (the structural pass took both off the view).
+    public var body: AnyView {
+        var view = content
+        let values = containerValues
+        if values.hasWrittenValues {
+            view = AnyView(view.layoutValue(key: _ContainerValuesLayoutKey.self, value: _ContainerValuesStack { $0.merge(values) }))
+        }
+        if let tag = values.tag ?? values.implicitTag {
+            view = AnyView(view.layoutValue(key: TagKey.self, value: tag))
+        }
+        return view
+    }
 }
 
 extension Subview: Identifiable {}
+
+extension Subview: _StructuralView {
+    /// A subview handed on (`ForEach(subviews:) { $0 }` inside another container) is one piece
+    /// with its identity and values.
+    package func _structure() -> [_Structural] { [.subview(content, id: id.value, values: containerValues)] }
+}
 
 /// A view's structural children.
 public struct SubviewsCollection: View {
@@ -252,6 +283,17 @@ package enum _Structural {
         }
     }
 
+    /// A `ForEach` element's: its id as identity and implicit tag, when it has none yet (the
+    /// innermost `ForEach` decides both).
+    func element(_ id: AnyHashable) -> _Structural {
+        switch identified(id) {
+        case .subview(let view, let identity, var values):
+            if values.implicitTag == nil { values.implicitTag = id }
+            return .subview(view, id: identity, values: values)
+        case let section: return section
+        }
+    }
+
     /// With an identity when it has none yet.
     func identified(_ id: AnyHashable) -> _Structural {
         switch self {
@@ -364,7 +406,10 @@ extension ForEach: _StructuralView where Content: View {
     package func _structure() -> [_Structural] {
         data.flatMap { element in
             let id = AnyHashable(element[keyPath: idPath])
-            return _Subviews.structure(of: content(element)).map { $0.identified(id) }
+            // A `ForEach` over subviews hands each on with its own tag; any other gives its
+            // elements their ids as tags.
+            if ID.self == Subview.ID.self { return _Subviews.structure(of: content(element)).map { $0.identified(id) } }
+            return _Subviews.structure(of: content(element)).map { $0.element(id) }
         }
     }
 }

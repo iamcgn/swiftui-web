@@ -264,6 +264,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         contentOffset = clamped(contentOffset)
         placeContent(proposal: contentProposal)
         materializeLazyContent(proposal: contentProposal)
+        releaseLazyContent(proposal: contentProposal)
         layoutRefreshIndicator()
         refreshTargets()
         applyPositionBinding()
@@ -375,6 +376,31 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             contentOffset = clamped(contentOffset)
             placeContent(proposal: proposal)
         }
+    }
+
+    /// Releases the lazy elements that lie wholly outside the window a viewport beyond the one
+    /// they are created in, as SwiftUI keeps only a small window of them around the visible
+    /// region; the gap between the two keeps an element at the window's edge from being made
+    /// and released on alternate frames. The placeholders take the released elements' sizes, so
+    /// the content is laid out again at the same offset with what is in view where it was.
+    /// Only a full layout releases (a scroll that moves the content alone keeps everything),
+    /// and not the placements a programmatic scroll makes, whose target may lie outside it.
+    private func releaseLazyContent(proposal: ProposedViewSize) {
+        guard frame.width > 0, frame.height > 0 else { return }
+        var keep = lazyWindow
+        if axes.contains(.horizontal) { keep = keep.insetBy(dx: -frame.width, dy: 0) }
+        if axes.contains(.vertical) { keep = keep.insetBy(dx: 0, dy: -frame.height) }
+        let origin = child.frameInRoot.origin
+        var released = false
+        // Outer containers first (the walk is in tree order): releasing an element takes the
+        // lazy content inside it too, which then releases nothing (it is no longer mounted).
+        for provider in lazyProviders where provider.release(outside: keep, contentOrigin: origin) { released = true }
+        guard released else { return }
+        cachedLazyProviders = nil
+        contentSize = child.sizeThatFits(proposal)
+        lastContentSize = contentSize
+        contentOffset = clamped(contentOffset)
+        placeContent(proposal: proposal)
     }
 
     /// Whether the offset moved lazy placeholders into the window (a frame must lay out).

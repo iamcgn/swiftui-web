@@ -134,6 +134,31 @@ package enum _DatePattern {
         return host(locale, skeleton, zone, time)
     }
 
+    /// The host's text for a range of dates with a skeleton in a locale (the browser's
+    /// Intl.DateTimeFormat's `formatRange`, which collapses the fields both ends share as ICU's
+    /// interval formats do): a BCP 47 locale, the skeleton, an IANA zone and the two ends in
+    /// seconds since 1970; nil when it has none or can't write a field.
+    nonisolated(unsafe) package static var hostRange: ((_ locale: String, _ skeleton: String, _ zone: String, _ start: Double, _ end: Double) -> String?)?
+
+    /// A range's text through the host, for a language other than English, whose collapsing
+    /// rules the tables carry only for English; nil for English, a fixed offset, ends out of
+    /// order, or no host.
+    package static func rangeThroughHost(localeIdentifier: String, language: String?, skeleton: String, zone: String, start: Double, end: Double,
+                                         host: ((String, String, String, Double, Double) -> String?)? = hostRange) -> String? {
+        guard let language = language?.lowercased(), language != "en", !skeleton.isEmpty, start <= end, let host else { return nil }
+        guard zone.contains("/") || zone == "UTC" || zone == "GMT" else { return nil }
+        let locale = String(localeIdentifier.prefix { $0 != "@" }).replacingOccurrences(of: "_", with: "-")
+        return host(locale, skeleton, zone, start, end)
+    }
+
+    /// The skeleton of `DateFormatter`'s date and time styles (1 short to 4 full): the short date
+    /// with a two-digit year, as the formatter writes it.
+    package static func formatterStyleSkeleton(date: Int, time: Int) -> String {
+        let dates = ["", "yyMd", "yMMMd", "yMMMMd", "yMMMMEEEEd"]
+        let times = ["", "jmm", "jmmss", "jmmssz", "jmmsszzzz"]
+        return (date < dates.count ? dates[date] : "") + (time < times.count ? times[time] : "")
+    }
+
     /// The skeleton of `Date.FormatStyle`'s date and time styles (1 numeric to 4 complete, and
     /// 1 shortened to 3 complete).
     package static func styleSkeleton(date: Int, time: Int) -> String {

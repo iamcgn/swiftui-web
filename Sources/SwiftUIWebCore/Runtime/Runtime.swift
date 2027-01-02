@@ -85,6 +85,17 @@ public final class Runtime {
             requestFullLayout()
         }
     }
+    /// Whether the display shows Display P3, set by hosts (`(color-gamut: p3)` in a page; tests
+    /// set it themselves): asset colours then take their display-P3 entries over their sRGB ones.
+    public var hostSupportsDisplayP3 = false {
+        didSet {
+            guard hostSupportsDisplayP3 != oldValue else { return }
+            rootEnvironment._displaySupportsP3 = hostSupportsDisplayP3
+            root.environment = rootEnvironment
+            root.reapply?(rootEnvironment)
+            requestFullLayout()
+        }
+    }
     /// The system's reduce-motion setting, set by hosts (`prefers-reduced-motion`); the root
     /// environment's `accessibilityReduceMotion` follows it.
     public var hostReducesMotion = false {
@@ -287,6 +298,11 @@ public final class Runtime {
     package var repeatingAnimationScopes: [WeakNode] = []
     /// The animation in effect while nodes update (transitions, opacity and colour changes).
     package var updateAnimation: Animation?
+    /// The transaction of the state change, recorded as `pendingAnimation` is and in effect
+    /// while nodes update as `updateAnimation` is: its custom keys and flags reach the
+    /// `transaction` closures and representable contexts (`transactionOfUpdate`).
+    package var pendingTransaction: Transaction?
+    package var updateTransaction: Transaction?
     /// The animation in effect while nodes are placed (frame changes).
     package var layoutAnimation: Animation?
     package var isLayingOut = false
@@ -299,6 +315,9 @@ public final class Runtime {
     package var upcomingLayoutPass: UInt64 { inLayoutPass ? fullLayoutCount : fullLayoutCount + 1 }
     package var activeAnimationScopes = 0
     package var animatingNodes: [WeakNode] = []
+    /// The values of frames and geometry effects changed under a transaction that tracks
+    /// velocity, with the velocity between the last two (`trackVelocity`, `takeVelocity`).
+    package var velocityTracks: [_VelocityKey: _VelocityTrack] = [:]
     /// Paint-only animations in flight (a navigation stack's slide): frames keep coming through
     /// the frame subscribers, sizes stay valid.
     package var paintAnimations = 0
@@ -641,6 +660,7 @@ public final class Runtime {
     /// the root view is proposed the full size and centred.
     public func layout(in size: CGSize) {
         updateAnimation = pendingAnimation
+        updateTransaction = pendingTransaction
         if !pendingAnimationCompletions.isEmpty {
             // The animation of these completions starts now; without one they complete at once.
             for entry in pendingAnimationCompletions { activeAnimationCompletions.append((entry, pendingAnimation, animationClock)) }
@@ -664,6 +684,7 @@ public final class Runtime {
             scrolledNodes.removeAll()
             layoutRequested = false
             updateAnimation = nil
+            updateTransaction = nil; pendingTransaction = nil
             lastLayoutReason = "moved"; lastLayoutMeasures = 0; lastLayoutComputes = 0
             return
         }
@@ -672,6 +693,7 @@ public final class Runtime {
             repaintOnly = false
             layoutRequested = false
             updateAnimation = nil
+            updateTransaction = nil; pendingTransaction = nil
             lastLayoutReason = "repaint"; lastLayoutMeasures = 0; lastLayoutComputes = 0
             return
         }
@@ -721,6 +743,7 @@ public final class Runtime {
         layoutAnimation = pendingAnimation
         repeatingAnimationScopes = pendingAnimation?.repeatCount == 0 ? pendingRepeatingScopes : []
         pendingAnimation = nil
+        pendingTransaction = nil
         layoutScrollTargetAnchor = pendingScrollTargetAnchor
         pendingScrollTargetAnchor = nil
         pendingRepeatingScopes.removeAll()
@@ -766,6 +789,7 @@ public final class Runtime {
         inLayoutPass = false
         layoutAnimation = nil
         updateAnimation = nil
+        updateTransaction = nil
         repeatingAnimationScopes.removeAll()
         deliverPreferences()
         syncNativeViews()

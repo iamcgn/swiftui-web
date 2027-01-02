@@ -310,6 +310,8 @@ public final class CanvasSceneHost {
         let watched: [(String, @MainActor (Bool) -> Void)] = [
             ("(prefers-reduced-transparency: reduce)", { [weak self] on in self?.scene.hostReducesTransparency = on }),
             ("(inverted-colors: inverted)", { [weak self] on in self?.scene.hostInvertsColors = on }),
+            // A wide-gamut display: asset colours take their display-P3 entries.
+            ("(color-gamut: p3)", { [weak self] on in self?.scene.hostSupportsDisplayP3 = on }),
         ]
         for (query, apply) in watched {
             guard let media = window.matchMedia?(query).object else { continue }
@@ -477,7 +479,7 @@ public final class CanvasSceneHost {
                         idiom: variant.idiom.string ?? "universal", appearance: variant.appearance.string ?? "any",
                         colorSpace: variant.colorSpace.string ?? "srgb",
                         red: variant.red.number ?? 0, green: variant.green.number ?? 0, blue: variant.blue.number ?? 0,
-                        alpha: variant.alpha.number ?? 1, reference: variant.reference.string))
+                        alpha: variant.alpha.number ?? 1, reference: variant.reference.string, gamut: variant.gamut.string))
                 }
                 colors[name] = entries
             }
@@ -2362,6 +2364,7 @@ enum IntlBridge {
             return parseOffset(parts)
         }
         TimeZone._hostName = { identifier, time, style in formatParts(identifier, style: style, time: time) }
+        TimeZone._hostLocalizedName = { identifier, time, style, locale in formatParts(identifier, style: style, time: time, locale: locale) }
         TimeZone._hostKnownIdentifiers = {
             guard let values = JSObject.global.Intl.supportedValuesOf.function?("timeZone").object else { return ["GMT"] }
             let count = Int(values.length.number ?? 0)
@@ -2522,6 +2525,14 @@ enum IntlBridge {
             guard let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
             return format.format?(time * 1000).string
         }
+        // Date ranges in other languages, as the browser's ICU collapses them (ends in order).
+        _DatePattern.hostRange = { locale, skeleton, zone, start, end in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }), start <= end,
+                  let options = dateTimeOptions(skeleton), let constructor = JSObject.global.Intl.DateTimeFormat.function else { return nil }
+            options.timeZone = .string(zone)
+            guard let format = try? JSThrowingFunction(constructor).new(locale, options), format.formatRange.function != nil else { return nil }
+            return format.formatRange?(start * 1000, end * 1000).string
+        }
         if JSObject.global.TextDecoder.function != nil {
             // Text in the East Asian legacy encodings, through the browser's WHATWG tables; a
             // replacement character means bytes the encoding doesn't hold.
@@ -2569,9 +2580,10 @@ enum IntlBridge {
         }
     }
 
-    /// The `timeZoneName` part of a format in the given style, nil for a zone `Intl` rejects.
-    private static func formatParts(_ identifier: String, style: String, time: Double) -> String? {
-        let key = identifier + "|" + style
+    /// The `timeZoneName` part of a format in the given style and locale, nil for a zone or a
+    /// locale `Intl` rejects.
+    private static func formatParts(_ identifier: String, style: String, time: Double, locale: String = "en-US") -> String? {
+        let key = identifier + "|" + style + "|" + locale
         let formatter: JSObject
         if let known = formatters[key] {
             formatter = known
@@ -2580,7 +2592,7 @@ enum IntlBridge {
             let options = JSObject.global.Object.function!.new()
             options.timeZone = .string(identifier)
             options.timeZoneName = .string(style)
-            guard let made = try? JSThrowingFunction(constructor).new("en-US", options) else { return nil }
+            guard let made = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
             formatters[key] = made
             formatter = made
         }
