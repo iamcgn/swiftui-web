@@ -67,5 +67,80 @@ check('the browser accessible tree has the level-one heading', snapshot.includes
 check('the browser accessible tree has the custom action button', snapshot.includes('"role":"button","name":"Archive"'));
 check('the browser accessible tree has the rotor landmark', snapshot.includes('"role":"navigation","name":"Fruit"'));
 check('the browser accessible tree has the adjustable spinbutton', /"role":"spinbutton","name":"Level: \d"/.test(snapshot));
+
+// probe/accessibility-pickers (#1606): a picker that shows its choices (segmented, radio group,
+// inline, palette) is a radiogroup named by its label, hidden or not, with a radio per choice
+// and the selected one checked; a radio chooses its option, and the arrow keys on the focused
+// group move the checked radio. MetalDemo's scene picker is the first one.
+const axFind = (node, pred, out = []) => { if (!node) return out; if (pred(node)) out.push(node); for (const c of node.children || []) axFind(c, pred, out); return out; };
+const axGroup = (tree, name) => axFind(tree, n => n.role === 'radiogroup' && n.name === name)[0];
+const axRadios = (tree, name) => { const g = axGroup(tree, name); return g ? axFind(g, n => n.role === 'radio').map(n => `${n.name}${n.checked === true ? '*' : ''}`).join(',') : 'no group'; };
+const axTree = () => page.accessibility.snapshot({ interestingOnly: false });
+const untilRadios = async (name, want, ms = 3000) => { const end = Date.now() + ms; let got = axRadios(await axTree(), name); while (got !== want && Date.now() < end) { await page.waitForTimeout(50); got = axRadios(await axTree(), name); } return got; };
+await page.goto(`${url}?fixture=${encodeURIComponent('probe/accessibility-pickers')}`, { timeout: 120000 });
+await page.waitForFunction(() => window.__swiftuiwebDebug && window.__swiftuiwebDebug.frameCount() > 0, null, { timeout: 120000 });
+await page.waitForTimeout(100);
+let ax = await axTree();
+const scene0 = await untilRadios('Scene', 'Cubes,Particles,Fractal,Glow,Swarm*');
+check(`the segmented picker with its label hidden is a radiogroup named Scene with its five segments (${scene0})`, scene0 === 'Cubes,Particles,Fractal,Glow,Swarm*');
+ax = await axTree();
+check(`the radio group lists its buttons (${axRadios(ax, 'Size')})`, axRadios(ax, 'Size') === 'Small,Medium*,Large');
+check(`the inline picker lists its buttons (${axRadios(ax, 'Speed')})`, axRadios(ax, 'Speed') === 'Slow*,Fast');
+check(`the palette picker lists its segments (${axRadios(ax, 'Tool')})`, axRadios(ax, 'Tool') === 'Pen,Brush*');
+await page.locator('[role="radio"][aria-label="Glow"]').first().dispatchEvent('click');
+const scene1 = await untilRadios('Scene', 'Cubes,Particles,Fractal,Glow*,Swarm');
+check(`choosing a radio selects its segment (${scene1})`, scene1 === 'Cubes,Particles,Fractal,Glow*,Swarm');
+await page.locator('[role="radiogroup"][aria-label="Scene"]').first().focus();
+await page.keyboard.press('ArrowLeft');
+const scene2 = await untilRadios('Scene', 'Cubes,Particles,Fractal*,Glow,Swarm');
+check(`the left arrow on the focused group checks the previous radio (${scene2})`, scene2 === 'Cubes,Particles,Fractal*,Glow,Swarm');
+const focused = await page.evaluate(() => { const e = document.activeElement; const active = e && e.getAttribute('aria-activedescendant'); return `${e && e.getAttribute('role')}:${e && e.getAttribute('aria-label')}:${active ? document.getElementById(active)?.getAttribute('aria-label') : ''}`; });
+check(`the focused element is the named group pointing at the checked radio (${focused})`, focused === 'radiogroup:Scene:Fractal');
+
+// probe/ios-accessibility-pickers: iOS draws a segmented picker outside a row without its
+// label, which still names the group; an inline picker's rows in a form are buttons, the
+// checked one pressed (the selected trait).
+await page.goto(`${url}?fixture=${encodeURIComponent('probe/ios-accessibility-pickers')}`, { timeout: 120000 });
+await page.waitForFunction(() => window.__swiftuiwebDebug && window.__swiftuiwebDebug.frameCount() > 0, null, { timeout: 120000 });
+await page.waitForTimeout(100);
+// The model's scene (4) has no segment here, so none is checked.
+const iosScene = await untilRadios('Scene', 'Cubes,Particles,Fractal');
+check(`iOS: the unlabelled segmented picker is a radiogroup named Scene (${iosScene})`, iosScene === 'Cubes,Particles,Fractal');
+ax = await axTree();
+const rows = axFind(ax, n => n.role === 'button' && /^(Slow|Fast)/.test(n.name || '')).map(n => `${n.name}${n.pressed === true ? '*' : ''}`).join(',');
+check(`iOS: the inline picker's rows are buttons, the checked one pressed (${rows})`, rows === 'Slow*,Fast');
+// probe/intl-lists: a list in a language WebFoundation's table doesn't carry comes from the
+// browser's Intl.ListFormat, in that language's words.
+await page.goto(`${url}?fixture=${encodeURIComponent('probe/intl-lists')}`, { timeout: 120000 });
+await page.waitForFunction(() => window.__swiftuiwebDebug && window.__swiftuiwebDebug.frameCount() > 0, null, { timeout: 120000 });
+await page.waitForTimeout(100);
+ax = await axTree();
+// A text can show as a node and its static text child: each list counted once.
+const lists = [...new Set(axFind(ax, n => /^a, b /.test(n.name || '')).map(n => n.name))].join('|');
+check(`lists in Finnish and Turkish from Intl (${lists})`, lists === 'a, b ja c|a, b ve c');
+// Shift JIS bytes read through the browser's TextDecoder.
+const sjis = [...new Set(axFind(ax, n => /^sjis /.test(n.name || '')).map(n => n.name))].join('|');
+check(`Shift JIS text through TextDecoder (${sjis})`, sjis === 'sjis あいう');
+// Russian month names and a full date from Intl.DateTimeFormat.
+const ru = [...new Set(axFind(ax, n => /^ru /.test(n.name || '')).map(n => n.name))].join('|');
+const de = [...new Set(axFind(ax, n => /^de /.test(n.name || '')).map(n => n.name))].join('|');
+check(`German Date.FormatStyle from Intl (${de})`, de === 'de 1. Januar 2027|Freitag');
+const cmp = [...new Set(axFind(ax, n => /^cmp /.test(n.name || '')).map(n => n.name))].join('|');
+check(`German compact number from Intl (${cmp})`, cmp === 'cmp 1,2\u00A0Mio.');
+const sv = [...new Set(axFind(ax, n => /^sv /.test(n.name || '')).map(n => n.name))].join('|');
+check(`Swedish order from Intl.Collator (${sv})`, sv === 'sv a z ö');
+const el = [...new Set(axFind(ax, n => /^el /.test(n.name || '')).map(n => n.name))].join('|');
+check(`Greek uppercase from the browser (${el})`, el === 'el ΑΔΕΙΑ');
+const dur = [...new Set(axFind(ax, n => /^dur /.test(n.name || '')).map(n => n.name))].join('|');
+check(`German duration units from Intl (${dur})`, dur === 'dur 3 Stunden, 5 Minuten');
+const rel = [...new Set(axFind(ax, n => /^rel /.test(n.name || '')).map(n => n.name))].join('|');
+check(`German relative dates from Intl (${rel})`, rel === 'rel vor 3 Tagen|morgen');
+const km = [...new Set(axFind(ax, n => /^km /.test(n.name || '')).map(n => n.name))].join('|');
+check(`German unit names from Intl (${km})`, km === 'km 5 Kilometer');
+const cur = [...new Set(axFind(ax, n => /^cur /.test(n.name || '')).map(n => n.name))].join('|');
+check(`Canadian French currency symbol from Intl (${cur})`, cur === 'cur 1,50\u00A0$\u00A0US');
+const idn = [...new Set(axFind(ax, n => /^idn /.test(n.name || '')).map(n => n.name))].join('|');
+check(`an international host mapped by the browser's URL parser (${idn})`, idn === 'idn xn--bcher-kva.example');
+check(`Russian dates from Intl (${ru})`, /^ru января\|январь\|.*1 января 2027/.test(ru));
 await browser.close();
 process.exit(ok ? 0 : 1);

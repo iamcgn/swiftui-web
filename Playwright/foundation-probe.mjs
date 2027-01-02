@@ -23,7 +23,8 @@ check('long name from Intl', winter.zoneName.includes('Eastern'), winter.zoneNam
 check('locale from the browser', summer.locale === 'de_DE', summer.locale);
 check('known zones listed', summer.knownZones > 300, `${summer.knownZones}`);
 check('Berlin answered on request', summer.berlinOffset === 7200 && winter.berlinOffset === 3600, `${summer.berlinOffset} ${winter.berlinOffset}`);
-check('formatted date in the zone', summer.formatted === 'Saturday, June 20, 2026 at 8:00:00\u202FPM EDT', summer.formatted);   // 2026-06-21 00:00Z in New York
+// In the browser's German, as Intl writes the complete date and time (2026-06-21 00:00Z in New York).
+check('formatted date in the zone', summer.formatted === 'Samstag, 20. Juni 2026 um 20:00:00 GMT-4', summer.formatted);
 
 await browser.close();
 if (failures) { console.error(`${failures} check(s) failed`); process.exit(1); }

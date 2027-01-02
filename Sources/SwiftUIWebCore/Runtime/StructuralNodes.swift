@@ -212,7 +212,8 @@ extension AnyView {
     }
 }
 
-/// Rebuilds its subtree whenever the wrapped view's dynamic type changes.
+/// Rebuilds its subtree whenever the wrapped view's dynamic type changes, transitioning the old
+/// subtree out and the new in under an animation.
 @MainActor
 package final class AnyViewNode: TypedNode<AnyView> {
     package private(set) var child: ViewNode!
@@ -238,9 +239,13 @@ package final class AnyViewNode: TypedNode<AnyView> {
             var visitor = Updater(node: child, environment: environment)
             view.visit(&visitor)
         } else {
-            child.unmount()
+            // Another type is another view: under an animation the old one runs its removal
+            // transition and the new one its insertion transition, as SwiftUI does; with none the
+            // old one goes at once.
+            retire(child)
             childType = view.viewType
             child = makeChild(for: view, environment: environment)
+            noteInserted(child)
         }
     }
 

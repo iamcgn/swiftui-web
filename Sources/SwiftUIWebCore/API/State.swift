@@ -38,9 +38,9 @@ public struct State<Value>: DynamicProperty {
     /// A binding to the state value.
     public var projectedValue: Binding<Value> {
         if let box {
-            return Binding(get: { box.value }, set: { newValue, transaction in
-                box.set(newValue, transaction: transaction)
-            })
+            // The binding's transaction is applied by `Binding.wrappedValue`, which writes under
+            // it, so the box's invalidation picks it up.
+            return Binding(get: { box.value }, set: { box.value = $0 })
         }
         let initial = initialValue
         return Binding(get: { initial }, set: { _ in })
@@ -81,20 +81,12 @@ package final class StateBox<Value>: @unchecked Sendable {
         didSet { invalidateNode() }
     }
 
-    /// The transaction of the most recent write, consumed by the next flush.
-    package nonisolated(unsafe) private(set) var lastTransaction: Transaction?
-
     package nonisolated(unsafe) private(set) weak var node: ViewNode?
 
     @MainActor
     package init(_ value: Value, node: ViewNode) {
         self.value = value
         self.node = node
-    }
-
-    package func set(_ newValue: Value, transaction: Transaction) {
-        lastTransaction = transaction
-        value = newValue
     }
 
     private func invalidateNode() {

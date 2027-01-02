@@ -262,9 +262,141 @@ import Foundation
     }
 }
 
+@Suite struct HostRelativeDateTests {
+    /// In a language other than English the unit, the signed count, whether named and the
+    /// width go to the host; English, a spelled-out count and no host stay with the core.
+    @Test func otherLanguagesGoToTheHost() {
+        let host: (String, String, Int, Bool, Int) -> String? = { locale, unit, count, named, width in "\(locale) \(unit) \(count) \(named) \(width)" }
+        let days = _RelativeDateText.Components(days: -3)
+        #expect(_RelativeDateText.text(days, presentation: .numeric, unitsStyle: .wide, locale: "de-DE", host: host) == "de-DE day -3 false 0")
+        #expect(_RelativeDateText.text(_RelativeDateText.Components(days: 1), presentation: .named, unitsStyle: .narrow, locale: "fr", host: host) == "fr day 1 true 2")
+        #expect(_RelativeDateText.text(_RelativeDateText.Components(), presentation: .named, unitsStyle: .abbreviated, locale: "ja", host: host) == "ja second 0 true 1")
+        #expect(_RelativeDateText.text(days, presentation: .numeric, unitsStyle: .wide, locale: nil, host: host) == "3 days ago")
+        #expect(_RelativeDateText.text(days, presentation: .numeric, unitsStyle: .spellOut, locale: "de-DE", host: host) == "three days ago")
+        #expect(_RelativeDateText.hostLocale("en_GB") == nil && _RelativeDateText.hostLocale("de_AT@calendar=gregorian") == "de-AT")
+    }
+}
+
+@Suite struct HostMeasurementTests {
+    /// A unit in a language other than English takes the host's name and the space before it.
+    @Test func otherLanguagesNameTheirUnitsThroughTheHost() {
+        let host: (String, String, Double, Int) -> (before: String, after: String)? = { locale, unit, value, width in
+            unit == "kilometer" ? ("", "\u{00A0}\(locale)-\(unit)-\(Int(value))-\(width)") : ("km ", "")
+        }
+        let named = _HostUnits.unitName(symbol: "km", value: 5, width: 0, localeIdentifier: "de_DE", host: host)
+        #expect(named?.unit == "de-DE-kilometer-5-0" && named?.separator == "\u{00A0}")
+        #expect(_HostUnits.unitName(symbol: "km", value: 5, width: 0, localeIdentifier: "en_US", host: host) == nil)
+        #expect(_HostUnits.unitName(symbol: "furlong-ish", value: 5, width: 0, localeIdentifier: "de_DE", host: host) == nil)
+        // A name before the number stays with the table.
+        #expect(_HostUnits.unitName(symbol: "mi", value: 5, width: 2, localeIdentifier: "de_DE", host: host) == nil)
+    }
+}
+
+@Suite struct HostUnitsTests {
+    /// A language other than English goes to the host with its BCP 47 tag; English stays.
+    @Test func otherLanguagesGoToTheHost() {
+        let host: (String, [(unit: String, value: Double)], Int, Int, Int) -> String? = { locale, amounts, width, integers, fractions in
+            "\(locale) " + amounts.map { "\($0.value) \($0.unit)" }.joined(separator: "+") + " \(width) \(integers) \(fractions)"
+        }
+        let amounts: [(unit: String, value: Double)] = [("hour", 3), ("minute", 5)]
+        #expect(_HostUnits.text(localeIdentifier: "de_DE", amounts: amounts, width: 0, integerDigits: 1, fractionDigits: 0, host: host)
+            == "de-DE 3.0 hour+5.0 minute 0 1 0")
+        #expect(_HostUnits.text(localeIdentifier: "en_GB", amounts: amounts, width: 0, integerDigits: 1, fractionDigits: 0, host: host) == nil)
+        #expect(_HostUnits.text(localeIdentifier: "de_DE", amounts: [], width: 0, integerDigits: 1, fractionDigits: 0, host: host) == nil)
+    }
+}
+
+@Suite struct HostDateStyleTests {
+    /// A language the tables don't carry goes to the host with a BCP 47 tag, the styles and
+    /// an IANA zone; the carried ones, a fixed offset and no style at all stay with the tables.
+    @Test func uncarriedLanguagesGoToTheHost() {
+        let host: (String, Int, Int, String, Double) -> String? = { locale, date, time, zone, seconds in
+            "\(locale) \(date) \(time) \(zone) \(Int(seconds))"
+        }
+        func styled(_ identifier: String, _ language: String?, _ date: Int, _ time: Int, _ zone: String) -> String? {
+            _DatePattern.styledThroughHost(localeIdentifier: identifier, language: language, dateStyle: date, timeStyle: time,
+                                           zone: zone, time: 86_400, host: host)
+        }
+        #expect(styled("ru_RU", "ru", 4, 0, "Europe/Moscow") == "ru-RU 4 0 Europe/Moscow 86400")
+        #expect(styled("ja_JP@calendar=japanese", "ja", 2, 1, "UTC") == "ja-JP 2 1 UTC 86400")
+        #expect(styled("de_DE", "de", 2, 0, "Europe/Berlin") == nil)
+        #expect(styled("ru_RU", "ru", 0, 0, "UTC") == nil)
+        #expect(styled("ru_RU", "ru", 2, 0, "GMT+0300") == nil)
+        #expect(_DatePattern.styledThroughHost(localeIdentifier: "ru_RU", language: "ru", dateStyle: 2, timeStyle: 0, zone: "UTC",
+                                               time: 0, host: nil) == nil)
+    }
+
+    /// A `Date.FormatStyle` in a language other than English goes to the host with its
+    /// skeleton: the fields named, or the styles' own.
+    @Test func formatStylesOtherThanEnglishGoToTheHost() {
+        let host: (String, String, String, Double) -> String? = { locale, skeleton, zone, _ in "\(locale) \(skeleton) \(zone)" }
+        func text(_ identifier: String, _ language: String?, _ skeleton: String, _ zone: String = "UTC") -> String? {
+            _DatePattern.skeletonThroughHost(localeIdentifier: identifier, language: language, skeleton: skeleton, zone: zone, time: 0, host: host)
+        }
+        #expect(text("de_DE", "de", "yMMMd") == "de-DE yMMMd UTC")
+        #expect(text("ja_JP", "ja", _DatePattern.styleSkeleton(date: 4, time: 1), "Asia/Tokyo") == "ja-JP yMMMMEEEEdjmm Asia/Tokyo")
+        #expect(text("en_GB", "en", "yMMMd") == nil)
+        #expect(text("de_DE", "de", "yMMMd", "GMT+0100") == nil)
+        #expect(_DatePattern.styleSkeleton(date: 1, time: 0) == "yMd")
+        #expect(_DatePattern.styleSkeleton(date: 0, time: 3) == "jmmssz")
+    }
+}
+
 @Suite struct NumberFormattingTests {
     static let doubles: [Double] = [3.14159, 1.0 / 3.0, 1234.5678, 12345.6789, 0.1, 100, 2.5, 1e7, 0.000123, 123456789.123456789, -0.5, 0, 0.5, 1.5, 2.675, 1e-7]
     static let integers = [0, 7, 1234, -1234567, 1_000_000]
+
+    /// A currency's symbol in a language other than English comes from the host; a bare code
+    /// takes a space; English keeps its own table.
+    @Test func currencySymbolsInOtherLanguagesComeFromTheHost() {
+        let host: (String, String) -> String? = { locale, code in locale == "fr-CA" && code == "USD" ? "$\u{00A0}US" : code }
+        let canadian = _NumberFormatting(style: .currency("USD")).localized(Locale(identifier: "fr_CA"))
+        #expect(canadian.localSymbol("usd", host: host) == "$\u{00A0}US")
+        #expect(canadian.localSymbol("CHF", host: host) == "CHF\u{00A0}")
+        let english = _NumberFormatting(style: .currency("USD")).localized(Locale(identifier: "en_US"))
+        #expect(english.localSymbol("USD", host: host) == "$")
+        #expect(canadian.localSymbol("USD", host: nil) == "$")
+    }
+
+    /// Compact numbers in a language other than English go to the host with the value's
+    /// digits and any fraction digits asked for; English, and styles the host form can't
+    /// carry, stay with the core.
+    @Test func compactNumbersInOtherLanguagesGoToTheHost() {
+        let host: (String, String, ClosedRange<Int>?) -> String? = { locale, value, fractions in
+            "\(locale) \(value) \(fractions.map { "\($0.lowerBound)-\($0.upperBound)" } ?? "default")"
+        }
+        var german = _NumberFormatting().localized(Locale(identifier: "de_DE"))
+        german.notation = .compactName
+        #expect(german.compactLocale == "de-DE")
+        #expect(german.compactThroughHost(digits: [1, 2, 3, 4], exponent: 7, negative: false, host: host) == "de-DE 0.1234e7 default")
+        #expect(german.compactThroughHost(digits: [5], exponent: 1, negative: true, host: host) == "de-DE -0.5e1 default")
+        german.maximumFractionDigits = 1
+        #expect(german.compactThroughHost(digits: [1], exponent: 4, negative: false, host: host) == "de-DE 0.1e4 0-1")
+        german.signDisplay = .always(includingZero: true)
+        #expect(german.compactThroughHost(digits: [1], exponent: 4, negative: false, host: host) == nil)
+        var english = _NumberFormatting().localized(Locale(identifier: "en_GB"))
+        english.notation = .compactName
+        #expect(english.compactLocale == nil)
+        #expect(english.compactThroughHost(digits: [1], exponent: 4, negative: false, host: host) == nil)
+        var currency = _NumberFormatting(style: .currency("EUR")).localized(Locale(identifier: "de_DE"))
+        currency.notation = .compactName
+        #expect(currency.compactThroughHost(digits: [1], exponent: 4, negative: false, host: host) == nil)
+    }
+
+    /// A Decimal's own digits, past a Double's, held to Foundation's Decimal styles.
+    @Test func decimalTextKeepsEveryDigit() {
+        let locale = Locale(identifier: "en_US")
+        for text in ["12345678901234567890.12", "-98765432109876543.21", "0.1234567890123456789", "1", "0", "1234.5", "99999999999999999.995"] {
+            let value = Decimal(string: text)!
+            #expect(_NumberFormatting().format(decimalText: value.description) == value.formatted(.number.locale(locale)), "\(text)")
+            #expect(_NumberFormatting(style: .percent).format(decimalText: value.description) == value.formatted(.percent.locale(locale)), "\(text) percent")
+            var two = _NumberFormatting(); two.minimumFractionDigits = 2; two.maximumFractionDigits = 2
+            #expect(two.format(decimalText: value.description) == value.formatted(.number.precision(.fractionLength(2)).locale(locale)), "\(text) frac2")
+            var significant = _NumberFormatting(); significant.minimumSignificantDigits = 1; significant.maximumSignificantDigits = 20
+            #expect(significant.format(decimalText: value.description) == value.formatted(.number.precision(.significantDigits(1...20)).locale(locale)), "\(text) sig20")
+        }
+        #expect(_NumberFormatting().format(decimalText: "12345678901234567890.12") == "12,345,678,901,234,567,890.12")
+    }
 
     @Test func decimalPercentAndCurrencyMatchFoundation() {
         // The stand-in implements en_US, independently of the machine's current locale.
@@ -517,6 +649,26 @@ import Foundation
 // own way.
 #if canImport(Darwin)
 @Suite struct CaseMappingTests {
+    /// Greek and Lithuanian go to the host, with the language and the direction; other
+    /// languages, and no locale, stay with the tables.
+    /// Dutch titles a word's opening "ij" as one letter, as ICU does.
+    @Test func dutchTitlesItsIJ() {
+        #expect(_CaseMapping.capitalized("ijssel en ijmuiden", dottedI: false, dutch: true) == "IJssel En IJmuiden")
+        #expect(_CaseMapping.capitalized("ijssel", dottedI: false) == "Ijssel")
+        #if canImport(Darwin)
+        #expect("ijssel en ijmuiden".capitalized(with: Locale(identifier: "nl_NL")) == "IJssel En IJmuiden")
+        #endif
+    }
+
+    @Test func greekAndLithuanianGoToTheHost() {
+        let host: (String, String, Bool) -> String? = { text, language, upper in "\(language) \(upper) \(text)" }
+        #expect(_CaseMapping.throughHost("άδεια", Locale(identifier: "el_GR"), upper: true, host: host) == "el true άδεια")
+        #expect(_CaseMapping.throughHost("Ì", Locale(identifier: "lt"), upper: false, host: host) == "lt false Ì")
+        #expect(_CaseMapping.throughHost("a", Locale(identifier: "tr_TR"), upper: true, host: host) == nil)
+        #expect(_CaseMapping.throughHost("a", nil, upper: true, host: host) == nil)
+        #expect(_CaseMapping.throughHost("a", Locale(identifier: "el_GR"), upper: true, host: nil) == nil)
+    }
+
     static let words = ["ßeta", "123hello", "'hello", "1st place", "ΟΣ", "ΟΔΟΣ ΚΑΙ ΣΑΣ", "ΑΣ. Σ",
                         "i\u{0301}", "I\u{0301}", "I\u{0307}x", "Iİ", "istanbul ılık", "hello wORLD",
                         "straße", "ÉCOLE", "ǆemal ǄEMAL", "x-ray o'neil", "I\u{0323}\u{0307}", "I\u{0323}\u{0307}x"]

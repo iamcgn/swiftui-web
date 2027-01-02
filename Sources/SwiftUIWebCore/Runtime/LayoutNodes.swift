@@ -78,10 +78,15 @@ package final class LayoutContainerNode<V: View, L: Layout, Content: View>: Layo
     private var cacheNeedsUpdate = false
 
     package var subviews: LayoutSubviews {
-        let orientation = L.layoutProperties.stackOrientation
+        // An `AnyLayout` has the properties of the layout it erases (a spacer in
+        // `AnyLayout(HStackLayout())` is horizontal).
+        let properties = (view[keyPath: layoutPath] as? AnyLayout)?._layoutProperties ?? L.layoutProperties
+        let orientation = properties.stackOrientation
         let nodes = child.layoutChildren
         for node in nodes { node.stackOrientation = orientation }
-        return LayoutSubviews(nodes.enumerated().map { LayoutSubview(node: $1, container: self, index: $0) })
+        // The subviews carry the direction the container inherits, as SwiftUI's do.
+        return LayoutSubviews(nodes.enumerated().map { LayoutSubview(node: $1, container: self, index: $0) },
+                              layoutDirection: environment.layoutDirection)
     }
 
     private func withCache<R>(_ subviews: LayoutSubviews, _ body: (inout L.Cache) -> R) -> R {

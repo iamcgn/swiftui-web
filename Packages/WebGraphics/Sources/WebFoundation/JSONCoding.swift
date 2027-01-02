@@ -75,6 +75,16 @@ open class JSONEncoder: @unchecked Sendable {
         format.escapesSlashes = !outputFormatting.contains(.withoutEscapingSlashes)
         return try _TransferJSONEncoder().encode(value, options: options, format: format)
     }
+
+    /// Encodes a value with its encoding configuration.
+    open func encode<T: EncodableWithConfiguration>(_ value: T, configuration: T.EncodingConfiguration) throws -> Data {
+        try encode(_ConfiguredEncodable(value, configuration: configuration))
+    }
+
+    /// Encodes a value with the configuration a type provides.
+    open func encode<T, C: EncodingConfigurationProviding>(_ value: T, configuration: C.Type) throws -> Data where T: EncodableWithConfiguration, T.EncodingConfiguration == C.EncodingConfiguration {
+        try encode(value, configuration: C.encodingConfiguration)
+    }
 }
 
 open class JSONDecoder: @unchecked Sendable {
@@ -117,6 +127,16 @@ open class JSONDecoder: @unchecked Sendable {
             return try _decode(type, from: Data(json))
         }
         return try _decode(type, from: data)
+    }
+
+    /// Decodes a value with its decoding configuration.
+    open func decode<T: DecodableWithConfiguration>(_ type: T.Type, from data: Data, configuration: T.DecodingConfiguration) throws -> T {
+        try _ConfiguredDecodable<T>.decode(configuration: configuration) { try decode($0, from: data) }
+    }
+
+    /// Decodes a value with the configuration a type provides.
+    open func decode<T, C: DecodingConfigurationProviding>(_ type: T.Type, from data: Data, configuration: C.Type) throws -> T where T: DecodableWithConfiguration, T.DecodingConfiguration == C.DecodingConfiguration {
+        try decode(type, from: data, configuration: C.decodingConfiguration)
     }
 
     private func _decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {

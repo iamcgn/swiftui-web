@@ -162,7 +162,7 @@ extension String {
     /// Foundation's string comparators: `.lexical` orders by the strings' Unicode scalars,
     /// `.localized` as the current locale's collation does, and `.localizedStandard` as the
     /// Finder does, with numbers by value ("File 2" before "File 10").
-    public struct StandardComparator: SortComparator, Sendable {
+    public struct StandardComparator: SortComparator, Codable, Sendable {
         /// Orders strings by their scalars, ignoring the locale.
         public static let lexical = StandardComparator(options: [], isLocalized: false)
         /// Orders strings as the current locale's collation does.
@@ -192,6 +192,22 @@ extension String {
 
         public static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.options.rawValue == rhs.options.rawValue && lhs.isLocalized == rhs.isLocalized && lhs.order == rhs.order
+        }
+
+        private enum CodingKeys: String, CodingKey { case options, isLocalized, order }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            options = String.CompareOptions(rawValue: try container.decode(UInt.self, forKey: .options))
+            isLocalized = try container.decode(Bool.self, forKey: .isLocalized)
+            order = try container.decode(SortOrder.self, forKey: .order)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(options.rawValue, forKey: .options)
+            try container.encode(isLocalized, forKey: .isLocalized)
+            try container.encode(order, forKey: .order)
         }
 
         public func hash(into hasher: inout Hasher) {

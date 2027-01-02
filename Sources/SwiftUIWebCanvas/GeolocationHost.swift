@@ -10,6 +10,7 @@ import JavaScriptKit
 @MainActor
 enum GeolocationHost {
     static func install() {
+        installHeading()
         guard let geolocation = JSObject.global.navigator.geolocation.object else { return }
         _CoreLocationHost.permission = { state }
         _CoreLocationHost.locate = { highAccuracy, completion in
@@ -30,6 +31,49 @@ enum GeolocationHost {
         }
         readPermission()
     }
+
+    /// The compass: iOS Safari's `webkitCompassHeading` on the orientation event (after its motion
+    /// permission, which Safari asks for once), else the absolute orientation event's alpha,
+    /// counterclockwise from north (Chrome on Android). Only a touch screen counts as having one,
+    /// as desktop browsers have the events but no sensor.
+    private static func installHeading() {
+        _CoreLocationHost.headingAvailable = {
+            guard JSObject.global.DeviceOrientationEvent.function != nil, let matchMedia = JSObject.global.matchMedia.function,
+                  let query = matchMedia(this: JSObject.global, "(pointer: coarse)").object else { return false }
+            return query.matches.boolean ?? false
+        }
+        _CoreLocationHost.watchHeading = { update in
+            nextHeadingID += 1
+            let id = nextHeadingID
+            let absolute = !JSObject.global.ondeviceorientationabsolute.isUndefined
+            let name = absolute ? "deviceorientationabsolute" : "deviceorientation"
+            let listener = JSClosure { (arguments: [JSValue]) -> JSValue in
+                guard let event = arguments.first?.object else { return .undefined }
+                var reading: _CoreLocationHost.Heading?
+                if let compass = event.webkitCompassHeading.number {
+                    reading = .init(magnetic: compass, accuracy: event.webkitCompassAccuracy.number ?? -1)
+                } else if absolute || event.absolute.boolean == true, let alpha = event.alpha.number {
+                    reading = .init(magnetic: (360 - alpha).truncatingRemainder(dividingBy: 360), accuracy: -1)
+                }
+                if let reading { MainActor.assumeIsolated { update(reading) } }
+                return .undefined
+            }
+            _ = JSObject.global.addEventListener!(name, listener)
+            headingWatches[id] = (name, listener)
+            if let events = JSObject.global.DeviceOrientationEvent.function, let request = events.requestPermission.function {
+                _ = request(this: events)
+            }
+            return id
+        }
+        _CoreLocationHost.clearHeadingWatch = { id in
+            guard let entry = headingWatches[id] else { return }
+            _ = JSObject.global.removeEventListener!(entry.0, entry.1)
+            headingWatches[id] = nil
+        }
+    }
+
+    nonisolated(unsafe) static var nextHeadingID = 0
+    nonisolated(unsafe) static var headingWatches: [Int: (String, JSClosure)] = [:]
 
     /// The Permissions API's state for geolocation: "granted", "denied" or "prompt".
     nonisolated(unsafe) static var state: String?

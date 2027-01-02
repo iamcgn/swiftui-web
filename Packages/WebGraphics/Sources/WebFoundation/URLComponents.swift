@@ -113,8 +113,18 @@ package enum _Punycode {
 
     /// A host as the wire carries it: each label lower-cased, the non-ASCII ones Punycoded
     /// with the `xn--` prefix. ASCII hosts come back as written (Foundation keeps their case).
-    package static func encodedHost(_ host: String) -> String? {
+    /// The host's IDNA of an international host name (the browser's URL parser: UTS #46's
+    /// mapping, normalisation and Punycode, nontransitional); nil when it has none or refuses it.
+    nonisolated(unsafe) package static var hostToASCII: ((_ host: String) -> String?)?
+
+    package static func encodedHost(_ host: String, host toASCII: ((String) -> String?)? = hostToASCII) -> String? {
         guard host.unicodeScalars.contains(where: { $0.value >= 128 }) else { return host }
+        // Only a bare name goes to the host, so its parser can't read anything else into it.
+        let reserved = Set("/?#@:[]\\% ")
+        if let toASCII, !host.contains(where: { reserved.contains($0) || $0.isWhitespace }), let ascii = toASCII(host),
+           !ascii.isEmpty, ascii.unicodeScalars.allSatisfy({ $0.value < 128 }) {
+            return ascii
+        }
         var labels: [String] = []
         for label in folded(host).split(separator: ".", omittingEmptySubsequences: false) {
             // IDNA rejects empty labels and hyphens at a label's ends.

@@ -57,8 +57,20 @@ package struct _DateSymbols: Sendable, Equatable {
     package static let english = _DateSymbols(months: _DatePattern.monthNames, shortMonths: _DatePattern.shortMonthNames,
                                               weekdays: _DatePattern.weekdayNames, shortWeekdays: _DatePattern.shortWeekdayNames)
 
-    /// The language's names, or English for a language not carried.
+    /// The host's names for a language the table doesn't carry (the browser's Intl), by BCP 47
+    /// language code; nil when it has none.
+    nonisolated(unsafe) package static var host: ((_ language: String) -> _DateSymbols?)?
+    nonisolated(unsafe) private static var hostNames: [String: _DateSymbols] = [:]
+
+    /// The language's names: the table's, the host's for another language, or English.
     package static func forLanguage(_ language: String?) -> _DateSymbols {
+        if let language = language?.lowercased(), !_DatePattern.carriedLanguages.contains(language), let host {
+            if let known = hostNames[language] { return known }
+            if let names = host(language) {
+                hostNames[language] = names
+                return names
+            }
+        }
         switch language?.lowercased() {
         case "de":
             return _DateSymbols(months: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
@@ -99,6 +111,48 @@ package struct _DateSymbols: Sendable, Equatable {
 }
 
 package enum _DatePattern {
+    /// The languages whose names and style patterns the tables carry.
+    package static let carriedLanguages: Set<String> = ["en", "de", "fr", "es", "it", "pt", "nl"]
+
+    /// The host's text for a date in the date and time styles (0 none to 4 full) of a locale the
+    /// tables don't carry (the browser's Intl.DateTimeFormat): a BCP 47 locale, the styles, an
+    /// IANA zone and seconds since 1970; nil when it has none.
+    nonisolated(unsafe) package static var hostStyled: ((_ locale: String, _ dateStyle: Int, _ timeStyle: Int, _ zone: String, _ time: Double) -> String?)?
+
+    /// The host's text for a date's skeleton ("yMMMd", "jmm") in a locale (the browser's
+    /// Intl.DateTimeFormat, which picks the locale's pattern for the fields as ICU does): a BCP 47
+    /// locale, the skeleton, an IANA zone and seconds since 1970; nil when it has none or can't
+    /// write a field.
+    nonisolated(unsafe) package static var hostSkeleton: ((_ locale: String, _ skeleton: String, _ zone: String, _ time: Double) -> String?)?
+
+    /// A `Date.FormatStyle`'s text through the host, for a language other than English.
+    package static func skeletonThroughHost(localeIdentifier: String, language: String?, skeleton: String, zone: String, time: Double,
+                                            host: ((String, String, String, Double) -> String?)? = hostSkeleton) -> String? {
+        guard let language = language?.lowercased(), language != "en", !skeleton.isEmpty, let host else { return nil }
+        guard zone.contains("/") || zone == "UTC" || zone == "GMT" else { return nil }
+        let locale = String(localeIdentifier.prefix { $0 != "@" }).replacingOccurrences(of: "_", with: "-")
+        return host(locale, skeleton, zone, time)
+    }
+
+    /// The skeleton of `Date.FormatStyle`'s date and time styles (1 numeric to 4 complete, and
+    /// 1 shortened to 3 complete).
+    package static func styleSkeleton(date: Int, time: Int) -> String {
+        let dates = ["", "yMd", "yMMMd", "yMMMMd", "yMMMMEEEEd"]
+        let times = ["", "jmm", "jmmss", "jmmssz"]
+        return (date < dates.count ? dates[date] : "") + (time < times.count ? times[time] : "")
+    }
+
+    /// The styled text through the host, for a language the tables don't carry.
+    package static func styledThroughHost(localeIdentifier: String, language: String?, dateStyle: Int, timeStyle: Int, zone: String, time: Double,
+                                          host: ((String, Int, Int, String, Double) -> String?)? = hostStyled) -> String? {
+        guard let language = language?.lowercased(), !carriedLanguages.contains(language), dateStyle > 0 || timeStyle > 0,
+              let hostStyled = host else { return nil }
+        // Intl takes IANA zones; a fixed offset's "GMT+0100" stays with the tables.
+        guard zone.contains("/") || zone == "UTC" || zone == "GMT" else { return nil }
+        let locale = String(localeIdentifier.prefix { $0 != "@" }).replacingOccurrences(of: "_", with: "-")
+        return hostStyled(locale, dateStyle, timeStyle, zone, time)
+    }
+
     package static let monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     package static let shortMonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     package static let weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
@@ -662,6 +716,18 @@ package enum _RelativeDateText {
     package enum Presentation: Hashable, Sendable { case numeric, named }
     package enum UnitsStyle: Hashable, Sendable { case wide, abbreviated, narrow, spellOut }
 
+    /// The host's relative text in a language other than English (the browser's
+    /// Intl.RelativeTimeFormat): a BCP 47 locale, the unit ("day"), the signed count, whether
+    /// named ("tomorrow"), and the width (0 long, 1 short, 2 narrow); nil when it has none.
+    nonisolated(unsafe) package static var host: ((_ locale: String, _ unit: String, _ count: Int, _ named: Bool, _ width: Int) -> String?)?
+
+    /// The BCP 47 tag of a locale whose language isn't English, for the host.
+    package static func hostLocale(_ identifier: String) -> String? {
+        let tag = _ListPatterns.bcp47(identifier)
+        let language = tag.prefix { $0 != "-" }.lowercased()
+        return language.isEmpty || language == "en" ? nil : tag
+    }
+
     /// The whole calendar units between the reference and the date, largest first, as
     /// `Calendar.dateComponents(from:to:)` splits them (all the same sign).
     package struct Components: Hashable, Sendable {
@@ -738,9 +804,16 @@ package enum _RelativeDateText {
     /// `allowed` holds the places (year 0 … second 6) the text may use; a count is never promoted
     /// into a unit left out ("15 days" stays days when weeks are not allowed).
     package static func text(_ components: Components, presentation: Presentation, unitsStyle: UnitsStyle, rounding: Bool = true,
-                               smallest: Int = 6, allowed: Set<Int> = Set(0...6)) -> String {
+                               smallest: Int = 6, allowed: Set<Int> = Set(0...6), locale: String? = nil,
+                               host: ((String, String, Int, Bool, Int) -> String?)? = host) -> String {
         let future = components.isFuture
-        if presentation == .named, components.isZero { return "now" }
+        // Another language's words, from the host (a spelled-out count stays English).
+        let width: Int? = switch unitsStyle { case .wide: 0; case .abbreviated: 1; case .narrow: 2; case .spellOut: nil }
+        func hosted(_ unit: String, _ count: Int) -> String? {
+            guard let locale, let width, let host else { return nil }
+            return host(locale, unit, future ? count : -count, presentation == .named, width)
+        }
+        if presentation == .named, components.isZero { return hosted("second", 0) ?? "now" }
         // (count, next smaller count, the next smaller unit's size in this unit's terms)
         var values = [abs(components.years), abs(components.months), abs(components.weeks), abs(components.days), abs(components.hours), abs(components.minutes), abs(components.seconds)]
         let names = ["year", "month", "week", "day", "hour", "minute", "second"]
@@ -765,6 +838,7 @@ package enum _RelativeDateText {
             index = place
             count = components.calendarCount
         }
+        if let text = hosted(names[index], count) { return text }
         if presentation == .named, count == 1 {
             switch names[index] {
             case "day": return future ? "tomorrow" : "yesterday"

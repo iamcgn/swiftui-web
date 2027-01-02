@@ -216,10 +216,8 @@ extension Publisher {
                     start.value?(value)
                     return
                 }
-                switch policy {
-                case .hold: run.waiting.append(value)
-                case .drop: break
-                case .keepLatest: run.waiting = [value]
+                if let error = policy.keep(value, in: &run.waiting, asked: false), let failure = error as? Failure {
+                    end(.failure(failure))
                 }
             }, { completion in
                 guard !run.ended else { return }
@@ -575,8 +573,11 @@ extension Publisher {
     }
 
     // MARK: Time
+    // The Double forms serve a call with no scheduler; they're disfavoured, so a call that names
+    // one (`debounce(for: 0.5, scheduler: RunLoop.main)`) gets Apple's Publishers types.
 
     /// Delivers a value after `interval` of silence (the last one of a burst).
+    @_disfavoredOverload
     public func debounce(for interval: Double, scheduler: Any? = nil, options: Any? = nil) -> _Pipe<Output, Failure> {
         _Pipe { receive, complete in
             let pending = _State<Task<Void, Never>?>(nil)
@@ -591,6 +592,7 @@ extension Publisher {
         }
     }
     /// Delivers every value `interval` later.
+    @_disfavoredOverload
     public func delay(for interval: Double, tolerance: Double? = nil, scheduler: Any? = nil, options: Any? = nil) -> _Pipe<Output, Failure> {
         _Pipe { receive, complete in
             let tasks = _State<[Task<Void, Never>]>([])
@@ -609,6 +611,7 @@ extension Publisher {
         }
     }
     /// Delivers at most one value per `interval` (the first or the latest of the window).
+    @_disfavoredOverload
     public func throttle(for interval: Double, scheduler: Any? = nil, latest: Bool) -> _Pipe<Output, Failure> {
         _Pipe { receive, complete in
             let window = _State<(task: Task<Void, Never>, latest: Output?)?>(nil)
@@ -629,6 +632,7 @@ extension Publisher {
         }
     }
     /// Fails with `error` (or finishes) when no value arrives within `interval`.
+    @_disfavoredOverload
     public func timeout<E: Error>(_ interval: Double, scheduler: Any? = nil, options: Any? = nil, customError: (() -> E)? = nil) -> _Pipe<Output, E> where Failure == E {
         nonisolated(unsafe) let customError = customError
         return _Pipe { receive, complete in

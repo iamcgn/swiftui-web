@@ -24,12 +24,38 @@ extension ObservedObject.Wrapper where ObjectType == WrapperModel {
         #expect(model.count == 5)
     }
 
-    @Test func stateAndEnvironmentObjectsProjectTheSameWrapper() {
+    @Test func stateObjectsProjectTheObservedObjectWrapper() {
         let fromState: ObservedObject<WrapperModel>.Wrapper = StateObject(wrappedValue: WrapperModel()).projectedValue
         #expect(fromState.doubled.wrappedValue == 2)
-        // An environment object's projection is the same type (read without an ancestor's object
-        // it would stop, so only its type is checked).
-        let fromEnvironment: (EnvironmentObject<WrapperModel>) -> ObservedObject<WrapperModel>.Wrapper = { $0.projectedValue }
+        // An environment object's projection is a wrapper of its own, as Apple's is (read
+        // without an ancestor's object it would stop, so only its type is checked here).
+        let fromEnvironment: (EnvironmentObject<WrapperModel>) -> EnvironmentObject<WrapperModel>.Wrapper = { $0.projectedValue }
         _ = fromEnvironment
+    }
+
+    /// `$model` of an `@EnvironmentObject` gives bindings to the object's properties.
+    @Test func anEnvironmentObjectsWrapperMakesBindings() {
+        let model = WrapperModel()
+        let seen = SeenBinding()
+        let runtime = Runtime()
+        runtime.mount(EnvironmentReader(seen: seen).environmentObject(model))
+        let binding = seen.binding
+        #expect(binding?.wrappedValue == 1)
+        binding?.wrappedValue = 4
+        #expect(model.count == 4)
+    }
+}
+
+@MainActor private final class SeenBinding {
+    var binding: Binding<Int>?
+}
+
+private struct EnvironmentReader: View {
+    @EnvironmentObject var model: WrapperModel
+    let seen: SeenBinding
+    var body: some View {
+        let wrapper: EnvironmentObject<WrapperModel>.Wrapper = $model
+        seen.binding = wrapper.count
+        return Color.red
     }
 }

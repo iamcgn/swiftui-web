@@ -63,7 +63,8 @@ import Foundation
         let player = AVPlayer(url: url)
         layer.player = player
         layer.videoGravity = .resizeAspectFill
-        #expect(layer.isReadyForDisplay && layer.videoRect == layer.bounds)
+        // The picture's size comes with the movie's metadata, which no host reads here.
+        #expect(!layer.isReadyForDisplay && layer.videoRect == .zero)
         #expect(layer._hostElementKind == .video(url: url.absoluteString, playing: false, muted: false, loops: false, controls: false,
                                                  rate: 0, seek: 0, seeks: 0, gravity: "AVLayerVideoGravityResizeAspectFill"))
         player.play()

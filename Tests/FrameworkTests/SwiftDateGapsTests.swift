@@ -46,6 +46,26 @@ private struct Holder: Hashable {
         #expect(formatter.string(for: 23) == "23rd")
     }
 
+    /// The carried languages' ordinals, as Foundation's ICU writes them.
+    @Test func ordinalsInOtherLanguages() {
+        let cases: [(String, [(Int, String)])] = [
+            ("de_DE", [(1, "1."), (2, "2."), (21, "21.")]),
+            ("fr_FR", [(1, "1er"), (2, "2e"), (11, "11e"), (21, "21e")]),
+            ("es_ES", [(1, "1.º"), (2, "2.º")]),
+            ("it_IT", [(1, "1º"), (3, "3º")]),
+            ("pt_BR", [(1, "1º"), (2, "2º")]),
+            ("nl_NL", [(1, "1e"), (2, "2e")]),
+        ]
+        for (identifier, numbers) in cases {
+            let formatter = NumberFormatter()
+            formatter.locale = Locale(identifier: identifier)
+            formatter.numberStyle = .ordinal
+            for (number, text) in numbers {
+                #expect(formatter.string(from: NSNumber(value: number)) == text, "\(identifier) \(number)")
+            }
+        }
+    }
+
     @Test func smallFoundationNames() {
         #expect(NSDateComponentUndefined == Int.max)
         #expect(NSString(string: "+0100").substring(to: 1) == "+")

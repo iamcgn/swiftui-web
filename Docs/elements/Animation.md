@@ -42,9 +42,12 @@ transition changes nothing at its removed end is no ghost: it leaves at once, `o
 it, and its neighbours still move over (measured on macOS 27.0.1 and iOS 27.2, 2026-12-30, in a
 1 s animation: `.identity`, also as the removal of an asymmetric one or with an animation of its
 own, an offset of zero, a scale of 1, `.symbolEffect` on a view without symbols; combined with
-`.opacity` it fades as usual). Apple's does the same for an app's own transition or modifier pair
-that changes nothing; ours does not apply those (decision 0021) and keeps the view to the end of
-the animation, where Apple's fades it if it fades. `Runtime.advanceAnimations(elapsed:)`
+`.opacity` it fades as usual). An app's own transition or modifier pair is applied
+(`CustomTransitionNode`, 2027-01-01): inserted under an animation the view lays out once at the
+active look (`.willAppear`) with animation off, then on the next frame moves to identity under the
+transition's animation; removed, it moves to the active look (`.didDisappear`) as its ghost
+lingers, and leaves when the animation ends. Apple's lets one that changes nothing leave at once;
+ours keeps it to the end of the animation. `Runtime.advanceAnimations(elapsed:)`
 moves the clock, drops finished tweens and requests a repaint while anything runs (and once
 more when the last ends). The canvas host calls it every frame alongside the scroll animations
 and keeps scheduling frames while `isAnimating`; `__swiftuiwebDebug.animating()` lets Tier B

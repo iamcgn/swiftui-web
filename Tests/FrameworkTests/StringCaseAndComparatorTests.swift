@@ -58,6 +58,20 @@ private struct Item: Sendable { let name: String }
         #expect(String.StandardComparator(descending) == lexical)
     }
 
+    #if os(WASI) || canImport(Darwin)
+    /// A comparator keeps itself through Codable, as Foundation's does.
+    @Test func comparatorsAreCodable() throws {
+        let reversed = String.StandardComparator(.lexical, order: .reverse)
+        let data = try JSONEncoder().encode(reversed)
+        #expect(try JSONDecoder().decode(String.StandardComparator.self, from: data) == reversed)
+        #if canImport(Darwin)
+        let sorted = JSONEncoder()
+        sorted.outputFormatting = .sortedKeys
+        print("CMPPROBE", String(decoding: try sorted.encode(String.StandardComparator.localizedStandard), as: UTF8.self))
+        #endif
+    }
+    #endif
+
     @Test func optionalKeyPathsSortNilFirst() {
         struct Entry: Sendable { let title: String?; let rank: Int? }
         let entries = [Entry(title: "b", rank: 2), Entry(title: nil, rank: nil), Entry(title: "a", rank: 1)]

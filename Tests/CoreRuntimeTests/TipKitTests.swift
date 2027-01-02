@@ -119,6 +119,39 @@ struct TipKitTests {
         #expect(throws: TipKitError.tipsDatastoreAlreadyConfigured) { try Tips.configure() }
     }
 
+    /// A datastore location keeps its tips apart from the default store, and shouldReset empties it.
+    @Test func aDatastoreLocationKeepsItsOwnTips() throws {
+        let group = "TipKitTests.location"
+        let location = try #require(UserDefaults(suiteName: "com.apple.TipKit.group." + group))
+        location.removeObject(forKey: "com.apple.TipKit.datastore")
+        defer { location.removeObject(forKey: "com.apple.TipKit.datastore") }
+        try Tips.configure([.datastoreLocation(.groupContainer(identifier: group))])
+        let tip = FavoriteTip()
+        tip.invalidate(reason: .tipClosed)
+        #expect(location.data(forKey: "com.apple.TipKit.datastore") != nil)
+        #expect(defaults.data(forKey: "com.apple.TipKit.datastore") == nil)
+        // The default store never heard of it; the location still has it after a new launch.
+        _TipStoreTestHook.reload(defaults)
+        try Tips.configure()
+        #expect(tip.status != .invalidated(.tipClosed))
+        _TipStoreTestHook.reload(defaults)
+        try Tips.configure([.datastoreLocation(.groupContainer(identifier: group))])
+        #expect(tip.status == .invalidated(.tipClosed))
+        // A location made to reset starts empty.
+        let url = try #require(URL(string: "file:///tips/store"))
+        let urlStore = try #require(UserDefaults(suiteName: "com.apple.TipKit.url." + url.absoluteString))
+        defer { urlStore.removeObject(forKey: "com.apple.TipKit.datastore") }
+        _TipStoreTestHook.reload(defaults)
+        try Tips.configure([.datastoreLocation(.url(url))])
+        tip.invalidate(reason: .tipClosed)
+        _TipStoreTestHook.reload(defaults)
+        try Tips.configure([.datastoreLocation(.url(url))])
+        #expect(tip.status == .invalidated(.tipClosed))
+        _TipStoreTestHook.reload(defaults)
+        try Tips.configure([.datastoreLocation(.url(url, shouldReset: true))])
+        #expect(tip.status != .invalidated(.tipClosed))
+    }
+
     @Test func aParameterRuleWaitsForItsValueAndTheValuePersists() throws {
         try Tips.configure()
         let tip = LoggedInTip()

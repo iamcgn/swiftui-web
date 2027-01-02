@@ -1,9 +1,11 @@
 // Apple's `Network` module for wasm: the path monitor apps watch connectivity with
-// (`NWPathMonitor`, CriticalMaps, Gem, CloudKitSyncMonitor). The browser knows one thing, whether
-// it is online (`navigator.onLine`, WebFoundation's `_WebNetworkStatus`), so a path is satisfied
-// exactly when the page is online, over an unnamed wired interface (a page cannot tell Wi-Fi from
-// cellular), neither expensive nor constrained. A started monitor hears each online or offline
-// change on its queue, and the current path once at start, as Apple's does.
+// (`NWPathMonitor`, CriticalMaps, Gem, CloudKitSyncMonitor). The browser knows whether it is
+// online (`navigator.onLine`, WebFoundation's `_WebNetworkStatus`), so a path is satisfied exactly
+// when the page is online, and where it has the Network Information API (Chrome) the kind of link:
+// Wi-Fi, cellular (expensive, as Apple's are) or Ethernet, constrained when the person asked to
+// save data (Save-Data, Low Data Mode's counterpart). Where it doesn't say, the path runs over an
+// unnamed wired interface, neither expensive nor constrained. A started monitor hears each change
+// on its queue, and the current path once at start, as Apple's does.
 // Connections and listeners (`NWConnection`, `NWListener`, Connections.swift) need sockets a page
 // does not have: they are all there, and behave as on a device with no route anywhere.
 #if os(WASI)
@@ -50,11 +52,25 @@ public struct NWPath: Equatable, Sendable, CustomDebugStringConvertible {
     public var unsatisfiedReason: UnsatisfiedReason { .notAvailable }
 
     init(online: Bool, requiredType: NWInterface.InterfaceType?) {
-        let interface = NWInterface(type: requiredType ?? .wiredEthernet, name: "web0", index: 1)
+        self.init(online: online, requiredType: requiredType, connection: _WebNetworkStatus.connection?())
+    }
+
+    init(online isOnline: Bool, requiredType: NWInterface.InterfaceType?, connection: _WebConnection?) {
+        let known: NWInterface?
+        switch connection?.interface {
+        case .wifi: known = NWInterface(type: .wifi, name: "en0", index: 1)
+        case .cellular: known = NWInterface(type: .cellular, name: "pdp_ip0", index: 1)
+        case .wiredEthernet: known = NWInterface(type: .wiredEthernet, name: "en0", index: 1)
+        case .other: known = NWInterface(type: .other, name: "web0", index: 1)
+        case nil: known = nil
+        }
+        // A monitor for one kind of interface is unsatisfied over another.
+        let online = isOnline && connection?.isNone != true && (requiredType == nil || known == nil || known?.type == requiredType)
+        let interface = known ?? NWInterface(type: requiredType ?? .wiredEthernet, name: "web0", index: 1)
         status = online ? .satisfied : .unsatisfied
         availableInterfaces = online ? [interface] : []
-        isExpensive = false
-        isConstrained = false
+        isExpensive = online && interface.type == .cellular
+        isConstrained = online && connection?.saveData == true
         supportsIPv4 = online
         supportsIPv6 = online
         supportsDNS = online
@@ -65,7 +81,9 @@ public struct NWPath: Equatable, Sendable, CustomDebugStringConvertible {
         availableInterfaces.contains { $0.type == type }
     }
 
-    public var debugDescription: String { status == .satisfied ? "satisfied (web0)" : "unsatisfied (offline)" }
+    public var debugDescription: String {
+        status == .satisfied ? "satisfied (\(availableInterfaces.first?.name ?? "web0"))" : "unsatisfied (offline)"
+    }
 }
 
 /// Watches the network's state and reports each change of path.

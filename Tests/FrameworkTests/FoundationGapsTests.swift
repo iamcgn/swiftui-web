@@ -81,6 +81,40 @@ private final class ReleasedCount: @unchecked Sendable {
         unowned.deallocate()
     }
 
+    /// A language's own sort order: "ö" after "z" in Swedish, where the root order puts it
+    /// with "o". On wasm it is the host's collator, given the options as Intl's sensitivity.
+    @Test func languagesSortInTheirOwnOrder() {
+        let swedish = Locale(identifier: "sv_SE")
+        #if os(WASI)
+        let saved = _StringCompare.hostCollate
+        defer { _StringCompare.hostCollate = saved }
+        var asked: [String] = []
+        _StringCompare.hostCollate = { lhs, rhs, locale, sensitivity, numeric in
+            asked.append("\(locale) \(sensitivity) \(numeric)")
+            let order = ["a", "z", "ö"]
+            return (order.firstIndex(of: lhs) ?? 0) - (order.firstIndex(of: rhs) ?? 0)
+        }
+        _ = "ö".compare("a", options: [.caseInsensitive, .numeric], locale: Locale(identifier: "en_US"))
+        #expect(asked.isEmpty)
+        #endif
+        #expect("ö".compare("z", locale: swedish) == .orderedDescending)
+        #expect("z".compare("ö", locale: swedish) == .orderedAscending)
+        #expect("ö".compare("z", locale: Locale(identifier: "en_US")) == .orderedAscending)
+        #if os(WASI)
+        #expect("ö".compare("z", options: .caseInsensitive, locale: swedish) == .orderedDescending)
+        #expect(asked == ["sv-SE 3 false", "sv-SE 3 false", "sv-SE 1 false"])
+        #endif
+    }
+
+    #if canImport(Darwin)
+    /// Foundation's IDNA of a full-width and an eszett host, for the support list (URLPROBE).
+    @Test func printInternationalHosts() {
+        for host in ["\u{FF22}\u{FC}cher.example", "stra\u{DF}e.example", "\u{2163}.example"] {
+            print("URLPROBE", host, URL(string: "https://\(host)/")?.host ?? "nil")
+        }
+    }
+    #endif
+
     @Test func json5() throws {
         struct Settings: Decodable, Equatable { var name: String; var size: Int; var ratio: Double; var tags: [String] }
         let text = """

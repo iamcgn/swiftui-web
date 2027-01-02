@@ -148,7 +148,8 @@ package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: Vi
     /// do, and the column's box is what is aligned (measured, effects/mask-forms).
     private func placeMaskStack(_ nodes: [ViewNode], in bounds: CGRect, container: ViewDimensions, alignment: Alignment, by placer: ViewNode) {
         for node in nodes { node.stackOrientation = .vertical }
-        let subviews = LayoutSubviews(nodes.enumerated().map { LayoutSubview(node: $1, container: placer, index: $0) })
+        let subviews = LayoutSubviews(nodes.enumerated().map { LayoutSubview(node: $1, container: placer, index: $0) },
+                                      layoutDirection: environment.layoutDirection)
         let gaps = StackLayoutEngine.spacings(subviews, axis: .vertical, explicit: nil)
         let sizes = StackLayoutEngine.distribute(subviews, axis: .vertical, available: bounds.height - gaps.reduce(0, +), crossProposal: bounds.width)
         let proposals = sizes.map { ProposedViewSize(width: bounds.width, height: $0.height) }

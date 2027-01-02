@@ -5,6 +5,7 @@
 import Testing
 import MediaPlayer
 import CoreTelephony
+import WebFoundation
 // The macOS and Linux builds of these modules import Foundation without passing it on.
 #if !os(WASI)
 import Foundation
@@ -39,6 +40,47 @@ import SwiftUI   // NSValue is WebGraphics' on wasm, which SwiftUI passes on
         #expect(info.serviceSubscriberCellularProviders?.first?.value.carrierName == nil)
         #expect(CTCellularData().restrictedState == .notRestricted)
         #expect(Notification.Name.CTServiceRadioAccessTechnologyDidChange.rawValue == "kCTServiceRadioAccessTechnologyDidChangeNotification")
+    }
+
+    @Test func aCellularLinkIsTheDataServicesRadio() {
+        final class Link: @unchecked Sendable { var connection: _WebConnection? = _WebConnection(type: "cellular", effectiveType: "3g") }
+        let link = Link()
+        let saved = CTTelephonyNetworkInfo._connection
+        CTTelephonyNetworkInfo._connection = { link.connection }
+        defer { CTTelephonyNetworkInfo._connection = saved }
+        let info = CTTelephonyNetworkInfo()
+        #expect(info.serviceCurrentRadioAccessTechnology == ["0000000100000001": CTRadioAccessTechnologyHSDPA])
+        #expect(info.dataServiceIdentifier == "0000000100000001")
+        #expect(info.currentRadioAccessTechnology == CTRadioAccessTechnologyHSDPA)
+        final class Heard: @unchecked Sendable { var services: [String] = []; var posted: [String] = [] }
+        let heard = Heard()
+        info.serviceSubscriberCellularProvidersDidUpdateNotifier = { heard.services.append($0) }
+        let token = NotificationCenter.default.addObserver(forName: .CTRadioAccessTechnologyDidChange, object: nil, queue: nil) { note in
+            heard.posted.append(note.object as? String ?? "none")
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        link.connection = _WebConnection(type: "cellular", effectiveType: "4g")
+        info._connectionChanged()
+        #expect(info.currentRadioAccessTechnology == CTRadioAccessTechnologyLTE)
+        // The same speed again changes nothing; Wi-Fi leaves no cellular service.
+        info._connectionChanged()
+        link.connection = _WebConnection(type: "wifi", effectiveType: "4g")
+        info._connectionChanged()
+        #expect(info.serviceCurrentRadioAccessTechnology == nil && info.dataServiceIdentifier == nil)
+        #expect(heard.services == ["0000000100000001", "0000000100000001"])
+        #expect(heard.posted == [CTRadioAccessTechnologyLTE, "none"])
+    }
+
+    @Test func theBrowsersLinkNamesItsInterface() {
+        #expect(_WebConnection(type: "wifi").interface == .wifi)
+        #expect(_WebConnection(type: "cellular").interface == .cellular)
+        #expect(_WebConnection(type: "ethernet").interface == .wiredEthernet)
+        #expect(_WebConnection(type: "bluetooth").interface == .other)
+        #expect(_WebConnection(type: "unknown").interface == nil && _WebConnection(type: nil).interface == nil)
+        #expect(_WebConnection(type: "none").isNone)
+        #expect(_WebConnection(type: "cellular", effectiveType: "slow-2g").radioAccessTechnology == CTRadioAccessTechnologyGPRS)
+        #expect(_WebConnection(type: "cellular", effectiveType: "2g").radioAccessTechnology == CTRadioAccessTechnologyEdge)
+        #expect(_WebConnection(type: "wifi", effectiveType: "2g").radioAccessTechnology == nil)
     }
 
     @Test func thePlayerAnswersWhatTheYouTubeViewReads() {

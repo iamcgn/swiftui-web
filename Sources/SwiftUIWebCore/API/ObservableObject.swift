@@ -130,8 +130,9 @@ public struct EnvironmentObject<ObjectType: ObservableObject>: DynamicProperty {
         return object
     }
 
-    /// A projection that creates bindings to the environment object's properties.
-    public var projectedValue: ObservedObject<ObjectType>.Wrapper { ObservedObject<ObjectType>.Wrapper(object: wrappedValue) }
+    /// A projection that creates bindings to the environment object's properties: a wrapper of
+    /// its own, `EnvironmentObject<ObjectType>.Wrapper`, as Apple's is.
+    public var projectedValue: EnvironmentObject<ObjectType>.Wrapper { EnvironmentObject<ObjectType>.Wrapper(object: wrappedValue) }
 
     @MainActor
     public mutating func _install(in node: ViewNode, slot: inout AnyObject?) {
@@ -140,6 +141,22 @@ public struct EnvironmentObject<ObjectType: ObservableObject>: DynamicProperty {
         let subscription = (slot as? _ObjectSubscription) ?? _ObjectSubscription()
         slot = subscription
         subscription.observe(object, from: node)
+    }
+}
+
+extension EnvironmentObject {
+    /// A binding-producing wrapper for an environment object's properties (`$model.property`),
+    /// nested as Apple's is; it makes the same bindings as `ObservedObject.Wrapper`.
+    @dynamicMemberLookup
+    public struct Wrapper {
+        package let object: ObjectType
+
+        package init(object: ObjectType) { self.object = object }
+
+        public subscript<Subject>(dynamicMember keyPath: ReferenceWritableKeyPath<ObjectType, Subject>) -> Binding<Subject> {
+            let object = self.object
+            return Binding(get: { object[keyPath: keyPath] }, set: { object[keyPath: keyPath] = $0 })
+        }
     }
 }
 

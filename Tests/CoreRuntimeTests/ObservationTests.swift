@@ -43,6 +43,8 @@ private struct Editor: View {
     var body: some View { Leaf(id: $model.a.wrappedValue) }
 }
 
+private func asDynamicProperty<P: DynamicProperty>(_ property: P) -> P { property }
+
 @Suite @MainActor struct ObservationTests {
     private func composites<V: View>(_ type: V.Type, in node: ViewNode) -> [CompositeNode<V>] {
         var found: [CompositeNode<V>] = []
@@ -124,6 +126,14 @@ private struct Editor: View {
         #expect(values[Model.self] === model)
         let optional = Environment<Model?>(Model.self)
         #expect(optional.wrappedValue == nil)
+    }
+
+    /// `Bindable` is a `DynamicProperty`, as Apple's is, and makes the same bindings.
+    @Test func bindableIsADynamicProperty() {
+        let model = Model()
+        let bindable = asDynamicProperty(Bindable(model))
+        bindable.b.wrappedValue = 3
+        #expect(model.b == 3)
     }
 
     @Test func bindableProducesBindings() throws {

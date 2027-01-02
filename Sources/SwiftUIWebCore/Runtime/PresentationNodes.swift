@@ -62,6 +62,8 @@ package final class PresentationNode: ViewNode {
         package var detents: Set<PresentationDetent> = [.large]
         package var dragIndicator: Visibility = .automatic
         package var interactiveDismissDisabled = false
+        /// `presentationBackgroundInteraction`: whether presses outside reach the views behind.
+        package var backgroundInteraction = PresentationBackgroundInteraction.automatic
         /// `fullScreenCover`: the content fills the window, undimmed, with no card.
         package var fullScreen = false
     }
@@ -117,6 +119,27 @@ package final class PresentationNode: ViewNode {
         }
         guard let height = heights.min(), height < largest else { return nil }
         return max(m.sheetMediumBottomInset, height)
+    }
+
+    /// Whether presses outside the presentation go to the views behind it, which then stay
+    /// undimmed (`presentationBackgroundInteraction`): always when enabled; up through a detent
+    /// while the sheet rests no higher than that detent would.
+    package var passesPressesBehind: Bool {
+        switch options.backgroundInteraction.kind {
+        case .automatic, .disabled: return false
+        case .enabled: return true
+        case .enabledUpThrough(let detent):
+            if detent.kind == .large { return true }
+            guard let resting = floatingDetentHeight else { return false }
+            let window = runtime.layoutSize
+            var limit = options
+            limit.detents = [detent]
+            let saved = options
+            options = limit
+            defer { options = saved }
+            guard let height = restingDetentHeight(window: window) else { return false }
+            return resting <= height
+        }
     }
 
     /// Secondary windows: the title bar above the content and the close button in it.
@@ -540,7 +563,7 @@ package final class PresentationNode: ViewNode {
         let black = { (alpha: Double) in self.environment._ink(alpha) }
         let m = metrics
         let iOS = environment.platformProfile.isIOS
-        if isModal && !(kind == .dialog && m.dialogsArePopovers) && !options.fullScreen {
+        if isModal && !(kind == .dialog && m.dialogsArePopovers) && !options.fullScreen && !passesPressesBehind {
             list.append(.fillRect(context.absoluteRect(CGRect(origin: .zero, size: runtime.layoutSize)), RGBA(red: 0, green: 0, blue: 0, alpha: m.presentationDimAlpha)))
         }
         let rect = context.absoluteRect(panel)
@@ -842,6 +865,8 @@ extension Runtime {
                 return (hit, true)
             }
             if presentation.panel.contains(point) { return (nil, true) }
+            // `presentationBackgroundInteraction(.enabled)`: the press goes on to what is behind.
+            if presentation.passesPressesBehind { continue }
             if presentation.isModal { return (nil, true) }
             // A press beside a window leaves it open and goes on to what is under it.
             if presentation.kind.isWindow { continue }
@@ -930,6 +955,7 @@ package final class PresentationOptionsNode<Content: View>: UnaryLayoutModifierN
                 if let detents = modifier.detents { presentation.options.detents = detents }
                 if let indicator = modifier.dragIndicator { presentation.options.dragIndicator = indicator }
                 if let disabled = modifier.interactiveDismissDisabled { presentation.options.interactiveDismissDisabled = disabled }
+                if let interaction = modifier.backgroundInteraction { presentation.options.backgroundInteraction = interaction }
                 return
             }
             current = node.parent

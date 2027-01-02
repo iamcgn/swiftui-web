@@ -255,6 +255,9 @@ extension URLSessionTaskTransactionMetrics: Hashable {
 /// events; with no host the page counts as online.
 public enum _WebNetworkStatus {
     nonisolated(unsafe) public static var isOnline: (() -> Bool)?
+    /// The browser's connection as the Network Information API reports it (Chrome, on Android
+    /// most fully): nil where the browser has none, as Safari and Firefox don't.
+    nonisolated(unsafe) public static var connection: (() -> _WebConnection?)?
     nonisolated(unsafe) private static var observers: [Int: () -> Void] = [:]
     nonisolated(unsafe) private static var nextToken = 0
 

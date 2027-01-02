@@ -73,6 +73,10 @@ package func _collectOptions(_ node: ViewNode, wrap: @MainActor (ViewNode) -> Vi
 package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandling {
     private let identifier: Int
     package private(set) var label: TypedNode<AnyView>?
+    /// The label's text for assistive technology when the label isn't shown (`labelsHidden`,
+    /// an iOS segmented picker outside a row, a grouped form's row label): mounted, never
+    /// placed or painted.
+    private var spokenLabel: TypedNode<AnyView>?
     package private(set) var content: TypedNode<AnyView>!
     /// The pop-up and segmented styles show each option's title in their own text (as
     /// `NSPopUpButton`/`NSSegmentedControl` do); the option views are only walked for tags and
@@ -200,6 +204,16 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         } else {
             label?.unmount()
             label = nil
+        }
+        if label == nil, style != .menu, let spoken = view.label ?? view.spokenLabel {
+            if let spokenLabel {
+                spokenLabel.update(view: spoken, environment: labelEnvironment(), force: force)
+            } else {
+                spokenLabel = AnyView._makeNode(_NodeContext(view: spoken, parent: self, environment: labelEnvironment()))
+            }
+        } else {
+            spokenLabel?.unmount()
+            spokenLabel = nil
         }
         if let content {
             content.update(view: view.content, environment: optionEnvironment(), force: force)
@@ -459,6 +473,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
 
     override package func unmount() {
         label?.unmount()
+        spokenLabel?.unmount()
         content.unmount()
         for node in titles { node.unmount() }
         super.unmount()
@@ -717,8 +732,15 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         return true
     }
 
+    /// Assistive technology chose an option (the browser's radio for it).
+    package func selectChoice(_ index: Int) {
+        guard enabled, style != .menu, options.indices.contains(index), let tag = options[index].tag else { return }
+        view.select.select(tag)
+        runtime.setNeedsDisplay()
+    }
+
     package var semantics: SemanticsNode {
-        let text = label?.descendants(where: { $0 is TextNode }).compactMap { ($0 as? TextNode)?.view.resolvedString }.joined(separator: " ") ?? ""
+        let text = (label ?? spokenLabel)?.descendants(where: { $0 is TextNode }).compactMap { ($0 as? TextNode)?.view.resolvedString }.joined(separator: " ") ?? ""
         let role: SemanticsNode.Role
         switch style {
         case .menu: role = .popUpButton
@@ -727,6 +749,13 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         }
         var node = SemanticsNode(role: role, label: text, frame: frameInRoot, identifier: identifier)
         node.value = options.first(where: isSelected)?.title
+        // A segmented control's segments and a radio group's buttons are choices of their own
+        // (each segment and radio button is an element on iOS and macOS, with the selected trait).
+        if style != .menu {
+            node.choices = options.map { option in
+                SemanticsChoice(label: option.title, isSelected: isSelected(option), isEnabled: enabled && option.tag != nil, frame: visual(option.frame))
+            }
+        }
         return node
     }
 }

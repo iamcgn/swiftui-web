@@ -5,7 +5,10 @@
 // terms join with && and ||, group in parentheses and negate with !. The attribute * is any of an
 // item's text attributes. Results are new items carrying the attributes the query fetches, in the
 // order the app indexed them, delivered to foundItemsHandler and then completionHandler when the
-// query starts. Dates and `$time` values are not read: a query that names one is invalid.
+// query starts. A date attribute compares with a `$time` value (`$time.now`, `$time.now(-3600)`,
+// `$time.today(-1)`, `$time.yesterday`, `$time.this_week`, `$time.this_month`, `$time.this_year`,
+// each with an optional offset in its own unit, `$time.iso(2026-01-01T00:00:00Z)` and
+// `$time.absolute(seconds since 2001)`) or with a plain number, read as seconds since 2001.
 
 /// The errors a query reports.
 public struct CSSearchQueryError: Error, Hashable, Sendable {
@@ -171,7 +174,24 @@ indirect enum _QueryExpression {
         case "rating": return set.rating
         case "latitude": return set.latitude
         case "longitude": return set.longitude
-        default: return (set.customValues[attribute] as? Double) ?? (set.customValues[attribute] as? Int).map(Double.init)
+        default:
+            if let date = date(attribute, of: set) { return date.timeIntervalSinceReferenceDate }
+            return (set.customValues[attribute] as? Double) ?? (set.customValues[attribute] as? Int).map(Double.init)
+        }
+    }
+
+    /// A date attribute's value, which compares as seconds since 2001.
+    static func date(_ attribute: String, of set: CSSearchableItemAttributeSet) -> Date? {
+        switch attribute {
+        case "contentCreationDate": return set.contentCreationDate
+        case "contentModificationDate": return set.contentModificationDate
+        case "addedDate": return set.addedDate
+        case "lastUsedDate": return set.lastUsedDate
+        case "dueDate": return set.dueDate
+        case "completionDate": return set.completionDate
+        case "startDate": return set.startDate
+        case "endDate": return set.endDate
+        default: return set.customValues[attribute] as? Date
         }
     }
 
@@ -283,13 +303,63 @@ enum _QueryParser {
             if c.isLetter || c == "*" || c == "_" || c == "$" {
                 var j = i + 1
                 while j < characters.count, characters[j].isLetter || characters[j].isNumber || characters[j] == "_" || characters[j] == ":" || characters[j] == "." { j += 1 }
-                tokens.append(.word(String(characters[i..<j])))
+                let word = String(characters[i..<j])
                 i = j
+                // A `$time` value, with its argument in parentheses if it has one.
+                if word.hasPrefix("$time.") {
+                    var argument: String?
+                    if i < characters.count, characters[i] == "(" {
+                        guard let close = characters[i...].firstIndex(of: ")") else { return nil }
+                        argument = String(characters[(i + 1)..<close]).trimmingCharacters(in: .whitespaces)
+                        i = close + 1
+                    }
+                    guard let seconds = time(String(word.dropFirst(6)), argument) else { return nil }
+                    tokens.append(.number(seconds))
+                    continue
+                }
+                tokens.append(.word(word))
                 continue
             }
             return nil
         }
         return tokens
+    }
+
+    /// A `$time` value as seconds since 2001: now, or the start of today, this week, month or
+    /// year in the current calendar, moved by the argument in that unit; an ISO 8601 date; or
+    /// an absolute time.
+    static func time(_ name: String, _ argument: String?, now: Date = Date(), calendar: Calendar = .current) -> Double? {
+        let offset: Int
+        if let argument, name != "iso" {
+            guard let value = Double(argument) else { return nil }
+            if name == "now" || name == "absolute" {
+                return name == "now" ? now.timeIntervalSinceReferenceDate + value : value
+            }
+            guard value == value.rounded() else { return nil }
+            offset = Int(value)
+        } else {
+            offset = 0
+        }
+        func start(_ component: Calendar.Component, moved unit: Calendar.Component, by amount: Int) -> Double? {
+            guard let interval = calendar.dateInterval(of: component, for: now),
+                  let moved = calendar.date(byAdding: unit, value: amount, to: interval.start) else { return nil }
+            return moved.timeIntervalSinceReferenceDate
+        }
+        switch name {
+        case "now": return now.timeIntervalSinceReferenceDate
+        case "today": return start(.day, moved: .day, by: offset)
+        case "yesterday": return start(.day, moved: .day, by: offset - 1)
+        case "this_week": return start(.weekOfYear, moved: .weekOfYear, by: offset)
+        case "this_month": return start(.month, moved: .month, by: offset)
+        case "this_year": return start(.year, moved: .year, by: offset)
+        case "iso":
+            guard let argument else { return nil }
+            let formatter = ISO8601DateFormatter()
+            if let date = formatter.date(from: argument) { return date.timeIntervalSinceReferenceDate }
+            formatter.formatOptions = [.withFullDate]
+            return formatter.date(from: argument)?.timeIntervalSinceReferenceDate
+        default: return nil
+        }
     }
 
     private static func parseOr(_ tokens: [Token], _ index: inout Int) -> _QueryExpression? {
