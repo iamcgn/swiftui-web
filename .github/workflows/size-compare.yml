@@ -24,7 +24,9 @@ jobs:
   compare:
     # On the laptop's laptop-ci runner (no GitHub Macs since Dec 23). Only a push to this
     # repository or a dispatch runs this workflow, so no fork's code reaches the laptop.
-    runs-on: [self-hosted, laptop-ci]
+    # On this branch: GitHub's Linux machines, so a size question takes no laptop time (the
+    # laptop's queue held Counter's question for hours on Jan 2). Same Swift and wasm SDK as CI.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with: { path: head, fetch-depth: 0 }
@@ -33,9 +35,9 @@ jobs:
         run: git -C head worktree add --detach "$GITHUB_WORKSPACE/base" "$BASE" && git -C base log -1 --oneline && git -C head log -1 --oneline
       - name: Install toolchain and wasm SDK
         run: |
-          scripts/ci-mac-setup.sh binaryen brotli   # on the laptop, also Xcode's macOS SDK and linker
+          head/scripts/ci-linux-browser-setup.sh
           . ~/.swiftly/env.sh
-          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
+          head/scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
             --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
       - name: Build both, with maps
         env: { APP: "${{ inputs.app || 'Examples/Counter' }}" }
@@ -50,7 +52,7 @@ jobs:
               scripts/size-gate.sh "$APP" 99999999 | sed "s|^|$side: |"
               # The map flag goes in the app's wasm-only linker settings (a command-line -Xlinker
               # also reaches the host macro tools' Apple ld, which has no --Map), as size-repro does.
-              sed -i '' "s|\"stack-size=4194304\"|\"stack-size=4194304\", \"-Xlinker\", \"--Map=$GITHUB_WORKSPACE/size/$side.map\", \"-Xlinker\", \"--why-extract=$GITHUB_WORKSPACE/size/$side.why\"|" "$APP/Package.swift"
+              sed -i "s|\"stack-size=4194304\"|\"stack-size=4194304\", \"-Xlinker\", \"--Map=$GITHUB_WORKSPACE/size/$side.map\", \"-Xlinker\", \"--why-extract=$GITHUB_WORKSPACE/size/$side.why\"|" "$APP/Package.swift"
               # The same build script again, so the map's link has the side's own flags; only the
               # link reruns.
               scripts/build-wasm.sh "$APP" > "$GITHUB_WORKSPACE/size/$side-build.log" 2>&1 \
