@@ -8,6 +8,7 @@ import Testing
 import SwiftUI
 import SwiftUIWebCore
 import SwiftUIWebHeadless
+import WebCombine
 import Foundation
 
 @Suite @MainActor struct RepresentableTests {
@@ -737,8 +738,9 @@ import Foundation
 
     /// GoCycling's map: `@EnvironmentObject` read in `makeCoordinator()`, as SwiftUI allows, and
     /// again in each update, which a change of the object brings.
-    final class Preferences: ObservableObject {
-        @Published var colour = "red"
+    // WebCombine's names: on a Mac, Foundation brings Combine's too.
+    final class Preferences: WebCombine.ObservableObject {
+        @WebCombine.Published var colour = "red"
         var made: [String] = []
         var updated: [String] = []
     }
