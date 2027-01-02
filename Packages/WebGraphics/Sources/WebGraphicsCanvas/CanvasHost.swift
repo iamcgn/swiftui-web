@@ -193,6 +193,8 @@ public final class CanvasSceneHost {
             guard let self else { return }
             let loaded = JSClosure { [weak self] arguments in
                 MainActor.assumeIsolated {
+                    // Called with the table's text, or from the catch with the fetch's error.
+                    self?.symbolMetricsLoading = false
                     if let text = arguments.first?.string {
                         self?.scene.symbolMetricsDidLoad(SystemSymbolMetricsTable.parse(text))
                         self?.scheduleFrame()
@@ -205,7 +207,9 @@ public final class CanvasSceneHost {
                 return response.text?() ?? .undefined
             }
             symbolMetricsClosures = [loaded, toText]
-            _ = JSObject.global.fetch?(assetBase + "symbol-metrics.txt").object?.then?(toText).object?.then?(loaded)
+            symbolMetricsLoading = true
+            let request = JSObject.global.fetch?(assetBase + "symbol-metrics.txt").object?.then?(toText).object?.then?(loaded).object
+            if let request { _ = request.catch?(loaded) } else { symbolMetricsLoading = false }
         }
         // A recorded drawing becomes PNG data through a canvas of its own (`UIImage.pngData()`).
         let painterBridge = bridge
@@ -988,6 +992,10 @@ public final class CanvasSceneHost {
 
     /// The most recently painted display list and the number of frames painted (debug bridge).
     private var symbolMetricsClosures: [JSClosure] = []
+    /// Whether the SF Symbol table's fetch is under way: the debug bridge counts it as a pending
+    /// image, so a capture waits for the layout the table brings: before it lands, an unknown
+    /// name draws as the star-sized placeholder (symbol/basic failed so on PRs 1652 and 1660).
+    private var symbolMetricsLoading = false
     private var colorInput: JSObject?
     private var colorInputRequest: ColorPanelRequest?
 
@@ -2192,7 +2200,13 @@ public final class CanvasSceneHost {
             object.computes = .number(Double(self?.scene.lastLayoutComputes ?? 0))
             return .object(object)
         }
-        let pendingImages = JSClosure { [weak self] _ in self?.bridge.pendingImages!() ?? .number(0) }
+        let pendingImages = JSClosure { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return .number(0) }
+                let images = self.bridge.pendingImages!().number ?? 0
+                return .number(images + (self.symbolMetricsLoading ? 1 : 0))
+            }
+        }
         let animating = JSClosure { [weak self] _ in .boolean(self?.scene.isAnimating ?? false) }
         let semantics = JSClosure { [weak self] _ in
             guard let self else { return .undefined }
