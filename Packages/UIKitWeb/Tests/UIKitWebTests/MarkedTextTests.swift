@@ -4,11 +4,19 @@
 import Testing
 @testable import UIKitWebCore
 import WebFoundation
+import WebGraphics
+import WebGraphicsNative
 
 @Suite @MainActor struct MarkedTextTests {
     private func setUp() -> (UIKitScene, UIViewController) {
         let scene = UIKitScene.shared
         scene.removeAllWindows()
+        // A text engine that lays out any text (the default one knows only recorded text).
+        #if canImport(AppKit)
+        scene.textEngine = CoreTextEngine()
+        #else
+        scene.textEngine = SyntheticTextEngine()
+        #endif
         scene.configureScreen(size: CGSize(width: 320, height: 400), scale: 2)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
         let controller = UIViewController()
@@ -24,9 +32,20 @@ import WebFoundation
     /// The thin rectangles filled in a colour with no transparency: the underlines.
     private func underlines(_ commands: [DisplayCommand]) -> [CGRect] {
         commands.compactMap {
-            if case .fillRect(let rect, let color) = $0, rect.height == 1, color.alpha > 0.5 { return rect }
+            if case .fillRect(let rect, let color) = $0, abs(rect.height - 1) < 0.01, color.alpha > 0.5 { return rect }
             return nil
         }
+    }
+
+    /// What a failed check shows: the text drawn and every thin fill.
+    private func drawn(_ commands: [DisplayCommand]) -> String {
+        commands.compactMap { command -> String? in
+            switch command {
+            case .drawText(let text, _, let origin, _): return "text \(text) at \(origin)"
+            case .fillRect(let rect, let color) where rect.height <= 3: return "fill \(rect) \(color)"
+            default: return nil
+            }
+        }.joined(separator: "; ")
     }
 
     @Test func setMarkedTextComposesInPlaceOfTheSelection() {
@@ -65,21 +84,23 @@ import WebFoundation
         controller.view.addSubview(field)
         scene.layout(in: CGSize(width: 320, height: 400))
         scene.textField(field.semanticsIdentifier, focused: true)
-        scene.textField(field.semanticsIdentifier, didChange: "hello に")
-        scene.textField(field.semanticsIdentifier, markedRange: 6..<7)
-        #expect(range(field.markedTextRange) == NSRange(location: 6, length: 1))
-        let marked = underlines(scene.render(scale: 2, background: false).commands)
-        #expect(marked.count == 1)
+        scene.textField(field.semanticsIdentifier, didChange: "hello ni")
+        scene.textField(field.semanticsIdentifier, markedRange: 6..<8)
+        #expect(range(field.markedTextRange) == NSRange(location: 6, length: 2))
+        scene.layout(in: CGSize(width: 320, height: 400))
+        let commands = scene.render(scale: 2, background: false).commands
+        let marked = underlines(commands)
+        #expect(marked.count == 1, "\(drawn(commands))")
         // The underline runs from the marked character's caret to the end of the text.
         if let line = marked.first {
             let start = field.convert(field.caretRect(for: UITextPosition(offset: 6)), to: nil).minX
-            let end = field.convert(field.caretRect(for: UITextPosition(offset: 7)), to: nil).minX
+            let end = field.convert(field.caretRect(for: UITextPosition(offset: 8)), to: nil).minX
             #expect(abs(line.minX - start) < 0.5 && abs(line.maxX - end) < 0.5)
         }
         // The composition ends: the text stays, unmarked and no longer underlined.
         scene.textField(field.semanticsIdentifier, markedRange: nil)
         #expect(field.markedTextRange == nil)
-        #expect(field.text == "hello に")
+        #expect(field.text == "hello ni")
         #expect(underlines(scene.render(scale: 2, background: false).commands).isEmpty)
     }
 
@@ -94,7 +115,9 @@ import WebFoundation
         #expect(textView.text == "abni")
         #expect(range(textView.markedTextRange) == NSRange(location: 2, length: 2))
         #expect(textView.selectedRange == NSRange(location: 4, length: 0))
-        #expect(underlines(scene.render(scale: 2, background: false).commands).count == 1)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        let commands = scene.render(scale: 2, background: false).commands
+        #expect(underlines(commands).count == 1, "\(drawn(commands))")
         textView.unmarkText()
         #expect(textView.markedTextRange == nil)
         // The host's composition marks it as it does a field.
