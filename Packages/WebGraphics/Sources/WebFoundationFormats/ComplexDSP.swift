@@ -146,9 +146,11 @@ public enum _ComplexDSP {
     // MARK: Discrete Fourier transforms
 
     /// Whether vDSP makes a DFT setup for `count` elements: `f × 2ⁿ` with `f` one of 1, 3, 5
-    /// or 15, and `2ⁿ` at least 8 for a complex transform or 16 for a real one.
+    /// or 15, and `2ⁿ` at least 8 for a complex transform or 16 for a real one, plus the
+    /// further lengths macOS 27's vDSP was measured to accept from 1 to 520 (ComplexDSPTests).
     public static func dftSupports(_ count: Int, real: Bool) -> Bool {
         guard count > 0 else { return false }
+        if (real ? [2, 4, 8, 120, 180, 360] : [1, 2, 4, 60, 90, 180]).contains(count) { return true }
         var rest = count, power = 1
         while rest % 2 == 0 {
             rest /= 2

@@ -80,6 +80,24 @@ private final class FillingLayer: CALayer {
     }
 }
 
+private func isBlue(_ command: DisplayCommand) -> Bool {
+    switch command {
+    case .fillRect(_, let c), .fillPath(_, let c, _): return c.blue == 1 && c.red == 0 && c.green == 0
+    default: return false
+    }
+}
+
+/// Draws a blue dot at each point it has, in the order given, and notes the clip it drew in.
+private final class DotLayer: CALayer {
+    var dots: [CGPoint] = []
+    var clips: [CGRect] = []
+    override func draw(in ctx: UIGraphicsRecordingContext) {
+        clips.append(ctx.boundingBoxOfClipPath)
+        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        for dot in dots { ctx.fill(CGRect(x: dot.x - 2, y: dot.y - 2, width: 4, height: 4)) }
+    }
+}
+
 @MainActor private func resize(_ layer: CALayer, to size: CGSize) {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -101,6 +119,34 @@ private final class FillingLayer: CALayer {
         layer.setNeedsDisplay()
         _ = render()
         #expect(layer.draws == 2)
+    }
+
+    /// `setNeedsDisplay(_:)` draws only that rect again: draw(in:) gets a context clipped to it,
+    /// and what was drawn elsewhere stays, as the drawing apps that add one stroke at a time
+    /// expect; `setNeedsDisplay()` draws everything again.
+    @Test func aRectNeedingDisplayDrawsOnlyThere() {
+        let host = hostWindow()
+        let layer = DotLayer()
+        layer.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+        layer.dots = [CGPoint(x: 10, y: 10)]
+        host.layer.addSublayer(layer)
+        _ = render()
+        #expect(layer.clips.last == CGRect(x: 0, y: 0, width: 100, height: 100))
+        // The app forgets the first dot and adds a second: only its rect is drawn again.
+        layer.dots = [CGPoint(x: 60, y: 60)]
+        layer.setNeedsDisplay(CGRect(x: 50, y: 50, width: 20, height: 20))
+        let commands = render()
+        #expect(layer.clips.count == 2 && layer.clips.last == CGRect(x: 50, y: 50, width: 20, height: 20))
+        var clipsOut = 0
+        for case .clipPath(_, let eo) in commands where eo { clipsOut += 1 }
+        #expect(clipsOut == 1)   // the earlier drawing, kept outside the redrawn rect
+        let blues = commands.filter(isBlue).count
+        #expect(blues == 2)   // the first dot kept, the second drawn
+        // A whole-layer request draws everything again, only the second dot now.
+        layer.setNeedsDisplay()
+        let again = render()
+        #expect(layer.clips.last == CGRect(x: 0, y: 0, width: 100, height: 100))
+        #expect(again.filter(isBlue).count == 1)
     }
 
     @Test func theDelegateDraws() {

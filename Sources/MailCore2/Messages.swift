@@ -429,7 +429,7 @@ open class MCOMessageParser: MCOAbstractMessage, @unchecked Sendable {
 
     override var root: MCOAbstractPart? { mainPart }
 
-    open func data() -> Data { bytes }
+    open func data() -> Data! { bytes }
 
     /// The message's text: its HTML part, else its plain text as HTML.
     open func htmlBodyRendering() -> String! {
@@ -487,8 +487,9 @@ open class MCOMessageBuilder: MCOAbstractMessage, @unchecked Sendable {
         relatedAttachments.append(attachment)
     }
 
-    /// The message as RFC 5322 text, in UTF-8 with base64 bodies.
-    open func data() -> Data {
+    /// The message as RFC 5322 text, in UTF-8 with base64 bodies. Implicitly unwrapped, as Swift
+    /// sees MailCore's `-data` (OldOS checks it with `guard let`).
+    open func data() -> Data! {
         var counter = 0
         func boundary() -> String {
             counter += 1

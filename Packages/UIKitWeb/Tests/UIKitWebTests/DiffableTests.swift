@@ -98,6 +98,11 @@ import UIKit
         #expect(table.numberOfRows(inSection: 0) == 2)
         #expect(table.cellForRow(at: IndexPath(row: 0, section: 1))?.textLabel?.text == "Row 3")
         #expect(source.sectionIdentifier(for: 1) == .more)
+        #expect(source.index(for: .more) == 1 && source.index(for: .main) == 0)
+        var fewer = NSDiffableDataSourceSnapshot<Section, Int>()
+        fewer.appendSections([.more])
+        source.applySnapshotUsingReloadData(fewer)
+        #expect(source.index(for: .main) == nil && source.index(for: .more) == 0)
     }
 
     /// Outlines (NSDiffableDataSourceSectionSnapshot): the section shows the visible items,
@@ -148,5 +153,25 @@ import UIKit
         scene.pointerUp(at: CGPoint(x: 160, y: 60), time: 2.05)
         _ = scene.advanceFrame(elapsed: 0.5)
         #expect(source.snapshot().itemIdentifiers == ["Fruit", "Apple", "Pear", "Other"])
+    }
+}
+
+@Suite @MainActor struct SectionSnapshotRestTests {
+    /// Replacing a parent's children takes away the old subtree and grafts the new one;
+    /// the visual description shows the outline.
+    @Test func replaceChildrenAndDescribe() {
+        var outline = NSDiffableDataSourceSectionSnapshot<String>()
+        outline.append(["fruit", "veg"])
+        outline.append(["apple", "pear"], to: "fruit")
+        outline.append(["gala"], to: "apple")
+        outline.expand(["fruit"])
+        var replacement = NSDiffableDataSourceSectionSnapshot<String>()
+        replacement.append(["plum"])
+        replacement.append(["damson"], to: "plum")
+        outline.replace(childrenOf: "fruit", using: replacement)
+        #expect(outline.items == ["fruit", "plum", "damson", "veg"])
+        #expect(!outline.contains("gala") && !outline.contains("apple"))
+        #expect(outline.parent(of: "damson") == "plum")
+        #expect(outline.visualDescription() == "- fruit\n  + plum\n      damson\n  veg")
     }
 }

@@ -437,6 +437,11 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
 
     open var traitCollection: UITraitCollection {
         var traits = superview?.traitCollection ?? UIScreen.main.traitCollection
+        // A sheet or popover sits elevated over what presented it (its dark grounds lighter).
+        if let controller = owningViewController, controller.presentingViewController != nil,
+           [.automatic, .pageSheet, .formSheet, .popover].contains(controller.modalPresentationStyle) {
+            traits.userInterfaceLevel = .elevated
+        }
         // A view controller's overrides reach its view and the subtree, under the view's own.
         owningViewController?.traitOverrides.apply(to: &traits)
         traitOverrides.apply(to: &traits)
@@ -623,7 +628,10 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         return CGRect(x: alignmentRect.minX - insets.left, y: alignmentRect.minY - insets.top,
                       width: alignmentRect.width + insets.left + insets.right, height: alignmentRect.height + insets.top + insets.bottom)
     }
-    open func invalidateIntrinsicContentSize() { superview?.setNeedsLayout() }
+    open func invalidateIntrinsicContentSize() {
+        superview?.setNeedsLayout()
+        selfSizingContentChanged(byConstraints: false)
+    }
 
     private var hugging: [NSLayoutConstraint.Axis: UILayoutPriority] = [:]
     private var compression: [NSLayoutConstraint.Axis: UILayoutPriority] = [:]
@@ -1292,7 +1300,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     /// `UIView.animate(_:changes:completion:)` comes through here with a SwiftUI animation's).
     public class func _animate(duration: Double, delay: Double, timing: any UITimingCurveProvider, options: AnimationOptions = [],
                                animations: () -> Void, completion: ((Bool) -> Void)?) {
-        run(duration: duration, delay: delay, curve: timing.animationCurve.curve, options: options, animations: animations, completion: completion)
+        run(duration: duration, delay: delay, curve: timing._curve, options: options, animations: animations, completion: completion)
     }
 
     private class func run(duration: Double, delay: Double, curve: UIKitWebCore.AnimationCurve, options: AnimationOptions = [], animations: () -> Void, completion: ((Bool) -> Void)?) {

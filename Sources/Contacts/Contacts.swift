@@ -2,7 +2,9 @@
 // access request as a person who declined it would (not granted, no error), reports the access as
 // denied, and throws `authorizationDenied` from its fetches and saves, as a device does for an app
 // without access. The contact types are values an app fills and reads, so the code that builds a
-// contact, labels its numbers and formats its name compiles and runs (OldOS, Clendar).
+// contact, labels its numbers and formats its name compiles and runs (OldOS, Clendar). The store is
+// a stub only in a page (a desktop app could reach the contacts later): asking for access, and each
+// fetch and save, warn once in the console (`_WebStub.pageOnly`).
 // Apple's frameworks re-export Foundation: a file importing only this module names Data.
 @_exported import WebFoundation
 #if os(WASI)
@@ -595,24 +597,52 @@ open class CNContactStore: NSObject, @unchecked Sendable {
     public class func authorizationStatus(for entityType: CNEntityType) -> CNAuthorizationStatus { .denied }
     /// Asks for access: not granted.
     open func requestAccess(for entityType: CNEntityType, completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) {
+        // Stub only (SwiftUI Web): a page can't reach the person's contacts
+        _WebStub.pageOnly("CNContactStore.requestAccess(for:completionHandler:)", "access is never granted")
         completionHandler(false, nil)
     }
-    open func requestAccess(for entityType: CNEntityType) async throws -> Bool { false }
+    open func requestAccess(for entityType: CNEntityType) async throws -> Bool {
+        // Stub only (SwiftUI Web): a page can't reach the person's contacts
+        _WebStub.pageOnly("CNContactStore.requestAccess(for:completionHandler:)", "access is never granted")
+        return false
+    }
 
     open func unifiedContacts(matching predicate: NSPredicate, keysToFetch keys: [any CNKeyDescriptor]) throws -> [CNContact] {
+        // Stub only (SwiftUI Web): a page can't reach the person's contacts
+        _WebStub.pageOnly("CNContactStore.unifiedContacts(matching:keysToFetch:)", "it throws CNError.authorizationDenied")
         throw CNError(.authorizationDenied)
     }
     open func unifiedContact(withIdentifier identifier: String, keysToFetch keys: [any CNKeyDescriptor]) throws -> CNContact {
+        // Stub only (SwiftUI Web): a page can't reach the person's contacts
+        _WebStub.pageOnly("CNContactStore.unifiedContact(withIdentifier:keysToFetch:)", "it throws CNError.authorizationDenied")
         throw CNError(.authorizationDenied)
     }
-    open func unifiedMeContactWithKeys(toFetch keys: [any CNKeyDescriptor]) throws -> CNContact { throw CNError(.authorizationDenied) }
+    open func unifiedMeContactWithKeys(toFetch keys: [any CNKeyDescriptor]) throws -> CNContact {
+        // Stub only (SwiftUI Web): a page can't reach the person's contacts
+        _WebStub.pageOnly("CNContactStore.unifiedMeContactWithKeys(toFetch:)", "it throws CNError.authorizationDenied")
+        throw CNError(.authorizationDenied)
+    }
     open func enumerateContacts(with fetchRequest: CNContactFetchRequest, usingBlock block: (CNContact, UnsafeMutablePointer<ObjCBool>) -> Void) throws {
+        // Stub only (SwiftUI Web): a page can't reach the person's contacts
+        _WebStub.pageOnly("CNContactStore.enumerateContacts(with:usingBlock:)", "it throws CNError.authorizationDenied")
         throw CNError(.authorizationDenied)
     }
-    open func groups(matching predicate: NSPredicate?) throws -> [CNGroup] { throw CNError(.authorizationDenied) }
-    open func containers(matching predicate: NSPredicate?) throws -> [CNContainer] { throw CNError(.authorizationDenied) }
+    open func groups(matching predicate: NSPredicate?) throws -> [CNGroup] {
+        // Stub only (SwiftUI Web): a page can't reach the person's contacts
+        _WebStub.pageOnly("CNContactStore.groups(matching:)", "it throws CNError.authorizationDenied")
+        throw CNError(.authorizationDenied)
+    }
+    open func containers(matching predicate: NSPredicate?) throws -> [CNContainer] {
+        // Stub only (SwiftUI Web): a page can't reach the person's contacts
+        _WebStub.pageOnly("CNContactStore.containers(matching:)", "it throws CNError.authorizationDenied")
+        throw CNError(.authorizationDenied)
+    }
     open func defaultContainerIdentifier() -> String { "" }
-    open func execute(_ saveRequest: CNSaveRequest) throws { throw CNError(.authorizationDenied) }
+    open func execute(_ saveRequest: CNSaveRequest) throws {
+        // Stub only (SwiftUI Web): a page can't reach the person's contacts
+        _WebStub.pageOnly("CNContactStore.execute(_:)", "nothing is saved: it throws CNError.authorizationDenied")
+        throw CNError(.authorizationDenied)
+    }
     open var currentHistoryToken: Data? { nil }
 }
 

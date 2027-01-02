@@ -224,7 +224,10 @@ public enum _PrintfFormat {
             return pad(describe(value), spec)
         case "s", "S", "@":
             var body = describe(value)
-            if let p = spec.precision, spec.conversion != "@" { body = String(body.prefix(p)) }
+            // An object's text takes no width or precision: Apple's Foundation (measured on
+            // macOS 27) and Linux's both print "%10@" and "%-6@" as the bare text.
+            guard spec.conversion != "@" else { return body }
+            if let p = spec.precision { body = String(body.prefix(p)) }
             return pad(body, spec)
         case "p":
             return pad("0x" + String(integer(value).map { UInt64(bitPattern: $0) } ?? 0, radix: 16), spec)

@@ -88,9 +88,29 @@ extension CAAnimationDelegate {
     public func animationDidStop(_ anim: CAAnimation, finished flag: Bool) {}
 }
 
+/// The transaction properties `CATransaction.value(forKey:)` names.
+public let kCATransactionAnimationDuration = "animationDuration"
+public let kCATransactionDisableActions = "disableActions"
+public let kCATransactionAnimationTimingFunction = "animationTimingFunction"
+public let kCATransactionCompletionBlock = "completionBlock"
+
+/// The timing an animation has: when it starts, how long and how fast it runs, how often it
+/// repeats and what it shows outside its time.
+@preconcurrency @MainActor
+public protocol CAMediaTiming: AnyObject {
+    var beginTime: Double { get set }
+    var duration: Double { get set }
+    var speed: Float { get set }
+    var timeOffset: Double { get set }
+    var repeatCount: Float { get set }
+    var repeatDuration: Double { get set }
+    var autoreverses: Bool { get set }
+    var fillMode: CAMediaTimingFillMode { get set }
+}
+
 /// The abstract superclass for animations.
 @preconcurrency @MainActor
-open class CAAnimation {
+open class CAAnimation: CAMediaTiming {
     open var duration: Double = 0.25
     open var beginTime: Double = 0
     open var timingFunction: CAMediaTimingFunction?
@@ -101,9 +121,110 @@ open class CAAnimation {
     open var autoreverses = false
     open var speed: Float = 1
     open var timeOffset: Double = 0
-    open weak var delegate: (any CAAnimationDelegate)?
+    /// The delegate, held strongly as Core Animation holds it: an app can hand an animation a
+    /// delegate it keeps nowhere else.
+    open var delegate: (any CAAnimationDelegate)?
+    /// The values set by key-value coding under keys that aren't the animation's properties:
+    /// apps tag an animation this way to tell it apart in the delegate.
+    var _keyedValues: [String: Any] = [:]
+    /// The frame rates the animation would like: kept, as a page draws at the display's rate.
+    open var preferredFrameRateRange: CAFrameRateRange = .default
 
     public init() {}
+
+    // MARK: Key-value coding and copies
+
+    /// The value for `key`: a timing property by its name, else what `setValue(_:forKey:)` set,
+    /// else the class's `defaultValue(forKey:)`.
+    open func value(forKey key: String) -> Any? {
+        if let value = _timingValue(forKey: key) { return value }
+        return _keyedValues[key] ?? Self.defaultValue(forKey: key)
+    }
+
+    /// Sets a timing property by its name, or keeps any other value under its key.
+    open func setValue(_ value: Any?, forKey key: String) {
+        if _setTimingValue(value, forKey: key) { return }
+        _keyedValues[key] = value
+    }
+
+    /// The value a key has before anything sets it: Core Animation's defaults for the timing
+    /// properties, nil for the rest.
+    open class func defaultValue(forKey key: String) -> Any? {
+        switch key {
+        case "duration": return 0.0
+        case "speed": return Float(1)
+        case "removedOnCompletion": return true
+        default: return nil
+        }
+    }
+
+    /// Whether an archive of the animation keeps the value for `key`: every value, as Core
+    /// Animation's default.
+    open func shouldArchiveValue(forKey key: String) -> Bool { true }
+
+    /// A new animation of the same class with the same settings, delegate and keyed values, as
+    /// Core Animation's copy. `CALayer.add(_:forKey:)` adds such a copy.
+    open func copy() -> Any {
+        let copy = _blankCopy()
+        copy._takeSettings(from: self)
+        return copy
+    }
+
+    /// An animation of this class with nothing set; each class makes its own.
+    func _blankCopy() -> CAAnimation { CAAnimation() }
+
+    /// Takes `other`'s settings; each class takes its own after its superclass's.
+    func _takeSettings(from other: CAAnimation) {
+        duration = other.duration
+        beginTime = other.beginTime
+        timingFunction = other.timingFunction
+        isRemovedOnCompletion = other.isRemovedOnCompletion
+        fillMode = other.fillMode
+        repeatCount = other.repeatCount
+        repeatDuration = other.repeatDuration
+        autoreverses = other.autoreverses
+        speed = other.speed
+        timeOffset = other.timeOffset
+        delegate = other.delegate
+        _keyedValues = other._keyedValues
+        preferredFrameRateRange = other.preferredFrameRateRange
+    }
+
+    func _timingValue(forKey key: String) -> Any? {
+        switch key {
+        case "duration": return duration
+        case "beginTime": return beginTime
+        case "timingFunction": return timingFunction
+        case "removedOnCompletion": return isRemovedOnCompletion
+        case "fillMode": return fillMode.rawValue
+        case "repeatCount": return repeatCount
+        case "repeatDuration": return repeatDuration
+        case "autoreverses": return autoreverses
+        case "speed": return speed
+        case "timeOffset": return timeOffset
+        case "delegate": return delegate
+        default: return nil
+        }
+    }
+
+    func _setTimingValue(_ value: Any?, forKey key: String) -> Bool {
+        func number() -> Double? { (value as? Double) ?? (value as? Float).map(Double.init) ?? (value as? Int).map(Double.init) ?? (value as? NSNumber)?.doubleValue }
+        switch key {
+        case "duration": duration = number() ?? 0
+        case "beginTime": beginTime = number() ?? 0
+        case "timingFunction": timingFunction = value as? CAMediaTimingFunction
+        case "removedOnCompletion": isRemovedOnCompletion = (value as? Bool) ?? (value as? NSNumber)?.boolValue ?? true
+        case "fillMode": fillMode = ((value as? String) ?? (value as? CAMediaTimingFillMode)?.rawValue).map { CAMediaTimingFillMode(rawValue: $0) } ?? .removed
+        case "repeatCount": repeatCount = Float(number() ?? 0)
+        case "repeatDuration": repeatDuration = number() ?? 0
+        case "autoreverses": autoreverses = (value as? Bool) ?? (value as? NSNumber)?.boolValue ?? false
+        case "speed": speed = Float(number() ?? 1)
+        case "timeOffset": timeOffset = number() ?? 0
+        case "delegate": delegate = value as? any CAAnimationDelegate
+        default: return false
+        }
+        return true
+    }
 
     /// The group that plays this animation on `layer` (nil when nothing animates). A beginTime
     /// is in the layer's local time (CACurrentMediaTime()'s, until the layer's own clock is
@@ -167,6 +288,38 @@ open class CAPropertyAnimation: CAAnimation {
         super.init()
     }
 
+    /// An animation of no key path yet (`CABasicAnimation()`, as with Core Animation's `init`).
+    public override convenience init() { self.init(keyPath: nil) }
+
+    override func _blankCopy() -> CAAnimation { CAPropertyAnimation(keyPath: nil) }
+    override func _takeSettings(from other: CAAnimation) {
+        super._takeSettings(from: other)
+        guard let other = other as? CAPropertyAnimation else { return }
+        keyPath = other.keyPath
+        isAdditive = other.isAdditive
+        isCumulative = other.isCumulative
+        valueFunction = other.valueFunction
+    }
+    override func _timingValue(forKey key: String) -> Any? {
+        switch key {
+        case "keyPath": return keyPath
+        case "additive": return isAdditive
+        case "cumulative": return isCumulative
+        case "valueFunction": return valueFunction
+        default: return super._timingValue(forKey: key)
+        }
+    }
+    override func _setTimingValue(_ value: Any?, forKey key: String) -> Bool {
+        switch key {
+        case "keyPath": keyPath = value as? String
+        case "additive": isAdditive = (value as? Bool) ?? false
+        case "cumulative": isCumulative = (value as? Bool) ?? false
+        case "valueFunction": valueFunction = value as? CAValueFunction
+        default: return super._setTimingValue(value, forKey: key)
+        }
+        return true
+    }
+
     /// Whether the value function makes this animation's values.
     func usesValueFunction(_ property: LayerKeyPath) -> Bool {
         valueFunction != nil && property.property == .transform && property.component == .whole
@@ -194,6 +347,32 @@ open class CABasicAnimation: CAPropertyAnimation {
     open var fromValue: Any?
     open var toValue: Any?
     open var byValue: Any?
+
+    override func _blankCopy() -> CAAnimation { CABasicAnimation(keyPath: nil) }
+    override func _takeSettings(from other: CAAnimation) {
+        super._takeSettings(from: other)
+        guard let other = other as? CABasicAnimation else { return }
+        fromValue = other.fromValue
+        toValue = other.toValue
+        byValue = other.byValue
+    }
+    override func _timingValue(forKey key: String) -> Any? {
+        switch key {
+        case "fromValue": return fromValue
+        case "toValue": return toValue
+        case "byValue": return byValue
+        default: return super._timingValue(forKey: key)
+        }
+    }
+    override func _setTimingValue(_ value: Any?, forKey key: String) -> Bool {
+        switch key {
+        case "fromValue": fromValue = value
+        case "toValue": toValue = value
+        case "byValue": byValue = value
+        default: return super._setTimingValue(value, forKey: key)
+        }
+        return true
+    }
 
     override func entries(for layer: CALayer, window: ClosedRange<Double>) -> [UIViewAnimationGroup.Entry] {
         // Run as a layer's action, one naming no key path animates the action's key.
@@ -233,6 +412,17 @@ open class CASpringAnimation: CABasicAnimation {
     open var allowsOverdamping = false
 
     public override init(keyPath path: String?) { super.init(keyPath: path) }
+
+    override func _blankCopy() -> CAAnimation { CASpringAnimation(keyPath: nil) }
+    override func _takeSettings(from other: CAAnimation) {
+        super._takeSettings(from: other)
+        guard let other = other as? CASpringAnimation else { return }
+        mass = other.mass
+        stiffness = other.stiffness
+        damping = other.damping
+        initialVelocity = other.initialVelocity
+        allowsOverdamping = other.allowsOverdamping
+    }
 
     /// A spring that settles in about `perceptualDuration` seconds, bouncing more as `bounce`
     /// goes from 0 to 1 (negative values overdamp).
@@ -362,7 +552,12 @@ public struct CAAnimationRotationMode: Hashable, Sendable, RawRepresentable {
 open class CAKeyframeAnimation: CAPropertyAnimation {
     open var values: [Any]?
     open var keyTimes: [Double]?
-    open var path: Path?
+    /// The path `position` follows, a CoreGraphics path as on iOS (`UIBezierPath.cgPath`).
+    open var path: CGPath? {
+        get { _path?.cgPath }
+        set { _path = newValue.map { Path($0) } }
+    }
+    var _path: Path?
     open var calculationMode: CAAnimationCalculationMode = .linear
     open var rotationMode: CAAnimationRotationMode?
     /// Each span's timing function, from one keyframe to the next (ignored when paced, as in
@@ -373,13 +568,28 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
     open var continuityValues: [NSNumber]?
     open var biasValues: [NSNumber]?
 
+    override func _blankCopy() -> CAAnimation { CAKeyframeAnimation(keyPath: nil) }
+    override func _takeSettings(from other: CAAnimation) {
+        super._takeSettings(from: other)
+        guard let other = other as? CAKeyframeAnimation else { return }
+        values = other.values
+        keyTimes = other.keyTimes
+        _path = other._path
+        calculationMode = other.calculationMode
+        rotationMode = other.rotationMode
+        timingFunctions = other.timingFunctions
+        tensionValues = other.tensionValues
+        continuityValues = other.continuityValues
+        biasValues = other.biasValues
+    }
+
     var paced: Bool { calculationMode == .paced || calculationMode == .cubicPaced }
 
     override func entries(for layer: CALayer, window: ClosedRange<Double>) -> [UIViewAnimationGroup.Entry] {
         guard let keyPath = keyPath ?? CALayer.actionKey(for: layer), let property = LayerKeyPath(keyPath) else { return [] }
         let model = property.value(of: layer)
         let base = isAdditive ? model.zero : model
-        if let path, property.property == .position, property.component == .whole,
+        if let path = _path, property.property == .position, property.component == .whole,
            let track = Self.track(path, keyTimes: keyTimes, paced: paced, endpointsOnly: calculationMode == .discrete), !track.isEmpty {
             var entries = [entry(layer: layer, property: property.property, window: window,
                                  keyframes: track.map { ($0.time, AnimatableValue.point($0.point)) })]
@@ -543,6 +753,12 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
 @preconcurrency @MainActor
 open class CAAnimationGroup: CAAnimation {
     open var animations: [CAAnimation]?
+
+    override func _blankCopy() -> CAAnimation { CAAnimationGroup() }
+    override func _takeSettings(from other: CAAnimation) {
+        super._takeSettings(from: other)
+        animations = (other as? CAAnimationGroup)?.animations
+    }
 
     override func entries(for layer: CALayer, window: ClosedRange<Double>) -> [UIViewAnimationGroup.Entry] {
         guard duration > 0 else { return [] }
@@ -767,7 +983,7 @@ extension LayerKeyPath {
     /// `CGPath` (a CoreFoundation type on Apple platforms, tested by its type id).
     @MainActor static func path(_ any: Any) -> Path? {
         if let path = any as? Path { return path }
-        if let bezier = any as? UIBezierPath { return bezier.cgPath }
+        if let bezier = any as? UIBezierPath { return bezier._path }
         #if canImport(CoreGraphics) && !os(WASI)
         if CFGetTypeID(any as CFTypeRef) == CGPath.typeID { return Path(cgPath: any as! CGPath) }
         return nil
@@ -813,7 +1029,11 @@ extension AnimatableValue {
 
 extension CALayer {
     /// Adds an explicit animation: its presented value runs from the start; the model stays.
-    public func add(_ anim: CAAnimation, forKey key: String?) {
+    public func add(_ added: CAAnimation, forKey key: String?) {
+        // Core Animation adds a copy, so later changes to `added` leave this one as it is; a
+        // subclass that makes no copy of its own class is added as it is.
+        let copied = added.copy() as? CAAnimation
+        let anim = copied.flatMap { type(of: $0) == type(of: added) ? $0 : nil } ?? added
         // A transition starts from the layer as it shows now (a running one included).
         let picture = anim is CATransition ? transitionPicture() : []
         guard let group = anim.makeGroup(for: self) else { return }
@@ -861,6 +1081,7 @@ extension CALayer {
 @preconcurrency @MainActor
 public enum CATransaction {
     @MainActor final class Transaction {
+        var values: [String: Any] = [:]
         var duration: Double = 0.25
         var disableActions = false
         var timingFunction: CAMediaTimingFunction?
@@ -916,6 +1137,36 @@ public enum CATransaction {
     public static func setAnimationTimingFunction(_ function: CAMediaTimingFunction?) { stack.last?.timingFunction = function }
     public static func completionBlock() -> (() -> Void)? { stack.last?.completion }
     public static func setCompletionBlock(_ block: (() -> Void)?) { stack.last?.completion = block }
+
+    /// The transaction's property for `key`: the four named by the kCATransaction keys, else
+    /// what `setValue(_:forKey:)` kept in the open transaction.
+    public static func value(forKey key: String) -> Any? {
+        switch key {
+        case kCATransactionAnimationDuration: return animationDuration()
+        case kCATransactionDisableActions: return disableActions()
+        case kCATransactionAnimationTimingFunction: return animationTimingFunction()
+        case kCATransactionCompletionBlock: return completionBlock()
+        default: return stack.last?.values[key]
+        }
+    }
+
+    /// Sets the transaction's property for `key`, as the setters do for the kCATransaction keys.
+    public static func setValue(_ anObject: Any?, forKey key: String) {
+        switch key {
+        case kCATransactionAnimationDuration:
+            setAnimationDuration((anObject as? Double) ?? (anObject as? NSNumber)?.doubleValue ?? 0.25)
+        case kCATransactionDisableActions:
+            setDisableActions((anObject as? Bool) ?? (anObject as? NSNumber)?.boolValue ?? false)
+        case kCATransactionAnimationTimingFunction: setAnimationTimingFunction(anObject as? CAMediaTimingFunction)
+        case kCATransactionCompletionBlock: setCompletionBlock(anObject as? () -> Void)
+        default: stack.last?.values[key] = anObject
+        }
+    }
+
+    /// Takes the lock that guards a layer's properties across threads. The page runs its layers
+    /// on one thread, so there is nothing to wait for; the calls pair up as Core Animation's do.
+    public static func lock() {}
+    public static func unlock() {}
 
     /// Counts an animation added now as one the open transactions (or the implicit one) wait
     /// for before their completion blocks run.

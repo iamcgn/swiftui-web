@@ -117,7 +117,8 @@ final class SplitFloats {
             }
         }
         #expect(_ComplexDSP.dftSupports(8, real: false) && _ComplexDSP.dftSupports(120, real: false) && _ComplexDSP.dftSupports(48, real: true))
-        #expect(!_ComplexDSP.dftSupports(4, real: false) && !_ComplexDSP.dftSupports(8, real: true) && !_ComplexDSP.dftSupports(56, real: false))
+        #expect(_ComplexDSP.dftSupports(4, real: false) && _ComplexDSP.dftSupports(8, real: true))
+        #expect(!_ComplexDSP.dftSupports(3, real: false) && !_ComplexDSP.dftSupports(360, real: false) && !_ComplexDSP.dftSupports(56, real: false))
     }
 
     @Test func theRealDFTIsPackedAsTheRealFFT() {

@@ -1,8 +1,11 @@
 // SwiftUI's background tasks: an app scene's `backgroundTask(.appRefresh(identifier))` declares
 // what an app refresh task with the identifier runs. BackgroundTasks' scheduler launches it while
 // the page is hidden (the app in the background), after the app submits a request with the
-// identifier. A page has no background URL sessions, so the URL session tasks never run.
+// identifier. A page has no background URL sessions, so the URL session tasks never run: they
+// are a stub only in a page (a browser keeps no transfer going for a closed page), and declaring
+// one warns once in the console (`_WebStub.pageOnly`).
 import BackgroundTasksHost
+import WebFoundation   // _WebStub
 
 /// A kind of background work a scene's `backgroundTask(_:action:)` handles.
 public struct BackgroundTask<Request, Response>: Sendable {
@@ -53,6 +56,13 @@ extension Scene {
         }
         if case .processing(let identifier) = task.kind, let request = () as? Request {
             _BackgroundTasksHost.processingActions[identifier] = { _ = await action(request) }
+        }
+        switch task.kind {
+        case .urlSession, .urlSessionMatching:
+            // Stub only (SwiftUI Web): a page has no background URL sessions, so none has events to deliver
+            _WebStub.pageOnly("BackgroundTask.urlSession", "the action never runs, as no background URL session delivers events")
+        case .appRefresh, .processing:
+            break
         }
         return self
     }

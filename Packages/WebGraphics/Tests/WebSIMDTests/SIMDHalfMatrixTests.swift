@@ -49,25 +49,28 @@ import simd
     }
 
     #if canImport(simd)
+    /// Apple's simd imports its half matrices as plain C structs, with no determinant, inverse,
+    /// transpose or product in Swift, so the same matrices are worked in Apple's float matrices
+    /// and the answers compared at half precision.
     @Test func theAnswersMatchApplesSimd() {
-        guard #available(macOS 15, iOS 18, *) else { return }
         let w4 = Self.m4
-        let a4 = simd.simd_half4x4(w4.columns.0, w4.columns.1, w4.columns.2, w4.columns.3)
+        let a4 = simd.simd_float4x4(columns: (SIMD4<Float>(w4.columns.0), SIMD4<Float>(w4.columns.1),
+                                              SIMD4<Float>(w4.columns.2), SIMD4<Float>(w4.columns.3)))
         let point = SIMD4<Float16>(0.5, -2, 3, 1)
-        #expect(near(w4.determinant, a4.determinant))
+        #expect(near(w4.determinant, Float16(a4.determinant)))
         for c in 0..<4 {
-            #expect(near(w4.inverse[c], a4.inverse[c]))
-            #expect(near(w4.transpose[c], a4.transpose[c]))
+            #expect(near(w4.inverse[c], SIMD4<Float16>(a4.inverse[c])))
+            #expect(near(w4.transpose[c], SIMD4<Float16>(a4.transpose[c])))
         }
-        #expect(near(w4 * point, a4 * point))
+        #expect(near(w4 * point, SIMD4<Float16>(a4 * SIMD4<Float>(point))))
         let w3 = Self.m3
-        let a3 = simd.simd_half3x3(w3.columns.0, w3.columns.1, w3.columns.2)
-        #expect(near(w3.determinant, a3.determinant))
-        for c in 0..<3 { #expect(near(w3.inverse[c], a3.inverse[c])) }
+        let a3 = simd.simd_float3x3(columns: (SIMD3<Float>(w3.columns.0), SIMD3<Float>(w3.columns.1), SIMD3<Float>(w3.columns.2)))
+        #expect(near(w3.determinant, Float16(a3.determinant)))
+        for c in 0..<3 { #expect(near(w3.inverse[c], SIMD3<Float16>(a3.inverse[c]))) }
         let w2 = Self.m2
-        let a2 = simd.simd_half2x2(w2.columns.0, w2.columns.1)
-        #expect(near(w2.determinant, a2.determinant))
-        for c in 0..<2 { #expect(near(w2.inverse[c], a2.inverse[c])) }
+        let a2 = simd.simd_float2x2(columns: (SIMD2<Float>(w2.columns.0), SIMD2<Float>(w2.columns.1)))
+        #expect(near(w2.determinant, Float16(a2.determinant)))
+        for c in 0..<2 { #expect(near(w2.inverse[c], SIMD2<Float16>(a2.inverse[c]))) }
     }
     #endif
 }

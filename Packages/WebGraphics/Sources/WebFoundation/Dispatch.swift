@@ -4,6 +4,9 @@
 // on the main actor through the host's executor (JavaScriptEventLoop), `sync` runs it in place,
 // and a deadline waits with `Task.sleep`. A wait (a semaphore's, a group's, a work item's)
 // cannot block the one thread, so it returns at once; a timer source fires from the executor.
+// A read or write source on a file descriptor is a stub only in a page: a page has no sockets or
+// pipes that become ready by themselves, so its handler never runs (the desktop app could watch
+// real descriptors later).
 #if os(WASI)
 public struct DispatchQoS: Sendable, Equatable {
     public enum QoSClass: Sendable { case background, utility, `default`, userInitiated, userInteractive, unspecified }
@@ -447,12 +450,16 @@ extension DispatchSource {
     /// so the handler never runs; the source starts suspended and cancels as Apple's does
     /// (Thunderbird's SRV resolver waits on one and falls back to its timeout).
     public static func makeReadSource(fileDescriptor: Int32, queue: DispatchQueue? = nil) -> any DispatchSourceRead {
-        _DispatchDescriptorSource(handle: fileDescriptor, queue: queue ?? .main)
+        // Stub only (SwiftUI Web): a page's descriptors never become readable by themselves, as it has no sockets or pipes.
+        _WebStub.pageOnly("DispatchSource.makeReadSource(fileDescriptor:queue:)", "the read handler never runs")
+        return _DispatchDescriptorSource(handle: fileDescriptor, queue: queue ?? .main)
     }
 
     /// A source for when `fileDescriptor` can take more bytes; like a read source, it never fires.
     public static func makeWriteSource(fileDescriptor: Int32, queue: DispatchQueue? = nil) -> any DispatchSourceWrite {
-        _DispatchDescriptorSource(handle: fileDescriptor, queue: queue ?? .main)
+        // Stub only (SwiftUI Web): a page's descriptors never report room to write, as it has no sockets or pipes.
+        _WebStub.pageOnly("DispatchSource.makeWriteSource(fileDescriptor:queue:)", "the write handler never runs")
+        return _DispatchDescriptorSource(handle: fileDescriptor, queue: queue ?? .main)
     }
 }
 

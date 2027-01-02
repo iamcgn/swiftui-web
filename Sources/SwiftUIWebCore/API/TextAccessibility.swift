@@ -1,7 +1,9 @@
 // A text's own accessibility and speech modifiers, which return `Text` as SwiftUI's do
 // (SwiftNavigation's `TextState` applies each to a `Text` and keeps a `Text`). A label and a
 // heading level are what the text's element reads as; the content type and the speech hints
-// are kept nowhere, as a page's screen reader has no attribute that takes them.
+// are kept nowhere, as a page's screen reader has no attribute that takes them. The content
+// type is a stub only in a page for that reason: applying it warns once in the console
+// (`_WebStub.pageOnly`).
 import WebFoundation
 
 /// The kind of content a text holds, a hint for how assistive technology reads it.
@@ -45,7 +47,11 @@ extension Text {
     }
 
     /// Says what kind of content the text holds (kept as a hint only).
-    public func accessibilityTextContentType(_ value: AccessibilityTextContentType) -> Text { self }
+    public func accessibilityTextContentType(_ value: AccessibilityTextContentType) -> Text {
+        // Stub only (SwiftUI Web): a page's screen reader has no attribute for the kind of text
+        _WebStub.pageOnly("Text.accessibilityTextContentType(_:)", "the text is read as plain text")
+        return self
+    }
 
     /// Raises or lowers the pitch of spoken text (-1 to 1; not spoken differently here).
     public func speechAdjustedPitch(_ value: Double) -> Text { self }
@@ -59,7 +65,11 @@ extension Text {
 
 extension View {
     /// Says what kind of content the view's text holds (kept as a hint only).
-    nonisolated public func accessibilityTextContentType(_ value: AccessibilityTextContentType) -> some View { self }
+    nonisolated public func accessibilityTextContentType(_ value: AccessibilityTextContentType) -> some View {
+        // Stub only (SwiftUI Web): a page's screen reader has no attribute for the kind of text
+        _WebStub.pageOnly("View.accessibilityTextContentType(_:)", "the text is read as plain text")
+        return self
+    }
     /// Raises or lowers the pitch of the view's spoken text (not spoken differently here).
     nonisolated public func speechAdjustedPitch(_ value: Double) -> some View { self }
     /// Speaks the punctuation of the view's text (not spoken differently here).

@@ -49,7 +49,8 @@ private func formatted(_ pattern: String, _ arguments: Any...) -> String {
     @Test func stringsAndPositions() {
         #expect(formatted("%@ has %d items", "cart", 3) == "cart has 3 items")
         #expect(formatted("%2$@ %1$@", "world", "hello") == "hello world")
-        #expect(formatted("[%5@][%-5@][%.3s]", "ab", "cd", "abcdef") == "[   ab][cd   ][abc]")
+        // An object's text takes no width, as Apple's Foundation prints it (measured on macOS 27).
+        #expect(formatted("[%5@][%-5@][%.3s]", "ab", "cd", "abcdef") == "[ab][cd][abc]")
         #expect(formatted("%c%c", 72, Character("i")) == "Hi")
         let missing: String? = nil
         let present: String? = "here"

@@ -14,6 +14,10 @@
 // The browser host is `fetch` (SwiftUIWebCanvas/NetworkHost.swift): CORS is the browser's,
 // a refused cross-origin request fails as a transport error, and a redirect is followed by
 // the browser (the final response is what comes back).
+//
+// Stubs only in a page, which the desktop app could do later: a background session (a page's
+// fetches end when it closes, and no system daemon finishes them), resume data (the browser keeps
+// no partial body), and suspending a task in flight (a fetch can't be paused). Each warns once.
 
 // MARK: - The host
 
@@ -609,7 +613,11 @@ extension URLError {
 public final class URLSessionConfiguration: @unchecked Sendable {
     public static var `default`: URLSessionConfiguration { URLSessionConfiguration() }
     public static var ephemeral: URLSessionConfiguration { URLSessionConfiguration() }
-    public static func background(withIdentifier identifier: String) -> URLSessionConfiguration { URLSessionConfiguration() }
+    public static func background(withIdentifier identifier: String) -> URLSessionConfiguration {
+        // Stub only (SwiftUI Web): a page has no system daemon to carry a session's transfers past the page's own life.
+        _WebStub.pageOnly("URLSessionConfiguration.background(withIdentifier:)", "the session is a default one whose transfers end with the page")
+        return URLSessionConfiguration()
+    }
 
     public var timeoutIntervalForRequest: TimeInterval = 60
     public var timeoutIntervalForResource: TimeInterval = 7 * 24 * 3600
@@ -853,6 +861,10 @@ open class URLSessionTask: NSObject, @unchecked Sendable {
     /// outcome still arrives; one not yet resumed waits, as it would anyway.
     public func suspend() {
         guard state == .running else { return }
+        if core != nil {
+            // Stub only (SwiftUI Web): the browser can't pause a fetch it has started.
+            _WebStub.pageOnly("URLSessionTask.suspend()", "the task reads as suspended but its transfer goes on and its outcome still arrives")
+        }
         state = .suspended
     }
 
@@ -884,6 +896,8 @@ open class URLSessionDownloadTask: URLSessionTask, @unchecked Sendable {
     /// data is always nil and a download starts again from the beginning.
     public func cancel(byProducingResumeData completionHandler: @escaping @Sendable (Data?) -> Void) {
         cancel()
+        // Stub only (SwiftUI Web): the browser keeps no partial body of a fetch to resume from.
+        _WebStub.pageOnly("URLSessionDownloadTask.cancel(byProducingResumeData:)", "the download is cancelled and the resume data is nil")
         completionHandler(nil)
     }
 }
@@ -1044,10 +1058,14 @@ public final class URLSession: _WebObjectBase, @unchecked Sendable {
     /// No resume data is ever produced here, so a task made from some fails with
     /// `URLError.cannotDecodeContentData` once resumed.
     public func downloadTask(withResumeData resumeData: Data) -> URLSessionDownloadTask {
-        delegatedDownload(Self.resumeRequest, failure: URLError(.cannotDecodeContentData))
+        // Stub only (SwiftUI Web): the browser can't resume a fetch part way through, so no resume data is read.
+        _WebStub.pageOnly("URLSession.downloadTask(withResumeData:)", "the task fails with URLError.cannotDecodeContentData once resumed")
+        return delegatedDownload(Self.resumeRequest, failure: URLError(.cannotDecodeContentData))
     }
     public func downloadTask(withResumeData resumeData: Data, completionHandler: @escaping @Sendable (URL?, URLResponse?, Error?) -> Void) -> URLSessionDownloadTask {
-        makeTask(Self.resumeRequest, as: URLSessionDownloadTask.init(identifier:request:start:), failure: URLError(.cannotDecodeContentData)) { _, response, error in
+        // Stub only (SwiftUI Web): the browser can't resume a fetch part way through, so no resume data is read.
+        _WebStub.pageOnly("URLSession.downloadTask(withResumeData:)", "the task fails with URLError.cannotDecodeContentData once resumed")
+        return makeTask(Self.resumeRequest, as: URLSessionDownloadTask.init(identifier:request:start:), failure: URLError(.cannotDecodeContentData)) { _, response, error in
             completionHandler(nil, response, error)
         }
     }

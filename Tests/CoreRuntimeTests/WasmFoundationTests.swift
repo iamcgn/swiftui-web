@@ -896,6 +896,12 @@ import WebCombine
         #expect(match.date == nil && match.duration == 0)
         let first = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
         #expect(first > 0 && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= first)
+        // A page can't read CPU time, so the CPU clocks read the elapsed time (Dime's log filter).
+        let cpu = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        #expect(cpu >= first && clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID) >= cpu)
+        var time = timespec()
+        #expect(clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time) == 0)
+        #expect(UInt64(time.tv_sec) * 1_000_000_000 + UInt64(time.tv_nsec) >= cpu && time.tv_nsec < 1_000_000_000)
     }
 
     // Data's older byte initialiser (deprecated in Swift 5, as Foundation's: this deprecated

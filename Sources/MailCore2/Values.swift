@@ -36,11 +36,13 @@ open class MCOIndexSet: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable
     private var ranges: [(UInt64, UInt64)] = []  // inclusive bounds, sorted, not touching
 
     public override init() { super.init() }
-    public convenience init(range: MCORange) {
+    // MailCore's `+indexSetWithRange:` and `+indexSetWithIndex:` carry no nullability, so Swift
+    // sees them as implicitly unwrapped initializers, and OldOS checks them with `guard let`.
+    public convenience init!(range: MCORange) {
         self.init()
         add(range)
     }
-    public convenience init(index: UInt64) {
+    public convenience init!(index: UInt64) {
         self.init()
         add(index)
     }

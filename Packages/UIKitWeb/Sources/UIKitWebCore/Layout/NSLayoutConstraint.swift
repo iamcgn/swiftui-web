@@ -49,10 +49,20 @@ public final class NSLayoutConstraint {
     public let multiplier: CGFloat
     /// The constant; changing it re-solves the layout (an animation block animates the move).
     public var constant: CGFloat {
-        didSet { if constant != oldValue { reportedUnsatisfiable = false; holder?.setNeedsLayout() } }
+        didSet {
+            guard constant != oldValue else { return }
+            reportedUnsatisfiable = false
+            holder?.setNeedsLayout()
+            holder?.selfSizingContentChanged(byConstraints: true)
+        }
     }
     public var priority: UILayoutPriority = .required {
-        didSet { if priority != oldValue { reportedUnsatisfiable = false; holder?.setNeedsLayout() } }
+        didSet {
+            guard priority != oldValue else { return }
+            reportedUnsatisfiable = false
+            holder?.setNeedsLayout()
+            holder?.selfSizingContentChanged(byConstraints: true)
+        }
     }
     public var identifier: String?
     public var shouldBeArchived = false
@@ -87,8 +97,11 @@ public final class NSLayoutConstraint {
             if newValue {
                 guard holder == nil, let target = Self.commonAncestor(of: firstItem, secondItem) else { return }
                 target.addConstraint(self)
+                target.selfSizingContentChanged(byConstraints: true)
             } else {
-                holder?.removeConstraint(self)
+                let held = holder
+                held?.removeConstraint(self)
+                held?.selfSizingContentChanged(byConstraints: true)
             }
         }
     }

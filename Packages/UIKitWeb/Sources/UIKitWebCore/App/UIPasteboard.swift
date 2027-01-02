@@ -2,7 +2,10 @@
 // scene's store, whose strings go to the host's clipboard writer (the browser's clipboard, which
 // `navigator.clipboard.writeText` takes; reading it back is asynchronous and permission-gated
 // there, so the strings read here are the app's own, and the SwiftUI runtime's when a UIKit
-// tree is hosted in one), and named pasteboards the app creates.
+// tree is hosted in one), and named pasteboards the app creates. Reading the general
+// pasteboard's string is a stub only in a page (a desktop app could read the clipboard later): a
+// page reads the system clipboard only inside a paste event, so the read warns once in the
+// console (`_WebStub.pageOnly`) and answers with the text the app copied.
 import WebFoundation   // Foundation everywhere, and the NSItemProvider stand-in where ObjectiveC is absent
 
 /// Items an app copies and pastes: dictionaries of type identifier to value, as UIKit's.
@@ -155,6 +158,10 @@ open class UIPasteboard {
     /// more recently than this store was written (a SwiftUI `copyable` above a hosted UIKit tree).
     public var string: String? {
         get {
+            if isGeneral {
+                // Stub only (SwiftUI Web): a page reads the system clipboard only inside a paste event
+                _WebStub.pageOnly("UIPasteboard.string", "it reads only the text this app copied, not the system clipboard")
+            }
             if isGeneral, let source = UIKitScene.shared.pasteboardSource?(), source.generation > sourceGeneration { return source.text }
             return first(Self.typeListString, as: String.self)
         }
