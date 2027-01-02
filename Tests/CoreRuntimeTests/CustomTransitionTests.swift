@@ -200,5 +200,56 @@ import WebGraphics
         relayout(r)
         #expect(count.left == 1)
     }
+
+    /// A transition whose body narrows the view as it leaves: a layout change, not an effect.
+    struct Narrow: Transition {
+        func body(content: Content, phase: TransitionPhase) -> some View {
+            content.frame(width: phase == .didDisappear ? 10 : 40, height: 20)
+        }
+    }
+
+    struct Narrowing: View {
+        let model: Model
+        var body: some View {
+            HStack(spacing: 0) {
+                if model.show { Color.red.transition(Narrow()) }
+                Color.blue.frame(width: 40, height: 20)
+            }
+        }
+    }
+
+    /// The red rectangle's painted frame (x and width), if it is painted.
+    private func redRect(_ r: Runtime) -> (x: Double, width: Double)? {
+        guard let command = r.render(scale: 1).commands.map(\.description).first(where: { $0.hasPrefix("fillRect(") && $0.contains(Self.red) }),
+              let open = command.firstIndex(of: "("), let close = command.firstIndex(of: ")") else { return nil }
+        let numbers = command[command.index(after: open)..<close].split(separator: ",").compactMap { part in Double(part.filter { $0 != " " }) }
+        guard numbers.count == 4 else { return nil }
+        return (numbers[0], numbers[2])
+    }
+
+    /// As in SwiftUI, a frame the transition's body changes for `.didDisappear` animates while
+    /// the view is removed: the leaving view is laid out again at its place, and its frames
+    /// tween under the transition's animation until it goes.
+    @Test func aLayoutChangeInARemovedViewsBodyAnimates() throws {
+        let model = Model()
+        model.show = true
+        let r = Runtime()
+        r.mount(Narrowing(model: model))
+        relayout(r)
+        let shown = try #require(redRect(r))
+        #expect(shown.width == 40)
+        withAnimation(.linear(duration: 1)) { model.show = false }
+        relayout(r)
+        r.advanceAnimations(elapsed: 0.5)
+        // Halfway from 40 points wide to 10, where it stood.
+        let leaving = try #require(redRect(r))
+        // Only the width is held here: where SwiftUI places a removed view laid out again isn't
+        // measured yet (the row's note), and the stack around it re-centres as it shrinks.
+        #expect(abs(leaving.width - 25) < 1e-9, "x \(leaving.x) shown at \(shown.x)")
+        r.advanceAnimations(elapsed: 0.6)
+        relayout(r)
+        let gone = redRect(r) == nil
+        #expect(gone)
+    }
 }
 #endif

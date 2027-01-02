@@ -26,7 +26,7 @@ import SwiftUIWebCore
     private func title<S: Scene>(_ scene: S) -> String? { S._windows(of: scene).first?.title }
 
     /// SwiftUI's title forms for `WindowGroup` and `Window`: a `Text`, a localized key and any
-    /// string, each kept as the title's text, beside the `String` form a literal still takes.
+    /// string, each kept as the title's text.
     @Test func windowTitleForms() {
         let board: Substring = "Board"[...]
         // One scene a statement, so each call resolves on its own.
@@ -47,6 +47,31 @@ import SwiftUIWebCore
         #expect(windows.first?.id == "key" && windows.first?.kind == .windowGroup)
         let valueType = type(of: defaulted)._windows(of: defaulted).first?.valueType
         #expect(valueType == Int.self)
+    }
+
+    /// As in SwiftUI, whose `StringProtocol` forms are disfavored, a string literal title is a
+    /// `LocalizedStringKey`: looked up in the app's strings and read as markdown, as a `Text` of
+    /// the key is. A `String` or `Substring` value is shown as written.
+    @Test func aLiteralTitleIsALocalizedKey() {
+        let written = "**Notes**"
+        let group = WindowGroup("**Notes**") { Color.red }
+        let groupWithID = WindowGroup("**Notes**", id: "notes") { Color.red }
+        let values = WindowGroup("**Notes**", for: Int.self) { value in Text("\(value.wrappedValue ?? 0)") }
+        let defaulted = WindowGroup("**Notes**", id: "n", for: Int.self) { value in Text("\(value.wrappedValue)") } defaultValue: { 1 }
+        let window = Window("**Notes**", id: "notesWindow") { Color.red }
+        let literals: [String?] = [title(group), title(groupWithID), title(values), title(defaulted), title(window)]
+        #expect(literals == ["Notes", "Notes", "Notes", "Notes", "Notes"])
+
+        let groupValue = WindowGroup(written) { Color.red }
+        let groupValueWithID = WindowGroup(written, id: "notes") { Color.red }
+        let windowValue = Window(written, id: "notesWindow") { Color.red }
+        let substring = WindowGroup(written[...], for: Int.self) { value in Text("\(value.wrappedValue ?? 0)") }
+        let made = WindowGroup(written, makeContent: { Color.red })
+        let values2: [String?] = [title(groupValue), title(groupValueWithID), title(windowValue), title(substring), title(made)]
+        #expect(values2 == ["**Notes**", "**Notes**", "**Notes**", "**Notes**", "**Notes**"])
+        // The menu bar item's literal and string forms resolve as SwiftUI's do.
+        _ = MenuBarExtra("Tools", systemImage: "hammer") { Text("Refresh") }
+        _ = MenuBarExtra(written) { Text("Refresh") }
     }
 
     @Test func aGroupOfScenesHasItsContentsWindows() {

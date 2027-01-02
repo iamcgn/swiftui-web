@@ -409,6 +409,20 @@ package final class CustomTransitionNode<Content: View>: TypedNode<ModifiedConte
             runtime.unsubscribeFrames(self)
         }
         child.update(view: composed(), environment: environment, force: false)
+        if !insertion { relayOutRemoved() }
+    }
+
+    /// A removed view is laid out again for its `.didDisappear` look, as SwiftUI's is, so a
+    /// frame or padding the transition's body changes animates while the view leaves: the
+    /// ghost keeps its place (its top-leading corner) and the offer of its last size, and the
+    /// frames that change inside it tween under the transition's animation (this node's scope).
+    /// Its container leaves it out of its own layout from now on, so nothing else moves for it.
+    private func relayOutRemoved() {
+        guard child.hasBeenPlaced, let placer = child.layoutParent, placer.isMounted else { return }
+        let frame = child.frame
+        // `place` mirrors the position inside a right-to-left container; the frame already is.
+        let x = placer.mirrorsPlacements ? placer.frame.width - frame.maxX : frame.minX
+        child.place(at: CGPoint(x: x, y: frame.minY), anchor: .topLeading, proposal: ProposedViewSize(frame.size), by: placer)
     }
 
     package func frameDidAdvance() {
@@ -601,9 +615,10 @@ extension ViewNode {
 
 // MARK: - Velocity tracking
 
-/// What a tracked velocity belongs to: a node's frame or its geometry effect's parameters.
+/// What a tracked velocity belongs to: a node's frame, its geometry effect's parameters, its
+/// opacity or its colour.
 package struct _VelocityKey: Hashable {
-    package enum Channel: Hashable { case frame, effect }
+    package enum Channel: Hashable { case frame, effect, opacity, color }
     package let node: ObjectIdentifier
     package let channel: Channel
 }

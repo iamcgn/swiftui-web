@@ -581,14 +581,17 @@ package final class ColorNode: LeafNode<Color> {
         super.update(view: view, environment: environment, force: force)
         let new = view.resolve(in: environment)
         guard new != old else { return }
+        // A change under `tracksVelocity` is tracked; a spring ending the interaction starts
+        // with its velocity, as frames and effects do.
         if let animation = runtime.effectiveUpdateAnimation(for: self) {
             let presentation = self.presentation ?? NodePresentation()
             presentation.color = Tween(from: [old.red, old.green, old.blue, old.alpha], to: [new.red, new.green, new.blue, new.alpha],
-                                       animation: animation, start: runtime.animationClock)
+                                       animation: animation, start: runtime.animationClock, velocity: runtime.takeVelocity(of: self, .color))
             self.presentation = presentation
             runtime.register(animating: self)
         } else {
             presentation?.color = nil
+            runtime.trackVelocity(of: self, .color, value: [new.red, new.green, new.blue, new.alpha])
         }
     }
 

@@ -50,6 +50,29 @@ import WebGraphics
         #expect(Font.headline.resolve(in: environment).size == 28)
     }
 
+    /// As Apple documents: `Font.custom(_:size:relativeTo:)` scales with the Dynamic Type size
+    /// as its text style does, `Font.custom(_:size:)` as the body style does, and
+    /// `Font.custom(_:fixedSize:)` not at all; none scales on macOS.
+    @Test func customFontsScaleRelativeToTheirTextStyle() {
+        let iOS = PlatformProfile.iOS
+        let relative = Font.custom("Avenir", size: 34, relativeTo: .title)
+        let sizes = [relative.resolve(profile: iOS).size,
+                     relative.resolve(profile: iOS, dynamicTypeSize: .xxxLarge).size,      // title 28 → 34
+                     relative.resolve(profile: iOS, dynamicTypeSize: .xSmall).size,        // title 28 → 25
+                     Font.custom("Avenir", size: 17).resolve(profile: iOS, dynamicTypeSize: .accessibility3).size,   // body 17 → 40
+                     Font.custom("Avenir", fixedSize: 17).resolve(profile: iOS, dynamicTypeSize: .accessibility3).size,
+                     relative.resolve(profile: .macOS, dynamicTypeSize: .xxxLarge).size]
+        let expected: [CGFloat] = [34, 34 * (34.0 / 28), 34 * (25.0 / 28), 17 * (40.0 / 17), 17, 34]
+        #expect(sizes == expected)
+        let resolved = relative.resolve(profile: iOS, dynamicTypeSize: .xxxLarge)
+        #expect(resolved.family == "Avenir" && resolved.textStyle == nil)
+        // The environment's size reaches it too.
+        var environment = EnvironmentValues()
+        environment.platformProfile = iOS
+        environment.dynamicTypeSize = .accessibility1
+        #expect(Font.custom("Avenir", size: 20, relativeTo: .headline).resolve(in: environment).size == CGFloat(20) * (CGFloat(28) / 17))
+    }
+
     @Test func scaledMetricFollowsTheLineHeightRatio() {
         // Measured on `ios/text/dynamic-*`: 20 relative to body is 17.5 at xSmall, 22 at xLarge,
         // 26.5 at xxxLarge and 51 at accessibility4 (the line-height ratio, to the half point).

@@ -35,7 +35,8 @@ extension Runtime {
     /// body again and updates every scene: windows opened later use the new scenes, each open
     /// window's root updates in place from its scene's new content (its views' state kept), and
     /// the commands update in place, so a menu item that reads app state shows the new value.
-    /// A window whose scene the new read no longer declares keeps its content.
+    /// A window whose scene the new read no longer declares keeps its content. An open window
+    /// shows its scene's title as the new read declares it (a title that reads app state).
     public func updateWindows(_ descriptors: [_WindowDescriptor]) {
         windowDescriptors = descriptors
         updateCommands(documentCommands() + descriptors.flatMap(\.commands))
@@ -44,6 +45,7 @@ extension Runtime {
             guard let descriptor = descriptors.first(where: { Self.isSameScene($0, window.descriptor) }) else { continue }
             openWindows[index] = OpenWindow(identity: window.identity, descriptor: descriptor, value: window.value, box: window.box, node: window.node)
             let box = window.box
+            window.node.setWindowTitle(descriptor.title)
             window.node.update(view: descriptor.make(box))
             if box?.onChange != nil {
                 box?.onChange = { [weak node = window.node, weak self] in

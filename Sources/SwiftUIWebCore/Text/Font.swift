@@ -79,15 +79,20 @@ public struct Font: Hashable, Sendable {
         Font(provider: .system(size: size, weight: weight, design: design))
     }
 
-    /// Create a custom font with the given name and size.
+    /// Create a custom font with the given name and size that scales with the body text style,
+    /// as Apple documents.
     public static func custom(_ name: String, size: CGFloat) -> Font {
-        Font(provider: .custom(name: name, size: size, relativeTo: nil))
+        Font(provider: .custom(name: name, size: size, relativeTo: .body))
     }
 
+    /// Create a custom font with the given name and a size that scales relative to `textStyle`
+    /// with the Dynamic Type size.
     public static func custom(_ name: String, size: CGFloat, relativeTo textStyle: TextStyle) -> Font {
         Font(provider: .custom(name: name, size: size, relativeTo: textStyle))
     }
 
+    /// Create a custom font with the given name and a fixed size that does not scale with
+    /// Dynamic Type.
     public static func custom(_ name: String, fixedSize: CGFloat) -> Font {
         Font(provider: .custom(name: name, size: fixedSize, relativeTo: nil))
     }
@@ -152,9 +157,12 @@ extension Font {
             size = s
             weight = w ?? .regular
             family = familyName(design)
-        case .custom(let name, let s, _):
+        case .custom(let name, let s, let relative):
             family = name
             size = s
+            // Scaled as the text style is: by the ratio of its point size at the Dynamic Type
+            // size to its point size at `.large` (iOS; a fixed size and macOS keep the size).
+            if let relative { size = s * profile._dynamicTypeFontScale(for: relative, size: dynamicTypeSize) }
         }
         if let w = modifiers.weight {
             weight = w; weightOverridden = true

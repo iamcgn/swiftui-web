@@ -281,13 +281,17 @@ package final class OpacityNode<Content: View>: UnaryLayoutModifierNode<Content,
         let changed = modifier.opacity != view.modifier.opacity
         super.update(view: view, environment: environment, force: force)
         if changed {
+            // A change under `tracksVelocity` (a drag's `onChanged`) is tracked, and a spring
+            // ending the interaction starts with its velocity, as frames and effects do.
             if let animation = runtime.effectiveUpdateAnimation(for: self) {
                 let presentation = self.presentation ?? NodePresentation()
-                presentation.opacity = Tween(from: [old], to: [view.modifier.opacity], animation: animation, start: runtime.animationClock)
+                presentation.opacity = Tween(from: [old], to: [view.modifier.opacity], animation: animation, start: runtime.animationClock,
+                                             velocity: runtime.takeVelocity(of: self, .opacity))
                 self.presentation = presentation
                 runtime.register(animating: self)
             } else {
                 presentation?.opacity = nil
+                runtime.trackVelocity(of: self, .opacity, value: [view.modifier.opacity])
             }
         }
     }

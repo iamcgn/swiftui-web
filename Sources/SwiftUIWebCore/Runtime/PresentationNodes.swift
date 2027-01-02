@@ -6,7 +6,7 @@
 /// popovers and menus).
 @MainActor
 package final class PresentationNode: ViewNode {
-    package let kind: _PresentationKind
+    package private(set) var kind: _PresentationKind
     package private(set) var content: TypedNode<AnyView>!
     package weak var anchor: ViewNode?
     /// Where a menu without an anchor node opens (context menus: the pointer).
@@ -47,6 +47,13 @@ package final class PresentationNode: ViewNode {
         contentEnvironment.isPresented = true
         content = AnyView._makeNode(_NodeContext(view: view, parent: self, environment: contentEnvironment))
         if preferredColorScheme != nil { applyPreferredColorScheme() }
+    }
+
+    /// A window's title from another read of the app's body (decision 0021): SwiftUI shows a
+    /// window's title as its scene declares it now, so an open window follows the app's state.
+    package func setWindowTitle(_ title: String?) {
+        guard case .window(let old, let size) = kind, old != title else { return }
+        kind = .window(title: title, size: size)
     }
 
     package var isModal: Bool {

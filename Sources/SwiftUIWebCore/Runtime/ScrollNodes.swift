@@ -126,6 +126,9 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     /// The animation of the transaction that asked for `pendingTarget` (withAnimation around
     /// scrollTo or a scroll position change): the content glides to the target under it.
     private var pendingTargetAnimation: Animation?
+    /// Whether the transaction that asked for `pendingTarget` keeps the scroll view's velocity
+    /// (`Transaction.scrollPositionUpdatePreservesVelocity`).
+    private var pendingTargetPreservesVelocity = false
     /// Whether the target last resolved was an iOS list row's cell (`targetRect`).
     private var targetIsCell = false
     /// A programmatic scroll gliding to its target; scrolling by hand stops it.
@@ -248,7 +251,10 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         noteRelativeFrameContainer(proposal, insets: contentInsets)
         let contentProposal = contentProposal(proposal, insets: contentInsets)
         let size = child.sizeThatFits(contentProposal)
-        if let old = lastContentSize, old != size, let anchor = environment._defaultScrollAnchorForSizeChanges {
+        // A transaction whose `scrollContentOffsetAdjustmentBehavior` is `.disabled` keeps the
+        // offset as it is, as Apple documents: the scroll view makes no adjustment of its own.
+        if let old = lastContentSize, old != size, let anchor = environment._defaultScrollAnchorForSizeChanges,
+           runtime.updateTransaction?.scrollContentOffsetAdjustmentBehavior.adjusts != false {
             keepAnchor(anchor, oldSize: old, newSize: size)
         }
         contentSize = size
@@ -282,6 +288,8 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             }
             let animation = pendingTargetAnimation
             pendingTargetAnimation = nil
+            let preservesVelocity = pendingTargetPreservesVelocity
+            pendingTargetPreservesVelocity = false
             if let rect = targetRect(id: target.id) {
                 let offset = offset(scrollingTo: rect, anchor: target.anchor)
                 if offset != contentOffset, let animation {
@@ -310,6 +318,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
                     materializeLazyContent(proposal: contentProposal)
                 } else if offset != contentOffset {
                     scrollAnimation = nil
+                    endMomentum(unlessPreserved: preservesVelocity)
                     contentOffset = offset
                     if contentOffset != offset, targetIsCell { contentOffset = offset }
                     placeContent(proposal: contentProposal)
@@ -506,7 +515,9 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         case .id(let id, let anchor):
             pendingTarget = (id, anchor ?? runtime.layoutScrollTargetAnchor ?? positioning.positionAnchor)
             pendingTargetAnimation = runtime.updateAnimation
+            pendingTargetPreservesVelocity = runtime.updateTransaction?.scrollPositionUpdatePreservesVelocity == true
         case .edge(let edge):
+            endMomentum(unlessPreserved: runtime.updateTransaction?.scrollPositionUpdatePreservesVelocity == true)
             let maximum = maximumOffset
             switch edge {
             case .top: contentOffset.y = 0
@@ -516,6 +527,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             }
             placeContent(proposal: contentProposal(ProposedViewSize(frame.size), insets: contentInsets))
         case .point(let x, let y):
+            endMomentum(unlessPreserved: runtime.updateTransaction?.scrollPositionUpdatePreservesVelocity == true)
             contentOffset = clamped(CGPoint(x: x.map { $0 + contentInsets.leading } ?? contentOffset.x,
                                             y: y.map { $0 + contentInsets.top } ?? contentOffset.y))
             placeContent(proposal: contentProposal(ProposedViewSize(frame.size), insets: contentInsets))
@@ -708,6 +720,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         pendingTarget = (id, anchor)
         let transaction = Transaction._current
         pendingTargetAnimation = transaction?.disablesAnimations == true ? nil : transaction?.animation
+        pendingTargetPreservesVelocity = transaction?.scrollPositionUpdatePreservesVelocity == true
         // The target is resolved in the next full layout (the fast path only moves frames).
         runtime.requestFullLayout()
         return true
@@ -814,6 +827,16 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     }
 
     package var isDecelerating: Bool { velocity != .zero || settle != nil }
+
+    /// A scroll position update ends a fling (momentum or a target behavior's settle) unless its
+    /// transaction sets `scrollPositionUpdatePreservesVelocity`: Apple documents that such an
+    /// update keeps the scroll view's velocity, so the content carries on from the new position.
+    private func endMomentum(unlessPreserved preserved: Bool) {
+        guard !preserved, isDecelerating else { return }
+        velocity = .zero
+        settle = nil
+        if phase == .decelerating { phase = .idle }
+    }
 
     package func stopMomentum() {
         velocity = .zero

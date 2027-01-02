@@ -79,6 +79,15 @@ extension PlatformProfile {
         return scaled.lineHeight / large.lineHeight
     }
 
+    /// The factor a custom font relative to a text style scales by at a Dynamic Type size
+    /// (`Font.custom(_:size:relativeTo:)`): the ratio of the style's point sizes at the size and
+    /// at `.large` in the iOS profile, as the style's own font scales; 1 on macOS.
+    package func _dynamicTypeFontScale(for style: Font.TextStyle, size: DynamicTypeSize) -> CGFloat {
+        guard isIOS, size != .large, let table = SystemFontMetricsTables.iOSDynamicTypeSizes[style],
+              let scaled = table[size._categoryName], let large = table["L"], large.pointSize > 0 else { return 1 }
+        return scaled.pointSize / large.pointSize
+    }
+
     /// The point size of a text style at a Dynamic Type size in the iOS profile (the HIG table,
     /// measured on the simulator); the profile's size elsewhere.
     package func _dynamicTypePointSize(for style: Font.TextStyle, size: DynamicTypeSize) -> CGFloat? {

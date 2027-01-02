@@ -142,11 +142,11 @@ struct _FormatToken {
 
 /// A number a plural form is chosen by: its value and its digits after the point.
 package struct _PluralNumber {
-    var value: Double
+    package var value: Double
     /// Visible fraction digits (CLDR's v and f), none for an integer.
-    var fraction: String
+    package var fraction: String
 
-    init(_ value: Double, fraction: String = "") {
+    package init(_ value: Double, fraction: String = "") {
         self.value = value
         self.fraction = fraction
     }
@@ -155,7 +155,7 @@ package struct _PluralNumber {
 /// CLDR's cardinal plural rules for the languages apps ship in, each a category by the number's
 /// integer part (i), its visible fraction digits (v, f) and its absolute value (n).
 package enum _PluralRules {
-    static func number(_ value: Any) -> _PluralNumber? {
+    package static func number(_ value: Any) -> _PluralNumber? {
         switch value {
         case let v as Int: return _PluralNumber(Double(v))
         case let v as Int8: return _PluralNumber(Double(v))
@@ -174,21 +174,44 @@ package enum _PluralRules {
         }
     }
 
-    private static func fractional(_ v: Double) -> _PluralNumber {
+    /// A fractional number's visible fraction digits: those of its shortest decimal form, as
+    /// ICU reads a double. A small one is written with an exponent ("1e-07", "2.5e-05"), whose
+    /// digits are moved past the point (0.0000001 has v 7 and f 1), not dropped.
+    package static func fractional(_ v: Double) -> _PluralNumber {
         guard v.isFinite, v != v.rounded(.towardZero) else { return _PluralNumber(v) }
         let text = "\(v)"
-        let digits = text.split(separator: ".").dropFirst().first.map(String.init) ?? ""
-        return _PluralNumber(v, fraction: digits.contains("e") ? "" : digits)
+        var mantissa = Substring(text)
+        var exponent = 0
+        if let e = text.firstIndex(where: { $0 == "e" || $0 == "E" }) {
+            mantissa = text[..<e]
+            exponent = Int(text[text.index(after: e)...].drop { $0 == "+" }) ?? 0
+        }
+        let parts = mantissa.split(separator: ".", omittingEmptySubsequences: false)
+        let integerDigits = String(parts[0].filter(\.isNumber))
+        let digits = integerDigits + (parts.count > 1 ? String(parts[1]) : "")
+        let point = integerDigits.count + exponent
+        let fraction: String
+        if point <= 0 { fraction = String(repeating: "0", count: -point) + digits }
+        else if point < digits.count { fraction = String(digits.dropFirst(point)) }
+        else { fraction = "" }
+        return _PluralNumber(v, fraction: fraction)
     }
+
+    /// The number the last `count` digits of a digit string make (CLDR's f % 10, f % 100), read
+    /// from the digits themselves, so a fraction longer than an `Int` holds keeps them.
+    private static func last(_ count: Int, of digits: String) -> Int { Int(digits.suffix(count)) ?? 0 }
 
     /// The category name (`zero one two few many other`) of a number in a language.
     package static func category(of number: _PluralNumber, language: String) -> String {
         let n = abs(number.value)
         let i = Int(n.rounded(.towardZero))
+        // CLDR's operands: v the visible fraction digits, f them as a number, t them without
+        // trailing zeros; the rules read only f's and t's last two digits and whether t is zero.
         let v = number.fraction.count
-        let f = Int(number.fraction) ?? 0
-        let t = Int(number.fraction.reversed().drop(while: { $0 == "0" }).reversed().map(String.init).joined()) ?? 0
-        let i10 = i % 10, i100 = i % 100, f10 = f % 10, f100 = f % 100
+        let trimmed = String(number.fraction.reversed().drop(while: { $0 == "0" }).reversed())
+        let f100 = last(2, of: number.fraction), f10 = f100 % 10
+        let t100 = last(2, of: trimmed), tIsZero = trimmed.isEmpty
+        let i10 = i % 10, i100 = i % 100
         switch language.split(separator: "-").first.map(String.init) ?? language {
         case "ja", "zh", "ko", "th", "vi", "id", "ms", "lo", "my", "km", "yue", "jv", "ig", "yo":
             return "other"
@@ -197,9 +220,9 @@ package enum _PluralRules {
         case "es", "tr", "el", "hu", "bg", "ka", "kk", "az", "uz", "mn", "ne", "ta", "te", "ml", "ps", "sq", "eu":
             return n == 1 && v == 0 ? "one" : "other"
         case "da":
-            return n == 1 || (t != 0 && (i == 0 || i == 1)) ? "one" : "other"
+            return n == 1 || (!tIsZero && (i == 0 || i == 1)) ? "one" : "other"
         case "is":
-            return (t == 0 && i10 == 1 && i100 != 11) || (t % 10 == 1 && t % 100 != 11) ? "one" : "other"
+            return (tIsZero && i10 == 1 && i100 != 11) || (t100 % 10 == 1 && t100 != 11) ? "one" : "other"
         case "ru", "uk", "be":
             guard v == 0 else { return "other" }
             if i10 == 1 && i100 != 11 { return "one" }
@@ -381,10 +404,11 @@ extension Bundle {
         var languages = preferredLocalizations
         if let development = developmentLocalization, !languages.contains(development) { languages.append(development) }
         for folder in languages.map({ $0 + ".lproj/" }) + ["Base.lproj/", ""] {
-            if let found = Bundle._pluralTable(folder + name + ".stringsdict")?[key] { return found }
-            if let found = Bundle._table(folder + name + ".strings")?[key] { return .text(found, [:]) }
+            // A table another target's resources share a name with is read from this bundle's own copy.
+            if let found = Bundle._pluralTable(_ownRelative(folder + name + ".stringsdict"))?[key] { return found }
+            if let found = Bundle._table(_ownRelative(folder + name + ".strings"))?[key] { return .text(found, [:]) }
         }
-        if let catalog = Bundle._catalog(name) {
+        if let catalog = Bundle._catalog(String(_ownRelative(name + ".xcstrings").dropLast(".xcstrings".count))) {
             var order = languages
             if !order.contains(catalog.sourceLanguage) { order.append(catalog.sourceLanguage) }
             return catalog.entry(key, languages: order)
