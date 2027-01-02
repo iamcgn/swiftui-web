@@ -77,6 +77,7 @@ public final class UIKitScene: HostedScene {
         displayLinks.removeAll()
         frameClock = 0   // the next link takes the media clock, however far a test's frames ran ahead of it
         spinners.removeAll()
+        fadingTiles.removeAll()
         colorPickers.removeAll()
         // A press or a hover in flight belonged to the windows that just went (a test that
         // pressed without releasing must not turn the next test's pointer moves into drags).
@@ -342,7 +343,7 @@ public final class UIKitScene: HostedScene {
     // MARK: Frames
 
     public private(set) var needsFrame = false
-    public var isAnimating: Bool { !animationGroups.isEmpty || !dragLandings.isEmpty || !decelerating.isEmpty || !spinners.isEmpty || !displayLinks.isEmpty || hostingViewsAnimating }
+    public var isAnimating: Bool { !animationGroups.isEmpty || !dragLandings.isEmpty || !decelerating.isEmpty || !spinners.isEmpty || !displayLinks.isEmpty || !fadingTiles.isEmpty || hostingViewsAnimating }
     /// The activity indicators animating (Controls/MoreControls.swift); their spokes turn on this clock.
     var spinners: [WeakActivityIndicator] = []
     /// The display links added to the run loop (Layers/CADisplayLink.swift); they tick every frame.
@@ -395,7 +396,29 @@ public final class UIKitScene: HostedScene {
         let landing = advanceDragLandings(elapsed: elapsed)
         let scrolling = advanceScrolling(elapsed: elapsed)
         let spinning = advanceSpinners(elapsed: elapsed)
-        return advanceHostingViews(elapsed: elapsed) || animating || landing || scrolling || spinning || linked
+        let fading = advanceTileFades(elapsed: elapsed)
+        return advanceHostingViews(elapsed: elapsed) || animating || landing || scrolling || spinning || linked || fading
+    }
+
+    /// The tiled layers whose newly drawn tiles are fading in (Layers/CATiledLayer.swift).
+    private var fadingTiles: [WeakTiledLayer] = []
+    private struct WeakTiledLayer { weak var layer: CATiledLayer? }
+
+    /// Has the frame loop fade a tiled layer's new tiles in.
+    func addFadingTiles(_ layer: CATiledLayer) {
+        if !fadingTiles.contains(where: { $0.layer === layer }) { fadingTiles.append(WeakTiledLayer(layer: layer)) }
+        setNeedsFrame()
+    }
+
+    /// Moves the tiled layers' fades on; true while any still fades.
+    private func advanceTileFades(elapsed: Double) -> Bool {
+        guard !fadingTiles.isEmpty else { return false }
+        fadingTiles.removeAll { entry in
+            guard let layer = entry.layer else { return true }
+            let fading = layer.advanceFade(elapsed: elapsed)
+            return !fading
+        }
+        return !fadingTiles.isEmpty
     }
 
     /// Turns the animating activity indicators; true while any is on screen.
@@ -418,8 +441,9 @@ public final class UIKitScene: HostedScene {
         let landing = advanceDragLandings(elapsed: elapsed)
         let scrolling = advanceScrolling(elapsed: elapsed)
         let spinning = advanceSpinners(elapsed: elapsed)
+        let fading = advanceTileFades(elapsed: elapsed)
         let hosting = advanceHostingViews(elapsed: elapsed)
-        return animating || landing || scrolling || spinning || hosting || linked || !timers.isEmpty
+        return animating || landing || scrolling || spinning || hosting || linked || fading || !timers.isEmpty
     }
     /// The host frame the clocks were last advanced for (`UIKitHostedTree.advanceFrame`).
     private var lastHostFrame: AnyHashable?
@@ -427,37 +451,63 @@ public final class UIKitScene: HostedScene {
     public func layout(in size: CGSize) {
         needsFrame = false
         var sizeTransitions: [_UISizeTransitionCoordinator] = []
-        if UIScreen.main.bounds.size != size {
-            // The root controllers on screen hear the coming size first (`viewWillTransition(to:with:)`).
-            for window in windows where window.bounds.size != size {
-                guard let controller = window.rootViewController, controller.hasAppeared else { continue }
-                let coordinator = _UISizeTransitionCoordinator(containerView: window)
-                _UISizeTransitionCoordinator.current = coordinator
-                controller.viewWillTransition(to: size, with: coordinator)
-                _UISizeTransitionCoordinator.current = nil
-                sizeTransitions.append(coordinator)
-            }
+        let previousSize = UIScreen.main.bounds.size
+        guard previousSize != size else {
+            layoutWindows()
+            return
+        }
+        // A rotation: the screen turns between wider and taller (not the first size a page gets).
+        let rotating = previousSize.width > 0 && previousSize.height > 0
+            && (previousSize.width > previousSize.height) != (size.width > size.height)
+        let turn = CGAffineTransform(rotationAngle: size.width > size.height ? .pi / 2 : -.pi / 2)
+        // The root controllers on screen hear the coming size first (`viewWillTransition(to:with:)`).
+        for window in windows where window.bounds.size != size {
+            guard let controller = window.rootViewController, controller.hasAppeared else { continue }
+            let coordinator = rotating
+                ? _UISizeTransitionCoordinator(containerView: window, duration: _UISizeTransitionCoordinator.rotationDuration,
+                                               targetTransform: turn)
+                : _UISizeTransitionCoordinator(containerView: window)
+            _UISizeTransitionCoordinator.current = coordinator
+            controller.viewWillTransition(to: size, with: coordinator)
+            _UISizeTransitionCoordinator.current = nil
+            sizeTransitions.append(coordinator)
+        }
+        let resize = {
             UIScreen.main.bounds = CGRect(origin: .zero, size: size)
-            for window in windows { window.frame = UIScreen.main.bounds }
+            for window in self.windows { window.frame = UIScreen.main.bounds }
             // The size classes follow the host's size; a change reaches every tree.
             let previous = UIScreen.main.traitCollection
             Self.applySizeClasses(for: size)
             if UIScreen.main.traitCollection != previous {
                 UITraitCollection.current = UIScreen.main.traitCollection
-                for window in windows { window.propagateTraitChange(from: previous) }
+                for window in self.windows { window.propagateTraitChange(from: previous) }
             }
             // A docked input accessory stays along the bottom of the resized window.
-            if dockedInputAccessory != nil { updateInputAccessory() }
+            if self.dockedInputAccessory != nil { self.updateInputAccessory() }
+            self.layoutWindows()
+            // The new size is laid out: the transitions' alongside blocks run.
+            for coordinator in sizeTransitions { coordinator.runAlongside() }
+            if !sizeTransitions.isEmpty { for window in self.windows { window.layoutIfNeeded() } }
         }
+        guard rotating, !sizeTransitions.isEmpty else {
+            resize()
+            for coordinator in sizeTransitions { coordinator.runCompletions() }
+            return
+        }
+        // A rotation animates the new layout and the alongside blocks together; the completions
+        // run when it ends.
+        UIView.animate(withDuration: _UISizeTransitionCoordinator.rotationDuration, delay: 0, options: [],
+                       animations: resize,
+                       completion: { _ in for coordinator in sizeTransitions { coordinator.runCompletions() } })
+    }
+
+    /// Lays out every window and finishes the appearances that layout completes.
+    private func layoutWindows() {
         for window in windows {
             window.layoutIfNeeded()
             window.completePendingAppearances()
         }
         // Appearance callbacks may have changed the tree.
-        for window in windows { window.layoutIfNeeded() }
-        // The new size is laid out: the transitions' alongside blocks and completions run.
-        guard !sizeTransitions.isEmpty else { return }
-        for coordinator in sizeTransitions { coordinator.finish() }
         for window in windows { window.layoutIfNeeded() }
     }
 

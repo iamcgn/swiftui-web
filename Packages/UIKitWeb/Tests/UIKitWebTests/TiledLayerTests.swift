@@ -122,6 +122,110 @@ private func sorted(_ rects: [CGRect]) -> [CGRect] {
     }
 }
 
+/// A tiled layer whose tiles show at once, as apps that override `fadeDuration()` get.
+private final class UnfadedTiledLayer: CATiledLayer {
+    override class func fadeDuration() -> Double { 0 }
+    override func draw(in ctx: UIGraphicsRecordingContext) {
+        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        ctx.fill(ctx.boundingBoxOfClipPath)
+    }
+}
+
+/// The opacity of each group the tiles' drawing is wrapped in, in order.
+@MainActor private func fadeGroups(_ commands: [DisplayCommand]?) -> [Double] {
+    (commands ?? []).compactMap { command -> Double? in
+        if case .beginGroup(let opacity) = command { return opacity }
+        return nil
+    }
+}
+
+@Suite @MainActor struct TiledLayerFadeAndDetailTests {
+    /// New tiles fade in over fadeDuration(), 0.25 s, from nothing; tiles that come into view
+    /// later fade on their own, while the earlier ones stay as they are.
+    @Test func newTilesFadeIn() {
+        let host = hostWindow()
+        let tiled = NotingTiledLayer()
+        tiled.contentsScale = 2
+        tiled.tileSize = CGSize(width: 200, height: 200)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        tiled.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
+        host.layer.addSublayer(tiled)
+        CATransaction.commit()
+        render()
+        #expect(fadeGroups(tiled.drawnContent?.commands) == [0])
+        #expect(UIKitScene.shared.isAnimating, "a fade asks for frames")
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.125)
+        #expect(fadeGroups(tiled.drawnContent?.commands) == [0.5])
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.125)
+        let shown = fadeGroups(tiled.drawnContent?.commands)
+        #expect(shown.isEmpty, "fully shown, no group")
+        host.bounds = CGRect(x: 0, y: 100, width: 200, height: 200)   // a new row comes into view
+        render()
+        #expect(fadeGroups(tiled.drawnContent?.commands) == [0], "only the new row fades")
+        #expect(tiled.tileBatches.count == 2)
+    }
+
+    /// A subclass whose fadeDuration() is 0 shows its tiles at once and asks for no frames.
+    @Test func aZeroFadeDurationShowsTilesAtOnce() {
+        let host = hostWindow()
+        let tiled = UnfadedTiledLayer()
+        tiled.contentsScale = 2
+        tiled.frame = CGRect(x: 0, y: 0, width: 200, height: 200)
+        host.layer.addSublayer(tiled)
+        render()
+        #expect(tiled.drawnContent != nil)
+        let groups = fadeGroups(tiled.drawnContent?.commands)
+        #expect(groups.isEmpty)
+        #expect(!tiled.isFadingIn)
+    }
+
+    /// A tiled view's drawing fades the same way.
+    @Test func aTiledViewFadesIn() {
+        let host = hostWindow()
+        let view = TiledView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
+        host.addSubview(view)
+        render()
+        #expect(fadeGroups(view.drawingCache?.commands) == [0])
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.3)
+        render()
+        let faded = fadeGroups(view.drawingCache?.commands)
+        #expect(faded.isEmpty)
+    }
+
+    /// Zoomed in four times, a layer with no magnified levels keeps its own tiles (100 points
+    /// here); with a bias of 2 it draws at the level that matches, tiles a quarter the size.
+    /// Zoomed out by half with two levels, it draws tiles twice the size.
+    @Test func theZoomPicksTheLevelOfDetail() {
+        // Tile widths, as the tiles are square: CGSize is Hashable only from macOS 15 on the Mac.
+        func tiles(zoom: CGFloat, levels: Int, bias: Int) -> Set<CGFloat> {
+            let host = hostWindow()
+            let tiled = NotingTiledLayer()
+            tiled.contentsScale = 2
+            tiled.tileSize = CGSize(width: 200, height: 200)
+            tiled.levelsOfDetail = levels
+            tiled.levelsOfDetailBias = bias
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            tiled.anchorPoint = .zero
+            tiled.position = .zero
+            tiled.bounds = CGRect(x: 0, y: 0, width: 400, height: 400)
+            tiled.setAffineTransform(CGAffineTransform(scaleX: zoom, y: zoom))
+            host.layer.addSublayer(tiled)
+            CATransaction.commit()
+            render()
+            return Set(tiled.tiles.map(\.size.width))
+        }
+        #expect(tiles(zoom: 1, levels: 1, bias: 0) == [100])
+        #expect(tiles(zoom: 4, levels: 1, bias: 0) == [100])
+        #expect(tiles(zoom: 4, levels: 3, bias: 2) == [25])
+        #expect(tiles(zoom: 3, levels: 3, bias: 2) == [25], "the sharper level for a zoom between")
+        #expect(tiles(zoom: 2, levels: 3, bias: 1) == [50])
+        #expect(tiles(zoom: 0.5, levels: 2, bias: 0) == [200])
+        #expect(tiles(zoom: 0.5, levels: 1, bias: 0) == [100])
+    }
+}
+
 @Suite @MainActor struct ClipBoundingBoxTests {
     /// The clip's box comes back in user space, narrowed by each clip and restored with the state.
     @Test func boundingBoxOfClipPathFollowsTheClip() {

@@ -258,6 +258,26 @@ public struct NSDiffableDataSourceSectionSnapshot<ItemIdentifierType: Hashable &
     }
 
     public mutating func deleteAll() { rootItems = []; children = [:]; parents = [:]; expanded = [] }
+
+    /// Replaces `parent`'s children, and theirs, with `snapshot`'s tree.
+    public mutating func replace(childrenOf parent: ItemIdentifierType, using snapshot: NSDiffableDataSourceSectionSnapshot) {
+        delete(children[parent] ?? [])
+        append(snapshot, to: parent)
+    }
+
+    /// The outline as text for debugging: an item a line, indented two spaces a level, a
+    /// parent marked with + when collapsed and - when expanded.
+    public func visualDescription() -> String {
+        var lines: [String] = []
+        func describe(_ item: ItemIdentifierType, _ depth: Int) {
+            let kids = children[item] ?? []
+            let mark = kids.isEmpty ? " " : (expanded.contains(item) ? "-" : "+")
+            lines.append(String(repeating: "  ", count: depth) + mark + " " + String(describing: item))
+            for child in kids { describe(child, depth + 1) }
+        }
+        for root in rootItems { describe(root, 0) }
+        return lines.joined(separator: "\n")
+    }
     public mutating func expand(_ items: [ItemIdentifierType]) { expanded.formUnion(items) }
     public mutating func collapse(_ items: [ItemIdentifierType]) { expanded.subtract(items) }
     public func isExpanded(_ item: ItemIdentifierType) -> Bool { expanded.contains(item) }
@@ -310,6 +330,8 @@ final class DiffableState<SectionIdentifierType: Hashable & Sendable, ItemIdenti
     func sectionIdentifier(for index: Int) -> SectionIdentifierType? {
         snapshot.sectionIdentifiers.indices.contains(index) ? snapshot.sectionIdentifiers[index] : nil
     }
+
+    func index(for section: SectionIdentifierType) -> Int? { snapshot.sectionIdentifiers.firstIndex(of: section) }
 }
 
 extension UICollectionView {
@@ -491,6 +513,23 @@ open class UICollectionViewDiffableDataSource<SectionIdentifierType: Hashable & 
         apply(snapshot, animatingDifferences: false, completion: completion)
     }
 
+    /// Applies the snapshot and returns once it is applied (Swift concurrency's form).
+    public func apply(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>, animatingDifferences: Bool = true) async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            apply(snapshot, animatingDifferences: animatingDifferences) { done.resume() }
+        }
+    }
+
+    /// Reloads to the snapshot and returns once it is applied.
+    public func applySnapshotUsingReloadData(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>) async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            applySnapshotUsingReloadData(snapshot) { done.resume() }
+        }
+    }
+
+    /// The index of a section in the current snapshot, nil when it has none.
+    open func index(for sectionIdentifier: SectionIdentifierType) -> Int? { state.index(for: sectionIdentifier) }
+
     /// Applies an outline to a section: the section shows the snapshot's visible items (the
     /// section is appended when the snapshot lacks it).
     open func apply(_ sectionSnapshot: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>, to section: SectionIdentifierType, animatingDifferences: Bool = true, completion: (() -> Void)? = nil) {
@@ -500,6 +539,13 @@ open class UICollectionViewDiffableDataSource<SectionIdentifierType: Hashable & 
         snapshot.deleteItems(snapshot.itemIdentifiers(inSection: section))
         snapshot.appendItems(sectionSnapshot.visibleItems, toSection: section)
         apply(snapshot, animatingDifferences: animatingDifferences, completion: completion)
+    }
+
+    /// Applies an outline to a section and returns once it is applied.
+    public func apply(_ sectionSnapshot: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>, to section: SectionIdentifierType, animatingDifferences: Bool = true) async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            apply(sectionSnapshot, to: section, animatingDifferences: animatingDifferences) { done.resume() }
+        }
     }
 
     open func snapshot(for section: SectionIdentifierType) -> NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> {
@@ -594,6 +640,23 @@ open class UITableViewDiffableDataSource<SectionIdentifierType: Hashable & Senda
     open func applySnapshotUsingReloadData(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>, completion: (() -> Void)? = nil) {
         apply(snapshot, animatingDifferences: false, completion: completion)
     }
+
+    /// Applies the snapshot and returns once it is applied (Swift concurrency's form).
+    public func apply(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>, animatingDifferences: Bool = true) async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            apply(snapshot, animatingDifferences: animatingDifferences) { done.resume() }
+        }
+    }
+
+    /// Reloads to the snapshot and returns once it is applied.
+    public func applySnapshotUsingReloadData(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>) async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            applySnapshotUsingReloadData(snapshot) { done.resume() }
+        }
+    }
+
+    /// The index of a section in the current snapshot, nil when it has none.
+    open func index(for sectionIdentifier: SectionIdentifierType) -> Int? { state.index(for: sectionIdentifier) }
 
     open func snapshot() -> NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> { state.snapshot }
     open func itemIdentifier(for indexPath: IndexPath) -> ItemIdentifierType? { state.itemIdentifier(for: indexPath) }

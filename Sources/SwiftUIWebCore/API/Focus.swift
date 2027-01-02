@@ -147,8 +147,10 @@ extension View {
         modifier(_FocusedModifier(box: condition.box, value: true))
     }
 
-    /// Modifies this view by binding its focus state to the given state value.
-    nonisolated public func focused<Value: Hashable>(_ binding: FocusState<Value?>.Binding, equals value: Value) -> some View {
+    /// Modifies this view by binding its focus state to the given state value. As in SwiftUI, the
+    /// state's type is the value's: an optional state takes a plain value, and a Boolean one
+    /// `equals: true` (Thunderbird's account form).
+    nonisolated public func focused<Value: Hashable>(_ binding: FocusState<Value>.Binding, equals value: Value) -> some View {
         modifier(_FocusedModifier(box: binding.box, value: value))
     }
 }

@@ -42,6 +42,45 @@ public enum UILegibilityWeight: Int, Sendable {
     case unspecified = -1, regular = 0, bold = 1
 }
 
+/// The level of the interface: presented content (sheets, popovers) sits elevated over the base.
+public enum UIUserInterfaceLevel: Int, Sendable {
+    case unspecified = -1, base = 0, elevated = 1
+}
+
+/// Whether the interface is in the active window.
+public enum UIUserInterfaceActiveAppearance: Int, Sendable {
+    case unspecified = -1, inactive = 0, active = 1
+}
+
+/// The colour gamut of a display.
+public enum UIDisplayGamut: Int, Sendable {
+    case unspecified = -1
+    case SRGB = 0
+    case P3 = 1
+}
+
+/// Whether touches report force.
+public enum UIForceTouchCapability: Int, Sendable {
+    case unknown = 0, unavailable = 1, available = 2
+}
+
+/// Whether a scene is being captured (screen recording, mirroring).
+public enum UISceneCaptureState: Int, Sendable {
+    case unspecified = -1, inactive = 0, active = 1
+}
+
+/// The style of list a view is in.
+public enum UIListEnvironment: Int, Sendable {
+    case unspecified = 0, none, plain, grouped, insetGrouped, sidebar
+}
+
+extension UIImage {
+    /// The range of brightness an image shows in.
+    public enum DynamicRange: Int, Sendable {
+        case unspecified = -1, standard = 0, constrainedHigh = 1, high = 2
+    }
+}
+
 /// A Dynamic Type size, from extra small to the accessibility sizes, in UIKit's order.
 public struct UIContentSizeCategory: Hashable, Sendable, RawRepresentable, Comparable {
     public let rawValue: String
@@ -101,6 +140,20 @@ public struct UITraitCollection: Hashable, Sendable {
     public var accessibilityContrast: UIAccessibilityContrast = .normal
     /// The weight text draws with (`.bold` for Bold Text).
     public var legibilityWeight: UILegibilityWeight = .regular
+    /// The level content sits at: `.elevated` for a presented sheet or popover over the base level.
+    public var userInterfaceLevel: UIUserInterfaceLevel = .base
+    /// Whether the window is active (the key window of the front app): `.active` for a page on show.
+    public var activeAppearance: UIUserInterfaceActiveAppearance = .active
+    /// The colour gamut of the display (Display P3, as an iPhone's and most browsers' screens).
+    public var displayGamut: UIDisplayGamut = .P3
+    /// Whether touches report force: a browser's pointer and touches never do.
+    public var forceTouchCapability: UIForceTouchCapability = .unavailable
+    /// The dynamic range images show in: standard, as a page draws them.
+    public var imageDynamicRange: UIImage.DynamicRange = .standard
+    /// Whether the scene is being captured (recorded or mirrored): a page can't tell, so inactive.
+    public var sceneCaptureState: UISceneCaptureState = .inactive
+    /// The style of list the view is in: `.none` outside one.
+    public var listEnvironment: UIListEnvironment = .none
     /// The values of an app's own traits (`UITraitDefinition` types), set through overrides.
     var customTraits = _UICustomTraitValues()
 
@@ -152,6 +205,46 @@ public struct UITraitCollection: Hashable, Sendable {
         self.legibilityWeight = legibilityWeight
     }
 
+    public init(userInterfaceLevel: UIUserInterfaceLevel) {
+        self.init(onlyOneTrait: ())
+        self.userInterfaceLevel = userInterfaceLevel
+    }
+
+    public init(activeAppearance: UIUserInterfaceActiveAppearance) {
+        self.init(onlyOneTrait: ())
+        self.activeAppearance = activeAppearance
+    }
+
+    public init(displayGamut: UIDisplayGamut) {
+        self.init(onlyOneTrait: ())
+        self.displayGamut = displayGamut
+    }
+
+    public init(forceTouchCapability: UIForceTouchCapability) {
+        self.init(onlyOneTrait: ())
+        self.forceTouchCapability = forceTouchCapability
+    }
+
+    public init(imageDynamicRange: UIImage.DynamicRange) {
+        self.init(onlyOneTrait: ())
+        self.imageDynamicRange = imageDynamicRange
+    }
+
+    public init(sceneCaptureState: UISceneCaptureState) {
+        self.init(onlyOneTrait: ())
+        self.sceneCaptureState = sceneCaptureState
+    }
+
+    public init(listEnvironment: UIListEnvironment) {
+        self.init(onlyOneTrait: ())
+        self.listEnvironment = listEnvironment
+    }
+
+    public init(userInterfaceIdiom: UIUserInterfaceIdiom) {
+        self.init(onlyOneTrait: ())
+        self.userInterfaceIdiom = userInterfaceIdiom
+    }
+
     /// The traits of `traits` merged in order, each specified value replacing the one before; a
     /// trait none of them specifies stays unspecified, as in UIKit.
     public init(traitsFrom traits: [UITraitCollection]) {
@@ -167,6 +260,13 @@ public struct UITraitCollection: Hashable, Sendable {
             if t.verticalBarEdge != .unspecified { result.verticalBarEdge = t.verticalBarEdge }
             if t.accessibilityContrast != .unspecified { result.accessibilityContrast = t.accessibilityContrast }
             if t.legibilityWeight != .unspecified { result.legibilityWeight = t.legibilityWeight }
+            if t.userInterfaceLevel != .unspecified { result.userInterfaceLevel = t.userInterfaceLevel }
+            if t.activeAppearance != .unspecified { result.activeAppearance = t.activeAppearance }
+            if t.displayGamut != .unspecified { result.displayGamut = t.displayGamut }
+            if t.forceTouchCapability != .unknown { result.forceTouchCapability = t.forceTouchCapability }
+            if t.imageDynamicRange != .unspecified { result.imageDynamicRange = t.imageDynamicRange }
+            if t.sceneCaptureState != .unspecified { result.sceneCaptureState = t.sceneCaptureState }
+            if t.listEnvironment != .unspecified { result.listEnvironment = t.listEnvironment }
             result.customTraits.merge(t.customTraits)
         }
         self = result
@@ -203,6 +303,13 @@ public struct UITraitCollection: Hashable, Sendable {
         verticalBarEdge = .unspecified
         accessibilityContrast = .unspecified
         legibilityWeight = .unspecified
+        userInterfaceLevel = .unspecified
+        activeAppearance = .unspecified
+        displayGamut = .unspecified
+        forceTouchCapability = .unknown
+        imageDynamicRange = .unspecified
+        sceneCaptureState = .unspecified
+        listEnvironment = .unspecified
     }
 
     /// The current traits, as UIKit exposes them while resolving dynamic values.
@@ -222,8 +329,28 @@ public struct UITraitCollection: Hashable, Sendable {
     /// style, the contrast, or an app's own trait that declares `affectsColorAppearance`.
     public func hasDifferentColorAppearance(comparedTo other: UITraitCollection?) -> Bool {
         guard let other else { return true }
-        if userInterfaceStyle != other.userInterfaceStyle || accessibilityContrast != other.accessibilityContrast { return true }
+        if userInterfaceStyle != other.userInterfaceStyle || accessibilityContrast != other.accessibilityContrast
+            || userInterfaceLevel != other.userInterfaceLevel || activeAppearance != other.activeAppearance { return true }
         return customTraits.colorKeys.union(other.customTraits.colorKeys).contains { !customTraits.same($0, as: other.customTraits) }
+    }
+
+    /// Whether every trait `trait` specifies has the same value here (UIKit's
+    /// `containsTraits(in:)`; an unspecified trait in `trait` matches anything).
+    public func containsTraits(in trait: UITraitCollection?) -> Bool {
+        guard let trait else { return true }
+        return UITraitCollection(traitsFrom: [self, trait]) == self
+    }
+
+    /// The traits whose change can change how a dynamic colour resolves.
+    public static var systemTraitsAffectingColorAppearance: [UITrait] {
+        [UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self, UITraitUserInterfaceLevel.self, UITraitActiveAppearance.self]
+    }
+
+    /// The traits whose change can change which image of an asset is looked up.
+    public static var systemTraitsAffectingImageLookup: [UITrait] {
+        [UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self, UITraitUserInterfaceLevel.self, UITraitDisplayScale.self,
+         UITraitDisplayGamut.self, UITraitLayoutDirection.self, UITraitLegibilityWeight.self, UITraitHorizontalSizeClass.self,
+         UITraitVerticalSizeClass.self, UITraitUserInterfaceIdiom.self, UITraitPreferredContentSizeCategory.self]
     }
 
     /// Runs `body` with these traits current.
@@ -253,6 +380,13 @@ public struct UITraitOverrides: Hashable, Sendable {
     public var displayScale: CGFloat?
     public var accessibilityContrast: UIAccessibilityContrast?
     public var legibilityWeight: UILegibilityWeight?
+    public var userInterfaceLevel: UIUserInterfaceLevel?
+    public var activeAppearance: UIUserInterfaceActiveAppearance?
+    public var displayGamut: UIDisplayGamut?
+    public var forceTouchCapability: UIForceTouchCapability?
+    public var imageDynamicRange: UIImage.DynamicRange?
+    public var sceneCaptureState: UISceneCaptureState?
+    public var listEnvironment: UIListEnvironment?
     /// An app's own traits set here.
     var customTraits = _UICustomTraitValues()
 
@@ -268,6 +402,13 @@ public struct UITraitOverrides: Hashable, Sendable {
         if let displayScale { traits.displayScale = displayScale }
         if let accessibilityContrast { traits.accessibilityContrast = accessibilityContrast }
         if let legibilityWeight { traits.legibilityWeight = legibilityWeight }
+        if let userInterfaceLevel { traits.userInterfaceLevel = userInterfaceLevel }
+        if let activeAppearance { traits.activeAppearance = activeAppearance }
+        if let displayGamut { traits.displayGamut = displayGamut }
+        if let forceTouchCapability { traits.forceTouchCapability = forceTouchCapability }
+        if let imageDynamicRange { traits.imageDynamicRange = imageDynamicRange }
+        if let sceneCaptureState { traits.sceneCaptureState = sceneCaptureState }
+        if let listEnvironment { traits.listEnvironment = listEnvironment }
         traits.customTraits.merge(customTraits)
     }
 
@@ -329,6 +470,34 @@ extension UIMutableTraits {
     public var legibilityWeight: UILegibilityWeight {
         get { self[UITraitLegibilityWeight.self] }
         set { self[UITraitLegibilityWeight.self] = newValue }
+    }
+    public var userInterfaceLevel: UIUserInterfaceLevel {
+        get { self[UITraitUserInterfaceLevel.self] }
+        set { self[UITraitUserInterfaceLevel.self] = newValue }
+    }
+    public var activeAppearance: UIUserInterfaceActiveAppearance {
+        get { self[UITraitActiveAppearance.self] }
+        set { self[UITraitActiveAppearance.self] = newValue }
+    }
+    public var displayGamut: UIDisplayGamut {
+        get { self[UITraitDisplayGamut.self] }
+        set { self[UITraitDisplayGamut.self] = newValue }
+    }
+    public var forceTouchCapability: UIForceTouchCapability {
+        get { self[UITraitForceTouchCapability.self] }
+        set { self[UITraitForceTouchCapability.self] = newValue }
+    }
+    public var imageDynamicRange: UIImage.DynamicRange {
+        get { self[UITraitImageDynamicRange.self] }
+        set { self[UITraitImageDynamicRange.self] = newValue }
+    }
+    public var sceneCaptureState: UISceneCaptureState {
+        get { self[UITraitSceneCaptureState.self] }
+        set { self[UITraitSceneCaptureState.self] = newValue }
+    }
+    public var listEnvironment: UIListEnvironment {
+        get { self[UITraitListEnvironment.self] }
+        set { self[UITraitListEnvironment.self] = newValue }
     }
 }
 
@@ -511,6 +680,36 @@ public enum UITraitAccessibilityContrast: UITraitDefinition {
 public enum UITraitLegibilityWeight: UITraitDefinition {
     public static var defaultValue: UILegibilityWeight { .unspecified }
     public static var _storage: _UITraitStorage<UILegibilityWeight>? { _UITraitStorage(collection: \.legibilityWeight, overrides: \.legibilityWeight) }
+}
+public enum UITraitUserInterfaceLevel: UITraitDefinition {
+    public static var defaultValue: UIUserInterfaceLevel { .unspecified }
+    public static var affectsColorAppearance: Bool { true }
+    public static var _storage: _UITraitStorage<UIUserInterfaceLevel>? { _UITraitStorage(collection: \.userInterfaceLevel, overrides: \.userInterfaceLevel) }
+}
+public enum UITraitActiveAppearance: UITraitDefinition {
+    public static var defaultValue: UIUserInterfaceActiveAppearance { .unspecified }
+    public static var affectsColorAppearance: Bool { true }
+    public static var _storage: _UITraitStorage<UIUserInterfaceActiveAppearance>? { _UITraitStorage(collection: \.activeAppearance, overrides: \.activeAppearance) }
+}
+public enum UITraitDisplayGamut: UITraitDefinition {
+    public static var defaultValue: UIDisplayGamut { .unspecified }
+    public static var _storage: _UITraitStorage<UIDisplayGamut>? { _UITraitStorage(collection: \.displayGamut, overrides: \.displayGamut) }
+}
+public enum UITraitForceTouchCapability: UITraitDefinition {
+    public static var defaultValue: UIForceTouchCapability { .unknown }
+    public static var _storage: _UITraitStorage<UIForceTouchCapability>? { _UITraitStorage(collection: \.forceTouchCapability, overrides: \.forceTouchCapability) }
+}
+public enum UITraitImageDynamicRange: UITraitDefinition {
+    public static var defaultValue: UIImage.DynamicRange { .unspecified }
+    public static var _storage: _UITraitStorage<UIImage.DynamicRange>? { _UITraitStorage(collection: \.imageDynamicRange, overrides: \.imageDynamicRange) }
+}
+public enum UITraitSceneCaptureState: UITraitDefinition {
+    public static var defaultValue: UISceneCaptureState { .unspecified }
+    public static var _storage: _UITraitStorage<UISceneCaptureState>? { _UITraitStorage(collection: \.sceneCaptureState, overrides: \.sceneCaptureState) }
+}
+public enum UITraitListEnvironment: UITraitDefinition {
+    public static var defaultValue: UIListEnvironment { .unspecified }
+    public static var _storage: _UITraitStorage<UIListEnvironment>? { _UITraitStorage(collection: \.listEnvironment, overrides: \.listEnvironment) }
 }
 
 extension UITraitCollection {
