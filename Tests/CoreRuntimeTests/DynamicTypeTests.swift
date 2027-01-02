@@ -70,7 +70,7 @@ import WebGraphics
         var environment = EnvironmentValues()
         environment.platformProfile = iOS
         environment.dynamicTypeSize = .accessibility1
-        #expect(Font.custom("Avenir", size: 20, relativeTo: .headline).resolve(in: environment).size == CGFloat(20.0 * 28 / 17))
+        #expect(Font.custom("Avenir", size: 20, relativeTo: .headline).resolve(in: environment).size == CGFloat(20) * (CGFloat(28) / 17))
     }
 
     @Test func scaledMetricFollowsTheLineHeightRatio() {
