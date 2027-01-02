@@ -266,7 +266,10 @@ def _app_target(root: Path, pbx_files, ios_only=False):
             ios = project.is_ios(target)
             if ios_only and not ios:
                 continue
-            score = (0 if ios else 1, 0 if IOS_HINT.search(name) else 1,
+            # The project nearest the repository's root is the app's; one deeper in is a vendored
+            # library's example (OldOS carries MailCore2's test-ios app five folders down).
+            depth = len(pbx.relative_to(root).parts) if pbx.is_relative_to(root) else 99
+            score = (0 if ios else 1, depth, 0 if IOS_HINT.search(name) else 1,
                      1 if OTHER_PLATFORM_HINT.search(name) else 0, len(name))
             candidates.append((score, str(pbx), tid, project))
     if not candidates:
