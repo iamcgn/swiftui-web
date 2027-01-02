@@ -56,6 +56,10 @@ OURS |= PORTS
 # one): the sweep builds SwiftUIWeb's sources, from this repository's folder, in the package
 # target's place, with the dependencies they import.
 SOURCE_PORTS = {"NIOSSL": "Packages/NIOSSLWeb/Sources/NIOSSL"}
+# What a pinned package leaves out on WASI, added to its target there (swift-nio's NIOPosix is all
+# `#if !os(WASI)`, so Thunderbird's `MultiThreadedEventLoopGroup` and `ClientBootstrap` are
+# missing): the folder's sources build in the package's target beside its own.
+SOURCE_ADDITIONS = {"NIOPosix": "Packages/NIOPosixWeb/Sources/NIOPosixWeb"}
 # A library an app vendors as source, with its own Package.swift (OldOS's mailcore2, whose target
 # `MailCore` is Objective-C++ over the C libraries ctemplate, libetpan and tidy): the target is
 # built from this repository's folder, which re-exports SwiftUIWeb's web version, and the
@@ -192,6 +196,23 @@ def clone(repo, dest, ref=None):
     sh(["git", "checkout", "-q", "FETCH_HEAD"], cwd=dest)
     init_submodules(dest)
     return sh(["git", "rev-parse", "HEAD"], cwd=dest).stdout.strip()
+
+
+def apply_source_edits(entry, dest):
+    """corpus.json's `source_edits` for an app: [{"path", "old", "new", "why"}], each an exact
+    piece of the app's own source that no compiler of today accepts (Xcode's neither), replaced in
+    our copy of the app alone. Each must match once, or it is left out with a note: the app's code
+    moved, and the scan shows its errors as they are."""
+    notes = []
+    for edit in entry.get("source_edits") or []:
+        file = dest / edit["path"]
+        text = file.read_text() if file.is_file() else ""
+        if text.count(edit["old"]) != 1:
+            notes.append(f"source edit to {edit['path']} not made: its text isn't there once")
+            continue
+        file.write_text(text.replace(edit["old"], edit["new"]))
+        notes.append(f"{edit['path']} edited in our copy: {edit['why']}")
+    return notes
 
 
 # Submodules on GitHub, fetched over https whatever form .gitmodules gives (ssh needs a key).
@@ -924,6 +945,12 @@ def requirement_allows(version, req):
     return False
 
 
+def override_requirement(ref):
+    """corpus.json's `pin_overrides` ref as a requirement: a 40-digit commit (a branch as the app
+    took it, before the branch moved on) is that revision, anything else a release."""
+    return ("revision", ref) if re.fullmatch(r"[0-9a-f]{40}", ref) else ("exact", ref)
+
+
 def app_commit_date(root):
     """The committer date of the app checkout's HEAD (ISO 8601), or None."""
     if not root or not (Path(root) / ".git").exists():
@@ -966,8 +993,8 @@ def declared_pins(work: Path, root: Path, extra, packages, pins, notes, passes=2
             name = identity or repo.split("/")[1].lower().removesuffix(".git")
             if not source and name in (overrides or {}):
                 override = overrides[name]
-                notes.append(f"package {name}: the app's requirement {req} moved to exact {override['ref']} ({override['why']})")
-                req = ("exact", override["ref"])
+                req = override_requirement(override["ref"])
+                notes.append(f"package {name}: the app's requirement moved to {req[0]} {override['ref']} ({override['why']})")
             entry = wanted.setdefault(repo.lower(), {"identity": identity or repo.split("/")[1].lower().removesuffix(".git"),
                                                        "url": url, "repo": repo, "by": {}})
             entry["by"].setdefault(source, []).append(req)
@@ -2030,12 +2057,14 @@ def cmd_plan(args):
             apps.append({**entry, "sha": None, "error": str(e).splitlines()[0][:300]})
             print(f"{entry['name']}: {e}", file=sys.stderr)
             continue
+        edit_notes = apply_source_edits(entry, dest)
         try:
             info = describe_app(entry, dest, work)
         except Exception as e:  # one app's odd package must not stop the sweep: build it without packages
             print(f"{entry['name']}: packages not usable ({type(e).__name__}: {str(e)[:200]}); building without them", file=sys.stderr)
             info = describe_app(entry, dest)
             info["notes"].append(f"its packages could not be described ({type(e).__name__}); built without them")
+        info["notes"] = edit_notes + info["notes"]
         apps.append({**entry, "sha": sha, **info})
         print(f"{entry['name']}: {sha[:10]} {info['files']} files, {len(info['targets'])} targets, missing imports {info['missing_imports']}")
         gpu = gpu_census(dest)
@@ -2059,6 +2088,8 @@ def cmd_fetch(args):
     for app in plan["apps"]:
         if app.get("batch") == args.batch:
             clone(app["repo"], Path(args.work) / app["name"], app["sha"])
+            for note in apply_source_edits(app, Path(args.work) / app["name"]):
+                print(f"{app['name']}: {note}")
             fetch_packages(Path(args.work), {i: p for i, p in (app.get("pins") or {}).items()
                                              if package_key(i, p) in set(app.get("packages", []))})
 
@@ -2885,7 +2916,17 @@ def cmd_prepare(args):
             package_bundle = False
             declares_module = False
             wraps_c = bool(t.get("remote")) and any((t["remote"], d) in c_targets for d in t["deps"])
-            for f in t["files"]:
+            files = list(t["files"])
+            if t.get("remote") and t["module"] in SOURCE_ADDITIONS:
+                added = sorted((REPO_ROOT / SOURCE_ADDITIONS[t["module"]]).glob("*.swift"))
+                for extra in added:
+                    rel = (Path(t["source_root"]) if t["source_root"] != "." else Path()) / f"SwiftUIWeb_{extra.name}"
+                    (clone_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(extra, clone_dir / rel)
+                    files.append(str(rel))
+                print(f"{t['module']}: SwiftUIWeb's additions for WASI, {SOURCE_ADDITIONS[t['module']]}: "
+                      + ", ".join(f.name for f in added), flush=True)
+            for f in files:
                 rel = Path(f).relative_to(t["source_root"]) if t["source_root"] != "." else Path(f)
                 name = rel.name
                 if name.lower() in used:  # a module takes each file name once

@@ -375,7 +375,7 @@ extension View {
     }
 
     /// Ties assistive technology's focus on the view to a focus state value.
-    nonisolated public func accessibilityFocused<Value: Hashable>(_ binding: AccessibilityFocusState<Value?>.Binding, equals value: Value) -> some View {
+    nonisolated public func accessibilityFocused<Value: Hashable>(_ binding: AccessibilityFocusState<Value>.Binding, equals value: Value) -> some View {
         modifier(_FocusedModifier(box: binding.box, value: value))._accessibilityChange { $0.focusable = true }
     }
 
