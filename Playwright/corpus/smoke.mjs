@@ -53,14 +53,14 @@ let crashed = null;
 const fatal = /RuntimeError|unreachable|Fatal error|fatalError|Precondition failed|Assertion failed|out of bounds|stack overflow/i;
 const note = (line) => {
   // A trap's stack runs to several lines: those keep room for its frames.
-  const text = line.slice(0, line.includes('\n      at ') ? 2400 : 300);
+  const text = line.slice(0, line.includes('\n      at ') ? 9000 : 300);
   if (problems.length < 8) problems.push(text);
   if (!crashed && fatal.test(line)) crashed = text;
 };
 // A wasm trap's stack names the functions it ran through (the module keeps its name section):
 // the first frames say where a trap like a signature mismatch happened.
 page.on('pageerror', e => note('pageerror: ' + e.message
-  + (e.stack ? '\n      ' + e.stack.split('\n').slice(1, 13).map(l => l.trim().replace(/\(http:[^)]*\)/, '').slice(0, 180)).join('\n      ') : '')));
+  + (e.stack ? '\n      ' + e.stack.split('\n').slice(1).filter((l, i, all) => i === 0 || l !== all[i - 1]).slice(0, 40).map(l => l.trim().replace(/\(http:[^)]*\)/, '').slice(0, 180)).join('\n      ') : '')));
 page.on('crash', () => { crashed = crashed || 'the page crashed'; });
 // Every console line is kept: an app that starts blank gets its first ones in the report.
 const consoleLines = [];
@@ -119,6 +119,8 @@ setTimeout(() => {
 // .wasm), its compile and instantiation (the page's WebAssembly calls, timed here), the app's
 // own start on the main thread (a CPU profile, summarised for a slow app), and refused network
 // calls (each counted, with when the last one was refused).
+// A trap's stack reaches the app's own frames: V8 keeps 10 by default, all of them the runtime's.
+await context.addInitScript(() => { Error.stackTraceLimit = 60; });
 await context.addInitScript(() => {
   const times = (window.__smokeTimes = {});
   const wrap = (name) => {
