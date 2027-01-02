@@ -93,7 +93,9 @@ enum _QuaternionCurve {
     /// The control point between `q1`'s neighbours that keeps a spline smooth through `q1`.
     static func intermediate<T: BinaryFloatingPoint>(_ q0: SIMD4<T>, _ q1: SIMD4<T>, _ q2: SIMD4<T>) -> SIMD4<T> {
         let inverse1 = inverse(q1)
-        let sum = log(multiply(inverse1, q2)) + log(multiply(inverse1, q0))
+        // The logarithms of q·q1⁻¹, taken on the right, as Apple's simd_spline does (its
+        // answers measured on macOS 27 match this form and not q1⁻¹·q's).
+        let sum = log(multiply(q2, inverse1)) + log(multiply(q0, inverse1))
         return simd_normalize(multiply(q1, exp(sum * T(-0.25))))
     }
 
