@@ -5,11 +5,7 @@
 // `UIApplication.sceneDelegateType` (what the scene manifest names in UIKit) is created and
 // connected at launch; `UIWindow(windowScene:)` joins the scene. Feedback generators are no-ops:
 // a page has no haptics.
-#if os(WASI)
-import WebFoundation
-#else
-import Foundation
-#endif
+import WebFoundation   // Foundation everywhere, and _WebStub's console line
 
 /// An object that represents one instance of the app's UI.
 @preconcurrency @MainActor
@@ -289,6 +285,10 @@ extension UIKitScene {
             delegate.applicationDidBecomeActive(application)
             NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: application)
         }
+        if windows.isEmpty {
+            // On a device the screen would stay black too; a page says where the launch stopped.
+            _WebStub.log("SwiftUI Web: the app launched and made no window visible (app delegate \(String(reflecting: Swift.type(of: delegate))), scene delegate \(sceneDelegateType.map { String(reflecting: $0) } ?? "none"))")
+        }
     }
 
     /// The scene delegate class the app's Info.plist names for its window scenes
@@ -309,7 +309,7 @@ extension UIKitScene {
             if let type = _typeByName(candidate) as? any UISceneDelegate.Type { return type }
         }
         // UIKit would stop here; a page says why its window stays empty.
-        print("SwiftUI Web: the scene manifest names \(className), and no scene delegate type answers to it\(module.map { " or to \($0).\(local)" } ?? ""): the app gets no window scene delegate")
+        _WebStub.log("SwiftUI Web: the scene manifest names \(className), and no scene delegate type answers to it\(module.map { " or to \($0).\(local)" } ?? ""): the app gets no window scene delegate")
         return nil
     }
 
@@ -327,7 +327,11 @@ extension UIKitScene {
     /// URL the page opened with when there is one.
     public func connectWindowScene() {
         let scene = windowScene
-        guard sceneDelegate == nil, let type = sceneDelegateType, let delegate = Self.makeSceneDelegate(type) else { return }
+        guard sceneDelegate == nil, let type = sceneDelegateType else { return }
+        guard let delegate = Self.makeSceneDelegate(type) else {
+            _WebStub.log("SwiftUI Web: the scene delegate class \(String(reflecting: type)) could not be made: the app gets no window scene delegate")
+            return
+        }
         sceneDelegate = delegate
         scene.delegate = delegate
         let contexts: Set<UIOpenURLContext> = lastOpenedURL.flatMap { URL(string: $0) }.map { [UIOpenURLContext(url: $0)] } ?? []
@@ -335,10 +339,6 @@ extension UIKitScene {
         delegate.scene(scene, willConnectTo: scene.session, options: UIScene.ConnectionOptions(urlContexts: contexts))
         if let windowed = delegate as? any UIWindowSceneDelegate, let window = windowed.window, !windows.contains(where: { $0 === window }) {
             window.makeKeyAndVisible()
-        }
-        if windows.isEmpty {
-            // On a device the screen would stay black too; a page says where it stopped.
-            print("SwiftUI Web: \(String(reflecting: Swift.type(of: delegate))) connected the scene and made no window visible")
         }
         if hostIsVisible && hostIsFocused { activateScene() }
     }
