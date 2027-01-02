@@ -47,6 +47,17 @@ import WebCombine
         let data = Data([10, 20, 10, 20])
         // DataProtocol, ContiguousBytes and MutableDataProtocol, as generic code reaches them.
         #expect(regionCount(data) == 1 && firstByte(data) == 10 && Array(zeroed(data)) == [0, 20, 10, 20])
+        // The standard library's byte buffers conform too, as Foundation makes them, and the
+        // protocols' own searches and copies work on any of them.
+        let bytes: [UInt8] = [1, 2, 3, 2, 3]
+        #expect(regionCount(bytes) == 1 && regionCount(bytes[1...]) == 1 && firstByte(bytes) == 1 && zeroed(bytes) == [0, 2, 3, 2, 3])
+        #expect(bytes.firstRange(of: [2, 3] as [UInt8]) == 1..<3 && bytes.lastRange(of: [2, 3] as [UInt8]) == 3..<5 && bytes.firstRange(of: [9] as [UInt8]) == nil)
+        #expect(data.firstRange(of: [20, 10] as [UInt8]) == 1..<3 && data.lastRange(of: Data([10, 20])) == 2..<4)
+        let raw = bytes.withUnsafeBytes { raw in (regionCount(raw), firstByte(raw[2...]), raw.firstRange(of: [3, 2] as [UInt8])) }
+        #expect(raw.0 == 1 && raw.1 == 3 && raw.2 == 2..<4)
+        var into = [UInt8](repeating: 0, count: 3)
+        let copiedRaw = into.withUnsafeMutableBytes { bytes.copyBytes(to: $0) }
+        #expect(copiedRaw == 3 && into == [1, 2, 3] && firstByte(CollectionOfOne(UInt8(7))) == 7 && firstByte(EmptyCollection<UInt8>()) == nil)
         // An anchored search only matches at the range's start, or its end going backwards.
         #expect(data.range(of: Data([20]), options: .anchored) == nil && data.range(of: Data([10]), options: .anchored) == 0..<1)
         #expect(data.range(of: Data([20]), options: [.anchored, .backwards]) == 3..<4)
