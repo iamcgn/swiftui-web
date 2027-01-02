@@ -306,13 +306,23 @@ def language_mode_of_package(dump, target):
     return "v6" if tools_major(dump) >= 6 else "v5"
 
 
+# A manifest is read on the sweep's Linux host, so one that picks its default traits with
+# `#if os(Linux)` gets the Linux set; the app builds for iOS, where the manifest gives another.
+# SQLite.swift embeds its own SQLite on Linux and takes the system's on Apple platforms: built
+# with both, an app links two SQLites (IceCubes: hundreds of duplicate symbols, with SwiftUIWeb's
+# SQLite3 that its other packages import). Its Apple set takes SwiftUIWeb's SQLite3, as iOS's.
+APPLE_DEFAULT_TRAITS = {"SQLite.swift": ["SystemSQLite"]}
+
+
 def default_traits(dump):
     """The traits a package turns on by default, and the traits those turn on. SwiftPM defines
     each enabled trait's name for the package's own targets (`#if Perception`), and builds the
     dependencies and settings conditioned on it; the sweep, which flattens every package into one,
-    does the same for the default set (swift-navigation's Perception and CustomDump)."""
+    does the same for the default set (swift-navigation's Perception and CustomDump). A package
+    whose manifest picks its defaults by the host takes its Apple set (APPLE_DEFAULT_TRAITS)."""
     traits = {t.get("name"): t for t in dump.get("traits") or [] if isinstance(t, dict)}
-    enabled, todo = set(), list((traits.get("default") or {}).get("enabledTraits") or [])
+    apple = APPLE_DEFAULT_TRAITS.get(dump.get("name"))
+    enabled, todo = set(), list(apple if apple is not None else (traits.get("default") or {}).get("enabledTraits") or [])
     while todo:
         name = todo.pop()
         if name in enabled or name == "default":

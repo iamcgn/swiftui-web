@@ -513,6 +513,17 @@ class UnbuiltProjectFiles(unittest.TestCase):
         self.assertEqual(data["unbuilt_files"], {"CriticalMaps": ["iOS/App.swift", "iOS/AppConfiguration.swift"]})
 
 
+class AppleDefaultTraits(unittest.TestCase):
+    def test_sqlite_swift_takes_the_system_sqlite_as_on_ios(self):
+        # Its manifest, read on Linux, defaults to the embedded SQLite (SQLiteSwiftCSQLite).
+        dump = {"name": "SQLite.swift", "traits": [
+            {"name": "SystemSQLite", "enabledTraits": []}, {"name": "SQLiteSwiftCSQLite", "enabledTraits": []},
+            {"name": "default", "enabledTraits": ["SQLiteSwiftCSQLite"]}]}
+        self.assertEqual(sweep.default_traits(dump), {"SystemSQLite"})
+        other = dict(dump, name="Other")
+        self.assertEqual(sweep.default_traits(other), {"SQLiteSwiftCSQLite"})
+
+
 class DecimalTraitFromPow(unittest.TestCase):
     def test_a_decimal_made_by_pow_with_an_integer_exponent_needs_the_trait(self):
         # SocketIO's backoff: Foundation's only integer-exponent pow is Decimal's, bridged `as NSNumber`.

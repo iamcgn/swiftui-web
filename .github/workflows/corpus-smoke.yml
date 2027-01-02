@@ -1,7 +1,7 @@
 name: Corpus app start
 # Does each corpus app (Tools/Coverage/corpus.json) start in Chromium? Each one is built from its
 # repository the way the scan builds it (scripts/run-corpus-app.sh), with the Objective-C runtime
-# SDK for Linux hosts (swift-objc-wasm's linux-1, as the corpus run uses), and opened once by
+# SDK for Linux hosts (swift-objc-wasm's linux-2, as the corpus run uses), and opened once by
 # Playwright/corpus/smoke.mjs, whose one line says whether its first screen drew, it stayed blank,
 # no frame came, or it crashed, with the first problems the page reported.
 #
