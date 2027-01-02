@@ -4,11 +4,19 @@
 import Testing
 @testable import UIKitWebCore
 import WebFoundation
+import WebGraphics
+import WebGraphicsNative
 
 @Suite @MainActor struct MarkedTextTests {
     private func setUp() -> (UIKitScene, UIViewController) {
         let scene = UIKitScene.shared
         scene.removeAllWindows()
+        // A text engine that lays out any text (the default one knows only recorded text).
+        #if canImport(AppKit)
+        scene.textEngine = CoreTextEngine()
+        #else
+        scene.textEngine = SyntheticTextEngine()
+        #endif
         scene.configureScreen(size: CGSize(width: 320, height: 400), scale: 2)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
         let controller = UIViewController()
