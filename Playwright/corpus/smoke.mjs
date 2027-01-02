@@ -17,7 +17,11 @@ const app = opt('--app', 'app');
 const timeout = Number(opt('--timeout', 240000));
 
 const launch = await webglLaunch();
-const browser = await chromium.launch({ headless: launch.headless, args: launch.args });
+// SMOKE_CHROME_ARGS adds Chromium switches (the workflow's cpu_canvas input draws the 2D canvas
+// on the CPU, to compare with SwiftShader's emulated GPU).
+const extraArgs = (process.env.SMOKE_CHROME_ARGS ?? '').split(/\s+/).filter(Boolean);
+if (extraArgs.length) console.log(`Chromium switches added: ${extraArgs.join(' ')}`);
+const browser = await chromium.launch({ headless: launch.headless, args: [...launch.args, ...extraArgs] });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 const page = await context.newPage();
 const problems = [];

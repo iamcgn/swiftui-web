@@ -19,6 +19,10 @@ on:
         description: Build the apps in release (optimised, as users run them) to compare start times with the debug build
         type: boolean
         default: false
+      cpu_canvas:
+        description: Draw the 2D canvas on the CPU rather than on SwiftShader's emulated GPU, to see how much of a slow start is the test machine's
+        type: boolean
+        default: false
   pull_request:
     paths:
       - '.github/workflows/corpus-smoke.yml'
@@ -123,7 +127,7 @@ jobs:
         run: |
           python3 -m http.server 8790 --bind 127.0.0.1 --directory "$SERVE" >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/index.html >/dev/null && break; sleep 1; done
-          cd Playwright && node corpus/smoke.mjs http://127.0.0.1:8790/index.html --app "${{ matrix.app }}"
+          cd Playwright && SMOKE_CHROME_ARGS="${{ inputs.cpu_canvas && '--disable-accelerated-2d-canvas' || '' }}" node corpus/smoke.mjs http://127.0.0.1:8790/index.html --app "${{ matrix.app }}"
       - name: Functions too wide for a browser (over 1,000 parameters)
         if: always() && env.SERVE != ''
         run: for w in "$SERVE"/.build/wasm/plugins/PackageToJS/outputs/Package/*.wasm; do python3 scripts/wasm-wide-functions.py "$w"; done
