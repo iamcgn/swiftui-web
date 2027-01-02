@@ -16,12 +16,36 @@ const app = opt('--app', 'app');
 // OscarWeather's first frame, with its Metal layers on software GL, took 104 s in one run and over 120 s in the next.
 const timeout = Number(opt('--timeout', 240000));
 
-const launch = await webglLaunch();
-// SMOKE_CHROME_ARGS adds Chromium switches (the workflow's cpu_canvas input draws the 2D canvas
-// on the CPU, to compare with SwiftShader's emulated GPU).
-const extraArgs = (process.env.SMOKE_CHROME_ARGS ?? '').split(/\s+/).filter(Boolean);
-if (extraArgs.length) console.log(`Chromium switches added: ${extraArgs.join(' ')}`);
+// How the page is drawn, which the timings depend on (SMOKE_DRAWING):
+// - cpu (the default since run 5): the 2D canvas on the CPU. Chromium on GitHub's Linux machines
+//   otherwise draws it on SwiftShader, a GPU emulated in software, which made OscarWeather's
+//   first frame 237.5 s instead of 16.9 s;
+// - swiftshader: as runs 1 to 4 drew, for comparison;
+// - gpu: the machine's own GPU (the laptop's job), in new headless mode without vsync, which also
+//   gives frames in a login session fast user switching has put in the background.
+const drawing = process.env.SMOKE_DRAWING || 'cpu';
+let launch;
+if (drawing === 'gpu') {
+  globalThis.__swiftuiwebOwnGL = true;   // ci-software-gl.mjs leaves this launch alone
+  launch = { headless: false, args: ['--headless=new', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'], renderer: null };
+} else {
+  launch = await webglLaunch();
+}
+const extraArgs = drawing === 'cpu' ? ['--disable-accelerated-2d-canvas'] : [];
 const browser = await chromium.launch({ headless: launch.headless, args: [...launch.args, ...extraArgs] });
+if (drawing === 'gpu') {
+  const probe = await browser.newPage();
+  await probe.setContent('<canvas></canvas>');
+  launch.renderer = await probe.evaluate(() => {
+    const gl = document.querySelector('canvas').getContext('webgl2');
+    if (!gl) return 'no WebGL2';
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    return String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  });
+  await probe.close();
+}
+const drawnOn = drawing === 'cpu' ? 'canvas on the CPU' : `canvas on ${drawing === 'gpu' ? 'the GPU' : 'SwiftShader'} (${launch.renderer})`;
+console.log(`drawing: ${drawnOn}`);
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 const page = await context.newPage();
 const problems = [];
@@ -137,7 +161,8 @@ const verdict = crashed ? 'CRASH' : hanging() ? 'HANGS' : frames === 0 ? 'NO FRA
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
 const SLOW_MS = 20000;
 const slow = firstFrameAt === null || firstFrameAt > SLOW_MS;
-const firstFrame = firstFrameAt === null ? 'no first frame' : `first frame ${(firstFrameAt / 1000).toFixed(1)} s${firstFrameAt > SLOW_MS ? ', SLOW' : ''}`;
+const shortDrawing = drawing === 'cpu' ? 'CPU canvas' : drawing === 'gpu' ? 'GPU canvas' : 'SwiftShader canvas';
+const firstFrame = firstFrameAt === null ? `no first frame, ${shortDrawing}` : `first frame ${(firstFrameAt / 1000).toFixed(1)} s${firstFrameAt > SLOW_MS ? ', SLOW' : ''}, ${shortDrawing}`;
 console.log(`SMOKE ${app}: ${verdict} (${frames} frames, ${drawn.length} draw operations, ${firstFrame}, ${seconds} s)`);
 // The timing of the start, for every app; a CPU profile summary for a slow one.
 const timing = verdict === 'HANGS' ? null : await Promise.race([
@@ -158,7 +183,8 @@ if (timing) {
   console.log(`  timing: module ${(timing.bytes / 1048576).toFixed(1)} MB fetched by ${s(timing.fetched)}, compiled and instantiated in ${s(compile)} (done at ${s(timing.compileEnd)}), `
     + `app start to first frame ${s(launch)}` + (refused.size ? `, last refused network call at ${s(lastRefused)}` : ''));
 }
-if (profiling && (slow || verdict !== 'STARTS')) {
+// SMOKE_PROFILE=1 summarises every app's main thread, not only a slow one's (the laptop's GPU run).
+if (profiling && (slow || verdict !== 'STARTS' || process.env.SMOKE_PROFILE === '1')) {
   profiling = false;
   try {
     const { profile } = await Promise.race([cdp.send('Profiler.stop'), new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 20000))]);
