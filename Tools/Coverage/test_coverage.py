@@ -488,6 +488,16 @@ class UnbuiltProjectFiles(unittest.TestCase):
         self.assertEqual(sweep.unbuilt_project_files(members, targets, ["Legacy"], notes),
                          ["iOS/App.swift", "iOS/AppConfiguration.swift"])
 
+    def test_a_local_packages_own_files_are_not_the_app_targets(self):
+        # Mlem's synced Packages folder holds MlemMiddleware, whose test target no app compiles.
+        members = {"Mlem/App.swift", "Mlem/Packages/MlemMiddleware/Tests/MlemMiddlewareTests/MlemMiddlewareTests.swift"}
+        targets = [{"module": "Mlem", "files": []}]
+        self.assertEqual(sweep.unbuilt_project_files(members, targets, [], [], [Path("Mlem/Packages/MlemMiddleware")]),
+                         ["Mlem/App.swift"])
+        # A root package: its Sources and Tests are its own, the app's folders stay the app's.
+        self.assertEqual(sweep.unbuilt_project_files({"App/Main.swift", "Tests/T/T.swift"}, [], [], [], [Path(".")]),
+                         ["App/Main.swift"])
+
     def test_the_report_counts_an_app_with_unbuilt_files_as_not_clean(self):
         with tempfile.TemporaryDirectory() as folder:
             f = Path(folder, "shard0.json")

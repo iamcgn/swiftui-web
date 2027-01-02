@@ -632,13 +632,23 @@ def app_holding_library(root, local_targets, members):
     return holder
 
 
-def unbuilt_project_files(members, targets, extra, notes):
+def unbuilt_project_files(members, targets, extra, notes, pkg_dirs=()):
     """The files of the Xcode app target (`members`) that no module the sweep builds compiles,
-    less those left out on purpose: by the corpus entry's `exclude`, or a second `@main`."""
+    less those left out on purpose: by the corpus entry's `exclude`, or a second `@main`. A file
+    inside one of the repository's own packages is that package's, not the app target's, even in
+    a folder Xcode syncs: Xcode compiles a local package's files only through the package, and
+    never its test targets (Mlem's `MlemMiddlewareTests.swift` sits in its synced Packages folder
+    and imports XCTest, which an app target couldn't compile)."""
     built = {f for t in targets if not t.get("skip") and not t.get("remote") and not t.get("port") for f in t["files"]}
     second_mains = {n.split(": ", 1)[1] for n in notes if n.startswith("left out a second @main: ")}
+    def in_package(f):
+        # A package at the repository's root holds the app's folders too: only its own Sources
+        # and Tests are its.
+        return any(Path(f).parts[:1] in (("Sources",), ("Tests",)) if d == Path(".") else Path(f).is_relative_to(d)
+                   for d in pkg_dirs)
     return sorted(f for f in set(members) - built
-                  if not excluded_by_entry(Path(f), extra) and f not in second_mains and not is_manifest(Path(f).name))
+                  if not excluded_by_entry(Path(f), extra) and f not in second_mains and not is_manifest(Path(f).name)
+                  and not in_package(f))
 
 
 def claimed_package_dirs(packages):
@@ -1892,7 +1902,7 @@ def describe_app(entry, root: Path, work: Path = None):
     # The Swift files the Xcode app target compiles that no module of the sweep builds: an app
     # whose project lists them reads as clean while they were never compiled (CriticalMaps' app
     # folder held an empty manifest, so its App.swift was never built).
-    unbuilt = unbuilt_project_files(app_target[1] if app_target else set(), targets, extra, notes)
+    unbuilt = unbuilt_project_files(app_target[1] if app_target else set(), targets, extra, notes, pkg_dirs)
     if unbuilt:
         notes.append(f"app target {app_target[0]}: {len(unbuilt)} Swift files its project compiles are not built: "
                      + ", ".join(unbuilt[:6]) + (" and more" if len(unbuilt) > 6 else ""))
