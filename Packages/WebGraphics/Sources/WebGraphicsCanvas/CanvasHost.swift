@@ -2201,11 +2201,9 @@ public final class CanvasSceneHost {
             return .object(object)
         }
         let pendingImages = JSClosure { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return .number(0) }
-                let images = self.bridge.pendingImages!().number ?? 0
-                return .number(images + (self.symbolMetricsLoading ? 1 : 0))
-            }
+            guard let self else { return .number(0) }
+            let images = self.bridge.pendingImages!().number ?? 0
+            return .number(images + (self.symbolMetricsLoading ? 1 : 0))
         }
         let animating = JSClosure { [weak self] _ in .boolean(self?.scene.isAnimating ?? false) }
         let semantics = JSClosure { [weak self] _ in
