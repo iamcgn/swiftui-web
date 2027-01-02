@@ -117,6 +117,37 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           scripts/check-sweep-graph.sh "origin/${{ github.base_ref }}"
+  wide-int:
+    # A 64-bit Int crossing into JavaScript (Examples/WideInt, decision 0033): integers above 32
+    # bits to JavaScript and back, and typed arrays of Int, in a debug build (where JavaScriptKit's
+    # own checks run) with the -objc-int64 SDK and the patched JavaScriptKit
+    # (scripts/patch-javascriptkit-int64.py). The SDK's compiler is built in the swift:6.4.4
+    # container and needs that container's C library, as in corpus-run.yml.
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Python, binaryen, brotli, and the wasm SDK with a 64-bit Int
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          scripts/apt-install.sh python3 binaryen brotli curl
+          scripts/objc-sdk/install-int64.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Playwright
+        run: cd Playwright && npm install && npx playwright install --with-deps chromium
+      - name: Build Examples/WideInt (debug)
+        run: scripts/build-wasm.sh Examples/WideInt --debug
+      - name: Run it in Chromium
+        run: |
+          python3 -m http.server 8791 --bind 127.0.0.1 --directory Examples/WideInt >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8791/index.html >/dev/null && break; sleep 1; done
+          cd Playwright && node wide-int-probe.mjs http://127.0.0.1:8791/index.html
   linux:
     runs-on: ubuntu-24.04
     container: swift:6.4.4
