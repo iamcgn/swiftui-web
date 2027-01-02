@@ -76,6 +76,18 @@ open class AVAsset: NSObject, @unchecked Sendable {
         try await load(.tracks).first { $0.trackID == trackID }
     }
 
+    /// What reading the movie's metadata came to: nothing to read it with (no host), a movie
+    /// the browser couldn't read, or its metadata.
+    package enum _MetadataRead { case unavailable, failed, read(_AVMovieInfo) }
+
+    @MainActor package func _readMetadata() async -> _MetadataRead {
+        guard info != nil || _AVFrameHost.info != nil else { return .unavailable }
+        do { return .read(try await movieInfo()) } catch { return .failed }
+    }
+
+    /// Seconds as a movie time: invalid for NaN, indefinite for a live stream's infinity.
+    package static func _time(_ seconds: Double) -> CMTime { time(seconds) }
+
     @MainActor private func movieInfo() async throws -> _AVMovieInfo {
         if let info { return try await info.value }
         let url = playbackURL().absoluteString

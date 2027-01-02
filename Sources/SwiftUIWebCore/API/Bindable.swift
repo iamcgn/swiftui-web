@@ -41,3 +41,7 @@ extension Bindable: Identifiable where Value: Identifiable {
 }
 
 extension Bindable: Sendable where Value: Sendable {}
+
+/// A dynamic property, as Apple's is, so generic code over `DynamicProperty` takes it; it keeps
+/// nothing of its own across updates (its bindings read the object), so installing it does nothing.
+extension Bindable: DynamicProperty {}

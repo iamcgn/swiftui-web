@@ -85,6 +85,45 @@ public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
             shared = _SuiteValues()
             Self.suiteValues[name] = shared
         }
+        super.init()
+        Self.instances[name] = (Self.instances[name] ?? []).filter { $0.defaults != nil } + [_WeakDefaults(self)]
+    }
+
+    /// The objects for each suite, so that a change another tab makes reaches each of them.
+    private struct _WeakDefaults { weak var defaults: UserDefaults?; init(_ d: UserDefaults) { defaults = d } }
+    nonisolated(unsafe) private static var instances: [String: [_WeakDefaults]] = [:]
+
+    /// Told of each key that changed in another tab, with the object whose suite holds it
+    /// (SwiftUI's `@AppStorage` installs one, so the views that show the key update).
+    nonisolated(unsafe) public static var _externalChangeHandler: ((UserDefaults, String) -> Void)?
+
+    /// The suites this page has read, whose values another tab's change can replace.
+    public static var _loadedSuiteNames: [String] { suiteValues.filter { $0.value.loaded }.keys.sorted() }
+
+    /// The host's word that another tab stored `text` for `suite` (nil when it removed the
+    /// suite): the suite's values become that tab's, and for each key whose value changed, the
+    /// key's observers hear of it and `_externalChangeHandler` is told, as Foundation reports a
+    /// change another process makes to its observers. `didChangeNotification` is not posted,
+    /// as Foundation's is only for changes in this process.
+    public static func _hostChanged(suite: String, text: String?) {
+        guard let shared = suiteValues[suite], shared.loaded else { return }
+        var stored: [String: _Value] = [:]
+        if let text, let decoded = try? _TransferJSONDecoder().decode([String: _Value].self, from: Data(text.utf8)) { stored = decoded }
+        let before = shared.values
+        let changed = Set(before.keys).union(stored.keys).filter { before[$0] != stored[$0] }.sorted()
+        guard !changed.isEmpty else { return }
+        let objects = (instances[suite] ?? []).compactMap(\.defaults)
+        instances[suite] = objects.map(_WeakDefaults.init)
+        for key in changed {
+            for object in objects where _KeyPathObservers.isObserved(object, key: key) { _KeyPathObservers.report(object, key: key, prior: true) }
+        }
+        shared.values = stored
+        for key in changed {
+            for object in objects {
+                if _KeyPathObservers.isObserved(object, key: key) { _KeyPathObservers.report(object, key: key, prior: false) }
+                _externalChangeHandler?(object, key)
+            }
+        }
     }
     public convenience init?(suiteName: String?) {
         if suiteName == nil { return nil }

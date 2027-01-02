@@ -47,15 +47,49 @@ public class AVAudioPlayer {
         data = nil
     }
 
-    /// Initializes an audio player for playback of the data (a `data:` URL for the host).
+    /// Initializes an audio player for playback of the data: a `data:` URL for the browser's
+    /// audio element, typed by the data's own signature (WAV, AIFF, CAF, MP3, AAC in an MP4 or
+    /// ADTS stream, FLAC, Ogg), so the browser decodes whatever it can play.
     public init(data: Data) throws {
         self.data = data
-        url = URL(string: "data:audio/wav;base64," + data.base64EncodedString())
+        url = URL(string: "data:\(Self._mediaType(of: data, hint: nil));base64," + data.base64EncodedString())
     }
 
+    /// The same, with the file type the app names (an AVFileType, a UTI or an extension) used
+    /// where the data's signature doesn't tell.
     public init(data: Data, fileTypeHint: String?) throws {
         self.data = data
-        url = URL(string: "data:audio/wav;base64," + data.base64EncodedString())
+        url = URL(string: "data:\(Self._mediaType(of: data, hint: fileTypeHint));base64," + data.base64EncodedString())
+    }
+
+    /// The MIME type of audio data: from its first bytes, else from the hint, else WAV.
+    package static func _mediaType(of data: Data, hint: String?) -> String {
+        let bytes = [UInt8](data.prefix(12))
+        func starts(_ text: String, at offset: Int = 0) -> Bool {
+            let pattern = Array(text.utf8)
+            return bytes.count >= offset + pattern.count && Array(bytes[offset..<offset + pattern.count]) == pattern
+        }
+        if starts("RIFF"), starts("WAVE", at: 8) { return "audio/wav" }
+        if starts("FORM"), starts("AIFF", at: 8) || starts("AIFC", at: 8) { return "audio/aiff" }
+        if starts("caff") { return "audio/x-caf" }
+        if starts("fLaC") { return "audio/flac" }
+        if starts("OggS") { return "audio/ogg" }
+        if starts("ftyp", at: 4) { return "audio/mp4" }
+        if starts("ID3") { return "audio/mpeg" }
+        if bytes.count >= 2, bytes[0] == 0xFF, bytes[1] & 0xE0 == 0xE0 {
+            // An MPEG audio frame's sync: layer bits 00 are an AAC (ADTS) stream.
+            return bytes[1] & 0x06 == 0 ? "audio/aac" : "audio/mpeg"
+        }
+        switch hint?.lowercased() {
+        case "public.mp3", "mp3": return "audio/mpeg"
+        case "com.apple.m4a-audio", "public.mpeg-4-audio", "public.mpeg-4", "m4a", "mp4", "com.apple.quicktime-movie": return "audio/mp4"
+        case "public.aac-audio", "aac", "adts": return "audio/aac"
+        case "public.aiff-audio", "public.aifc-audio", "aiff", "aif", "aifc": return "audio/aiff"
+        case "com.apple.coreaudio-format", "caf": return "audio/x-caf"
+        case "org.xiph.flac", "flac": return "audio/flac"
+        case "org.xiph.ogg", "ogg", "oga": return "audio/ogg"
+        default: return "audio/wav"
+        }
     }
 
     private func ensurePlayback() -> (any _AVAudioPlayback)? {

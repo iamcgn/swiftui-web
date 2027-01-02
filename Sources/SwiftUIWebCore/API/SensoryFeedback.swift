@@ -1,6 +1,10 @@
-// `sensoryFeedback` (Docs/coverage.md: 3 apps): haptics on a value's change. A page has no
-// haptic engine to drive (the browser's vibration call reaches only some Android phones, and
-// never a desktop), so the modifiers compile and leave the view as it is.
+// `sensoryFeedback` (Docs/coverage.md: 3 apps): haptics on a value's change. The one motor a
+// page can drive is the browser's vibration call (`navigator.vibrate`, Chrome on Android phones;
+// never a desktop or Safari), reached through AVFAudioHost's hook: on a touch screen that has
+// it, each feedback buzzes a short pattern when its trigger changes, and elsewhere nothing
+// happens, as on a Mac without a Force Touch trackpad. The patterns are modelled on the Taptic
+// Engine's (one tap, two for success and warning, three for error), not measured.
+import AVFAudioHost
 
 /// A type that represents a sensory feedback, a haptic on iOS.
 public struct SensoryFeedback: Equatable, Sendable {
@@ -84,16 +88,55 @@ public struct SensoryFeedback: Equatable, Sendable {
     public static func selection(_ feedback: SelectionFeedback) -> SensoryFeedback { SensoryFeedback(kind: .selectionState(feedback.value)) }
 }
 
+extension SensoryFeedback {
+    /// The vibration this feedback buzzes, as `navigator.vibrate` takes it: on and off times in
+    /// milliseconds, starting with on. A tap lasts 10 ms plus 20 for each unit of strength, as
+    /// CoreHaptics' transient events do here.
+    package var _vibrationPattern: [Int] {
+        func tap(_ strength: Double) -> Int { 10 + Int((20 * min(max(strength, 0), 1)).rounded()) }
+        switch kind {
+        case .success: return [tap(0.5), 80, tap(0.8)]
+        case .warning: return [tap(0.8), 100, tap(0.5)]
+        case .error: return [tap(0.7), 60, tap(0.7), 60, tap(1)]
+        case .selection, .increase, .decrease, .alignment: return [tap(0.2)]
+        case .levelChange: return [tap(0.4)]
+        case .start, .stop: return [tap(0.6)]
+        case .pathComplete: return [tap(0.4), 60, tap(0.8)]
+        case .impact(let weight, let intensity):
+            let strength = [0.4, 0.7, 1.0][min(max(weight.value, 0), 2)]
+            return [tap(strength * intensity)]
+        case .flexibleImpact(let flexibility, let intensity):
+            let strength = [1.0, 0.7, 0.5][min(max(flexibility.value, 0), 2)]
+            return [tap(strength * intensity)]
+        case .press, .release, .selectionState: return [tap(0.3)]
+        }
+    }
+
+    /// Buzzes the feedback where the browser has a motor to drive.
+    package func _play() {
+        guard _AVAudioHost.canVibrate?() == true, let vibrate = _AVAudioHost.vibrate else { return }
+        vibrate(_vibrationPattern)
+    }
+}
+
 extension View {
     /// Plays the feedback when the trigger value changes.
-    nonisolated public func sensoryFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T) -> some View { self }
+    nonisolated public func sensoryFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T) -> some View {
+        onChange(of: trigger) { _, _ in feedback._play() }
+    }
 
     /// Plays the feedback when the trigger value changes and the condition holds.
-    nonisolated public func sensoryFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T, condition: @escaping (_ oldValue: T, _ newValue: T) -> Bool) -> some View { self }
+    nonisolated public func sensoryFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T, condition: @escaping (_ oldValue: T, _ newValue: T) -> Bool) -> some View {
+        onChange(of: trigger) { oldValue, newValue in if condition(oldValue, newValue) { feedback._play() } }
+    }
 
     /// Plays the feedback the closure returns when the trigger value changes.
-    nonisolated public func sensoryFeedback<T: Equatable>(trigger: T, _ feedback: @escaping (_ oldValue: T, _ newValue: T) -> SensoryFeedback?) -> some View { self }
+    nonisolated public func sensoryFeedback<T: Equatable>(trigger: T, _ feedback: @escaping (_ oldValue: T, _ newValue: T) -> SensoryFeedback?) -> some View {
+        onChange(of: trigger) { oldValue, newValue in feedback(oldValue, newValue)?._play() }
+    }
 
     /// Plays the feedback the closure returns when the trigger value changes.
-    nonisolated public func sensoryFeedback<T: Equatable>(trigger: T, _ feedback: @escaping () -> SensoryFeedback?) -> some View { self }
+    nonisolated public func sensoryFeedback<T: Equatable>(trigger: T, _ feedback: @escaping () -> SensoryFeedback?) -> some View {
+        onChange(of: trigger) { _, _ in feedback()?._play() }
+    }
 }

@@ -87,12 +87,14 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             }
         } else if formStyle == .grouped, !labelsHidden {
             _FormLabeledRow(label: AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)),
-                            content: AnyView(_PickerHost(label: nil, content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue)),
+                            content: AnyView(_PickerHost(label: nil, content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue,
+                                                         spokenLabel: style._kind == .menu ? nil : AnyView(label))),
                             // macOS (form/grouped-controls): a segmented control sits on the label's baseline.
                             mode: style._kind == .segmented && !profile.isIOS ? .groupedBaseline : .grouped)
         } else {
             // Also a grouped form's picker without its label: it leads in the row (macOS 27.0.1).
-            _PickerHost(label: labelsHidden ? nil : AnyView(label), content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue)
+            _PickerHost(label: labelsHidden ? nil : AnyView(label), content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue,
+                        spokenLabel: labelsHidden && style._kind != .menu ? AnyView(label) : nil)
         }
     }
 }
@@ -154,12 +156,16 @@ package struct _IOSInlinePickerRows: View {
                     option
                     Spacer(minLength: 0)
                     if let tag, tag == selected {
+                        // The row's selected trait says it; the symbol isn't read as a word of its title.
                         Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
                             .padding(.trailing, PlatformMetrics.pickerInlineCheckmarkInset)
+                            .accessibilityHidden(true)
                     }
                 }
             }
             .buttonStyle(.plain)
+            // The checked row has the selected trait (iOS 27.2: VoiceOver reads "Selected").
+            .accessibilityAddTraits(tag != nil && tag == selected ? .isSelected : [])
         }
     }
 }
@@ -268,9 +274,12 @@ public struct _PickerHost: View {
     package let style: _PickerStyleKind
     /// The view a menu picker shows for its value in place of the selected option.
     package let currentValue: AnyView?
+    /// The label assistive technology reads when `label` isn't shown.
+    package let spokenLabel: AnyView?
 
-    package init(label: AnyView?, content: AnyView, selected: AnyHashable, select: _PickerSelection, style: _PickerStyleKind, currentValue: AnyView? = nil) {
+    package init(label: AnyView?, content: AnyView, selected: AnyHashable, select: _PickerSelection, style: _PickerStyleKind, currentValue: AnyView? = nil, spokenLabel: AnyView? = nil) {
         self.label = label
+        self.spokenLabel = spokenLabel
         self.content = content
         self.selected = selected
         self.select = select

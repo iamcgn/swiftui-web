@@ -277,6 +277,14 @@ public struct AnyLayout: Layout {
 
     public static var layoutProperties: LayoutProperties { LayoutProperties() }
 
+    /// The erased layout's properties, which the static `layoutProperties` can't know: the
+    /// runtime reads these for an `AnyLayout`, so `AnyLayout(HStackLayout())` orients its
+    /// spacers and dividers as an `HStack` does, as SwiftUI's does.
+    package var _layoutProperties: LayoutProperties {
+        if let inner = base as? AnyLayout { return inner._layoutProperties }
+        return Swift.type(of: base).layoutProperties
+    }
+
     public func makeCache(subviews: Subviews) -> Cache {
         Cache(value: makeCacheBox(subviews), type: typeIdentifier)
     }

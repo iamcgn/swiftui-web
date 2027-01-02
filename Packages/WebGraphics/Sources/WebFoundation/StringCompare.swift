@@ -7,7 +7,8 @@
 // Case folding is Unicode's full folding ("ß" matches "SS"), as Foundation's. The localized
 // forms order as the root collation does for the scripts apps sort: letters before their
 // accented forms, and lowercase before uppercase only when nothing else differs ("a" < "A" <
-// "b"); there is no per-language tailoring.
+// "b"). In a language other than English the host's collator orders them with the language's
+// tailoring (the browser's Intl.Collator: "ö" after "z" in Swedish, "ch" after "h" in Czech).
 #if os(WASI)
 @_spi(_Unicode) import Swift
 import FoundationEssentials
@@ -21,9 +22,29 @@ public enum _StringCompare {
         return order(left, right, numeric: options.contains(.numeric))
     }
 
+    /// The host's collator (the browser's Intl.Collator): the two strings, a BCP 47 locale, the
+    /// differences that count (0 letters only, 1 and accents, 2 and case but not accents, 3
+    /// all) and whether digits compare by value; the order as -1, 0 or 1, or nil when it has none.
+    nonisolated(unsafe) public static var hostCollate: ((_ lhs: String, _ rhs: String, _ locale: String, _ sensitivity: Int, _ numeric: Bool) -> Int?)?
+
+    /// The order in `locale`'s language (the current one when nil) through the host, for a
+    /// language other than English; nil when there is no host.
+    static func hostOrder(_ lhs: String, _ rhs: String, options: String.CompareOptions, locale: Locale?) -> ComparisonResult? {
+        guard let hostCollate else { return nil }
+        let locale = locale ?? .current
+        guard let language = locale.languageCode?.lowercased(), language != "en",
+              language.allSatisfy({ $0.isASCII && $0.isLetter }) else { return nil }
+        let tag = language + (locale.regionCode.map { "-" + $0.uppercased() } ?? "")
+        let sensitivity = options.contains(.caseInsensitive) ? (options.contains(.diacriticInsensitive) ? 0 : 1)
+            : (options.contains(.diacriticInsensitive) ? 2 : 3)
+        guard let order = hostCollate(lhs, rhs, tag, sensitivity, options.contains(.numeric)) else { return nil }
+        return order < 0 ? .orderedAscending : order > 0 ? .orderedDescending : .orderedSame
+    }
+
     /// The root collation's order: letters first (case and accents folded), then accents,
-    /// then case, lowercase first.
-    public static func localizedCompare(_ lhs: String, _ rhs: String, options: String.CompareOptions = []) -> ComparisonResult {
+    /// then case, lowercase first; another language's own order through the host.
+    public static func localizedCompare(_ lhs: String, _ rhs: String, options: String.CompareOptions = [], locale: Locale? = nil) -> ComparisonResult {
+        if let order = hostOrder(lhs, rhs, options: options, locale: locale) { return order }
         let numeric = options.contains(.numeric)
         let primary = order(keys(lhs, options: [.caseInsensitive, .diacriticInsensitive]),
                             keys(rhs, options: [.caseInsensitive, .diacriticInsensitive]), numeric: numeric)
@@ -139,7 +160,7 @@ extension StringProtocol {
     /// options; with a `locale`, as `localizedCompare` orders.
     public func compare<T: StringProtocol>(_ aString: T, options mask: String.CompareOptions = [], range: Range<String.Index>? = nil, locale: Locale? = nil) -> ComparisonResult {
         let subject = range.map { String(self[$0]) } ?? String(self)
-        if locale != nil { return _StringCompare.localizedCompare(subject, String(aString), options: mask) }
+        if let locale { return _StringCompare.localizedCompare(subject, String(aString), options: mask, locale: locale) }
         return _StringCompare.compare(subject, String(aString), options: mask)
     }
     public func caseInsensitiveCompare<T: StringProtocol>(_ aString: T) -> ComparisonResult {

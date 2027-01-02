@@ -36,6 +36,7 @@ struct CoreMotionTests {
     init() {
         _CoreMotionHost.available = nil
         _CoreMotionHost.start = nil
+        _CoreMotionHost.northAvailable = nil
     }
 
     @Test func aComputerHasNoMotionSensors() {
@@ -128,6 +129,37 @@ struct CoreMotionTests {
         #expect(StandInSensors.stops == 0 && !manager.isAccelerometerActive && manager.accelerometerData == nil)
         manager.stopGyroUpdates()
         #expect(StandInSensors.stops == 1 && !manager.isGyroActive)
+    }
+
+    @Test func magneticNorthComesFromTheBrowsersAbsoluteOrientation() {
+        StandInSensors.install()
+        let manager = CMMotionManager()
+        // Without north, the frame isn't offered and asking for it fails.
+        #expect(!CMMotionManager.availableAttitudeReferenceFrames().contains(.xMagneticNorthZVertical))
+        var failure: (any Error)?
+        manager.startDeviceMotionUpdates(using: .xMagneticNorthZVertical, to: .main) { _, error in failure = error }
+        #expect(failure != nil && !manager.isDeviceMotionActive)
+        _CoreMotionHost.northAvailable = { true }
+        #expect(CMMotionManager.availableAttitudeReferenceFrames().contains(.xMagneticNorthZVertical))
+        var readings: [CMDeviceMotion] = []
+        manager.startDeviceMotionUpdates(using: .xMagneticNorthZVertical, to: .main) { motion, _ in if let motion { readings.append(motion) } }
+        #expect(manager.attitudeReferenceFrame == .xMagneticNorthZVertical)
+        // Flat, the top pointing north: the right side points east, a quarter turn clockwise of
+        // the frame's x axis, and the heading is 0.
+        StandInSensors.send(.init(accelerationIncludingGravity: (x: 0, y: 0, z: 9.8), orientation: (alpha: 200, beta: 0, gamma: 0), northAlpha: 0, timestamp: 1))
+        // The top pointing west (90 counterclockwise of north): the right side points north.
+        StandInSensors.send(.init(accelerationIncludingGravity: (x: 0, y: 0, z: 9.8), orientation: (alpha: 290, beta: 0, gamma: 0), northAlpha: 90, timestamp: 2))
+        // A reading with no north is left out.
+        StandInSensors.send(.init(accelerationIncludingGravity: (x: 0, y: 0, z: 9.8), orientation: (alpha: 10, beta: 0, gamma: 0), timestamp: 3))
+        #expect(readings.count == 2)
+        #expect(readings.first.map { near($0.attitude.yaw, -.pi / 2) && $0.heading == 0 } == true)
+        #expect(readings.last.map { near($0.attitude.yaw, 0) && $0.heading == 270 } == true)
+        manager.stopDeviceMotionUpdates()
+        // The arbitrary frame keeps its own yaw and has no heading.
+        var arbitrary: CMDeviceMotion?
+        manager.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { motion, _ in arbitrary = motion }
+        StandInSensors.send(.init(accelerationIncludingGravity: (x: 0, y: 0, z: 9.8), orientation: (alpha: 90, beta: 0, gamma: 0), northAlpha: 0, timestamp: 4))
+        #expect(arbitrary.map { near($0.attitude.yaw, .pi / 2) && $0.heading == -1 } == true)
     }
 
     @Test func whatABrowserCannotMeasureIsUnavailable() {

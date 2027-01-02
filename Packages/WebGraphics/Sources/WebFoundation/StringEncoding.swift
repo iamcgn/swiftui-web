@@ -4,15 +4,41 @@
 // `_TextEncoding` is the platform-neutral core, held to Foundation on macOS: UTF-8, ASCII,
 // ISO Latin 1, Windows-1252, UTF-16 and UTF-32 in both byte orders and with a byte-order
 // mark, and the single-byte Mac OS Roman, ISO Latin 2 and Windows-1250, 1251, 1253 and 1254.
-// The other legacy encodings (Shift JIS, EUC, the ISO 2022 and other Mac encodings) are not
-// carried; converting through them gives nil, as Foundation gives nil for text an encoding
-// cannot hold.
+// Text in the East Asian legacy encodings (Shift JIS, Japanese EUC, ISO-2022-JP, and by their
+// Core Foundation numbers GB 18030, GBK, Big5, Korean EUC and KOI8-R) reads through the
+// browser's TextDecoder, whose WHATWG tables the page's host has; writing them, and the other
+// Mac encodings, gives nil, as Foundation gives nil for text an encoding cannot hold.
 
 #if !os(WASI)
 import Foundation
 #endif
 
 package enum _TextEncoding: Hashable, Sendable {
+    /// The host's decoder for an encoding the core doesn't carry: bytes and a WHATWG label
+    /// ("shift_jis"); nil for bytes that aren't valid in it.
+    nonisolated(unsafe) package static var hostDecode: ((_ bytes: [UInt8], _ label: String) -> String?)?
+
+    /// The WHATWG label of a legacy encoding the host can read, by its NSString encoding number.
+    package static func hostLabel(_ rawValue: UInt) -> String? {
+        switch rawValue {
+        case 8: return "shift_jis"
+        case 3: return "euc-jp"
+        case 21: return "iso-2022-jp"
+        case 0x8000_0632: return "gb18030"
+        case 0x8000_0631: return "gbk"
+        case 0x8000_0A03: return "big5"
+        case 0x8000_0940: return "euc-kr"
+        case 0x8000_0A02: return "koi8-r"
+        default: return nil
+        }
+    }
+
+    /// The text of `bytes` in a legacy encoding through the host, nil without one.
+    package static func decodeThroughHost(_ bytes: [UInt8], rawValue: UInt) -> String? {
+        guard let label = hostLabel(rawValue), let decode = hostDecode else { return nil }
+        return decode(bytes, label)
+    }
+
     case utf8, ascii, isoLatin1, windows1252, utf16, utf16BigEndian, utf16LittleEndian, utf32, utf32BigEndian, utf32LittleEndian
     /// The single-byte encodings that keep ASCII and give each of 0x80–0xFF one character:
     /// Mac OS Roman, ISO Latin 2 and the Windows Central European, Cyrillic, Greek and Turkish
@@ -335,6 +361,13 @@ extension String.Encoding {
         }
     }
 
+    /// The text of `bytes` in this encoding: the core's, else the host's for a legacy encoding it
+    /// can read.
+    func _decoded(_ bytes: [UInt8]) -> String? {
+        if let core = _core { return _TextEncoding.decode(bytes, as: core) }
+        return _TextEncoding.decodeThroughHost(bytes, rawValue: rawValue)
+    }
+
     /// Foundation's names for the encodings.
     public var _name: String {
         switch self {
@@ -367,22 +400,22 @@ extension String {
 
     /// The string the bytes spell in `encoding`, nil when they are not valid in it.
     public init?(data: Data, encoding: Encoding) {
-        guard let core = encoding._core, let text = _TextEncoding.decode(data.bytes, as: core) else { return nil }
+        guard let text = encoding._decoded(data.bytes) else { return nil }
         self = text
     }
     // FoundationEssentials declares this same initializer; with the same signature (`__shared`
     // included) this one shadows it, where a different one left `String(bytes:encoding:) != nil`
     // ambiguous. The array and slice forms win over the generic one as well.
     public init?<S: Sequence>(bytes: __shared S, encoding: Encoding) where S.Iterator.Element == UInt8 {
-        guard let core = encoding._core, let text = _TextEncoding.decode(Array(bytes), as: core) else { return nil }
+        guard let text = encoding._decoded(Array(bytes)) else { return nil }
         self = text
     }
     public init?(bytes: __shared [UInt8], encoding: Encoding) {
-        guard let core = encoding._core, let text = _TextEncoding.decode(bytes, as: core) else { return nil }
+        guard let text = encoding._decoded(bytes) else { return nil }
         self = text
     }
     public init?(bytes: __shared ArraySlice<UInt8>, encoding: Encoding) {
-        guard let core = encoding._core, let text = _TextEncoding.decode(Array(bytes), as: core) else { return nil }
+        guard let text = encoding._decoded(Array(bytes)) else { return nil }
         self = text
     }
     /// The string the `length` bytes at `bytes` spell in `encoding`. The bytes are copied (a
@@ -391,11 +424,11 @@ extension String {
     public init?(bytesNoCopy bytes: UnsafeMutableRawPointer, length: Int, encoding: Encoding, freeWhenDone: Bool) {
         let copy = Array(UnsafeRawBufferPointer(start: bytes, count: length))
         if freeWhenDone { WASILibc.free(bytes) }
-        guard let core = encoding._core, let text = _TextEncoding.decode(copy, as: core) else { return nil }
+        guard let text = encoding._decoded(copy) else { return nil }
         self = text
     }
     public init?(cString bytes: [UInt8], encoding: Encoding) {
-        guard let core = encoding._core, let text = _TextEncoding.decode(Array(bytes.prefix { $0 != 0 }), as: core) else { return nil }
+        guard let text = encoding._decoded(Array(bytes.prefix { $0 != 0 })) else { return nil }
         self = text
     }
     /// The text a NUL-terminated C string's bytes spell in `encoding`, nil when they spell none

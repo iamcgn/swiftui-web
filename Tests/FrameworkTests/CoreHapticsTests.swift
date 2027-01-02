@@ -3,10 +3,11 @@
 // code, the capability reports the documented parameter ranges, and the players take dynamic
 // parameters and curves under Apple's names.
 import Testing
-import CoreHaptics
+@testable import CoreHaptics
+import AVFAudioHost
 import WebFoundation
 
-@Suite struct CoreHapticsTests {
+@Suite(.serialized) struct CoreHapticsTests {
     @Test func aPatternRoundTripsThroughItsDictionary() throws {
         let tap = CHHapticEvent(eventType: .hapticTransient, parameters: [
             CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.75),
@@ -110,6 +111,64 @@ import WebFoundation
         let options: [AnyHashable: Any] = [CHHapticAudioResourceKeyLoopEnabled: true, CHHapticAudioResourceKeyUseVolumeEnvelope: false]
         _ = try engine.registerAudioResource(url(), options: options)
         try await engine.stop()
+    }
+
+    // Native only: the wait needs a timer, and wasm's test runner under node has no event loop to
+    // run one ("async io not supported"). In a page the start ahead runs on the browser's timer.
+    #if !os(WASI)
+    /// A player started at a time ahead on the engine's clock buzzes then, and a cancel before
+    /// it comes drops it.
+    @Test func aStartAheadWaitsForItsTime() async throws {
+        final class Motor: @unchecked Sendable { var buzzes: [[Int]] = [] }
+        let motor = Motor()
+        let saved = (_AVAudioHost.vibrate, _AVAudioHost.canVibrate)
+        _AVAudioHost.vibrate = { motor.buzzes.append($0) }
+        _AVAudioHost.canVibrate = { true }
+        defer { (_AVAudioHost.vibrate, _AVAudioHost.canVibrate) = saved }
+        let engine = try CHHapticEngine()
+        try engine.start()
+        let tap = CHHapticEvent(eventType: .hapticTransient, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: 1)], relativeTime: 0)
+        let pattern = try CHHapticPattern(events: [tap], parameters: [])
+        let player = try engine.makePlayer(with: pattern)
+        try player.start(atTime: engine.currentTime + 0.1)
+        #expect(motor.buzzes.isEmpty)
+        // Under a busy test run the wake can come late, so wait for it, up to five seconds.
+        for _ in 0..<100 where motor.buzzes.isEmpty { try await Task.sleep(nanoseconds: 50_000_000) }
+        #expect(motor.buzzes.first == [30])
+        let dropped = try engine.makePlayer(with: pattern)
+        try dropped.start(atTime: engine.currentTime + 0.1)
+        try dropped.cancel()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        // The cancel's own stop is the only buzz after the first.
+        let after: [[Int]] = Array(motor.buzzes.dropFirst())
+        #expect(after == [[0]])
+        try player.start(atTime: CHHapticTimeImmediate)
+        #expect(motor.buzzes.last == [30])
+    }
+    #endif
+
+    /// A pattern plays on a phone's motor as on and off steps (navigator.vibrate's pattern).
+    @Test func aPatternBecomesTheMotorsSteps() throws {
+        func intensity(_ value: Float) -> CHHapticEventParameter { CHHapticEventParameter(parameterID: .hapticIntensity, value: value) }
+        let events: [CHHapticEvent] = [
+            CHHapticEvent(eventType: .hapticTransient, parameters: [intensity(1)], relativeTime: 0),
+            CHHapticEvent(eventType: .hapticContinuous, parameters: [intensity(0.8)], relativeTime: 0.1, duration: 0.2),
+            // Inside the continuous event: joined with it.
+            CHHapticEvent(eventType: .hapticTransient, parameters: [intensity(0.5)], relativeTime: 0.25),
+            // No intensity, or sound only: no step.
+            CHHapticEvent(eventType: .hapticTransient, parameters: [intensity(0)], relativeTime: 0.5),
+            CHHapticEvent(audioResourceID: 1, parameters: [], relativeTime: 0.6, duration: 1),
+            // A weak tap is shorter than a strong one.
+            CHHapticEvent(eventType: .hapticTransient, parameters: [intensity(0)], relativeTime: 0.7),
+            CHHapticEvent(eventType: .hapticTransient, parameters: [intensity(0.25)], relativeTime: 0.8),
+        ]
+        let steps = _vibrationSteps(try CHHapticPattern(events: events, parameters: []))
+        // On 30, off 70, on 200, off 500, on 15.
+        #expect(steps == [30, 70, 200, 500, 15], "\(steps)")
+        // A pattern that starts later opens with a zero-length on step.
+        let later = _vibrationSteps(try CHHapticPattern(events: [CHHapticEvent(eventType: .hapticTransient, parameters: [], relativeTime: 0.05)], parameters: []))
+        #expect(later == [0, 50, 30])
+        #expect(_vibrationSteps(try CHHapticPattern(events: [], parameters: [])).isEmpty)
     }
 
     private func url() -> URL { URL(fileURLWithPath: "/tmp/sound.wav") }

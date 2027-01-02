@@ -43,6 +43,8 @@ public struct SemanticsNode: Equatable, Sendable {
     public var isEnabled = true
     /// Rotors (`accessibilityRotor`): named lists of entries pointing at other elements.
     public var rotors: [SemanticsRotor] = []
+    /// A segmented control's or radio group's choices, in order (radios in the browser).
+    public var choices: [SemanticsChoice] = []
 
     public init(role: Role, label: String, frame: CGRect, identifier: Int, isOn: Bool? = nil, textInput: TextInputInfo? = nil) {
         self.role = role
@@ -58,6 +60,21 @@ public struct SemanticsRange: Equatable, Sendable {
     public var minimum: Double, maximum: Double, value: Double, step: Double?
     public init(minimum: Double, maximum: Double, value: Double, step: Double? = nil) {
         self.minimum = minimum; self.maximum = maximum; self.value = value; self.step = step
+    }
+}
+
+/// One choice of a segmented control or radio group: its title, whether it is the selected
+/// one, whether it can be chosen, and its frame relative to the group's.
+public struct SemanticsChoice: Equatable, Sendable {
+    public var label: String
+    public var isSelected: Bool
+    public var isEnabled: Bool
+    public var frame: CGRect
+    public init(label: String, isSelected: Bool, isEnabled: Bool = true, frame: CGRect = .zero) {
+        self.label = label
+        self.isSelected = isSelected
+        self.isEnabled = isEnabled
+        self.frame = frame
     }
 }
 

@@ -2,7 +2,8 @@
 // (not granted, no calendar, a save throws), and system sounds play silently and complete.
 import Testing
 import EventKit
-import AudioToolbox
+@testable import AudioToolbox
+import AVFAudioHost
 import WebFoundation
 
 @Suite struct EventKitAudioToolboxTests {
@@ -53,5 +54,55 @@ import WebFoundation
         AudioServicesPlaySystemSoundWithCompletion(1104) { done.count += 1 }
         AudioServicesPlayAlertSoundWithCompletion(1005) { done.count += 1 }
         #expect(done.count == 2 && kSystemSoundID_Vibrate == 4095)
+    }
+
+    final class FakeSound: _AVAudioPlayback {
+        var played = 0
+        var currentTime: Double = 0
+        var duration: Double { 0.2 }
+        var volume: Double = 1
+        var rate: Double = 1
+        var loops = 0
+        var isPlaying = false
+        var onFinished: (@MainActor () -> Void)?
+        func play() { played += 1; isPlaying = true }
+        func pause() { isPlaying = false }
+        func stop() { isPlaying = false }
+    }
+
+    /// A sound registered from the app's file plays through the host each time, its completion
+    /// waits for the end, and the vibrate ID and alerts vibrate.
+    @Test @MainActor func registeredSoundsPlayTheirFiles() throws {
+        final class Log: @unchecked Sendable {
+            var sounds: [FakeSound] = []
+            var urls: [URL] = []
+            var vibrations: [[Int]] = []
+            var finished = 0
+        }
+        let log = Log()
+        let makePlayer: (URL) -> (any _AVAudioPlayback)? = { url in
+            let sound = FakeSound()
+            log.urls.append(url)
+            log.sounds.append(sound)
+            return sound
+        }
+        let vibrate: ([Int]) -> Void = { log.vibrations.append($0) }
+        let url = try #require(URL(string: "assets/tap.wav"))
+        let id = _registerSystemSound(url)
+        #expect(id > kSystemSoundID_Vibrate)
+        _playSystemSound(id, alert: false, { log.finished += 1 }, makePlayer: makePlayer, vibrate: vibrate)
+        _playSystemSound(id, alert: false, nil, makePlayer: makePlayer, vibrate: vibrate)
+        // Two plays, two players over the same file; neither has ended yet.
+        #expect(log.urls == [url, url] && log.sounds.map(\.played) == [1, 1] && log.finished == 0 && log.vibrations.isEmpty)
+        log.sounds[0].onFinished?()
+        #expect(log.finished == 1)
+        // The vibrate ID and an alert vibrate for 400 ms; a built-in sound finishes at once.
+        _playSystemSound(kSystemSoundID_Vibrate, alert: false, { log.finished += 1 }, makePlayer: makePlayer, vibrate: vibrate)
+        _playSystemSound(1005, alert: true, nil, makePlayer: makePlayer, vibrate: vibrate)
+        #expect(log.vibrations == [[400], [400]] && log.finished == 2 && log.sounds.count == 2)
+        // Disposed, the identifier is silent.
+        _registeredSystemSounds[id] = nil
+        _playSystemSound(id, alert: false, nil, makePlayer: makePlayer, vibrate: vibrate)
+        #expect(log.sounds.count == 2)
     }
 }

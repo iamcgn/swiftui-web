@@ -387,6 +387,11 @@ private func _parts<UnitType: Dimension>(_ measurement: Measurement<UnitType>, w
         number = FloatingPointFormatStyle<Double>().format(shown.value)
     }
     let symbol = shown.unit.symbol
+    // Another language's unit names, from the host, around this number.
+    let widthIndex = switch width { case .wide: 0; case .abbreviated: 1; case .narrow: 2 }
+    if let hosted = _HostUnits.unitName(symbol: symbol, value: shown.value, width: widthIndex, localeIdentifier: locale.identifier) {
+        return _MeasurementParts(number: number, unit: hosted.unit, separator: hosted.separator)
+    }
     guard let names = _UnitNames.table[symbol] else {
         return _MeasurementParts(number: number, unit: symbol, separator: width == .narrow ? "" : " ")
     }
@@ -398,6 +403,7 @@ private func _parts<UnitType: Dimension>(_ measurement: Measurement<UnitType>, w
 }
 
 package enum _MeasurementWidth: String, Codable, Hashable, Sendable { case wide, abbreviated, narrow }
+
 
 extension Measurement where UnitType: Dimension {
     /// A style that formats a measurement with its unit ("5 km", "20°C", "3 miles").

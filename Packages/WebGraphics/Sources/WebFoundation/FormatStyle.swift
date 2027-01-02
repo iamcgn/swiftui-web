@@ -55,6 +55,14 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// ("€ 1,50" in Dutch), or after them after a space ("1,50 €" in German).
     public enum CurrencyPlacement: Hashable, Sendable { case before, beforeSpaced, after }
     public var currencyPlacement = CurrencyPlacement.before
+    /// The BCP 47 locale of a language other than English (`localized(_:)`), for the host's
+    /// compact names ("1,2 Mio." in German); nil in English.
+    public var compactLocale: String?
+
+    /// The host's compact form of a decimal value in a locale (the browser's
+    /// Intl.NumberFormat with compact notation): the locale, the value as decimal text, and the
+    /// fraction digits asked for (nil: the notation's own rounding); nil when it has none.
+    nonisolated(unsafe) package static var hostCompact: ((_ locale: String, _ value: String, _ fractionDigits: ClosedRange<Int>?) -> String?)?
 
     public init(style: Style = .decimal) { self.style = style }
 
@@ -91,6 +99,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         case "de", "es", "fr": copy.percentSuffix = "\u{00A0}%"
         default: copy.percentSuffix = "%"
         }
+        copy.compactLocale = language == "en" ? nil : language + (region.map { "-" + $0 } ?? "")
         return copy
     }
 
@@ -126,6 +135,19 @@ public struct _NumberFormatting: Hashable, Sendable {
         case "BRL": return "R$"
         default: return code.uppercased() + "\u{00A0}"
         }
+    }
+
+    /// The host's symbol for a currency in a locale (the browser's Intl.NumberFormat: "$ US"
+    /// in Canadian French, "￥" in Japanese); nil when it has none.
+    nonisolated(unsafe) package static var hostCurrencySymbol: ((_ locale: String, _ code: String) -> String?)?
+
+    /// The currency's symbol in the style's language: the host's in a language other than
+    /// English (a bare code gets the space the English table gives one), else the English one.
+    package func localSymbol(_ code: String, host: ((String, String) -> String?)? = hostCurrencySymbol) -> String {
+        guard let locale = compactLocale, let host, let symbol = host(locale, code.uppercased()), !symbol.isEmpty else {
+            return Self.currencySymbol(code)
+        }
+        return symbol.allSatisfy({ $0.isASCII && $0.isLetter }) ? symbol + "\u{00A0}" : symbol
     }
 
     public func format(_ value: Double) -> String {
@@ -201,7 +223,8 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// Decimal digits `0.d₁d₂… × 10^exponent` in the style's notation, worked on the digits so an
     /// integer past 2^53 keeps every one (issue 558).
     private func formatNotation(digits: [UInt8], exponent: Int, negative: Bool) -> String {
-        // The notations keep their English form in every locale.
+        if notation == .compactName, let text = compactThroughHost(digits: digits, exponent: exponent, negative: negative) { return text }
+        // The notations keep their English form in every locale, unless the host writes them.
         if decimalSeparator != "." || groupingSeparator != "," || percentSuffix != "%" || minusSign != "-"
             || secondaryGroupingSize != 3 || minimumGroupingDigits != 1 {
             var english = self
@@ -243,6 +266,17 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// billion and a trillion it reaches, with K, M, B or T after it. Without a precision, ICU
     /// keeps two significant digits but never drops a whole digit ("1.2K", "12K", "123K"); a
     /// value that rounds up to a thousand of one unit is written in the next ("1M").
+    /// A decimal value's compact form in a language other than English, from the host: with the
+    /// notation's own rounding or fraction digits, and the sign shown only when negative.
+    package func compactThroughHost(digits: [UInt8], exponent: Int, negative: Bool,
+                                    host: ((String, String, ClosedRange<Int>?) -> String?)? = hostCompact) -> String? {
+        guard let locale = compactLocale, let host, style == .decimal, signDisplay == .automatic, usesGrouping,
+              roundingIncrement == nil, minimumSignificantDigits == nil, maximumSignificantDigits == nil else { return nil }
+        let fractions: ClosedRange<Int>? = hasDefaultPrecision ? nil : minimumFractionDigits...max(minimumFractionDigits, maximumFractionDigits ?? 6)
+        let value = digits.isEmpty ? "0" : (negative ? "-" : "") + "0." + digits.map { String($0) }.joined() + "e" + String(exponent)
+        return host(locale, value, fractions)
+    }
+
     private func formatCompact(digits: [UInt8], exponent: Int, negative: Bool) -> String {
         let suffixes = ["", "K", "M", "B", "T"]
         // Whole digits: the exponent of a value at least 1 (1000 is 0.1 × 10^4).
@@ -432,8 +466,10 @@ public struct _NumberFormatting: Hashable, Sendable {
 
     /// The shortest decimal digits of a finite, non-negative value, as `0.d₁d₂… × 10^exponent`
     /// (from Swift's shortest round-trip description; no leading or trailing zeros).
-    static func decimalDigits(_ value: Double) -> (digits: [UInt8], exponent: Int) {
-        let description = "\(value)"
+    static func decimalDigits(_ value: Double) -> (digits: [UInt8], exponent: Int) { decimalDigits(text: "\(value)") }
+
+    /// A decimal text's digits `0.d₁d₂… × 10^exponent` ("1234.5", "1.5e-7"; a sign is skipped).
+    static func decimalDigits(text description: String) -> (digits: [UInt8], exponent: Int) {
         var mantissa = Substring(description)
         var exponent10 = 0
         if let e = description.firstIndex(where: { $0 == "e" || $0 == "E" }) {
@@ -450,6 +486,25 @@ public struct _NumberFormatting: Hashable, Sendable {
         while let last = digits.last, last == 0 { digits.removeLast() }
         if digits.isEmpty { return ([], 0) }
         return (digits, exponent)
+    }
+
+    /// A number given as its exact decimal text ("-12345678901234567890.25"), formatted digit
+    /// for digit, where a Double would keep only its 15 to 17 (Decimal's styles). A rounding
+    /// increment still goes through the Double.
+    public func format(decimalText text: String) -> String {
+        guard let value = Double(text), value.isFinite else { return format(Double(text) ?? .nan) }
+        guard roundingIncrement == nil else { return format(value) }
+        let negative = text.hasPrefix("-")
+        var (digits, exponent) = Self.decimalDigits(text: text)
+        if notation != .automatic {
+            if case .percent = style, !digits.isEmpty { exponent += 2 }
+            return formatNotation(digits: digits, exponent: exponent, negative: negative)
+        }
+        if case .percent = style { exponent += 2 }
+        if let minimum = minimumSignificantDigits {
+            return formatSignificant(digits: digits, exponent: exponent, negative: negative, minimum: minimum, maximum: maximumSignificantDigits)
+        }
+        return formatFraction(digits: digits, exponent: exponent, negative: negative)
     }
 
     public func format<I: BinaryInteger>(_ value: I) -> String {
@@ -500,7 +555,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         case .always(let includingZero):
             sign = negative ? minusSign : (zero && !includingZero ? "" : "+")
         case .accounting(let always, let includingZero):
-            if negative, case .currency(let code) = style { return "(" + Self.currencySymbol(code) + body + ")" }
+            if negative, case .currency(let code) = style { return "(" + localSymbol(code) + body + ")" }
             sign = negative ? minusSign : (always && !(zero && !includingZero) ? "+" : "")
         }
         switch style {
@@ -509,7 +564,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         case .currency(let code):
             // The English symbols end in a space where they are a code ("CHF "); here the
             // placement gives the space.
-            var symbol = Self.currencySymbol(code)
+            var symbol = localSymbol(code)
             if currencyPlacement != .before { while symbol.last == "\u{00A0}" || symbol.last == " " { symbol.removeLast() } }
             switch currencyPlacement {
             case .before: return sign + symbol + body
@@ -559,7 +614,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         var negative = false
         if let first = rest.first, first == "-" || first == "+" || first == "\u{2212}" { negative = first != "+"; rest = rest.dropFirst(); skipSpaces() }
         if case .currency(let code) = style {
-            for symbol in [Self.currencySymbol(code), code.uppercased(), "$"] where !symbol.isEmpty && rest.hasPrefix(symbol) {
+            for symbol in [localSymbol(code), code.uppercased(), "$"] where !symbol.isEmpty && rest.hasPrefix(symbol) {
                 rest = rest.dropFirst(symbol.count)
                 skipSpaces()
                 break
@@ -591,7 +646,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         skipSpaces()
         // A symbol after the amount, where the locale writes it there ("1.234,50 €").
         if case .currency(let code) = style {
-            var symbol = Self.currencySymbol(code)
+            var symbol = localSymbol(code)
             while symbol.last == "\u{00A0}" || symbol.last == " " { symbol.removeLast() }
             for candidate in [symbol, code.uppercased()] where !candidate.isEmpty && rest.hasPrefix(candidate) {
                 rest = rest.dropFirst(candidate.count)
@@ -1111,6 +1166,16 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
     private func styled<I: BinaryInteger>(_ value: I) -> String {
         if numberStyle == .spellOut { return _NumberWords.spell(value) }
         guard numberStyle == .ordinal else { return core.format(value) }
+        // The carried languages' digit ordinals, as ICU writes them: "1." in German, "1er" and
+        // "2e" in French, "1.º" in Spanish, "1º" in Italian and Portuguese, "1e" in Dutch.
+        switch locale.languageCode?.lowercased() {
+        case "de": return core.format(value) + "."
+        case "fr": return core.format(value) + (value == 1 ? "er" : "e")
+        case "es": return core.format(value) + ".º"
+        case "it", "pt": return core.format(value) + "º"
+        case "nl": return core.format(value) + "e"
+        default: break
+        }
         // English suffixes: 1st, 2nd, 3rd, then th, with 11th to 13th in every hundred.
         let lastTwo = Int(value.magnitude % 100)
         let suffix: String

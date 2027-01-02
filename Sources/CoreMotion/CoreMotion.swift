@@ -198,7 +198,8 @@ open class CMDeviceMotion: CMLogItem, @unchecked Sendable {
     public let gravity: CMAcceleration
     public let userAcceleration: CMAcceleration
     public let magneticField: CMCalibratedMagneticField
-    /// Degrees from north, or -1 when the reference frame has no north (here always).
+    /// Degrees clockwise from north to where the device's top points, or -1 when the reference
+    /// frame has no north.
     public let heading: Double
     public let sensorLocation: SensorLocation
 
@@ -209,13 +210,14 @@ open class CMDeviceMotion: CMLogItem, @unchecked Sendable {
         case headphoneRight = 2
     }
 
-    package init(attitude: CMAttitude, rotationRate: CMRotationRate, gravity: CMAcceleration, userAcceleration: CMAcceleration, timestamp: TimeInterval) {
+    package init(attitude: CMAttitude, rotationRate: CMRotationRate, gravity: CMAcceleration, userAcceleration: CMAcceleration,
+                 heading: Double = -1, timestamp: TimeInterval) {
         self.attitude = attitude
         self.rotationRate = rotationRate
         self.gravity = gravity
         self.userAcceleration = userAcceleration
         magneticField = CMCalibratedMagneticField()
-        heading = -1
+        self.heading = heading
         sensorLocation = .default
         super.init(timestamp: timestamp)
     }
@@ -311,7 +313,10 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
 
     /// The reference frames device motion can use: an arbitrary heading with z vertical.
     open class func availableAttitudeReferenceFrames() -> CMAttitudeReferenceFrame {
-        sensors ? [.xArbitraryZVertical, .xArbitraryCorrectedZVertical] : []
+        guard sensors else { return [] }
+        // Magnetic north where the browser knows it; true north needs a declination a page can't look up.
+        return _CoreMotionHost.northAvailable?() == true ? [.xArbitraryZVertical, .xArbitraryCorrectedZVertical, .xMagneticNorthZVertical]
+            : [.xArbitraryZVertical, .xArbitraryCorrectedZVertical]
     }
 
     open class func authorizationStatus() -> CMAuthorizationStatus { .authorized }
@@ -381,11 +386,13 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
     open func stopDeviceMotionUpdates() { motion = nil; deviceMotion = nil; stopIfIdle() }
 
     private func startMotion(_ frame: CMAttitudeReferenceFrame, _ queue: OperationQueue?, _ handler: CMDeviceMotionHandler?) {
-        // A north-referenced frame needs the magnetometer.
-        if !frame.isDisjoint(with: [.xMagneticNorthZVertical, .xTrueNorthZVertical]) {
-            // Stub only (SwiftUI Web): a browser and the desktop app report no magnetic field, so no north-referenced frame.
+        // True north needs the magnetic declination, which a page can't look up; magnetic north
+        // needs a browser that reports it.
+        let north = frame.contains(.xMagneticNorthZVertical) && !frame.contains(.xTrueNorthZVertical)
+        if frame.contains(.xTrueNorthZVertical) || (north && _CoreMotionHost.northAvailable?() != true) {
+            // Stub only (SwiftUI Web): true north needs a declination a browser can't look up, and magnetic north a browser that reports it.
             _WebStub.used("CMMotionManager.startDeviceMotionUpdates(using:to:withHandler:)",
-                          "a north-referenced frame gets no updates, and a handler gets CMErrorTrueNorthNotAvailable")
+                          "a north-referenced frame the browser can't give gets no updates, and a handler gets CMErrorTrueNorthNotAvailable")
             if let handler {
                 Self.call(queue, handler, nil as CMDeviceMotion?,
                           NSError(domain: CMErrorDomain, code: Int(CMErrorTrueNorthNotAvailable.rawValue)))
@@ -395,7 +402,7 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
         guard Self.sensors else { return }
         attitudeReferenceFrame = frame
         motion = Feed(handler: { [unowned self] sample in
-            guard let reading = Self.deviceMotion(sample) else { return }
+            guard let reading = Self.deviceMotion(sample, north: north) else { return }
             guard self.due(&self.motion, sample, every: self.deviceMotionUpdateInterval) else { return }
             self.deviceMotion = reading
             Self.call(queue, handler, reading)
@@ -479,8 +486,12 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
         return CMRotationRate(x: r.beta * k, y: r.gamma * k, z: r.alpha * k)
     }
 
-    static func deviceMotion(_ sample: _CoreMotionHost.Sample) -> CMDeviceMotion? {
+    /// The reading as device motion; with `north`, in the magnetic-north frame (its X axis
+    /// pointing north, so the yaw is the browser's north alpha less a quarter turn, as a device
+    /// whose right side points north has none) with the compass heading, and none without one.
+    static func deviceMotion(_ sample: _CoreMotionHost.Sample, north: Bool = false) -> CMDeviceMotion? {
         guard let gravity = gravity(sample) else { return nil }
+        if north && sample.northAlpha == nil { return nil }
         let user: CMAcceleration
         if let a = sample.acceleration {
             user = CMAcceleration(x: -a.x / g, y: -a.y / g, z: -a.z / g)
@@ -490,15 +501,22 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
             user = CMAcceleration()
         }
         let attitude: CMAttitude
+        var heading = -1.0
         if let o = sample.orientation {
             let k = Double.pi / 180
-            attitude = CMAttitude(roll: o.gamma * k, pitch: o.beta * k, yaw: CMAttitude.wrapped(o.alpha * k))
+            var yaw = o.alpha * k
+            if north, let alpha = sample.northAlpha {
+                yaw = (alpha - 90) * k
+                let clockwise = (360 - alpha).truncatingRemainder(dividingBy: 360)
+                heading = clockwise < 0 ? clockwise + 360 : clockwise
+            }
+            attitude = CMAttitude(roll: o.gamma * k, pitch: o.beta * k, yaw: CMAttitude.wrapped(yaw))
         } else {
             // The tilt from gravity alone (no heading).
             attitude = CMAttitude(roll: atan2(gravity.x, -gravity.z), pitch: atan2(-gravity.y, (gravity.x * gravity.x + gravity.z * gravity.z).squareRoot()), yaw: 0)
         }
         return CMDeviceMotion(attitude: attitude, rotationRate: rotation(sample) ?? CMRotationRate(), gravity: gravity,
-                              userAcceleration: user, timestamp: sample.timestamp)
+                              userAcceleration: user, heading: heading, timestamp: sample.timestamp)
     }
 }
 

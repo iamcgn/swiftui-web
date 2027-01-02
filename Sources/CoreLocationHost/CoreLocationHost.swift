@@ -51,6 +51,22 @@ public enum _CoreLocationHost {
     nonisolated(unsafe) public static var watch: ((_ highAccuracy: Bool, _ update: @escaping Update) -> Int)?
     nonisolated(unsafe) public static var clearWatch: ((Int) -> Void)?
 
+    /// A compass reading: degrees clockwise from magnetic north, and the reading's accuracy in
+    /// degrees (negative when the browser gives none).
+    public struct Heading: Sendable {
+        public var magnetic: Double
+        public var accuracy: Double
+        public init(magnetic: Double, accuracy: Double) {
+            self.magnetic = magnetic
+            self.accuracy = accuracy
+        }
+    }
+    /// Whether the device has a compass the browser reads (the orientation events on a phone).
+    nonisolated(unsafe) public static var headingAvailable: (() -> Bool)?
+    /// Compass readings as they change; the identifier stops them.
+    nonisolated(unsafe) public static var watchHeading: ((_ update: @escaping @MainActor (Heading) -> Void) -> Int)?
+    nonisolated(unsafe) public static var clearHeadingWatch: ((Int) -> Void)?
+
     /// The host calls this when the browser's permission is first read or changes.
     @MainActor public static func permissionDidChange() { _authorizationObserver?() }
 

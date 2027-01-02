@@ -40,6 +40,10 @@ public final class AnyCancellable: Hashable, @unchecked Sendable {
     private var cancelClosure: (() -> Void)?
 
     public init(_ cancel: @escaping () -> Void) { cancelClosure = cancel }
+    /// Wraps another cancellable: cancelling (or releasing) this one cancels it, as Combine's does.
+    public convenience init<C: Cancellable>(_ canceller: C) {
+        self.init { canceller.cancel() }
+    }
     deinit { cancel() }
 
     public func cancel() {
@@ -49,7 +53,10 @@ public final class AnyCancellable: Hashable, @unchecked Sendable {
 
     /// Stores this cancellable in a set.
     public func store(in set: inout Set<AnyCancellable>) { set.insert(self) }
-    public func store(in array: inout [AnyCancellable]) { array.append(self) }
+    /// Stores this cancellable in a collection of cancellables (an array among them).
+    public func store<C: RangeReplaceableCollection>(in collection: inout C) where C.Element == AnyCancellable {
+        collection.append(self)
+    }
 
     public static func == (lhs: AnyCancellable, rhs: AnyCancellable) -> Bool { lhs === rhs }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }

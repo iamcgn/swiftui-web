@@ -55,6 +55,32 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         c.cancel()
     }
 
+    /// `AnyCancellable(_:)` over another cancellable cancels it (once, on cancel or release), and
+    /// `store(in:)` takes any range-replaceable collection beside a set, as Combine's do.
+    @Test func anyCancellableWrapsACancellableAndStoresInCollections() {
+        final class Counter: Cancellable {
+            var cancels = 0
+            func cancel() { cancels += 1 }
+        }
+        let counter = Counter()
+        let wrapper = AnyCancellable(counter)
+        wrapper.cancel()
+        wrapper.cancel()
+        #expect(counter.cancels == 1)
+        let released = Counter()
+        do { _ = AnyCancellable(released) }
+        #expect(released.cancels == 1)
+
+        var array: [AnyCancellable] = []
+        AnyCancellable {}.store(in: &array)
+        var contiguous = ContiguousArray<AnyCancellable>()
+        AnyCancellable {}.store(in: &contiguous)
+        AnyCancellable {}.store(in: &contiguous)
+        var set = Set<AnyCancellable>()
+        AnyCancellable {}.store(in: &set)
+        #expect(array.count == 1 && contiguous.count == 2 && set.count == 1)
+    }
+
     @Test func justAndSubjectsDeliverValuesThenCompletion() {
         var values: [Int] = []
         var completions: [String] = []

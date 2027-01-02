@@ -35,7 +35,7 @@ public enum Tips {
     public struct ConfigurationOption: Sendable {
         enum Kind: Sendable {
             case displayFrequency(TimeInterval)
-            case datastoreLocation
+            case datastoreLocation(suite: String?, reset: Bool)
             case cloudKitContainer
         }
         let kind: Kind
@@ -54,16 +54,36 @@ public enum Tips {
             public static let monthly = DisplayFrequency(2_592_000)
         }
 
-        /// Where the datastore lives (a page keeps it in its storage).
+        /// Where the datastore lives. A page keeps each location in a user defaults suite of its
+        /// own (the application default in the standard defaults), so two locations keep apart
+        /// tips, parameters and donations, as two stores on a device do; `shouldReset` empties the
+        /// location when the app configures it.
         public struct DatastoreLocation: Hashable, Sendable {
             let description: String
-            public static let applicationDefault = DatastoreLocation(description: "applicationDefault")
-            public static func groupContainer(identifier: String) -> DatastoreLocation { DatastoreLocation(description: identifier) }
-            public static func url(_ url: URL) -> DatastoreLocation { DatastoreLocation(description: url.absoluteString) }
-            public static func url(_ url: URL, shouldReset: Bool = false) -> DatastoreLocation { DatastoreLocation(description: url.absoluteString) }
-            public init(url: URL, shouldReset: Bool = false) { description = url.absoluteString }
-            public init(groupIdentifier: String, directoryName: String? = nil) throws { description = groupIdentifier }
-            init(description: String) { self.description = description }
+            /// The defaults suite the location is kept in: nil for the application default.
+            let suite: String?
+            let shouldReset: Bool
+            public static let applicationDefault = DatastoreLocation(description: "applicationDefault", suite: nil)
+            public static func groupContainer(identifier: String) -> DatastoreLocation {
+                DatastoreLocation(description: identifier, suite: "com.apple.TipKit.group." + identifier)
+            }
+            public static func url(_ url: URL) -> DatastoreLocation { DatastoreLocation(url: url) }
+            public static func url(_ url: URL, shouldReset: Bool = false) -> DatastoreLocation { DatastoreLocation(url: url, shouldReset: shouldReset) }
+            public init(url: URL, shouldReset: Bool = false) {
+                description = url.absoluteString
+                suite = "com.apple.TipKit.url." + url.absoluteString
+                self.shouldReset = shouldReset
+            }
+            public init(groupIdentifier: String, directoryName: String? = nil) throws {
+                description = groupIdentifier
+                suite = "com.apple.TipKit.group." + groupIdentifier + (directoryName.map { "/" + $0 } ?? "")
+                shouldReset = false
+            }
+            init(description: String, suite: String?, shouldReset: Bool = false) {
+                self.description = description
+                self.suite = suite
+                self.shouldReset = shouldReset
+            }
         }
 
         /// The CloudKit container the datastore syncs through (a page syncs nothing).
@@ -77,7 +97,9 @@ public enum Tips {
 
         public static func displayFrequency(_ frequency: DisplayFrequency) -> ConfigurationOption { ConfigurationOption(kind: .displayFrequency(frequency.interval)) }
         public static func displayFrequency(_ interval: TimeInterval) -> ConfigurationOption { ConfigurationOption(kind: .displayFrequency(interval)) }
-        public static func datastoreLocation(_ location: DatastoreLocation) -> ConfigurationOption { ConfigurationOption(kind: .datastoreLocation) }
+        public static func datastoreLocation(_ location: DatastoreLocation) -> ConfigurationOption {
+            ConfigurationOption(kind: .datastoreLocation(suite: location.suite, reset: location.shouldReset))
+        }
         public static func cloudKitContainer(_ container: CloudKitContainer) -> ConfigurationOption { ConfigurationOption(kind: .cloudKitContainer) }
     }
 

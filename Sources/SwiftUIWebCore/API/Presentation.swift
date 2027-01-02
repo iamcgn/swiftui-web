@@ -802,11 +802,14 @@ public struct _PresentationOptionsModifier {
     package let detents: Set<PresentationDetent>?
     package let dragIndicator: Visibility?
     package let interactiveDismissDisabled: Bool?
+    package let backgroundInteraction: PresentationBackgroundInteraction?
 
-    package init(detents: Set<PresentationDetent>? = nil, dragIndicator: Visibility? = nil, interactiveDismissDisabled: Bool? = nil) {
+    package init(detents: Set<PresentationDetent>? = nil, dragIndicator: Visibility? = nil, interactiveDismissDisabled: Bool? = nil,
+                 backgroundInteraction: PresentationBackgroundInteraction? = nil) {
         self.detents = detents
         self.dragIndicator = dragIndicator
         self.interactiveDismissDisabled = interactiveDismissDisabled
+        self.backgroundInteraction = backgroundInteraction
     }
 }
 
@@ -899,9 +902,13 @@ extension View {
     /// the runtime's sheet keeps its own background.
     nonisolated public func presentationBackground<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { self }
 
-    /// Controls whether people can interact with the view behind a presentation. The runtime's
-    /// sheet always takes the presses outside it, which is the automatic behaviour.
-    nonisolated public func presentationBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { self }
+    /// Controls whether people can interact with the view behind a presentation: enabled, a
+    /// press outside the sheet or popover goes to the views behind it, which stay undimmed, and
+    /// the presentation stays; `enabled(upThrough:)` does so while the sheet rests at or below
+    /// that detent. Automatic and disabled take the press, as the presentation did before.
+    nonisolated public func presentationBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View {
+        modifier(_PresentationOptionsModifier(backgroundInteraction: interaction))
+    }
 
     /// Configures the behaviour of swipe gestures on a presentation. The runtime's sheet does
     /// not resize by swiping, so its content always scrolls.
