@@ -19,23 +19,46 @@ open class CAReplicatorLayer: CALayer {
     /// How many times the sublayers are drawn (none at 0 or below).
     open var instanceCount: Int = 1 { didSet { changed() } }
     /// Seconds each instance runs behind the one before, on the replicator's clock.
-    open var instanceDelay: Double = 0 { didSet { changed() } }
+    open var instanceDelay: Double = 0 {
+        didSet { record(.instanceDelay, .scalar(oldValue), .scalar(instanceDelay)) }
+    }
     /// Takes each instance to the next, about the centre of the replicator's bounds.
-    open var instanceTransform: CATransform3D = CATransform3DIdentity { didSet { changed() } }
+    open var instanceTransform: CATransform3D = CATransform3DIdentity {
+        didSet {
+            if !CATransform3DEqualToTransform(oldValue, instanceTransform) {
+                record(.instanceTransform, .layerTransform(oldValue), .layerTransform(instanceTransform))
+            } else { changed() }
+        }
+    }
     /// The first instance's colour, which multiplies what it draws (white leaves it as it is).
-    open var instanceColor: CGColor? = CGColor(red: 1, green: 1, blue: 1, alpha: 1) { didSet { changed() } }
-    open var instanceRedOffset: Float = 0 { didSet { changed() } }
-    open var instanceGreenOffset: Float = 0 { didSet { changed() } }
-    open var instanceBlueOffset: Float = 0 { didSet { changed() } }
-    open var instanceAlphaOffset: Float = 0 { didSet { changed() } }
+    open var instanceColor: CGColor? = CGColor(red: 1, green: 1, blue: 1, alpha: 1) {
+        didSet {
+            record(.instanceColor, .color(oldValue.flatMap { RGBA(cgColor: $0) } ?? Self.white),
+                   .color(instanceColor.flatMap { RGBA(cgColor: $0) } ?? Self.white))
+        }
+    }
+    open var instanceRedOffset: Float = 0 {
+        didSet { record(.instanceRedOffset, .scalar(Double(oldValue)), .scalar(Double(instanceRedOffset))) }
+    }
+    open var instanceGreenOffset: Float = 0 {
+        didSet { record(.instanceGreenOffset, .scalar(Double(oldValue)), .scalar(Double(instanceGreenOffset))) }
+    }
+    open var instanceBlueOffset: Float = 0 {
+        didSet { record(.instanceBlueOffset, .scalar(Double(oldValue)), .scalar(Double(instanceBlueOffset))) }
+    }
+    open var instanceAlphaOffset: Float = 0 {
+        didSet { record(.instanceAlphaOffset, .scalar(Double(oldValue)), .scalar(Double(instanceAlphaOffset))) }
+    }
     /// Whether the copies are drawn by depth (farthest first) rather than in order, last on top.
     open var preservesDepth = false { didSet { changed() } }
 
     public required init() { super.init() }
 
-    public override init(layer: Any) {
-        super.init(layer: layer)
-        guard let other = layer as? CAReplicatorLayer else { return }
+    public override init(layer: Any) { super.init(layer: layer) }
+
+    override func copyLayerState(from other: CALayer) {
+        super.copyLayerState(from: other)
+        guard let other = other as? CAReplicatorLayer else { return }
         instanceCount = other.instanceCount
         instanceDelay = other.instanceDelay
         instanceTransform = other.instanceTransform
@@ -47,17 +70,84 @@ open class CAReplicatorLayer: CALayer {
         preservesDepth = other.preservesDepth
     }
 
+    private static let white = RGBA(red: 1, green: 1, blue: 1)
+
+    #if canImport(ObjectiveC)
+    /// The instance properties by their Core Animation keys, as `value(forKey:)` and
+    /// `setValue(_:forKey:)` reach them on iOS (key-value coding needs the Objective-C runtime).
+    override func layerProperty(forKey key: String) -> Any?? {
+        switch key {
+        case "instanceCount": return .some(instanceCount)
+        case "instanceDelay": return .some(instanceDelay)
+        case "instanceTransform": return .some(instanceTransform)
+        case "instanceColor": return .some(instanceColor)
+        case "instanceRedOffset": return .some(instanceRedOffset)
+        case "instanceGreenOffset": return .some(instanceGreenOffset)
+        case "instanceBlueOffset": return .some(instanceBlueOffset)
+        case "instanceAlphaOffset": return .some(instanceAlphaOffset)
+        case "preservesDepth": return .some(preservesDepth)
+        default: return super.layerProperty(forKey: key)
+        }
+    }
+
+    override func setLayerProperty(_ value: Any?, forKey key: String) -> Bool {
+        func number() -> Double? { value.flatMap { LayerKeyPath.number($0) } }
+        switch key {
+        case "instanceCount": if let v = number() { instanceCount = Int(v) }
+        case "instanceDelay": if let v = number() { instanceDelay = v }
+        case "instanceTransform": if let v = value as? CATransform3D { instanceTransform = v }
+        case "instanceColor":
+            if let value { if let color = LayerKeyPath.color(value) { instanceColor = color.cgColor } } else { instanceColor = nil }
+        case "instanceRedOffset": if let v = number() { instanceRedOffset = Float(v) }
+        case "instanceGreenOffset": if let v = number() { instanceGreenOffset = Float(v) }
+        case "instanceBlueOffset": if let v = number() { instanceBlueOffset = Float(v) }
+        case "instanceAlphaOffset": if let v = number() { instanceAlphaOffset = Float(v) }
+        case "preservesDepth":
+            if let v = value as? Bool { preservesDepth = v } else if let v = number() { preservesDepth = v != 0 }
+        default: return super.setLayerProperty(value, forKey: key)
+        }
+        return true
+    }
+    #endif
+
     private func changed() {
         setNeedsDisplay()
         UIKitScene.shared.setNeedsFrame()
     }
 
+    /// A change to an animatable instance property joins the open animation block, or animates
+    /// implicitly under the current transaction as a standalone layer's does: all of them are
+    /// animatable in Core Animation.
+    private func record(_ property: AnimatableProperty, _ from: AnimatableValue, _ to: AnimatableValue) {
+        UIViewAnimationContext.record(self, property, from: from, to: to)
+        changed()
+    }
+
+    /// The instance properties as painting shows them now: a running animation's values, else
+    /// the model's.
+    struct Step {
+        var delay: Double
+        var transform: CATransform3D
+        var color: RGBA
+        var red: Double, green: Double, blue: Double, alpha: Double
+    }
+
+    var shownStep: Step {
+        func scalar(_ property: AnimatableProperty) -> Double { presented(property, model: modelValue(property)).scalar }
+        return Step(delay: scalar(.instanceDelay),
+                    transform: presented(.instanceTransform, model: modelValue(.instanceTransform)).transform3D,
+                    color: presented(.instanceColor, model: modelValue(.instanceColor)).color ?? Self.white,
+                    red: scalar(.instanceRedOffset), green: scalar(.instanceGreenOffset),
+                    blue: scalar(.instanceBlueOffset), alpha: scalar(.instanceAlphaOffset))
+    }
+
     /// The colour of instance `index`: the first's with the offsets added `index` times.
-    func instanceColor(at index: Int) -> RGBA {
-        let base = instanceColor.flatMap { RGBA(cgColor: $0) } ?? RGBA(red: 1, green: 1, blue: 1)
-        func step(_ value: Double, _ offset: Float) -> Double { min(1, max(0, value + Double(index) * Double(offset))) }
-        return RGBA(red: step(base.red, instanceRedOffset), green: step(base.green, instanceGreenOffset),
-                    blue: step(base.blue, instanceBlueOffset), alpha: step(base.alpha, instanceAlphaOffset))
+    func instanceColor(at index: Int) -> RGBA { instanceColor(at: index, step: shownStep) }
+
+    func instanceColor(at index: Int, step: Step) -> RGBA {
+        func add(_ value: Double, _ offset: Double) -> Double { min(1, max(0, value + Double(index) * offset)) }
+        return RGBA(red: add(step.color.red, step.red), green: add(step.color.green, step.green),
+                    blue: add(step.color.blue, step.blue), alpha: add(step.color.alpha, step.alpha))
     }
 
     /// Paints the sublayers once for each instance, in `rect` (the replicator's bounds, absolute)
@@ -65,21 +155,22 @@ open class CAReplicatorLayer: CALayer {
     func paintInstances(into list: inout DisplayList, context: PaintContext, rect: CGRect, sublayerTransform: CATransform3D?, style: UIUserInterfaceStyle) {
         let ordered = (sublayers ?? []).sorted { $0.presentedZPosition < $1.presentedZPosition }
         guard instanceCount > 0, !ordered.isEmpty else { return }
-        let step = instanceTransform.about(CGPoint(x: rect.midX, y: rect.midY))
+        let shown = shownStep
+        let step = shown.transform.about(CGPoint(x: rect.midX, y: rect.midY))
         // instanceDelay is in the replicator's time: in the root clock's, for the animations.
         let speed = effectiveSpeed
         let previousLag = UIViewAnimationGroup.instanceLag
         defer { UIViewAnimationGroup.instanceLag = previousLag }
         if preservesDepth {
-            paintInstancesInDepth(ordered, into: &list, context: context, step: step, sublayerTransform: sublayerTransform, style: style, lag: previousLag, speed: speed)
+            paintInstancesInDepth(ordered, into: &list, context: context, step: step, shown: shown, sublayerTransform: sublayerTransform, style: style, lag: previousLag, speed: speed)
             return
         }
         var accumulated = CATransform3DIdentity
         for index in 0..<instanceCount {
             defer { accumulated = CATransform3DConcat(accumulated, step) }
-            let color = instanceColor(at: index)
+            let color = instanceColor(at: index, step: shown)
             guard color.alpha > 0 else { continue }
-            UIViewAnimationGroup.instanceLag = previousLag + (speed != 0 ? Double(index) * instanceDelay / speed : 0)
+            UIViewAnimationGroup.instanceLag = previousLag + (speed != 0 ? Double(index) * shown.delay / speed : 0)
             var transform: CATransform3D? = index == 0 ? nil : accumulated
             if let sublayerTransform { transform = transform.map { CATransform3DConcat($0, sublayerTransform) } ?? sublayerTransform }
             var instance = DisplayList()
@@ -101,7 +192,7 @@ open class CAReplicatorLayer: CALayer {
     /// through its own transform (and zPosition), the copy's step and the replicator's sublayer
     /// transform, keeping instance and sublayer order where depths tie. Each copy takes its
     /// instance's colour and delay on its own.
-    private func paintInstancesInDepth(_ ordered: [CALayer], into list: inout DisplayList, context: PaintContext, step: CATransform3D,
+    private func paintInstancesInDepth(_ ordered: [CALayer], into list: inout DisplayList, context: PaintContext, step: CATransform3D, shown: Step,
                                        sublayerTransform: CATransform3D?, style: UIUserInterfaceStyle, lag: Double, speed: Double) {
         struct Copy { var index: Int; var order: Int; var depth: CGFloat; var layer: CALayer; var transform: CATransform3D? }
         var copies: [Copy] = []
@@ -123,9 +214,9 @@ open class CAReplicatorLayer: CALayer {
             return a.index != b.index ? a.index < b.index : a.order < b.order
         }
         for copy in copies {
-            let color = instanceColor(at: copy.index)
+            let color = instanceColor(at: copy.index, step: shown)
             guard color.alpha > 0 else { continue }
-            UIViewAnimationGroup.instanceLag = lag + (speed != 0 ? Double(copy.index) * instanceDelay / speed : 0)
+            UIViewAnimationGroup.instanceLag = lag + (speed != 0 ? Double(copy.index) * shown.delay / speed : 0)
             var drawn = DisplayList()
             copy.layer.paint(into: &drawn, context: context, style: style, sublayerTransform: copy.transform)
             guard !drawn.commands.isEmpty else { continue }

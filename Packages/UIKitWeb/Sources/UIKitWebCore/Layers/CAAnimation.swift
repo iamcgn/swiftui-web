@@ -394,6 +394,7 @@ open class CABasicAnimation: CAPropertyAnimation {
         entry.end = window.upperBound
         entry.curve = window == 0...1 ? nil : curve
         entry.additive = isAdditive
+        entry.cumulative = isCumulative
         return [entry]
     }
 }
@@ -636,6 +637,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
         entry.keyframes = keyframes
         entry.discrete = calculationMode == .discrete
         entry.additive = isAdditive
+        entry.cumulative = isCumulative
         entry.keyframeCurve = timingFunction?.curve.curve
         return entry
     }
@@ -842,6 +844,13 @@ struct LayerKeyPath {
         case "bounds.origin.y": property = .bounds; component = .originY
         case "shadowOffset.width": property = .shadowOffset; component = .x
         case "shadowOffset.height": property = .shadowOffset; component = .y
+        case "instanceDelay": property = .instanceDelay; component = .whole
+        case "instanceTransform": property = .instanceTransform; component = .whole
+        case "instanceColor": property = .instanceColor; component = .whole
+        case "instanceRedOffset": property = .instanceRedOffset; component = .whole
+        case "instanceGreenOffset": property = .instanceGreenOffset; component = .whole
+        case "instanceBlueOffset": property = .instanceBlueOffset; component = .whole
+        case "instanceAlphaOffset": property = .instanceAlphaOffset; component = .whole
         default: return nil
         }
     }
@@ -880,7 +889,8 @@ struct LayerKeyPath {
         case .whole:
             switch property {
             case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth, .transitionProgress, .shadowRadius,
-                 .lineDashPhase, .miterLimit, .zPosition:
+                 .lineDashPhase, .miterLimit, .zPosition,
+                 .instanceDelay, .instanceRedOffset, .instanceGreenOffset, .instanceBlueOffset, .instanceAlphaOffset:
                 return number.map { .scalar($0) }
             case .shadowOffset:
                 if let size { return .point(CGPoint(x: size.width, y: size.height)) }
@@ -903,10 +913,10 @@ struct LayerKeyPath {
                 return numbers.count == list.count ? .numbers(numbers) : nil
             case .bounds, .contentsRect:
                 return Self.rect(any).map { .rect($0) }
-            case .transform:
+            case .transform, .instanceTransform:
                 if let transform = Self.transform3D(any) { return .layerTransform(transform) }
                 return Self.affineTransform(any).map { .transform($0) }
-            case .backgroundColor, .borderColor, .fillColor, .strokeColor, .shadowColor:
+            case .backgroundColor, .borderColor, .fillColor, .strokeColor, .shadowColor, .instanceColor:
                 return Self.color(any).map { .color($0) }
             }
         case .x: return number.map { .point(CGPoint(x: CGFloat($0), y: model.point.y)) }

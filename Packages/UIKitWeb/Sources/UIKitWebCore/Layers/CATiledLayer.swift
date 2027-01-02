@@ -110,9 +110,11 @@ open class CATiledLayer: CALayer {
 
     public required init() { super.init() }
 
-    public override init(layer: Any) {
-        super.init(layer: layer)
-        if let other = layer as? CATiledLayer {
+    public override init(layer: Any) { super.init(layer: layer) }
+
+    override func copyLayerState(from other: CALayer) {
+        super.copyLayerState(from: other)
+        if let other = other as? CATiledLayer {
             tileSize = other.tileSize
             levelsOfDetail = other.levelsOfDetail
             levelsOfDetailBias = other.levelsOfDetailBias

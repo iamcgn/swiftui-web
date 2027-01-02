@@ -21,9 +21,11 @@ open class CAScrollLayer: CALayer {
 
     public required init() { super.init() }
 
-    public override init(layer: Any) {
-        super.init(layer: layer)
-        if let other = layer as? CAScrollLayer { scrollMode = other.scrollMode }
+    public override init(layer: Any) { super.init(layer: layer) }
+
+    override func copyLayerState(from other: CALayer) {
+        super.copyLayerState(from: other)
+        if let other = other as? CAScrollLayer { scrollMode = other.scrollMode }
     }
 
     /// Moves the bounds' origin to `point` along the directions the scroll mode allows.

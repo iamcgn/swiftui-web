@@ -13,6 +13,13 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     /// The view's Core Animation layer.
     public let layer: CALayer
 
+    /// The view's name for state restoration within its controller (App/ControllerStateRestoration.swift).
+    open var restorationIdentifier: String?
+    /// Writes the view's state as the app goes to the background.
+    open func encodeRestorableState(with coder: NSCoder) {}
+    /// Reads back what `encodeRestorableState(with:)` wrote.
+    open func decodeRestorableState(with coder: NSCoder) {}
+
     public init(frame: CGRect) {
         layer = (Self.layerClass as? CALayer.Type)?.init() ?? CALayer()
         super.init()
@@ -972,6 +979,8 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     open func _hostedTextField(_ semanticsIdentifier: Int, didChange text: String) {}
     open func _hostedTextFieldDidSubmit(_ semanticsIdentifier: Int) {}
     open func _hostedTextField(_ semanticsIdentifier: Int, focused: Bool) {}
+    /// The host's input method is composing `range` in the hosted scene's field, or stopped.
+    open func _hostedTextField(_ semanticsIdentifier: Int, markedRange range: Range<Int>?) {}
     /// Whether the hosted scene's field takes the browser's paste itself, and its items.
     open func _hostedTextFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool { false }
     open func _hostedTextField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem]) {}

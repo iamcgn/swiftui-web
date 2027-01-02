@@ -169,6 +169,11 @@ public final class CanvasSceneHost {
         // The app's languages reach `Bundle.main` (EnvironmentOverrides lists them, decision 0021).
         Bundle._hostLocalizations = (languages: scene.assetCatalog.localizations, source: scene.assetCatalog.sourceLanguage)
         Self.installResources(manifest: window.__swiftuiwebAssets)
+        // The app's Info.plist as its build recorded it (the manifest's `info`), for `Bundle.main`.
+        if let info = Self.plistValue(window.__swiftuiwebAssets.object?.info ?? .undefined) as? [String: Any] {
+            Bundle._info = info
+            Bundle._identifier = info["CFBundleIdentifier"] as? String
+        }
         loadFonts(scene.assetCatalog, base: window.__swiftuiwebAssets.object?.base.string ?? "")
         scene.onNeedsFrame = { [weak self] in self?.scheduleFrame() }
         // An image the painter had to fetch has arrived: paint the frame again (and let the
@@ -416,6 +421,24 @@ public final class CanvasSceneHost {
                   let array = toBytes(request.responseText).object else { return nil }
             return JSTypedArray<UInt8>(unsafelyWrapping: array).withUnsafeBytes { Array($0) }
         }
+    }
+
+    /// A property-list value from JSON the build wrote: strings, numbers, Booleans, arrays and
+    /// dictionaries; nil for anything else.
+    static func plistValue(_ value: JSValue) -> Any? {
+        if let string = value.string { return string }
+        if let bool = value.boolean { return bool }
+        if let number = value.number { return number == number.rounded() && abs(number) < 1e15 ? Int(number) as Any : number as Any }
+        guard let object = value.object else { return nil }
+        if JSObject.global.Array.function!.isArray!(value).boolean == true {
+            return (0..<Int(object.length.number ?? 0)).compactMap { plistValue(object[$0]) }
+        }
+        guard let keys = JSObject.global.Object.function!.keys!(value).object else { return nil }
+        var out: [String: Any] = [:]
+        for index in 0..<Int(keys.length.number ?? 0) {
+            if let key = keys[index].string, let item = plistValue(object[dynamicMember: key]) { out[key] = item }
+        }
+        return out
     }
 
     static func assetCatalog(from manifest: JSValue) -> AssetCatalog {
@@ -1969,6 +1992,25 @@ public final class CanvasSceneHost {
                 guard let self, let target = e.target.object else { return }
                 self.scene.textField(id, didChange: target.value.string ?? "")
                 self.reportSelection(id, target)
+                // While the input method composes, the composition ends at the caret.
+                if e.isComposing.boolean == true { self.reportMarked(id, target) }
+                self.scheduleFrame()
+            }
+            // The input method's composition: the scene marks (and underlines) the run it
+            // composes, as the platforms do, and drops the mark when it ends.
+            on(element, "compositionstart") { [weak self] _ in
+                self?.composing[id] = ""
+            }
+            on(element, "compositionupdate") { [weak self] e in
+                guard let self, let target = e.target.object else { return }
+                self.composing[id] = e.data.string ?? ""
+                self.reportMarked(id, target)
+                self.scheduleFrame()
+            }
+            on(element, "compositionend") { [weak self] _ in
+                guard let self else { return }
+                self.composing[id] = nil
+                self.scene.textField(id, markedRange: nil)
                 self.scheduleFrame()
             }
             // The caret and selection follow keys, the pointer and programmatic moves.
@@ -2064,6 +2106,20 @@ public final class CanvasSceneHost {
 
     private func setOrRemove(_ element: JSObject, _ name: String, _ value: String?) {
         if let value { _ = element.setAttribute!(name, value) } else { _ = element.removeAttribute!(name) }
+    }
+
+    /// The text each field's input method is composing (none while it isn't).
+    private var composing: [Int: String] = [:]
+
+    /// Tells the scene which run the input method composes: the composition's UTF-16 length
+    /// back from the caret, once the element holds it.
+    private func reportMarked(_ id: Int, _ element: JSObject) {
+        guard let data = composing[id], let end = element.selectionEnd.number else { return }
+        let length = data.utf16.count
+        let caret = Int(end)
+        let text = element.value.string ?? ""
+        guard length > 0, caret >= length, caret <= text.utf16.count else { return }
+        scene.textField(id, markedRange: (caret - length)..<caret)
     }
 
     /// Tells the scene where the element's caret or selection is (UTF-16 offsets).

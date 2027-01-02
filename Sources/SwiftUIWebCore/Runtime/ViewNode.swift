@@ -622,6 +622,11 @@ package final class CompositeNode<V: View>: TypedNode<V> {
 package func _trackingObservation<Result>(for node: ViewNode, _ body: () -> Result) -> Result {
     node.beginObservationSession()
     let token = node.observationToken
+    // The node whose body runs: content that a body builds and reads at once (a toolbar's own
+    // `ToolbarContent`) takes its environment from there.
+    let previousBodyNode = _BodyNode.current
+    _BodyNode.current = node
+    defer { _BodyNode.current = previousBodyNode }
     // A body reads the platform metrics of its own profile (a page can hold an iOS subtree).
     let previousMetrics = PlatformMetrics.select(node.environment.platformProfile)
     defer { PlatformMetrics.current = previousMetrics }
@@ -635,6 +640,12 @@ package func _trackingObservation<Result>(for node: ViewNode, _ body: () -> Resu
             node.invalidate()
         }
     }
+}
+
+/// The node whose body is being evaluated, while one is.
+@MainActor
+package enum _BodyNode {
+    package static weak var current: ViewNode?
 }
 
 /// A fresh identity per observation session.

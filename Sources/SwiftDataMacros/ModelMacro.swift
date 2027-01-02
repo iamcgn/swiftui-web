@@ -12,6 +12,12 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
     struct Property {
         let name: String
         let type: String
+        /// The type as an expression can name it: an implicitly unwrapped optional is spelt
+        /// `Optional<Wrapped>`, since `T!.member` isn't allowed.
+        var storedType: String {
+            guard type.hasSuffix("!") else { return type }
+            return "Optional<\(type.dropLast())>"
+        }
         let isOptional: Bool
         let isArray: Bool
         let elementType: String
@@ -44,6 +50,8 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
             var isOptional = false, isArray = false, element = type
             var inner = typeSyntax
             if let optional = inner.as(OptionalTypeSyntax.self) { isOptional = true; inner = optional.wrappedType; element = inner.trimmedDescription }
+            // `[Data]!` (Thunderbird's attachments) is an optional whose reads unwrap it.
+            if let implicit = inner.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) { isOptional = true; inner = implicit.wrappedType; element = inner.trimmedDescription }
             if let array = inner.as(ArrayTypeSyntax.self) { isArray = true; element = array.element.trimmedDescription }
             let attribute = attributes.first { $0.attributeName.trimmedDescription == "Attribute" }
             let relationship = attributes.first { $0.attributeName.trimmedDescription == "Relationship" }
@@ -136,7 +144,7 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
                 entries.append("""
                 _PersistedProperty(name: "\(property.name)", kind: .attribute, isUnique: \(property.isUnique),
                                    read: { model in (model as! \(name)).\(property.name)._storedValue },
-                                   write: { model, value, _ in if let decoded = \(property.type)._fromStoredValue(value) { (model as! \(name))._\(property.name) = decoded } })
+                                   write: { model, value, _ in if let decoded = \(property.storedType)._fromStoredValue(value) { (model as! \(name))._\(property.name) = decoded } })
                 """)
             }
             // The model's key path to the property: history names updated attributes by it.
@@ -145,7 +153,7 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
         }
         // `_make`: a bare instance (no initializer runs), attributes written from the stored values.
         var makeBody = properties.filter { !$0.isRelationship && !$0.isInferred }.map { property in
-            "if let value = values[\"\(property.name)\"], let decoded = \(property.type)._fromStoredValue(value) { model._\(property.name) = decoded }"
+            "if let value = values[\"\(property.name)\"], let decoded = \(property.storedType)._fromStoredValue(value) { model._\(property.name) = decoded }"
         }
         let inferred = properties.filter(\.isInferred).map { "\"\($0.name)\"" }
         if !inferred.isEmpty {
@@ -262,7 +270,7 @@ public struct ModelPropertyMacro: AccessorMacro, PeerMacro {
         // implicitly unwrapped optional so `init(_uninitialized:)` can leave it for `_make` (the
         // app's own initializer always assigns it before a read).
         if let initializer = binding.initializer { return ["internal var _\(raw: name): \(raw: type) = \(raw: initializer.value.trimmedDescription)"] }
-        if type.hasSuffix("?") { return ["internal var _\(raw: name): \(raw: type) = nil"] }
+        if type.hasSuffix("?") || type.hasSuffix("!") { return ["internal var _\(raw: name): \(raw: type) = nil"] }
         return ["internal var _\(raw: name): \(raw: type)!"]
     }
 }

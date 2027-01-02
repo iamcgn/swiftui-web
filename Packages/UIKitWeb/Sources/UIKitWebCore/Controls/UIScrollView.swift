@@ -514,6 +514,21 @@ open class UIScrollView: UIView {
 
     // MARK: Indicators
 
+    /// A scroll view keeps where it was scrolled to, and its zoom, for state restoration.
+    override open func encodeRestorableState(with coder: NSCoder) {
+        super.encodeRestorableState(with: coder)
+        coder.encode(Double(contentOffset.x), forKey: "UIScrollView.contentOffset.x")
+        coder.encode(Double(contentOffset.y), forKey: "UIScrollView.contentOffset.y")
+        coder.encode(Double(zoomScale), forKey: "UIScrollView.zoomScale")
+    }
+
+    override open func decodeRestorableState(with coder: NSCoder) {
+        super.decodeRestorableState(with: coder)
+        guard coder.containsValue(forKey: "UIScrollView.contentOffset.y") else { return }
+        if coder.containsValue(forKey: "UIScrollView.zoomScale") { zoomScale = CGFloat(coder.decodeDouble(forKey: "UIScrollView.zoomScale")) }
+        contentOffset = CGPoint(x: coder.decodeDouble(forKey: "UIScrollView.contentOffset.x"), y: coder.decodeDouble(forKey: "UIScrollView.contentOffset.y"))
+    }
+
     override open func layoutSubviews() {
         super.layoutSubviews()
         if let refreshControl {

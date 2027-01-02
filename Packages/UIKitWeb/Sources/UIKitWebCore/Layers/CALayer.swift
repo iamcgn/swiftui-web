@@ -495,6 +495,20 @@ open class CALayer: CALayerBase {
     /// The actions for changes to the layer's keys (Layers/CAAction.swift): an `NSNull`
     /// stops a change from animating.
     open var actions: [String: any CAAction]?
+    /// What the layer doesn't set itself, as Core Animation's style dictionary: actions under
+    /// "actions" (asked after the layer's own `actions`), other values by key (read for keys
+    /// the layer has no property for), and a further style under "style", searched in turn.
+    open var style: [AnyHashable: Any]?
+
+    /// The first value for `key` in the style, or in the styles it nests.
+    func styleValue(forKey key: String) -> Any? {
+        var level = style
+        while let dictionary = level {
+            if let value = dictionary[key] { return value }
+            level = dictionary["style"] as? [AnyHashable: Any]
+        }
+        return nil
+    }
 
     /// What a change to the `event` key does: the delegate's action, else the `actions`
     /// entry, else the class's default; an `NSNull` at any of them means none. A standalone
@@ -502,6 +516,14 @@ open class CALayer: CALayerBase {
     open func action(forKey event: String) -> (any CAAction)? {
         if let found = delegate?.action(for: self, forKey: event) { return found is NSNull ? nil : found }
         if let found = actions?[event] { return found is NSNull ? nil : found }
+        var level = style
+        while let dictionary = level {
+            if let found = (dictionary["actions"] as? [String: Any])?[event] {
+                if found is NSNull { return nil }
+                if let action = found as? any CAAction { return action }
+            }
+            level = dictionary["style"] as? [AnyHashable: Any]
+        }
         if let found = type(of: self).defaultAction(forKey: event) { return found is NSNull ? nil : found }
         // Path-valued properties animate only when asked: Core Animation gives them no
         // implicit animation (Docs/elements/UIKit/Animation.md, "Paths and shadows").
@@ -513,6 +535,14 @@ open class CALayer: CALayerBase {
 
     /// The class's own action for a key: none.
     open class func defaultAction(forKey event: String) -> (any CAAction)? { nil }
+
+    /// The value a key holds before anything sets it: none here, and a subclass gives its own
+    /// keys' defaults, which key-value coding reads for a key never set (as Core Animation's).
+    open class func defaultValue(forKey key: String) -> Any? { nil }
+
+    /// Whether the key's value is archived with the layer: all of them, as Core Animation's
+    /// default answers.
+    open func shouldArchiveValue(forKey key: String) -> Bool { true }
 
     /// The keys whose values are paths, which change at once unless an action animates them.
     static let pathValuedKeys: Set<String> = ["path", "shadowPath"]
@@ -533,7 +563,10 @@ open class CALayer: CALayerBase {
     }
 
     nonisolated open override func value(forUndefinedKey key: String) -> Any? {
-        valuesForUndefinedKeys[key]
+        if let value = valuesForUndefinedKeys[key] { return value }
+        nonisolated(unsafe) var styled: Any?
+        MainActor.assumeIsolated { styled = self.styleValue(forKey: key) ?? type(of: self).defaultValue(forKey: key) }
+        return styled
     }
 
     /// A layer's own properties by their Core Animation key (`opacity`, `cornerRadius`,
@@ -659,12 +692,75 @@ open class CALayer: CALayerBase {
     private static func size(_ value: Any?) -> CGSize? { (value as? CGSize) ?? (value as? NSValue)?.cgSizeValue }
     #endif
 
-    /// A copy of a layer's properties (`init(layer:)` in CoreAnimation).
+    /// A copy of a layer's properties (`init(layer:)` in CoreAnimation), as Core Animation makes
+    /// for a presentation layer: every property of the layer and of its class, without its place
+    /// in the tree (superlayer, sublayers, mask) or its delegate.
     public init(layer: Any) {
-        if let other = layer as? CALayer {
-            bounds = other.bounds; position = other.position; anchorPoint = other.anchorPoint; transform = other.transform
-            backgroundColor = other.backgroundColor; cornerRadius = other.cornerRadius; opacity = other.opacity
+        super.init()
+        guard let other = layer as? CALayer else { return }
+        // Copying starts nothing either (an emitter's cells don't start it emitting).
+        isPresentationLayer = true
+        copyingQuietly { copyLayerState(from: other) }
+        isPresentationLayer = false
+    }
+
+    /// Whether this layer is a copy `presentation()` made (or one being copied), which shows
+    /// values and starts nothing.
+    var isPresentationLayer = false
+    /// The layer a presentation copy was made from, which `model()` answers.
+    weak var presentationSource: CALayer?
+
+    /// Copies `other`'s properties into this layer; each layer class adds its own.
+    func copyLayerState(from other: CALayer) {
+        bounds = other.bounds; position = other.position; anchorPoint = other.anchorPoint; zPosition = other.zPosition
+        transform = other.transform; sublayerTransform = other.sublayerTransform; isDoubleSided = other.isDoubleSided
+        speed = other.speed; timeOffset = other.timeOffset; beginTime = other.beginTime; duration = other.duration
+        repeatCount = other.repeatCount; repeatDuration = other.repeatDuration; autoreverses = other.autoreverses; fillMode = other.fillMode
+        backgroundColor = other.backgroundColor; cornerRadius = other.cornerRadius; maskedCorners = other.maskedCorners
+        cornerCurve = other.cornerCurve; borderWidth = other.borderWidth; borderColor = other.borderColor
+        opacity = other.opacity; isHidden = other.isHidden; masksToBounds = other.masksToBounds
+        shadowColor = other.shadowColor; shadowOpacity = other.shadowOpacity; shadowOffset = other.shadowOffset
+        shadowRadius = other.shadowRadius; _shadowPath = other._shadowPath
+        contents = other.contents; contentsScale = other.contentsScale; contentsGravity = other.contentsGravity
+        contentsRect = other.contentsRect; contentsCenter = other.contentsCenter; contentsFormat = other.contentsFormat
+        minificationFilter = other.minificationFilter; magnificationFilter = other.magnificationFilter
+        minificationFilterBias = other.minificationFilterBias; allowsEdgeAntialiasing = other.allowsEdgeAntialiasing
+        edgeAntialiasingMask = other.edgeAntialiasingMask; allowsGroupOpacity = other.allowsGroupOpacity
+        drawsAsynchronously = other.drawsAsynchronously; needsDisplayOnBoundsChange = other.needsDisplayOnBoundsChange
+        shouldRasterize = other.shouldRasterize; rasterizationScale = other.rasterizationScale; isOpaque = other.isOpaque
+        name = other.name; actions = other.actions; style = other.style
+    }
+
+    /// Runs `body` with animation recording and actions off, so copying properties animates
+    /// nothing.
+    func copyingQuietly(_ body: () -> Void) {
+        let previous = UIViewAnimationContext.disabled
+        UIViewAnimationContext.disabled = true
+        defer { UIViewAnimationContext.disabled = previous }
+        body()
+    }
+
+    /// A copy of the layer as it shows now, its running animations' values in place of the
+    /// model's, as Core Animation's presentation layer is; nil before the layer has been drawn
+    /// (committed), as on iOS. The copy is a snapshot: it holds no sublayers and does not move.
+    public func presentation() -> Self? {
+        guard isCommitted else { return nil }
+        let copy = type(of: self).init()
+        copy.isPresentationLayer = true
+        copy.presentationSource = self
+        copyingQuietly {
+            copy.copyLayerState(from: self)
+            guard !animatingGroups.isEmpty else { return }
+            for property in AnimatableProperty.allCases where property != .transitionProgress {
+                copy.apply(property, presented(property, model: modelValue(property)))
+            }
         }
+        return copy
+    }
+
+    /// The model layer: the layer itself, or for a presentation copy the layer it was made from.
+    public func model() -> Self {
+        (presentationSource as? Self) ?? self
     }
 
     open func addSublayer(_ layer: CALayer) {
@@ -1033,6 +1129,15 @@ open class CAShapeLayer: CALayer {
     public required init() { super.init() }
     public override init(layer: Any) { super.init(layer: layer) }
 
+    override func copyLayerState(from other: CALayer) {
+        super.copyLayerState(from: other)
+        guard let other = other as? CAShapeLayer else { return }
+        _path = other._path; fillColor = other.fillColor; strokeColor = other.strokeColor; lineWidth = other.lineWidth
+        lineCap = other.lineCap; lineJoin = other.lineJoin; lineDashPattern = other.lineDashPattern
+        lineDashPhase = other.lineDashPhase; miterLimit = other.miterLimit
+        strokeStart = other.strokeStart; strokeEnd = other.strokeEnd; fillRule = other.fillRule
+    }
+
     /// A change joins the open animation block, or animates implicitly under the current
     /// transaction as a standalone layer's does (Core Animation's default actions for these keys).
     private func recordScalar(_ property: AnimatableProperty, _ old: CGFloat, _ new: CGFloat) {
@@ -1128,6 +1233,12 @@ open class CAGradientLayer: CALayer {
     public required init() { super.init() }
     public override init(layer: Any) { super.init(layer: layer) }
 
+    override func copyLayerState(from other: CALayer) {
+        super.copyLayerState(from: other)
+        guard let other = other as? CAGradientLayer else { return }
+        colors = other.colors; locations = other.locations; startPoint = other.startPoint; endPoint = other.endPoint; type = other.type
+    }
+
     /// The stops: the colours at their locations, evenly spread without any.
     var stops: [DisplayGradient.Stop] {
         Self.stops(colors: (self.colors ?? []).compactMap { RGBA(cgColor: $0) }, locations: locations)
@@ -1209,6 +1320,14 @@ open class CATextLayer: CALayer {
 
     public required init() { super.init() }
     public override init(layer: Any) { super.init(layer: layer) }
+
+    override func copyLayerState(from other: CALayer) {
+        super.copyLayerState(from: other)
+        guard let other = other as? CATextLayer else { return }
+        string = other.string; font = other.font; fontSize = other.fontSize; foregroundColor = other.foregroundColor
+        isWrapped = other.isWrapped; alignmentMode = other.alignmentMode; truncationMode = other.truncationMode
+        allowsFontSubpixelQuantization = other.allowsFontSubpixelQuantization
+    }
 
     var text: String {
         if let string = string as? String { return string }

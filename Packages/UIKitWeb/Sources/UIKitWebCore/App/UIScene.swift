@@ -5,7 +5,7 @@
 // `UIApplication.sceneDelegateType` (what the scene manifest names in UIKit) is created and
 // connected at launch; `UIWindow(windowScene:)` joins the scene. Feedback generators are no-ops:
 // a page has no haptics.
-import WebFoundation
+import WebFoundation   // and _WebStub's console line
 #if !os(WASI)
 import Foundation
 #endif
@@ -280,6 +280,8 @@ extension UIKitScene {
         let application = UIApplication.shared
         application.delegate = delegate
         _ = delegate.application(application, willFinishLaunchingWithOptions: launchOptions)
+        // The per-controller state comes back between the two launch callbacks, as on iOS.
+        if sceneDelegateType == nil { restoreControllerState() }
         _ = delegate.application(application, didFinishLaunchingWithOptions: launchOptions)
         NotificationCenter.default.post(name: UIApplication.didFinishLaunchingNotification, object: application)
         // The main menu (Containers/MenuBuilder.swift): the delegate's `buildMenu(with:)` runs once the app is up.
@@ -289,13 +291,43 @@ extension UIKitScene {
         }
         let contexts: Set<UIOpenURLContext> = lastOpenedURL.flatMap { URL(string: $0) }.map { [UIOpenURLContext(url: $0)] } ?? []
         let configuration = delegate.application(application, configurationForConnecting: windowScene.session, options: UIScene.ConnectionOptions(urlContexts: contexts))
-        if let named = configuration.delegateClass as? any UISceneDelegate.Type { sceneDelegateType = named }
+        if let named = configuration.delegateClass as? any UISceneDelegate.Type {
+            sceneDelegateType = named
+        } else if sceneDelegateType == nil, let named = Self.manifestSceneDelegate(configuration: configuration.name, appDelegate: delegate) {
+            sceneDelegateType = named
+        }
         if sceneDelegateType != nil {
             connectWindowScene()
         } else {
             delegate.applicationDidBecomeActive(application)
             NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: application)
         }
+        if windows.isEmpty {
+            // On a device the screen would stay black too; a page says where the launch stopped.
+            _WebStub.log("SwiftUI Web: the app launched and made no window visible (app delegate \(String(reflecting: Swift.type(of: delegate))), scene delegate \(sceneDelegateType.map { String(reflecting: $0) } ?? "none"))")
+        }
+    }
+
+    /// The scene delegate class the app's Info.plist names for its window scenes
+    /// (`UIApplicationSceneManifest`'s configuration called `name`, else its first), as UIKit
+    /// finds it when `configurationForConnecting` gives no class: SwiftUITodo's
+    /// `$(PRODUCT_MODULE_NAME).SceneDelegate`. A class the name doesn't find in its module is
+    /// looked for in the app delegate's, since a web build can name the app's module otherwise.
+    static func manifestSceneDelegate(configuration name: String?, appDelegate: AnyObject) -> (any UISceneDelegate.Type)? {
+        guard let manifest = Bundle.main.object(forInfoDictionaryKey: "UIApplicationSceneManifest") as? [String: Any],
+              let roles = manifest["UISceneConfigurations"] as? [String: Any],
+              let entries = roles[UISceneSession.Role.windowApplication.rawValue] as? [[String: Any]] else { return nil }
+        let entry = entries.first { $0["UISceneConfigurationName"] as? String == name } ?? entries.first
+        guard let className = entry?["UISceneDelegateClassName"] as? String, !className.isEmpty else { return nil }
+        let module = String(reflecting: type(of: appDelegate)).split(separator: ".").first.map(String.init)
+        let local = className.split(separator: ".").last.map(String.init) ?? className
+        // Swift's own type metadata knows "Module.Class" with or without the Objective-C runtime.
+        for candidate in [className, module.map { "\($0).\(local)" }].compactMap({ $0 }) {
+            if let type = _typeByName(candidate) as? any UISceneDelegate.Type { return type }
+        }
+        // UIKit would stop here; a page says why its window stays empty.
+        _WebStub.log("SwiftUI Web: the scene manifest names \(className), and no scene delegate type answers to it\(module.map { " or to \($0).\(local)" } ?? ""): the app gets no window scene delegate")
+        return nil
     }
 
     /// A new instance of the scene delegate class: through `NSObject`'s initializer with the
@@ -312,7 +344,11 @@ extension UIKitScene {
     /// URL the page opened with when there is one.
     public func connectWindowScene() {
         let scene = windowScene
-        guard sceneDelegate == nil, let type = sceneDelegateType, let delegate = Self.makeSceneDelegate(type) else { return }
+        guard sceneDelegate == nil, let type = sceneDelegateType else { return }
+        guard let delegate = Self.makeSceneDelegate(type) else {
+            _WebStub.log("SwiftUI Web: the scene delegate class \(String(reflecting: type)) could not be made: the app gets no window scene delegate")
+            return
+        }
         sceneDelegate = delegate
         scene.delegate = delegate
         let contexts: Set<UIOpenURLContext> = lastOpenedURL.flatMap { URL(string: $0) }.map { [UIOpenURLContext(url: $0)] } ?? []
@@ -396,6 +432,7 @@ extension UIKitScene {
             saveStateRestorationActivity()
             application.delegate?.applicationDidEnterBackground(application)
             NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: application)
+            saveControllerRestoration()
             return
         }
         if !previous.visible && hostIsVisible {

@@ -374,10 +374,17 @@ public enum _MemoryFiles {
     }
     public static func createDirectory(_ url: URL) {
         var path = url.path
+        var made: [String] = []
         while path != "/" && !path.isEmpty {
             directories.insert("file://" + (path.hasSuffix("/") ? path : path + "/"))
+            made.append(path)
             path = URL(fileURLWithPath: path).deletingLastPathComponent().path
         }
+        // The page's WASI file system (the runtime's in-memory "/"), where C code opens its files,
+        // gets the folders too: SQLite opens GRDB's database (BreadBuddy's
+        // Application Support/database/db.sqlite) in a folder FileManager made, as on a device.
+        // A folder that exists already, or a path WASI can't make, changes nothing here.
+        for folder in made.reversed() { _ = folder.withCString { mkdir($0, 0o755) } }
     }
     /// The files and directories directly under `url`.
     public static func contents(of url: URL) -> [URL] {

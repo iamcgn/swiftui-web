@@ -8,6 +8,7 @@ import SwiftUI
 import SwiftUIWebCore
 import SwiftUIWebHeadless
 import UIKitWebCore
+import Observation
 
 #if !os(WASI)
 @Suite(.serialized) @MainActor struct UIApplicationDelegateAdaptorTests {
@@ -48,6 +49,8 @@ import UIKitWebCore
         CountriesLike._resetInstance()
         _UIApplicationDelegateRegistry._reset()
         _appEnvironmentObjects.removeAll()
+        _appEnvironmentObservables.removeAll()
+        HarbourLike._resetInstance()
         let scene = UIKitScene.shared
         scene.hostIsVisible = true; scene.hostIsFocused = true
         scene.sceneDelegateType = nil; scene.disconnectWindowScene(); scene.removeAllWindows()
@@ -81,6 +84,47 @@ import UIKitWebCore
         runtime.flush()
         runtime.layout(in: CGSize(width: 320, height: 200))
         #expect(texts() == ["changed"])
+    }
+
+    // Harbour: the scene delegate its configuration names is `@Observable` and read with
+    // `@Environment(SceneDelegate.self)`, which SwiftUI allows without a modifier.
+    final class PlainAppDelegate: UIResponder, UIApplicationDelegate {
+        func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+            let config = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+            config.delegateClass = ObservableSceneDelegate.self
+            return config
+        }
+    }
+
+    @Observable final class ObservableSceneDelegate: UIResponder, UIWindowSceneDelegate {
+        var activeTab = "containers"
+        override init() { super.init() }
+    }
+
+    struct TabRoot: View {
+        @Environment(ObservableSceneDelegate.self) private var sceneDelegate
+        var body: some View { Text(sceneDelegate.activeTab) }
+    }
+
+    struct HarbourLike: App {
+        @UIApplicationDelegateAdaptor(PlainAppDelegate.self) var appDelegate
+        var body: some Scene { WindowGroup { TabRoot() } }
+    }
+
+    @Test func anObservableSceneDelegateReachesTheWindowsEnvironment() throws {
+        reset()
+        defer { reset() }
+        let runtime = Runtime()
+        runtime.textEngine = RecordedTextEngine(entries: [:])
+        runtime.mount(HarbourLike._rootView())
+        runtime.layout(in: CGSize(width: 320, height: 200))
+        let texts = { runtime.root.descendants(where: { $0 is TextNode }).compactMap { ($0 as? TextNode)?.view.resolvedString } }
+        #expect(texts() == ["containers"])
+        let delegate = try #require(UIKitScene.shared.sceneDelegate as? ObservableSceneDelegate)
+        delegate.activeTab = "stacks"
+        runtime.flush()
+        runtime.layout(in: CGSize(width: 320, height: 200))
+        #expect(texts() == ["stacks"])
     }
 
     @Test func thePagesVisibilityReachesTheSceneDelegate() {

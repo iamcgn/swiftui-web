@@ -69,6 +69,44 @@ enum AnimatableValue {
         return result
     }
 
+    /// A weighted sum of paths with the same elements, point by point; nil when their elements
+    /// differ in number or kind.
+    static func combinedPath(_ terms: [(Double, Path)]) -> Path? {
+        guard let head = terms.first?.1 else { return nil }
+        let count = head.elements.count
+        guard terms.allSatisfy({ $0.1.elements.count == count }) else { return nil }
+        func parts(_ element: Path.Element) -> (kind: Int, points: [CGPoint]) {
+            switch element {
+            case .move(let p): return (0, [p])
+            case .line(let p): return (1, [p])
+            case .quadCurve(let p, let c): return (2, [p, c])
+            case .curve(let p, let c1, let c2): return (3, [p, c1, c2])
+            case .closeSubpath: return (4, [])
+            }
+        }
+        var result = Path()
+        for index in 0..<count {
+            let kind = parts(head.elements[index]).kind
+            var points = [CGPoint](repeating: .zero, count: parts(head.elements[index]).points.count)
+            for (weight, path) in terms {
+                let element = parts(path.elements[index])
+                guard element.kind == kind else { return nil }
+                for (i, p) in element.points.enumerated() {
+                    points[i].x += CGFloat(weight) * p.x
+                    points[i].y += CGFloat(weight) * p.y
+                }
+            }
+            switch kind {
+            case 0: result.move(to: points[0])
+            case 1: result.addLine(to: points[0])
+            case 2: result.addQuadCurve(to: points[0], control: points[1])
+            case 3: result.addCurve(to: points[0], control1: points[1], control2: points[2])
+            default: result.closeSubpath()
+            }
+        }
+        return result
+    }
+
     /// A weighted sum of values of one kind, component by component (a colour's channels kept
     /// in 0…1 unless `clampsColors` is false, as for a spline's signed tangents, issue 1257),
     /// or nil for values of mixed kinds or an absent colour.
@@ -99,8 +137,28 @@ enum AnimatableValue {
                 .map { .transform(CGAffineTransform(a: $0[0], b: $0[1], c: $0[2], d: $0[3], tx: $0[4], ty: $0[5])) }
         case .transform3D:
             return sum { $0.layerTransform?.components }.map { .transform3D(LayerTransform(components: $0)) }
-        case .path, .colors:
-            return nil
+        case .path:
+            // Paths with the same elements add point by point (a spline through keyframe paths).
+            var paths: [(Double, Path)] = []
+            for (weight, value) in terms {
+                guard case .path(let path?) = value else { return nil }
+                paths.append((weight, path))
+            }
+            return combinedPath(paths).map { .path($0) }
+        case .colors(let head):
+            var lists: [[Double]] = []
+            for (_, value) in terms {
+                guard case .colors(let list) = value, list.count == head.count else { return nil }
+                lists.append(list.flatMap { [$0.red, $0.green, $0.blue, $0.alpha] })
+            }
+            var total = [Double](repeating: 0, count: head.count * 4)
+            for ((weight, _), channels) in zip(terms, lists) {
+                for index in total.indices { total[index] += weight * channels[index] }
+            }
+            func unit(_ v: Double) -> Double { clampsColors ? min(1, max(0, v)) : v }
+            return .colors((0..<head.count).map { i in
+                RGBA(red: unit(total[4 * i]), green: unit(total[4 * i + 1]), blue: unit(total[4 * i + 2]), alpha: unit(total[4 * i + 3]))
+            })
         case .numbers(let head):
             return sum { if case .numbers(let v) = $0, v.count == head.count { return v } else { return nil } }.map { .numbers($0) }
         case .color:
@@ -143,7 +201,7 @@ struct KeyframeSpline {
 }
 
 /// The layer properties that animate.
-enum AnimatableProperty: Hashable {
+enum AnimatableProperty: Hashable, CaseIterable {
     case position, bounds, opacity, backgroundColor, transform, cornerRadius, borderWidth, shadowOpacity, borderColor
     /// A shape layer's stroke window, line width and colours.
     case strokeStart, strokeEnd, lineWidth, fillColor, strokeColor
@@ -156,6 +214,9 @@ enum AnimatableProperty: Hashable {
     case lineDashPhase, lineDashPattern, miterLimit, zPosition, anchorPoint, contentsRect, shadowPath
     /// A transition's progress from its old picture to the new content (Layers/CATransition.swift).
     case transitionProgress
+    /// A replicator layer's step between copies: its delay, transform, first colour and the
+    /// colour offsets added per copy (Layers/CAReplicatorLayer.swift).
+    case instanceDelay, instanceTransform, instanceColor, instanceRedOffset, instanceGreenOffset, instanceBlueOffset, instanceAlphaOffset
 }
 
 /// The timing of an animation block.
@@ -270,6 +331,9 @@ final class UIViewAnimationGroup {
         var spline: KeyframeSpline? = nil
         /// An additive animation: the interpolated value is added to the model's.
         var additive = false
+        /// A cumulative animation (`CAPropertyAnimation.isCumulative`): each repeat carries on
+        /// from where the one before ended, the change of a whole cycle added once per cycle done.
+        var cumulative = false
     }
     private(set) var entries: [Entry] = []
     /// Scrubbing linearly (`UIViewPropertyAnimator.scrubsLinearly`): the curve is skipped.
@@ -548,8 +612,47 @@ final class UIViewAnimationGroup {
         } else {
             value = entry.from.interpolated(to: entry.to, eased)
         }
-        if entry.additive, let model { return model.adding(value) }
-        return value
+        var shown = value
+        if entry.cumulative {
+            let done = completedCycles(at: time)
+            if done > 0, let carried = Self.accumulated(value, start: entry.keyframes?.first?.1 ?? entry.from,
+                                                       end: entry.keyframes?.last?.1 ?? entry.to, cycles: done) {
+                shown = carried
+            }
+        }
+        if entry.additive, let model { return model.adding(shown) }
+        return shown
+    }
+
+    /// How many whole repeats have played when the clock reads `time` (an autoreversing pair
+    /// counts as one), for a cumulative animation.
+    func completedCycles(at time: Double) -> Double {
+        guard duration > 0, !playsBackwards else { return 0 }
+        let run: Double, ending: Bool
+        if !isFrozen, time >= delay + totalDuration {
+            run = totalDuration + timeOffset; ending = true
+        } else {
+            run = max(0, time - delay) + timeOffset; ending = false
+        }
+        let cycle = run / duration
+        var whole = cycle.rounded(.down)
+        if ending, cycle - whole == 0, cycle > 0 { whole -= 1 }
+        if autoreverses { whole = (whole / 2).rounded(.down) }
+        return max(0, whole)
+    }
+
+    /// `value` carried on by `cycles` whole cycles of the change from `start` to `end`;
+    /// transforms add their parts (turns, scales, translations), so a cumulative half turn
+    /// repeated turns on round.
+    static func accumulated(_ value: AnimatableValue, start: AnimatableValue, end: AnimatableValue, cycles: Double) -> AnimatableValue? {
+        func parts(_ v: AnimatableValue) -> AnimatableValue {
+            switch v {
+            // A component key path's value already holds its parts (turns past a whole one).
+            case .transform: return .transform3D(LayerTransform.decomposing(v.transform3D))
+            default: return v
+            }
+        }
+        return AnimatableValue.combination([(1, parts(value)), (cycles, parts(end)), (-cycles, parts(start))])
     }
 }
 

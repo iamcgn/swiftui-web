@@ -49,6 +49,9 @@ public struct State<Value>: DynamicProperty {
     @MainActor
     public mutating func _install(in node: ViewNode, slot: inout AnyObject?) {
         if let existing = slot as? StateBox<Value> {
+            // A representable's creation installs for a node of its own first; the real node
+            // takes the box over.
+            if existing.node !== node { existing._retarget(to: node) }
             box = existing
         } else {
             let created = StateBox(initialValue, node: node)
@@ -82,6 +85,9 @@ package final class StateBox<Value>: @unchecked Sendable {
     }
 
     package nonisolated(unsafe) private(set) weak var node: ViewNode?
+
+    /// The node told of writes from now on.
+    @MainActor package func _retarget(to node: ViewNode) { self.node = node }
 
     @MainActor
     package init(_ value: Value, node: ViewNode) {

@@ -1161,8 +1161,17 @@ extension Runtime {
     }
 
     public func advanceScrollAnimations(elapsed: Double) -> Bool {
-        animatingScrollNodes.removeAll { !$0.isMounted }
-        animatingScrollNodes = animatingScrollNodes.filter { $0.advance(elapsed: elapsed) }
+        // A step can reach back here (a scroll view's offset laying out a hosted UIKit view that
+        // advances its own frame, OldOS's home screen) or start another glide: the list is read
+        // into a copy first, never walked while it changes, and a nested call only reports.
+        guard !isAdvancingScrollAnimations else { return !animatingScrollNodes.isEmpty }
+        isAdvancingScrollAnimations = true
+        defer { isAdvancingScrollAnimations = false }
+        let nodes = animatingScrollNodes.filter(\.isMounted)
+        animatingScrollNodes = nodes
+        let still = nodes.filter { $0.advance(elapsed: elapsed) }
+        let started = animatingScrollNodes.filter { node in !nodes.contains { $0 === node } }
+        animatingScrollNodes = still + started
         return !animatingScrollNodes.isEmpty
     }
 

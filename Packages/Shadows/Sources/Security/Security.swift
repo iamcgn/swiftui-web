@@ -385,6 +385,16 @@ enum _Keychain {
         }
     }
 
+    /// The access group an item joins when it names none: as on iOS, the app's own, its team
+    /// prefix and bundle identifier (`AppIdentifierPrefix` when the Info.plist records it).
+    /// MakeItSo reads its team prefix back from an item's `kSecAttrAccessGroup`.
+    static var defaultAccessGroup: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let prefix = (info["AppIdentifierPrefix"] as? String).map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }
+            .flatMap { $0.isEmpty || $0.contains("$(") ? nil : $0 } ?? "SWIFTUIWEB"
+        return "\(prefix).\(Bundle.main.bundleIdentifier ?? "app.swiftuiweb")"
+    }
+
     /// What `SecItemCopyMatching` returns for an item: its data, its attributes, or both.
     static func result(for item: [String: Any], query: [String: Any]) -> AnyObject? {
         let wantsData = query[(kSecReturnData as String)] as? Bool ?? false
@@ -392,6 +402,7 @@ enum _Keychain {
         if wantsAttributes {
             var attributes = item
             if !wantsData { attributes[(kSecValueData as String)] = nil }
+            if attributes[(kSecAttrAccessGroup as String)] == nil { attributes[(kSecAttrAccessGroup as String)] = defaultAccessGroup }
             return attributes as AnyObject
         }
         if wantsData { return (item[(kSecValueData as String)] as? Data ?? Data()) as AnyObject }
@@ -405,10 +416,13 @@ enum _Keychain {
 /// Adds one or more items to a keychain.
 @discardableResult
 public func SecItemAdd(_ attributes: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus {
-    let attributes = _cfEntries(attributes)
+    var attributes = _cfEntries(attributes)
     guard attributes[(kSecClass as String)] is String else { return errSecParam }
+    // An item stored before items got a default group is the same item.
+    let ungrouped = attributes[(kSecAttrAccessGroup as String)] == nil ? _Keychain.identity(of: attributes) : nil
+    if ungrouped != nil { attributes[(kSecAttrAccessGroup as String)] = _Keychain.defaultAccessGroup }
     let id = _Keychain.identity(of: attributes)
-    if _Keychain.read(id) != nil { return errSecDuplicateItem }
+    if _Keychain.read(id) != nil || ungrouped.map({ _Keychain.read($0) != nil }) == true { return errSecDuplicateItem }
     var item: [String: Any] = [:]
     for (key, value) in attributes where !key.hasPrefix("r_") && key != (kSecMatchLimit as String) {
         item[key] = value
