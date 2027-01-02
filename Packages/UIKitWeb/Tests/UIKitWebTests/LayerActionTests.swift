@@ -301,6 +301,28 @@ import UIKit
         parent.replaceSublayer(middle, with: CALayer())   // not a sublayer: nothing changes
         #expect(parent.sublayers?.count == 3)
     }
+
+    /// A layer that replaces another in a painted tree is asked for `kCATransition` (the older
+    /// Core Animation Programming Guide's event for replaceSublayer(_:with:)), after onOrderIn;
+    /// in a tree not yet painted it isn't.
+    @Test func aReplacingLayerIsAskedForTheTransition() {
+        let (scene, host, old) = actionHost()
+        let replacement = CALayer()
+        replacement.frame = old.frame
+        let fade = CATransition()
+        fade.duration = 1
+        replacement.actions = [kCATransition: fade]
+        host.layer.replaceSublayer(old, with: replacement)
+        #expect(replacement.animation(forKey: kCATransition) is CATransition)
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(replacement.animationKeys() == [kCATransition])
+
+        let unpainted = CALayer(), before = CALayer(), after = CALayer()
+        after.actions = [kCATransition: CATransition()]
+        unpainted.addSublayer(before)
+        unpainted.replaceSublayer(before, with: after)
+        #expect(after.animation(forKey: kCATransition) == nil)
+    }
 }
 
 @Suite @MainActor struct LayerStyleTests {

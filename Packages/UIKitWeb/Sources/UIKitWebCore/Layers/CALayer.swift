@@ -796,6 +796,7 @@ open class CALayer: CALayerBase {
         guard oldLayer !== newLayer, let index = storedSublayers?.firstIndex(where: { $0 === oldLayer }) else { return }
         oldLayer.removeFromSuperlayer()
         insertSublayer(newLayer, at: UInt32(min(index, storedSublayers?.count ?? 0)))
+        newLayer.replacedIn()
     }
 
     open func removeFromSuperlayer() {
