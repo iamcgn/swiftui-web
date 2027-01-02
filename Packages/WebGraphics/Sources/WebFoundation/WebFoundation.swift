@@ -20,13 +20,13 @@
 // declares its own `#Predicate`). Operator methods are found through a module's own lookup
 // table, which a name-by-name re-export leaves closed: EssentialsOperators.swift declares the
 // ones FoundationEssentials gives its types beyond the standard library's protocols.
+// The byte protocols (ContiguousBytes, DataProtocol, MutableDataProtocol) are declared here
+// instead (ByteProtocols.swift): a conformance to FoundationEssentials' links its Data.
 #if os(WASI)
 @_exported import typealias FoundationEssentials.AttributeScopeCodableConfiguration
 @_exported import typealias FoundationEssentials.CocoaError
 @_exported import typealias FoundationEssentials.CodableConfiguration
 @_exported import typealias FoundationEssentials.CodableWithConfiguration
-@_exported import protocol FoundationEssentials.ContiguousBytes
-@_exported import protocol FoundationEssentials.DataProtocol
 @_exported import typealias FoundationEssentials.Date
 @_exported import typealias FoundationEssentials.Decimal
 @_exported import protocol FoundationEssentials.DecodableWithConfiguration
@@ -37,7 +37,6 @@
 @_exported import protocol FoundationEssentials.EncodingConfigurationProviding
 @_exported import protocol FoundationEssentials.FileManagerDelegate
 @_exported import typealias FoundationEssentials.FileProtectionType
-@_exported import protocol FoundationEssentials.MutableDataProtocol
 @_exported import typealias FoundationEssentials.OperatingSystemVersion
 @_exported import typealias FoundationEssentials.POSIXError
 @_exported import typealias FoundationEssentials.PredicateBindings
