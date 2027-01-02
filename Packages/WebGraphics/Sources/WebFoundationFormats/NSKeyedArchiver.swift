@@ -312,14 +312,15 @@ public final class NSKeyedArchiver: NSCoder {
 }
 
 extension NSKeyedArchiver {
-    /// What to encode for `object`: the delegate's answer, asked once for each object.
+    /// What to encode for `object`: the delegate's answer, asked once for each object. Apple's
+    /// Foundation (macOS 27) sends no `archiver(_:willReplace:withObject:)` for a replacement the
+    /// delegate itself returns, only `didEncode` with the replacement, so neither does this one.
     fileprivate func replacement(for object: Any) -> Any? {
         guard let delegate else { return object }
         if type(of: object) is AnyClass {
             let instance = object as AnyObject
             if let known = replacements[ObjectIdentifier(instance)] { return known.replacement }
             let answer = delegate.archiver(self, willEncode: object)
-            if _unwrapped(answer).map({ !(($0 as AnyObject) === instance) }) ?? true { delegate.archiver(self, willReplace: object, withObject: answer) }
             replacements[ObjectIdentifier(instance)] = (instance, answer)
             return _unwrapped(answer)
         }

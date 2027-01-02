@@ -201,6 +201,21 @@ import Foundation
 
     private static let size = CGSize(width: 300, height: 400)
 
+    /// A UIKit font brings its design, slant and tabular figures into SwiftUI, as the same
+    /// font does on iOS.
+    @Test func aUIFontKeepsItsDesignAndTraits() {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let mono = Font(UIFont.monospacedSystemFont(ofSize: 13, weight: .semibold)).resolve(in: environment)
+        #expect(mono.family == "system-monospaced" && mono.size == 13 && mono.weight == .semibold)
+        let italic = Font(UIFont.italicSystemFont(ofSize: 15)).resolve(in: environment)
+        #expect(italic.italic && italic.size == 15)
+        let digits = Font(UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)).resolve(in: environment)
+        #expect(digits.tabularDigits && !digits.italic)
+        let plain = Font(UIFont.systemFont(ofSize: 17)).resolve(in: environment)
+        #expect(plain.family == "system" && !plain.italic && !plain.tabularDigits)
+    }
+
     private func runtime(_ model: Model) -> Runtime {
         var environment = EnvironmentValues()
         environment.platformProfile = .iOS

@@ -134,6 +134,8 @@ open class CAEmitterCell {
     open var repeatCount: Float = 0
     open var repeatDuration: Double = 0
     open var autoreverses = false
+    /// What the cell shows outside its active time: kept, as a cell emits only in that time.
+    open var fillMode: CAMediaTimingFillMode = .removed
 
     public init() {}
 
@@ -607,3 +609,5 @@ struct EmitterRandom {
     /// A number in -1..<1.
     mutating func signed() -> Float { unit() * 2 - 1 }
 }
+
+extension CAEmitterCell: CAMediaTiming {}

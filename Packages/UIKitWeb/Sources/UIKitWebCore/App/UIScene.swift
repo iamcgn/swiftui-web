@@ -5,7 +5,10 @@
 // `UIApplication.sceneDelegateType` (what the scene manifest names in UIKit) is created and
 // connected at launch; `UIWindow(windowScene:)` joins the scene. Feedback generators are no-ops:
 // a page has no haptics.
-import WebFoundation   // Foundation everywhere, and _WebStub's console line
+import WebFoundation   // and _WebStub's console line
+#if !os(WASI)
+import Foundation
+#endif
 
 /// An object that represents one instance of the app's UI.
 @preconcurrency @MainActor
@@ -106,11 +109,17 @@ public struct UISceneError: Error, Hashable, Sendable {
     public static var geometryRequestDenied: Code { .geometryRequestDenied }
 }
 
-/// A scene's session: its role and identity.
-public final class UISceneSession: Sendable {
+/// A scene's session: its role and identity, and what the scene saved to be restored with.
+public final class UISceneSession: @unchecked Sendable {
     public let persistentIdentifier: String
     public let role: UISceneSession.Role
     public let configuration: UISceneConfiguration
+    /// The activity the scene's delegate last gave to restore the scene with
+    /// (`UISceneDelegate.stateRestorationActivity(for:)`), kept with the page's defaults, so a
+    /// scene that connects after the page reloads finds it here.
+    public internal(set) var stateRestorationActivity: NSUserActivity?
+    /// What the app keeps with the session.
+    public var userInfo: [String: Any]?
 
     public init(persistentIdentifier: String = "main", role: Role = .windowApplication, configuration: UISceneConfiguration = UISceneConfiguration(name: "Default Configuration")) {
         self.persistentIdentifier = persistentIdentifier
@@ -177,6 +186,10 @@ public protocol UISceneDelegate: AnyObject {
     func sceneWillEnterForeground(_ scene: UIScene)
     func sceneDidEnterBackground(_ scene: UIScene)
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>)
+    /// The activity to restore the scene with, asked when the scene goes to the background.
+    func stateRestorationActivity(for scene: UIScene) -> NSUserActivity?
+    /// The scene connected with a saved activity: the app restores what it was showing.
+    func scene(_ scene: UIScene, restoreInteractionStateWith stateRestorationActivity: NSUserActivity)
 }
 
 extension UISceneDelegate {
@@ -187,6 +200,8 @@ extension UISceneDelegate {
     public func sceneWillEnterForeground(_ scene: UIScene) {}
     public func sceneDidEnterBackground(_ scene: UIScene) {}
     public func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {}
+    public func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? { nil }
+    public func scene(_ scene: UIScene, restoreInteractionStateWith stateRestorationActivity: NSUserActivity) {}
 }
 
 /// A window scene's delegate keeps the scene's window (optional, as UIKit's: a delegate that
@@ -335,8 +350,15 @@ extension UIKitScene {
         sceneDelegate = delegate
         scene.delegate = delegate
         let contexts: Set<UIOpenURLContext> = lastOpenedURL.flatMap { URL(string: $0) }.map { [UIOpenURLContext(url: $0)] } ?? []
+        // What the scene saved before the page last went away (App/StateRestoration.swift).
+        if scene.session.stateRestorationActivity == nil {
+            scene.session.stateRestorationActivity = Self.savedRestorationActivity(for: scene.session)
+        }
         NotificationCenter.default.post(name: UIScene.willConnectNotification, object: scene)
         delegate.scene(scene, willConnectTo: scene.session, options: UIScene.ConnectionOptions(urlContexts: contexts))
+        if let activity = scene.session.stateRestorationActivity {
+            delegate.scene(scene, restoreInteractionStateWith: activity)
+        }
         if let windowed = delegate as? any UIWindowSceneDelegate, let window = windowed.window, !windows.contains(where: { $0 === window }) {
             window.makeKeyAndVisible()
         }
@@ -405,6 +427,7 @@ extension UIKitScene {
             windowScene.activationState = .background
             sceneDelegate?.sceneDidEnterBackground(windowScene)
             NotificationCenter.default.post(name: UIScene.didEnterBackgroundNotification, object: windowScene)
+            saveStateRestorationActivity()
             application.delegate?.applicationDidEnterBackground(application)
             NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: application)
             return

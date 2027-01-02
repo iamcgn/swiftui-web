@@ -10,6 +10,9 @@ public final class UIColor: UIObjectBase, @unchecked Sendable {
     /// The colour in the light and dark appearances.
     public let light: RGBA
     public let dark: RGBA
+    /// The dark value at the elevated level (a sheet or popover in the dark appearance), where
+    /// it differs; nil keeps `dark`. Read by `resolvedColor(with:)`.
+    var elevatedDark: RGBA?
 
     public init(_light light: RGBA, _dark dark: RGBA) {
         self.light = light
@@ -37,7 +40,16 @@ public final class UIColor: UIObjectBase, @unchecked Sendable {
     public convenience init(dynamicProvider: (UITraitCollection) -> UIColor) {
         let light = dynamicProvider(UITraitCollection(userInterfaceStyle: .light))
         let dark = dynamicProvider(UITraitCollection(userInterfaceStyle: .dark))
+        let elevated = dynamicProvider(UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceStyle: .dark), UITraitCollection(userInterfaceLevel: .elevated)]))
         self.init(_light: light.light, _dark: dark.dark)
+        let elevatedValue = elevated.elevatedDark ?? elevated.dark
+        if elevatedValue != dark.dark { elevatedDark = elevatedValue }
+    }
+
+    /// The colour with a dark value of its own at the elevated level.
+    func elevated(_ dark: RGBA) -> UIColor {
+        elevatedDark = dark
+        return self
     }
 
     /// A colour that tiles an image, as UIKit's does (OldOS's keyboard backgrounds). The tile is
@@ -112,7 +124,8 @@ public final class UIColor: UIObjectBase, @unchecked Sendable {
 
     /// The colour for a trait collection's appearance.
     public func resolvedColor(with traitCollection: UITraitCollection) -> UIColor {
-        UIColor(rgba(for: traitCollection.userInterfaceStyle))
+        if traitCollection.userInterfaceStyle == .dark, traitCollection.userInterfaceLevel == .elevated, let elevatedDark { return UIColor(elevatedDark) }
+        return UIColor(rgba(for: traitCollection.userInterfaceStyle))
     }
 
     /// The display value for an appearance.
@@ -212,12 +225,14 @@ public final class UIColor: UIObjectBase, @unchecked Sendable {
     public static let link = UIColor(_light: RGBA(r: 0, g: 104, b: 218), _dark: RGBA(r: 65, g: 156, b: 255))
     public static let separator = UIColor(_light: RGBA(r: 0, g: 0, b: 0, a: 25.0 / 255), _dark: RGBA(r: 255, g: 255, b: 255, a: 25.0 / 255))
     public static let opaqueSeparator = UIColor(_light: RGBA(r: 198, g: 198, b: 200), _dark: RGBA(r: 56, g: 56, b: 58))
-    public static let systemBackground = UIColor(_light: .white, _dark: .black)
-    public static let secondarySystemBackground = UIColor(_light: RGBA(r: 242, g: 242, b: 247), _dark: RGBA(r: 28, g: 28, b: 30))
-    public static let tertiarySystemBackground = UIColor(_light: .white, _dark: RGBA(r: 44, g: 44, b: 46))
-    public static let systemGroupedBackground = UIColor(_light: RGBA(r: 242, g: 242, b: 247), _dark: .black)
-    public static let secondarySystemGroupedBackground = UIColor(_light: .white, _dark: RGBA(r: 28, g: 28, b: 30))
-    public static let tertiarySystemGroupedBackground = UIColor(_light: RGBA(r: 242, g: 242, b: 247), _dark: RGBA(r: 44, g: 44, b: 46))
+    /// The grounds; at the elevated level (a sheet in the dark) each is a step lighter, as
+    /// UIKit's are: 28, 44 and 58 grey.
+    public static let systemBackground = UIColor(_light: .white, _dark: .black).elevated(RGBA(r: 28, g: 28, b: 30))
+    public static let secondarySystemBackground = UIColor(_light: RGBA(r: 242, g: 242, b: 247), _dark: RGBA(r: 28, g: 28, b: 30)).elevated(RGBA(r: 44, g: 44, b: 46))
+    public static let tertiarySystemBackground = UIColor(_light: .white, _dark: RGBA(r: 44, g: 44, b: 46)).elevated(RGBA(r: 58, g: 58, b: 60))
+    public static let systemGroupedBackground = UIColor(_light: RGBA(r: 242, g: 242, b: 247), _dark: .black).elevated(RGBA(r: 28, g: 28, b: 30))
+    public static let secondarySystemGroupedBackground = UIColor(_light: .white, _dark: RGBA(r: 28, g: 28, b: 30)).elevated(RGBA(r: 44, g: 44, b: 46))
+    public static let tertiarySystemGroupedBackground = UIColor(_light: RGBA(r: 242, g: 242, b: 247), _dark: RGBA(r: 44, g: 44, b: 46)).elevated(RGBA(r: 58, g: 58, b: 60))
     public static let systemFill = UIColor(_light: RGBA(r: 120, g: 120, b: 128, a: 0.2), _dark: RGBA(r: 120, g: 120, b: 128, a: 0.36))
     public static let secondarySystemFill = UIColor(_light: RGBA(r: 120, g: 120, b: 128, a: 0.16), _dark: RGBA(r: 120, g: 120, b: 128, a: 0.32))
     public static let tertiarySystemFill = UIColor(_light: RGBA(r: 118, g: 118, b: 128, a: 0.12), _dark: RGBA(r: 118, g: 118, b: 128, a: 0.24))

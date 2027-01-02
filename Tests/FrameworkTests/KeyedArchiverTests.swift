@@ -86,15 +86,26 @@ final class RedactingDelegate: NSObject, NSKeyedArchiverDelegate {
     var finished = false
     var replaced = 0
     func archiver(_ archiver: NSKeyedArchiver, willEncode object: Any) -> Any? {
+        calls.append("willEncode \(Self.name(object))")
         guard let note = object as? ArchivedNote, note.title == "secret" else { return object }
         return ArchivedNote(title: "public", count: note.count, pinned: note.pinned, ratio: note.ratio, tags: [],
                             created: note.created, sizes: [:], child: nil)
     }
-    func archiver(_ archiver: NSKeyedArchiver, willReplace object: Any?, withObject newObject: Any?) { replaced += 1 }
-    func archiverDidFinish(_ archiver: NSKeyedArchiver) { finished = true }
+    /// Every callback in the order the archiver sent it.
+    var calls: [String] = []
+    func archiver(_ archiver: NSKeyedArchiver, willReplace object: Any?, withObject newObject: Any?) {
+        replaced += 1
+        calls.append("willReplace \(Self.name(object)) with \(Self.name(newObject))")
+    }
+    func archiverDidFinish(_ archiver: NSKeyedArchiver) { finished = true; calls.append("didFinish") }
     // Linux's Foundation has no defaults for these.
-    func archiver(_ archiver: NSKeyedArchiver, didEncode object: Any?) {}
-    func archiverWillFinish(_ archiver: NSKeyedArchiver) {}
+    func archiver(_ archiver: NSKeyedArchiver, didEncode object: Any?) { calls.append("didEncode \(Self.name(object))") }
+    func archiverWillFinish(_ archiver: NSKeyedArchiver) { calls.append("willFinish") }
+    static func name(_ object: Any?) -> String {
+        guard let object else { return "nil" }
+        if let note = object as? ArchivedNote { return "note(\(note.title))" }
+        return String(describing: type(of: object))
+    }
 }
 
 /// Reads an archived class it no longer has under another, and marks what it decodes.
@@ -253,13 +264,16 @@ final class RenamingDelegate: NSObject, NSKeyedUnarchiverDelegate {
         archiver.delegate = delegate
         archiver.encode(secret, forKey: NSKeyedArchiveRootObjectKey)
         archiver.finishEncoding()
+        // The callbacks in order, printed so a Mac run shows what Apple's Foundation sends.
+        print("ARCHIVER-DELEGATE-CALLS:", delegate.calls.joined(separator: " | "))
         #expect((try unarchived(archiver.encodedData) as? ArchivedNote)?.title == "public")
-        // The web's archiver tells its delegate of the replacement and the finish, as Apple's
-        // documentation has it; macOS's Foundation doesn't send both here, so only the
-        // replacement itself is held to it there.
-        #if os(WASI)
-        #expect(delegate.finished && delegate.replaced >= 1)
-        #endif
+        #expect(delegate.finished, "archiverDidFinish")
+        // What Apple's Foundation sent on macOS 27 (PR 1624's Mac run): willEncode for the
+        // secret note, the callbacks of the replacement's own values, didEncode with the
+        // replacement, then willFinish and didFinish. No willReplace for the delegate's own answer.
+        #expect(delegate.calls.first == "willEncode note(secret)", "the first callback")
+        #expect(Array(delegate.calls.suffix(3)) == ["didEncode note(public)", "willFinish", "didFinish"], "the last callbacks")
+        #expect(delegate.replaced == 0, "no archiver(_:willReplace:withObject:) for the delegate's own replacement")
     }
     #endif
 

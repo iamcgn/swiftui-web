@@ -437,6 +437,8 @@ class SourceEdits(unittest.TestCase):
             for edit in app.get("source_edits") or []:
                 self.assertTrue(app.get("ref"), f"{app['name']}: an edited app is pinned, so its text stays put")
                 self.assertTrue(edit["why"] and edit["old"] != edit["new"], app["name"])
+
+
 class EmptyPackagesClaimNothing(unittest.TestCase):
     def test_a_manifest_without_targets_leaves_its_folder_to_the_app(self):
         packages = [

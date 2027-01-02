@@ -6,7 +6,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SDK="swift-$(cat "$here/../../.swift-version")-RELEASE_wasm-objc-int64"
 case "$(uname -s)-$(uname -m)" in
-  Linux-x86_64) RELEASE=linux-1; HOST=linux-x86_64; CHECKSUM=f1247a97a7d9e61af55b715d8529c47627e99f9bda9f821258de986a252d9633;;
+  Linux-x86_64) RELEASE=linux-2; HOST=linux-x86_64; CHECKSUM=51bed00efb1cea1e44324c21018262e7cc5f25e5a8f5c14f35cecea195568749;;
   *) echo "error: $SDK is released for Linux x86_64 hosts only so far" >&2; exit 1;;
 esac
 URL="https://github.com/iamcgn/swift-objc-wasm/releases/download/$RELEASE/$SDK-$HOST.artifactbundle.tar.gz"

@@ -51,6 +51,18 @@ private struct Pan: UIGestureRecognizerRepresentable {
     }
 }
 
+/// A tap that reads the view's environment as it is made, updated and acts.
+private struct EnvironmentTap: UIGestureRecognizerRepresentable {
+    let log: Log
+    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
+        log.events.append("make \(context.environment.layoutDirection == .rightToLeft ? "rtl" : "ltr")")
+        return UITapGestureRecognizer()
+    }
+    func updateUIGestureRecognizer(_ recognizer: UITapGestureRecognizer, context: Context) {
+        log.events.append("update \(context.environment.layoutDirection == .rightToLeft ? "rtl" : "ltr")")
+    }
+}
+
 @Observable @MainActor private final class Model { var tint = Color.red }
 
 private struct Panned: View {
@@ -114,6 +126,19 @@ private struct Panned: View {
         r.pointerMoved(to: CGPoint(x: 110, y: 50), time: 0.1)
         r.pointerUp(at: CGPoint(x: 110, y: 50), time: 0.2)
         #expect(log.events.count == 2)
+    }
+}
+@Suite @MainActor struct GestureRecognizerEnvironmentTests {
+    /// The context carries the view's environment, when the recognizer is made and on each
+    /// update.
+    @Test func theContextCarriesTheViewsEnvironment() {
+        let log = Log()
+        let runtime = Runtime()
+        runtime.mount(Color.red.frame(width: 40, height: 20).gesture(EnvironmentTap(log: log))
+            .environment(\.layoutDirection, .rightToLeft))
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        #expect(log.events.first == "make rtl", "\(log.events)")
+        #expect(log.events.contains("update rtl"), "\(log.events)")
     }
 }
 #endif
