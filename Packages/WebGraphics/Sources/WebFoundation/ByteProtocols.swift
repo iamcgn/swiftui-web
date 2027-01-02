@@ -13,16 +13,30 @@ public protocol ContiguousBytes {
     func withUnsafeBytes<R>(_ body: (UnsafeRawBufferPointer) throws -> R) rethrows -> R
 }
 
-/// A collection of bytes made of one or more contiguous regions.
+/// A collection of bytes made of one or more contiguous regions. The searches and copies are
+/// requirements with default implementations, as Apple's are, so a conformer's own versions
+/// are what generic code calls.
 public protocol DataProtocol: RandomAccessCollection where Element == UInt8, SubSequence: DataProtocol {
     /// The regions of contiguous bytes that make up the collection, in order.
     associatedtype Regions: BidirectionalCollection
         where Regions.Element: DataProtocol & ContiguousBytes, Regions.Element.SubSequence: ContiguousBytes
     var regions: Regions { get }
+
+    func firstRange<D: DataProtocol, R: RangeExpression>(of data: D, in range: R) -> Range<Index>? where R.Bound == Index
+    func lastRange<D: DataProtocol, R: RangeExpression>(of data: D, in range: R) -> Range<Index>? where R.Bound == Index
+
+    @discardableResult func copyBytes(to pointer: UnsafeMutableRawBufferPointer) -> Int
+    @discardableResult func copyBytes<DestinationType>(to pointer: UnsafeMutableBufferPointer<DestinationType>) -> Int
+    @discardableResult func copyBytes(to pointer: UnsafeMutableRawBufferPointer, count: Int) -> Int
+    @discardableResult func copyBytes<DestinationType>(to pointer: UnsafeMutableBufferPointer<DestinationType>, count: Int) -> Int
+    @discardableResult func copyBytes<R: RangeExpression>(to pointer: UnsafeMutableRawBufferPointer, from range: R) -> Int where R.Bound == Index
+    @discardableResult func copyBytes<DestinationType, R: RangeExpression>(to pointer: UnsafeMutableBufferPointer<DestinationType>, from range: R) -> Int where R.Bound == Index
 }
 
 /// A byte collection that can be changed in place and resized.
-public protocol MutableDataProtocol: DataProtocol, MutableCollection, RangeReplaceableCollection {}
+public protocol MutableDataProtocol: DataProtocol, MutableCollection, RangeReplaceableCollection {
+    mutating func resetBytes<R: RangeExpression>(in range: R) where R.Bound == Index
+}
 
 extension DataProtocol {
     /// The first range of `data` in the collection, if it appears.
@@ -68,20 +82,59 @@ extension DataProtocol {
     }
 
     /// Copies as many bytes as fit into `pointer`, returning how many were copied.
-    @discardableResult
     @_disfavoredOverload
+    @discardableResult
     public func copyBytes(to pointer: UnsafeMutableRawBufferPointer) -> Int {
         copyBytes(to: pointer, count: pointer.count)
     }
 
-    /// Copies up to `count` bytes into `pointer`, returning how many were copied.
-    @discardableResult
+    /// Copies as many bytes as fit into the typed buffer, returning how many were copied.
     @_disfavoredOverload
+    @discardableResult
+    public func copyBytes<DestinationType>(to pointer: UnsafeMutableBufferPointer<DestinationType>) -> Int {
+        let raw = UnsafeMutableRawBufferPointer(pointer)
+        return copyBytes(to: raw, count: raw.count)
+    }
+
+    /// Copies up to `count` bytes into `pointer`, returning how many were copied.
+    @_disfavoredOverload
+    @discardableResult
     public func copyBytes(to pointer: UnsafeMutableRawBufferPointer, count: Int) -> Int {
+        _copyBytes(to: pointer, count: count, from: startIndex..<endIndex)
+    }
+
+    /// Copies up to `count` bytes into the typed buffer, returning how many were copied.
+    @_disfavoredOverload
+    @discardableResult
+    public func copyBytes<DestinationType>(to pointer: UnsafeMutableBufferPointer<DestinationType>, count: Int) -> Int {
+        copyBytes(to: UnsafeMutableRawBufferPointer(pointer), count: count)
+    }
+
+    /// Copies the bytes in `range` that fit into `pointer`, returning how many were copied.
+    @_disfavoredOverload
+    @discardableResult
+    public func copyBytes<R: RangeExpression>(to pointer: UnsafeMutableRawBufferPointer, from range: R) -> Int where R.Bound == Index {
+        _copyBytes(to: pointer, count: Int.max, from: range.relative(to: self))
+    }
+
+    /// Copies the bytes in `range` that fit into the typed buffer, returning how many were copied.
+    @_disfavoredOverload
+    @discardableResult
+    public func copyBytes<DestinationType, R: RangeExpression>(to pointer: UnsafeMutableBufferPointer<DestinationType>, from range: R) -> Int where R.Bound == Index {
+        _copyBytes(to: UnsafeMutableRawBufferPointer(pointer), count: Int.max, from: range.relative(to: self))
+    }
+
+    /// The copies' one implementation: the bytes of `range`, no more than `count` of them and
+    /// no more than the buffer holds (a typed buffer counts in bytes). The copies without a
+    /// range go through `copyBytes(to:count:)`, so a conformer's own version of it serves them.
+    private func _copyBytes(to pointer: UnsafeMutableRawBufferPointer, count: Int, from range: Range<Index>) -> Int {
         var copied = 0
-        for byte in prefix(Swift.min(count, pointer.count)) {
-            pointer[copied] = byte
+        let limit = Swift.min(count, pointer.count)
+        var position = range.lowerBound
+        while copied < limit, position < range.upperBound {
+            pointer[copied] = self[position]
             copied += 1
+            formIndex(after: &position)
         }
         return copied
     }
@@ -161,8 +214,15 @@ extension Slice: ContiguousBytes where Base == UnsafeRawBufferPointer {
         try body(UnsafeRawBufferPointer(rebasing: self))
     }
 }
-// A raw buffer is not a DataProtocol here: its SubSequence, Slice, would have to be one, and
-// FoundationEssentials' own Slice.Regions (for its protocol), in view in this module, collides
-// with any Regions a conformance names. Generic code reads a raw buffer through ContiguousBytes
-// or as a collection of bytes.
+extension UnsafeRawBufferPointer: DataProtocol {
+    @_disfavoredOverload
+    public var regions: CollectionOfOne<UnsafeRawBufferPointer> { CollectionOfOne(self) }
+}
+// A raw buffer's slice: its regions are an array of the one slice, the same type as
+// FoundationEssentials' own Slice.Regions, which is in view in this module and is what the
+// associated type resolves to.
+extension Slice: DataProtocol where Base == UnsafeRawBufferPointer {
+    @_disfavoredOverload
+    public var regions: [Slice<UnsafeRawBufferPointer>] { [self] }
+}
 #endif

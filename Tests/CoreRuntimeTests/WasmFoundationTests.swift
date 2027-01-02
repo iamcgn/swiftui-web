@@ -39,6 +39,24 @@ import WebCombine
     private func first<D: DataProtocol>(of needle: [UInt8], in data: D) -> Range<D.Index>? { data.firstRange(of: needle) }
     private func last<D: DataProtocol>(of needle: [UInt8], in data: D) -> Range<D.Index>? { data.lastRange(of: needle) }
     private func copy<D: DataProtocol>(_ data: D, to buffer: UnsafeMutableRawBufferPointer) -> Int { data.copyBytes(to: buffer) }
+    private func copySelected<D: DataProtocol>(_ source: D, into dest: UnsafeMutableRawBufferPointer, from range: Range<D.Index>) -> Int {
+        source.copyBytes(to: dest, from: range)
+    }
+    private func copyTyped<D: DataProtocol>(_ source: D, into dest: UnsafeMutableBufferPointer<UInt8>) -> Int {
+        source.copyBytes(to: dest, count: dest.count)
+    }
+    private func countBytes<D: DataProtocol>(_ data: D) -> Int { data.count }
+
+    /// A conformer with a copy of its own: generic code reaches it through the requirement.
+    struct Counted: DataProtocol {
+        var bytes: [UInt8]
+        var startIndex: Int { bytes.startIndex }
+        var endIndex: Int { bytes.endIndex }
+        subscript(position: Int) -> UInt8 { bytes[position] }
+        subscript(bounds: Range<Int>) -> ArraySlice<UInt8> { bytes[bounds] }
+        var regions: CollectionOfOne<[UInt8]> { CollectionOfOne(bytes) }
+        func copyBytes(to pointer: UnsafeMutableRawBufferPointer, count: Int) -> Int { -1 }
+    }
     private func firstByte<C: ContiguousBytes>(_ bytes: C) -> UInt8? { bytes.withUnsafeBytes { $0.first } }
     private func zeroed<M: MutableDataProtocol>(_ data: M) -> M where M.Index == Int {
         var data = data
@@ -60,6 +78,17 @@ import WebCombine
         #expect(rawFirsts.0 == 1 && rawFirsts.1 == 3)
         var into = [UInt8](repeating: 0, count: 3)
         let copiedRaw = into.withUnsafeMutableBytes { copy(bytes, to: $0) }
+        // Every copy generic code reaches: from a range that starts past the first byte, into a
+        // typed buffer with a count, and a conformer's own copy through the requirement.
+        var picked = [UInt8](repeating: 0, count: 4)
+        let selected = picked.withUnsafeMutableBytes { copySelected(bytes, into: $0, from: 2..<5) }
+        var typed = [UInt8](repeating: 0, count: 2)
+        let typedCount = typed.withUnsafeMutableBufferPointer { copyTyped(bytes[1...], into: $0) }
+        var unused = [UInt8](repeating: 0, count: 2)
+        let own = unused.withUnsafeMutableBytes { copy(Counted(bytes: [5, 6]), to: $0) }
+        #expect(selected == 3 && picked == [3, 2, 3, 0] && typedCount == 2 && typed == [2, 3] && own == -1)
+        let rawCount = bytes.withUnsafeBytes { countBytes($0) + countBytes($0[1...]) }
+        #expect(rawCount == 9)
         #expect(copiedRaw == 3 && into == [1, 2, 3] && firstByte(CollectionOfOne(UInt8(7))) == 7 && firstByte(EmptyCollection<UInt8>()) == nil)
         // An anchored search only matches at the range's start, or its end going backwards.
         #expect(data.range(of: Data([20]), options: .anchored) == nil && data.range(of: Data([10]), options: .anchored) == 0..<1)
