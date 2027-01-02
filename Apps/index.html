@@ -2,6 +2,7 @@
 <html data-wasm-bytes="" data-wasm="" data-app="">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>App — SwiftUIWeb</title>
+<link rel="license" href="./LICENSES.txt">
 <style>
 html,body{margin:0;height:100%;background:#fff;overflow:hidden;overscroll-behavior:none}
 #app{position:relative;width:100%;height:100%}
@@ -15,10 +16,11 @@ html,body{margin:0;height:100%;background:#fff;overflow:hidden;overscroll-behavi
 @keyframes slide{from{left:-40%}to{left:100%}}
 #loading .status{font-size:13px;color:#6e6e73;font-variant-numeric:tabular-nums;min-height:1.4em}
 #loading.failed .fill{background:#d0342c}
+#loading .licences{position:absolute;bottom:16px;font-size:12px;color:#6e6e73;text-decoration:none}
 @media (prefers-color-scheme: dark){html,body{background:#17171c}#loading{background:#17171c;color:#f2f2f5}#loading .bar{background:rgba(255,255,255,.12)}#loading .status{color:#9a9aa3}}
 </style></head>
 <body><div id="app"></div>
-<div id="loading" role="status" aria-live="polite"><div class="name"></div><div class="bar"><div class="fill indeterminate"></div></div><div class="status">Loading…</div></div>
+<div id="loading" role="status" aria-live="polite"><div class="name"></div><div class="bar"><div class="fill indeterminate"></div></div><div class="status">Loading…</div><a class="licences" href="./LICENSES.txt">Open-source licences</a></div>
 <script src="./.build/wasm/plugins/PackageToJS/outputs/Package/assets/manifest.js"></script>
 <script type="module">
   // By hand: the app last built with `scripts/build-wasm.sh Apps --product <Name>` (Apps/README.md),
