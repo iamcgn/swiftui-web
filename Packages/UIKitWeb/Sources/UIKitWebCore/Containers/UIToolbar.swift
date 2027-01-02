@@ -73,7 +73,8 @@ open class UIToolbar: UIView {
             guard !item.isSpace else { continue }
             let button = BarPlatterButton(item: item, platterHeight: Self.height)
             button.applyTitleAttributes(BarPlatterButton.titleAttributes(for: item, plain: standardAppearance.buttonAppearance, done: standardAppearance.doneButtonAppearance))
-            button.tintColor = tintColor
+            // The item's own tint is the button's; without one it follows the toolbar's, even
+            // when that changes after the items are set.
             addSubview(button)
             buttons.append(button)
         }

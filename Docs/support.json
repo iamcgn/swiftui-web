@@ -2503,7 +2503,7 @@
         {
           "api": "UIToolbar and toolbars in navigation controllers",
           "status": "partial",
-          "notes": "Items, spaces and the done style in the floating bar, setToolbarHidden; UIToolbarAppearance's button and done button appearances giving the titles' fonts and colours per state (2026-12-26, BarAppearanceTests); open: customisation, the bar's own tint, the appearance's background (kept)",
+          "notes": "Items, spaces and the done style in the floating bar, setToolbarHidden; UIToolbarAppearance's button and done button appearances giving the titles' fonts and colours per state (2026-12-26, BarAppearanceTests); a bar button item's own tintColor fills a done item's capsule and colours a plain item's title and symbol, in toolbars and navigation bars alike, and without one a done item follows its bar's tint, even after it changes (2027-01-02, BarItemTintTests; modelled, not measured); open: customisation, the bar's own tint, the appearance's background (kept)",
           "fixtures": [
             "uikit/toolbar/basic",
             "uikit/nav/toolbar"
