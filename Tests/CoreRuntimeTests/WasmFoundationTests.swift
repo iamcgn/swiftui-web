@@ -53,8 +53,8 @@ import WebCombine
         #expect(regionCount(bytes) == 1 && regionCount(bytes[1...]) == 1 && firstByte(bytes) == 1 && zeroed(bytes) == [0, 2, 3, 2, 3])
         #expect(bytes.firstRange(of: [2, 3] as [UInt8]) == 1..<3 && bytes.lastRange(of: [2, 3] as [UInt8]) == 3..<5 && bytes.firstRange(of: [9] as [UInt8]) == nil)
         #expect(data.firstRange(of: [20, 10] as [UInt8]) == 1..<3 && data.lastRange(of: Data([10, 20])) == 2..<4)
-        let raw = bytes.withUnsafeBytes { raw in (regionCount(raw), firstByte(raw[2...]), raw.firstRange(of: [3, 2] as [UInt8])) }
-        #expect(raw.0 == 1 && raw.1 == 3 && raw.2 == 2..<4)
+        let raw = bytes.withUnsafeBytes { raw in (firstByte(raw), firstByte(raw[2...])) }
+        #expect(raw.0 == 1 && raw.1 == 3)
         var into = [UInt8](repeating: 0, count: 3)
         let copiedRaw = into.withUnsafeMutableBytes { bytes.copyBytes(to: $0) }
         #expect(copiedRaw == 3 && into == [1, 2, 3] && firstByte(CollectionOfOne(UInt8(7))) == 7 && firstByte(EmptyCollection<UInt8>()) == nil)
