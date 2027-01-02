@@ -562,6 +562,39 @@ def dependency_names(dep):
     return None, None, None
 
 
+def app_holding_library(root, local_targets, members):
+    """The repository's one local library whose files hold the Xcode app target's `@main`, when
+    the app's files are all in it and nothing else of the repository depends on it, or None."""
+    members = set(members)
+    if not members:
+        return None
+    holders = [t for t in local_targets if not t["executable"] and not t.get("macro") and members & set(t["files"])]
+    if len(holders) != 1 or not members <= set(holders[0]["files"]):
+        return None
+    holder = holders[0]
+    if any(holder["module"] in t.get("deps", []) for t in local_targets if t is not holder):
+        return None
+    if not any(re.search(r"^\s*@main\b", (root / f).read_text(errors="replace"), re.M) for f in members if (root / f).is_file()):
+        return None
+    return holder
+
+
+def unbuilt_project_files(members, targets, extra, notes):
+    """The files of the Xcode app target (`members`) that no module the sweep builds compiles,
+    less those left out on purpose: by the corpus entry's `exclude`, or a second `@main`."""
+    built = {f for t in targets if not t.get("skip") and not t.get("remote") and not t.get("port") for f in t["files"]}
+    second_mains = {n.split(": ", 1)[1] for n in notes if n.startswith("left out a second @main: ")}
+    return sorted(f for f in set(members) - built
+                  if not excluded_by_entry(Path(f), extra) and f not in second_mains and not is_manifest(Path(f).name))
+
+
+def claimed_package_dirs(packages):
+    """The folders the repository's own packages take from the app target. A manifest that
+    declares no targets takes none: CriticalMaps keeps an empty `iOS/Package.swift` only so that
+    Xcode doesn't list the app's folder as a package, and the app's files are in it."""
+    return [Path(p["dir"]) for p in packages if not (p.get("dump") is not None and not p["dump"].get("targets"))]
+
+
 def read_local_packages(root: Path, extra_exclude):
     """Every Package.swift in the clone (outside build and test folders) with its targets."""
     packages = []
@@ -1229,6 +1262,7 @@ def describe_remote_packages(work: Path, keys, notes, local_dumps=()):
             if not t.get("skip") and any(d in missing or d not in {x["module"] for x in targets} for d in t["deps"]):
                 t["skip"] = True; missing.add(t["module"]); changed = True
                 gone = [d for d in t["deps"] if d in missing or d not in {x["module"] for x in targets}]
+                t["skip_why"] = f"depends on {', '.join(gone[:3])}, which isn't built"
                 notes.append(f"package target {t['module']} depends on {', '.join(gone[:3])}, not built; not built either")
     built = [t for t in targets if not t.get("skip")]
     modules = {t["module"] for t in built}
@@ -1425,8 +1459,11 @@ def describe_app(entry, root: Path, work: Path = None):
                                                      for i, p in sorted(pins.items())))
     remote, remote_names_by_product = describe_remote_packages(
         work, fetch_packages(work, pins), remote_notes, [p["dump"] for p in packages if p["dump"]]) if pins else ([], {})
-    pkg_dirs = [Path(p["dir"]) for p in packages]
+    pkg_dirs = claimed_package_dirs(packages)
     targets, notes = [], []
+    for p in packages:
+        if Path(p["dir"]) not in pkg_dirs:
+            notes.append(f"package {p['dir']}: declares no targets (it only hides its folder from Xcode); its files stay the app's")
     product_targets = {}  # product name -> target names, across the local packages
     for p in packages:
         if p["dump"]:
@@ -1624,6 +1661,14 @@ def describe_app(entry, root: Path, work: Path = None):
         })
         notes.append(f"checked-in pod {p['source_root']}: module {p['module']}, {len(p['files'])} files")
     executable_locals = [t for t in targets[:local_count] if t["executable"]]
+    holder = app_holding_library(root, targets[:local_count], app_target[1] if app_target else set()) \
+        if not app_files and not executable_locals else None
+    if holder:
+        # CleanArchitecture's Xcode app compiles the folder its package builds as a library, @main
+        # included: that library is the app, built as an executable.
+        holder["executable"] = True
+        executable_locals = [holder]
+        notes.append(f"app target: {holder['module']}, the library whose files the Xcode app compiles, @main included")
     if not app_files and executable_locals:
         executable_locals[0]["app"] = True
     elif app_files:
@@ -1763,6 +1808,7 @@ def describe_app(entry, root: Path, work: Path = None):
     for t in targets:
         if t["executable"] and not t.get("app"):
             t["skip"] = True
+            t["not_the_app"] = True  # left out on purpose: a tool beside the app, not part of it
             notes.append(f"executable target {t['module']} is not the app; not built")
     # Imports, per target, of modules that are neither ours, the SDK's nor local (a target named
     # with a hyphen is imported with an underscore).
@@ -1784,7 +1830,15 @@ def describe_app(entry, root: Path, work: Path = None):
         c.read_text(errors="replace") for c in root.rglob("contents") if ".xcdatamodel" in str(c)))))
     os_conditions = sum(1 for t in targets if not t.get("remote") and not t.get("port") for f in t["files"]
                         if re.search(r"#(?:else)?if\b[^\n]*\bos\((?:iOS|macOS|watchOS|tvOS|visionOS)\)", (root / f).read_text(errors="replace")))
+    # The Swift files the Xcode app target compiles that no module of the sweep builds: an app
+    # whose project lists them reads as clean while they were never compiled (CriticalMaps' app
+    # folder held an empty manifest, so its App.swift was never built).
+    unbuilt = unbuilt_project_files(app_target[1] if app_target else set(), targets, extra, notes)
+    if unbuilt:
+        notes.append(f"app target {app_target[0]}: {len(unbuilt)} Swift files its project compiles are not built: "
+                     + ", ".join(unbuilt[:6]) + (" and more" if len(unbuilt) > 6 else ""))
     return {
+        "unbuilt_project_files": unbuilt,
         "targets": targets, "notes": notes, "missing_imports": missing,
         "asset_names": asset_names, "model_entities": model_entities, "os_condition_files": os_conditions,
         "files": sum(len(t["files"]) for t in targets if not t.get("skip") and not t.get("remote") and not t.get("port")),
@@ -1988,7 +2042,7 @@ def cmd_plan(args):
         if gpu:
             print(f"  gpu: {gpu}")
         for note in info["notes"]:
-            if note.startswith("package"):
+            if note.startswith("package") or " Swift files its project compiles are not built" in note:
                 print(f"  {note}")
     batches = make_batches(apps, args.batch_size)
     plan = {"apps": apps, "batches": [b["apps"] for b in batches]}
@@ -3311,6 +3365,14 @@ def cmd_run(args):
                     for line in status[-1]["tail"].splitlines():
                         print(f"    | {line}")
         files = [f for t in app["targets"] if not t.get("skip") and not t.get("remote") and not t.get("port") for f in t["files"]]
+        # A module the app reaches that the sweep could not build (a package target on one that
+        # isn't built) has no errors to count, so it is reported on its own: an app with none of
+        # these and no errors built everything it uses. A tool beside the app is left out on purpose.
+        not_built = [{"module": t["module"], "why": t.get("skip_why", "not built"),
+                      **({"package": t["remote"]} if t.get("remote") else {})}
+                     for t in app["targets"] if t.get("skip") and not t.get("not_the_app")]
+        for n in not_built:
+            print(f"{app['name']} {n['module']}: not built ({n['why']})")
         results["apps"].append({
             **{k: app.get(k) for k in ("name", "repo", "sha", "control", "missing_imports", "asset_names",
                                        "model_entities", "os_condition_files", "files", "notes")},
@@ -3319,6 +3381,10 @@ def cmd_run(args):
             "packages": app.get("packages", []),
             "third_party": sorted({d for t in app["targets"] for d in t["third_party"]}),
             "targets": status,
+            "not_built": not_built,
+            "unbuilt_files": app.get("unbuilt_project_files", []),
+            "left_out": [n for n in app.get("notes", []) if " left out, " in n or n.endswith(" is not the app; not built")
+                         or n.endswith("neither links nor imports; started no build")],
             "tokens": tokens_of(work / app["name"], files),
         })
     Path(args.out).write_text(json.dumps(results, indent=1))

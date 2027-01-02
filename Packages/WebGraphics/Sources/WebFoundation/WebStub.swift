@@ -35,13 +35,22 @@ public enum _WebStub {
     /// Warns once that `api` is a stub only here, and what won't happen (`instead`, as in "every
     /// request fails with .unavailable").
     public static func used(_ api: String, _ instead: String) {
-        let line = "SwiftUI Web: \(api) is a stub only, with no route in a browser or the desktop app: \(instead)."
+        say(api, "SwiftUI Web: \(api) is a stub only, with no route in a browser or the desktop app: \(instead).")
+    }
+
+    private static func say(_ api: String, _ line: String) {
         let write: ((String) -> Void)? = lock.withLock {
             guard said[api] == nil else { return nil }
             said[api] = line
             return _log
         }
         write?(line)
+    }
+
+    /// Warns once that `api` is a stub only in a page, though the desktop app could do it later
+    /// (it runs the same page for now): a socket, the person's photos or contacts, Face ID.
+    public static func pageOnly(_ api: String, _ instead: String) {
+        say(api, "SwiftUI Web: \(api) is a stub only in a browser and, for now, the desktop app: \(instead).")
     }
 
     /// Whether `api` has warned already.

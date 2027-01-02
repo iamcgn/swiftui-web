@@ -2,6 +2,11 @@
 // attachment per view, as in SwiftUI), the `isEnabled:` forms, and the newer modifiers and
 // types (direct touch, zoom and scroll actions, labeled pairs, action categories, custom content
 // keys, the technologies a focus state follows). See `Docs/elements/Accessibility.md`.
+// The modifiers the page's accessibility overlay accepts without effect (activation, drag and
+// drop points, scroll status, text content type, labeled pairs, linked groups, default focus)
+// are stubs only in a page (a browser's screen reader has nothing to take them): each warns once
+// in the console (`_WebStub.pageOnly`) when applied, and the view is as before.
+import WebFoundation   // _WebStub
 
 // MARK: - Types
 
@@ -244,28 +249,92 @@ extension View {
     nonisolated public func accessibilityRespondsToUserInteraction(_ respondsToUserInteraction: Bool = true, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
 
     /// Accepted: activating an element on the page activates it whole, wherever it is touched.
-    nonisolated public func accessibilityActivationPoint(_ activationPoint: UnitPoint) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityActivationPoint(_ activationPoint: CGPoint) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityActivationPoint(_ activationPoint: UnitPoint, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityActivationPoint(_ activationPoint: CGPoint, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
+    nonisolated public func accessibilityActivationPoint(_ activationPoint: UnitPoint) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader activates an element whole, with no point to aim at
+        _WebStub.pageOnly("View.accessibilityActivationPoint(_:)", "the point is ignored and activating the element activates it whole")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityActivationPoint(_ activationPoint: CGPoint) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader activates an element whole, with no point to aim at
+        _WebStub.pageOnly("View.accessibilityActivationPoint(_:)", "the point is ignored and activating the element activates it whole")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityActivationPoint(_ activationPoint: UnitPoint, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader activates an element whole, with no point to aim at
+        _WebStub.pageOnly("View.accessibilityActivationPoint(_:)", "the point is ignored and activating the element activates it whole")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityActivationPoint(_ activationPoint: CGPoint, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader activates an element whole, with no point to aim at
+        _WebStub.pageOnly("View.accessibilityActivationPoint(_:)", "the point is ignored and activating the element activates it whole")
+        return _accessibilityChange { _ in }
+    }
 
     /// Accepted: the overlay has no assistive drag and drop to offer the points to.
-    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: Text) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: LocalizedStringKey) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
+    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: Text) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: LocalizedStringKey) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return _accessibilityChange { _ in }
+    }
     @_disfavoredOverload
-    nonisolated public func accessibilityDragPoint<S: StringProtocol>(_ point: UnitPoint, description: S) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: Text, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: LocalizedStringKey, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
+    nonisolated public func accessibilityDragPoint<S: StringProtocol>(_ point: UnitPoint, description: S) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: Text, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: LocalizedStringKey, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return _accessibilityChange { _ in }
+    }
     @_disfavoredOverload
-    nonisolated public func accessibilityDragPoint<S: StringProtocol>(_ point: UnitPoint, description: S, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: Text) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: LocalizedStringKey) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
+    nonisolated public func accessibilityDragPoint<S: StringProtocol>(_ point: UnitPoint, description: S, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: Text) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: LocalizedStringKey) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return _accessibilityChange { _ in }
+    }
     @_disfavoredOverload
-    nonisolated public func accessibilityDropPoint<S: StringProtocol>(_ point: UnitPoint, description: S) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: Text, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: LocalizedStringKey, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
+    nonisolated public func accessibilityDropPoint<S: StringProtocol>(_ point: UnitPoint, description: S) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: Text, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: LocalizedStringKey, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return _accessibilityChange { _ in }
+    }
     @_disfavoredOverload
-    nonisolated public func accessibilityDropPoint<S: StringProtocol>(_ point: UnitPoint, description: S, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
+    nonisolated public func accessibilityDropPoint<S: StringProtocol>(_ point: UnitPoint, description: S, isEnabled: Bool) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return _accessibilityChange { _ in }
+    }
 
     /// Makes the view a direct touch area: the element allows direct interaction, so touches
     /// pass through to the view (the overlay's pointer events reach it already).
@@ -285,13 +354,29 @@ extension View {
     }
 
     /// Accepted: the overlay announces no scroll status.
-    nonisolated public func accessibilityScrollStatus(_ status: Text, isEnabled: Bool = true) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
-    nonisolated public func accessibilityScrollStatus(_ statusKey: LocalizedStringKey, isEnabled: Bool = true) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
+    nonisolated public func accessibilityScrollStatus(_ status: Text, isEnabled: Bool = true) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader has no scroll status to announce
+        _WebStub.pageOnly("View.accessibilityScrollStatus(_:isEnabled:)", "the status is never announced")
+        return _accessibilityChange { _ in }
+    }
+    nonisolated public func accessibilityScrollStatus(_ statusKey: LocalizedStringKey, isEnabled: Bool = true) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader has no scroll status to announce
+        _WebStub.pageOnly("View.accessibilityScrollStatus(_:isEnabled:)", "the status is never announced")
+        return _accessibilityChange { _ in }
+    }
     @_disfavoredOverload
-    nonisolated public func accessibilityScrollStatus<S: StringProtocol>(_ status: S, isEnabled: Bool = true) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
+    nonisolated public func accessibilityScrollStatus<S: StringProtocol>(_ status: S, isEnabled: Bool = true) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader has no scroll status to announce
+        _WebStub.pageOnly("View.accessibilityScrollStatus(_:isEnabled:)", "the status is never announced")
+        return _accessibilityChange { _ in }
+    }
 
     /// Accepted: the overlay reads every kind of text as plain text.
-    nonisolated public func accessibilityTextContentType(_ value: AccessibilityTextContentType) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
+    nonisolated public func accessibilityTextContentType(_ value: AccessibilityTextContentType) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader has no attribute for the kind of text
+        _WebStub.pageOnly("View.accessibilityTextContentType(_:)", "the text is read as plain text")
+        return _accessibilityChange { _ in }
+    }
 
     /// Adds custom content under a key (the key's label names it).
     nonisolated public func accessibilityCustomContent(_ key: AccessibilityCustomContentKey, _ value: Text?, importance: AXCustomContentImportance = .default) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
@@ -312,12 +397,24 @@ extension View {
     }
 
     /// Accepted: the overlay reads a label and its content as neighbours, which they are.
-    nonisolated public func accessibilityLabeledPair<ID: Hashable>(role: AccessibilityLabeledPairRole, id: ID, in namespace: Namespace.ID) -> some View { self }
+    nonisolated public func accessibilityLabeledPair<ID: Hashable>(role: AccessibilityLabeledPairRole, id: ID, in namespace: Namespace.ID) -> some View {
+        // Stub only (SwiftUI Web): the page's accessibility overlay links no label to its content
+        _WebStub.pageOnly("View.accessibilityLabeledPair(role:id:in:)", "the label and its content are read as neighbours, unlinked")
+        return self
+    }
     /// Accepted: the overlay keeps its elements in layout order, linked or not.
-    nonisolated public func accessibilityLinkedGroup<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View { self }
+    nonisolated public func accessibilityLinkedGroup<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View {
+        // Stub only (SwiftUI Web): the page's accessibility overlay has no linked groups to move between
+        _WebStub.pageOnly("View.accessibilityLinkedGroup(id:in:)", "the elements are not linked and keep their layout order")
+        return self
+    }
 
     /// Accepted: assistive focus starts on the first element, as the page's focus does.
-    nonisolated public func accessibilityDefaultFocus<Value: Hashable>(_ binding: AccessibilityFocusState<Value>.Binding, _ value: Value) -> some View { self }
+    nonisolated public func accessibilityDefaultFocus<Value: Hashable>(_ binding: AccessibilityFocusState<Value>.Binding, _ value: Value) -> some View {
+        // Stub only (SwiftUI Web): a page's assistive focus starts where the page's own focus does
+        _WebStub.pageOnly("View.accessibilityDefaultFocus(_:_:)", "assistive focus starts on the first element, not the given one")
+        return self
+    }
 
     /// Labels the view from `content`, which gets the view as a placeholder: a `Text` (or a
     /// `Label`) becomes the label; other content keeps the view's own.
@@ -461,31 +558,111 @@ extension ModifiedContent where Content: View, Modifier == AccessibilityAttachme
         _merged(content.accessibilityCustomContent(key, value, importance: importance))
     }
 
-    nonisolated public func accessibilityActivationPoint(_ activationPoint: UnitPoint) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityActivationPoint(_ activationPoint: CGPoint) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityActivationPoint(_ activationPoint: UnitPoint, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityActivationPoint(_ activationPoint: CGPoint, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: Text) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: LocalizedStringKey) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
+    nonisolated public func accessibilityActivationPoint(_ activationPoint: UnitPoint) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader activates an element whole, with no point to aim at
+        _WebStub.pageOnly("View.accessibilityActivationPoint(_:)", "the point is ignored and activating the element activates it whole")
+        return self
+    }
+    nonisolated public func accessibilityActivationPoint(_ activationPoint: CGPoint) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader activates an element whole, with no point to aim at
+        _WebStub.pageOnly("View.accessibilityActivationPoint(_:)", "the point is ignored and activating the element activates it whole")
+        return self
+    }
+    nonisolated public func accessibilityActivationPoint(_ activationPoint: UnitPoint, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader activates an element whole, with no point to aim at
+        _WebStub.pageOnly("View.accessibilityActivationPoint(_:)", "the point is ignored and activating the element activates it whole")
+        return self
+    }
+    nonisolated public func accessibilityActivationPoint(_ activationPoint: CGPoint, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader activates an element whole, with no point to aim at
+        _WebStub.pageOnly("View.accessibilityActivationPoint(_:)", "the point is ignored and activating the element activates it whole")
+        return self
+    }
+    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: Text) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return self
+    }
+    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: LocalizedStringKey) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return self
+    }
     @_disfavoredOverload
-    nonisolated public func accessibilityDragPoint<S: StringProtocol>(_ point: UnitPoint, description: S) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: Text, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: LocalizedStringKey, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
+    nonisolated public func accessibilityDragPoint<S: StringProtocol>(_ point: UnitPoint, description: S) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return self
+    }
+    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: Text, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return self
+    }
+    nonisolated public func accessibilityDragPoint(_ point: UnitPoint, description: LocalizedStringKey, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return self
+    }
     @_disfavoredOverload
-    nonisolated public func accessibilityDragPoint<S: StringProtocol>(_ point: UnitPoint, description: S, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: Text) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: LocalizedStringKey) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
+    nonisolated public func accessibilityDragPoint<S: StringProtocol>(_ point: UnitPoint, description: S, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDragPoint(_:description:)", "the point is ignored, as no assistive drag is offered")
+        return self
+    }
+    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: Text) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return self
+    }
+    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: LocalizedStringKey) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return self
+    }
     @_disfavoredOverload
-    nonisolated public func accessibilityDropPoint<S: StringProtocol>(_ point: UnitPoint, description: S) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: Text, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: LocalizedStringKey, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
+    nonisolated public func accessibilityDropPoint<S: StringProtocol>(_ point: UnitPoint, description: S) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return self
+    }
+    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: Text, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return self
+    }
+    nonisolated public func accessibilityDropPoint(_ point: UnitPoint, description: LocalizedStringKey, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return self
+    }
     @_disfavoredOverload
-    nonisolated public func accessibilityDropPoint<S: StringProtocol>(_ point: UnitPoint, description: S, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityScrollStatus(_ status: Text, isEnabled: Bool = true) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityScrollStatus(_ statusKey: LocalizedStringKey, isEnabled: Bool = true) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
+    nonisolated public func accessibilityDropPoint<S: StringProtocol>(_ point: UnitPoint, description: S, isEnabled: Bool) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page offers no assistive drag and drop to hand the point to
+        _WebStub.pageOnly("View.accessibilityDropPoint(_:description:)", "the point is ignored, as no assistive drop is offered")
+        return self
+    }
+    nonisolated public func accessibilityScrollStatus(_ status: Text, isEnabled: Bool = true) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader has no scroll status to announce
+        _WebStub.pageOnly("View.accessibilityScrollStatus(_:isEnabled:)", "the status is never announced")
+        return self
+    }
+    nonisolated public func accessibilityScrollStatus(_ statusKey: LocalizedStringKey, isEnabled: Bool = true) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader has no scroll status to announce
+        _WebStub.pageOnly("View.accessibilityScrollStatus(_:isEnabled:)", "the status is never announced")
+        return self
+    }
     @_disfavoredOverload
-    nonisolated public func accessibilityScrollStatus<S: StringProtocol>(_ status: S, isEnabled: Bool = true) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
-    nonisolated public func accessibilityTextContentType(_ value: AccessibilityTextContentType) -> ModifiedContent<Content, AccessibilityAttachmentModifier> { self }
+    nonisolated public func accessibilityScrollStatus<S: StringProtocol>(_ status: S, isEnabled: Bool = true) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader has no scroll status to announce
+        _WebStub.pageOnly("View.accessibilityScrollStatus(_:isEnabled:)", "the status is never announced")
+        return self
+    }
+    nonisolated public func accessibilityTextContentType(_ value: AccessibilityTextContentType) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
+        // Stub only (SwiftUI Web): a page's screen reader has no attribute for the kind of text
+        _WebStub.pageOnly("View.accessibilityTextContentType(_:)", "the text is read as plain text")
+        return self
+    }
 }
 
 // MARK: - Tabs

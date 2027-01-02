@@ -174,15 +174,42 @@ def main():
             errs = sum(len(t["errors"]) for t in a["targets"])
             fw = [m for m in a.get("stripped", []) if m in APPLE]
             third = [m for m in a.get("stripped", []) if m not in APPLE]
-            result = "compiles" if st.get("ok") == len(a["targets"]) else ", ".join(f"{v} {k}" for k, v in st.items())
+            not_built = len(a.get("not_built", []))
+            unbuilt_files = len(a.get("unbuilt_files", []))
+            result = ("compiles" if st.get("ok") == len(a["targets"]) and not not_built and not unbuilt_files
+                      else ", ".join([f"{v} {k}" for k, v in st.items()] + ([f"{not_built} not built"] if not_built else [])
+                                     + ([f"{unbuilt_files} project files not built"] if unbuilt_files else [])))
             rows.append((a["name"] + (" (control)" if a.get("control") else ""), f"[{(a.get('sha') or '')[:7]}](https://github.com/{a['repo']}/tree/{a.get('sha')})",
                          a.get("files"), "/".join(a.get("modes", [])), result, errs,
                          ", ".join(fw) or "—", len(third), a.get("os_condition_files", 0),
                          sum(1 for t in a["targets"] for e in t["errors"] if e.get("package")),
-                         sum(len(t.get("behind", [])) for t in a["targets"])))
+                         sum(len(t.get("behind", [])) for t in a["targets"]), not_built))
         failed = [a for a in plan.get("apps", []) if not a.get("sha")]
         out.append(md_table(["App", "Commit", "Files", "Mode", "Modules", "Errors", "Apple frameworks missing",
-                             "Third-party packages", "Files with os()", "In packages", "Behind a failed module"], rows) + "\n")
+                             "Third-party packages", "Files with os()", "In packages", "Behind a failed module",
+                             "Not built"], rows) + "\n")
+        # A module an app reaches that was never compiled has no errors to count, so it is listed:
+        # an app reads as clean only when this column and Errors are both 0.
+        not_built_rows = [(a["name"], n["module"], n["why"]) for a in sorted(apps, key=lambda a: a["name"])
+                          for n in a.get("not_built", [])]
+        data["not_built"] = [dict(zip(["app", "module", "why"], r)) for r in not_built_rows]
+        out.append("`Not built` counts modules an app uses that the sweep could not compile, so no error in them "
+                   "is counted; an app is clean only with 0 there and under `Errors`.\n")
+        if not_built_rows:
+            out.append(md_table(["App", "Module not built", "Why"], not_built_rows) + "\n")
+        # The Swift files an app's Xcode target compiles that the sweep built in no module: they
+        # were never compiled, so the app isn't clean until they are.
+        unbuilt_rows = [(a["name"], len(a["unbuilt_files"]), ", ".join(a["unbuilt_files"][:5]) + (" …" if len(a["unbuilt_files"]) > 5 else ""))
+                        for a in sorted(apps, key=lambda a: a["name"]) if a.get("unbuilt_files")]
+        data["unbuilt_files"] = {a["name"]: a["unbuilt_files"] for a in apps if a.get("unbuilt_files")}
+        if unbuilt_rows:
+            out.append("Swift files the app's Xcode project compiles that the sweep built nowhere:\n\n"
+                       + md_table(["App", "Files", "First of them"], unbuilt_rows) + "\n")
+        left_out = [(a["name"], n) for a in sorted(apps, key=lambda a: a["name"]) for n in a.get("left_out", [])]
+        data["left_out"] = [{"app": name, "note": n} for name, n in left_out]
+        if left_out:
+            out.append("Left out on purpose, since the app doesn't use them: "
+                       + "; ".join(f"{name}: {n}" for name, n in left_out) + ".\n")
         if failed:
             out.append("Not cloned: " + ", ".join(f"{a['name']} ({a.get('error', '')[:80]})" for a in failed) + "\n")
         mode, mode_text = ios_rewrite(sweep)

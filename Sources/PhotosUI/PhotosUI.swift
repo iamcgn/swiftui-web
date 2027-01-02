@@ -3,8 +3,12 @@
 // input, which on a phone offers the photo library and camera), and hand back what the person
 // chose as picker items or item providers that load it. Each pick also joins the session's
 // photo library (Photos), so an app that fetches a picked item's identifier finds its asset.
+// Browsing the person's library is a stub only in a page (a desktop app could do it later): each
+// picker opens the host's file chooser, with no albums and no inline or compact look, and warns
+// once in the console (`_WebStub.pageOnly`).
 import SwiftUI
 import Photos
+import WebFoundation    // _WebStub
 #if os(WASI)
 // Apple's PhotosUI brings UniformTypeIdentifiers' `UTType` with it, so a file that imports only
 // PhotosUI names it (Kingfisher's `PHPickerResultImageDataProvider`, a content type of `.image`).
@@ -254,6 +258,8 @@ extension _PhotosPickerModifier: ViewModifier {
             isPresented.wrappedValue = false
             return
         }
+        // Stub only (SwiftUI Web): a page can't browse the person's photo library; it gets the host's file chooser
+        _WebStub.pageOnly("View.photosPicker(isPresented:selection:matching:preferredItemEncoding:)", "the host's file chooser opens in place of the photo library, with no albums to browse")
         open(PHPickerFilter._request(filter, allowsMultiple: limit != 1)) { files in
             isPresented.wrappedValue = false
             guard !files.isEmpty else { return }
@@ -296,7 +302,13 @@ extension View {
     }
 
     /// Sets how the pickers in this view show (the host's panel shows the same in each style).
-    nonisolated public func photosPickerStyle(_ style: PhotosPickerStyle) -> some View { self }
+    nonisolated public func photosPickerStyle(_ style: PhotosPickerStyle) -> some View {
+        if style != .presentation {
+            // Stub only (SwiftUI Web): the host's file chooser can't be laid out inside the app's view
+            _WebStub.pageOnly("View.photosPickerStyle(_:)", "an inline or compact picker shows as its button, which opens the host's file chooser")
+        }
+        return self
+    }
 
     /// Turns off picker features (the host's panel has none of them).
     nonisolated public func photosPickerDisabledCapabilities(_ disabledCapabilities: PHPickerCapabilities) -> some View { self }
@@ -492,6 +504,12 @@ open class PHPickerViewController: UIViewController {
         guard let open = UIKitScene.shared.fileOpenHandler ?? _appRemount?.runtime.fileOpenHandler else {
             delegate?.picker(self, didFinishPicking: [])
             return
+        }
+        // Stub only (SwiftUI Web): a page can't browse the person's photo library; it gets the host's file chooser
+        _WebStub.pageOnly("PHPickerViewController(configuration:)", "the host's file chooser opens in place of the photo library, with no albums to browse")
+        if configuration.mode == .compact {
+            // Stub only (SwiftUI Web): the host's file chooser can't be laid out inside the app's view
+            _WebStub.pageOnly("PHPickerConfiguration.mode", "a compact picker opens the host's full file chooser")
         }
         let limit = max(configuration.selectionLimit, 0)
         open(PHPickerFilter._request(configuration.filter, allowsMultiple: limit != 1)) { [weak self] files in

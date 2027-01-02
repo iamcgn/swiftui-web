@@ -5,12 +5,16 @@
 // change block's creation requests save each photo or video as a download (the browser's
 // downloads are where a page's "saved photos" go), keeping a copy in the session's library that
 // `PHImageManager` reads back. PhotosUI's pickers bring photos in through the host's file panel.
+// The person's own library is a stub only in a page (a desktop app could reach it later): asking
+// for access, fetching assets and saving new ones each warn once in the console
+// (`_WebStub.pageOnly`) that the library is the session's and saves are downloads.
 #if os(WASI)
 import WebFoundation
 import WebCoreData      // NSPredicate and NSSortDescriptor, which Apple's Foundation declares
 import WebImageIO       // CGImagePropertyOrientation
 #else
 import Foundation
+import WebFoundation    // _WebStub
 #if canImport(ImageIO)
 import ImageIO
 #endif
@@ -144,18 +148,24 @@ open class PHAsset: PHObject, @unchecked Sendable {
 
     /// The library's assets the options select (those saved or picked this session).
     open class func fetchAssets(with options: PHFetchOptions?) -> PHFetchResult<PHAsset> {
-        PHFetchResult(_PhotoLibraryStore.assets(where: { _ in true }, options: options))
+        // Stub only (SwiftUI Web): a page can't read the person's photo library
+        _WebStub.pageOnly("PHAsset.fetchAssets(with:)", "it returns only the photos and videos this app saved or the person picked this session")
+        return PHFetchResult(_PhotoLibraryStore.assets(where: { _ in true }, options: options))
     }
 
     /// The library's assets of the media type.
     open class func fetchAssets(with mediaType: PHAssetMediaType, options: PHFetchOptions?) -> PHFetchResult<PHAsset> {
-        PHFetchResult(_PhotoLibraryStore.assets(where: { $0.mediaType == mediaType }, options: options))
+        // Stub only (SwiftUI Web): a page can't read the person's photo library
+        _WebStub.pageOnly("PHAsset.fetchAssets(with:options:)", "it returns only the photos and videos this app saved or the person picked this session")
+        return PHFetchResult(_PhotoLibraryStore.assets(where: { $0.mediaType == mediaType }, options: options))
     }
 
     /// The library's assets with the identifiers, in the order given.
     open class func fetchAssets(withLocalIdentifiers identifiers: [String], options: PHFetchOptions?) -> PHFetchResult<PHAsset> {
         let all = _PhotoLibraryStore.assets(where: { _ in true }, options: nil)
         let found = identifiers.compactMap { id in all.first { $0.localIdentifier == id } }
+        // Stub only (SwiftUI Web): a page can't read the person's photo library
+        _WebStub.pageOnly("PHAsset.fetchAssets(withLocalIdentifiers:options:)", "only assets saved or picked this session are found")
         return PHFetchResult(_PhotoLibraryStore.limited(found, options))
     }
 }
@@ -280,12 +290,20 @@ open class PHPhotoLibrary: NSObject, @unchecked Sendable {
 
     /// Grants access at once (the handler runs before the call returns).
     open class func requestAuthorization(_ handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) {
+        // Stub only (SwiftUI Web): a page can't ask for the person's photo library, so there is no prompt
+        _WebStub.pageOnly("PHPhotoLibrary.requestAuthorization(_:)", "access is granted at once, to a library holding only this session's saves and picks")
         handler(.authorized)
     }
     open class func requestAuthorization(for accessLevel: PHAccessLevel, handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) {
+        // Stub only (SwiftUI Web): a page can't ask for the person's photo library, so there is no prompt
+        _WebStub.pageOnly("PHPhotoLibrary.requestAuthorization(for:handler:)", "access is granted at once, to a library holding only this session's saves and picks")
         handler(.authorized)
     }
-    open class func requestAuthorization(for accessLevel: PHAccessLevel) async -> PHAuthorizationStatus { .authorized }
+    open class func requestAuthorization(for accessLevel: PHAccessLevel) async -> PHAuthorizationStatus {
+        // Stub only (SwiftUI Web): a page can't ask for the person's photo library, so there is no prompt
+        _WebStub.pageOnly("PHPhotoLibrary.requestAuthorization(for:handler:)", "access is granted at once, to a library holding only this session's saves and picks")
+        return .authorized
+    }
 
     /// Runs the change block, then saves what its requests created (a download for each new
     /// photo or video) and calls the handler.
@@ -343,6 +361,10 @@ open class PHPhotoLibrary: NSObject, @unchecked Sendable {
             _PhotoLibraryStore.saved.removeAll { doomed.contains($0.localIdentifier) }
         }
         guard !requests.isEmpty || deletes || !albumRequests.isEmpty || !doomedAlbums.isEmpty else { return }
+        if !requests.isEmpty {
+            // Stub only (SwiftUI Web): a page can't write to the person's photo library; a new photo or video is a download
+            _WebStub.pageOnly("PHPhotoLibrary.performChanges(_:completionHandler:)", "new photos and videos are saved as downloads and kept in this session's library only")
+        }
         for request in requests {
             try request._commit()
         }
