@@ -1,7 +1,7 @@
 name: Corpus app start
 # Does each corpus app (Tools/Coverage/corpus.json) start in Chromium? Each one is built from its
 # repository the way the scan builds it (scripts/run-corpus-app.sh), with the Objective-C runtime
-# SDK for Linux hosts (swift-objc-wasm's linux-2, as the corpus run uses), and opened once by
+# SDK for Linux hosts (swift-objc-wasm's linux-3, as the corpus run uses), and opened once by
 # Playwright/corpus/smoke.mjs, whose one line says whether its first screen drew, it stayed blank,
 # no frame came, or it crashed, with the first problems the page reported.
 #
@@ -73,8 +73,8 @@ jobs:
         include: ${{ fromJSON(needs.list.outputs.apps) }}
     name: start in Chromium (${{ matrix.app }})
     env:
-      LINUX_OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/linux-2/swift-6.4.4-RELEASE_wasm-objc-linux-x86_64.artifactbundle.tar.gz
-      LINUX_OBJC_SDK_CHECKSUM: 48b4d5e82b167560bb24df5b284ceeaeaa9a174e43f49c7d7e3179c8e0c6fac4
+      LINUX_OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/linux-3/swift-6.4.4-RELEASE_wasm-objc-linux-x86_64.artifactbundle.tar.gz
+      LINUX_OBJC_SDK_CHECKSUM: 0e8734a165b538c3421e0e4ee71bcf25a6c2480da94b1331db7dbd1dc0a6f329
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
