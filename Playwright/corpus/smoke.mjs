@@ -160,6 +160,19 @@ while (Date.now() - started < timeout && !crashed && !hanging()) {
 }
 // A crash soon after the first frame counts too.
 if (!crashed) { await page.waitForTimeout(5000); ({ frames, ops } = await read()); }
+// A page that drew its first frame and nothing since: does it draw when asked for a frame?
+// If it does, the app's content came after the first frame and nothing asked for another.
+let drewAfterResize = null;
+if (!crashed && !hanging() && frames > 0 && content(ops).length === 0) {
+  const size = page.viewportSize();
+  if (size) {
+    await page.setViewportSize({ width: size.width, height: size.height - 1 });
+    await page.waitForTimeout(2000);
+    const after = await read();
+    drewAfterResize = content(after.ops).length;
+    await page.setViewportSize(size);
+  }
+}
 const drawn = content(ops);
 const texts = ops.filter(op => op.startsWith('drawText')).map(op => (op.match(/"([^"]*)"/) || [])[1]).filter(Boolean);
 const verdict = crashed ? 'CRASH' : hanging() ? 'HANGS' : frames === 0 ? 'NO FRAME' : drawn.length === 0 ? 'BLANK' : 'STARTS';
@@ -216,6 +229,13 @@ if (profiling && (slow || verdict !== 'STARTS' || process.env.SMOKE_PROFILE === 
 }
 if (verdict === 'HANGS') for (const line of await stuckAt()) console.log(line);
 if (texts.length) console.log(`  first texts: ${texts.slice(0, 6).map(t => JSON.stringify(t.slice(0, 40))).join(', ')}`);
+if (drewAfterResize !== null) {
+  console.log(drewAfterResize > 0
+    ? `  draws ${drewAfterResize} operations once asked for a frame: the app's content came after the first frame and nothing asked for another`
+    : '  draws nothing even when asked for a frame');
+  const semantics = await page.evaluate(() => { try { const s = window.__swiftuiwebDebug.semantics(); return typeof s === 'string' ? s.slice(0, 600) : JSON.stringify(s).slice(0, 600); } catch (e) { return `none (${e})`; } }).catch(() => 'unreadable');
+  console.log(`  semantics: ${semantics}`);
+}
 // A page that drew nothing: what its console said, first lines first.
 if (verdict !== 'STARTS' && consoleLines.length) {
   console.log('  console (first 20 lines):');
