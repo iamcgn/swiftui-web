@@ -479,7 +479,14 @@ open class CAEmitterLayer: CALayer {
     func paintParticles(into list: inout DisplayList, context: PaintContext) {
         startEmitting()
         var ordered = renderMode == .oldestLast ? Array(particles.reversed()) : particles
-        if renderMode == .backToFront { ordered.sort { $0.z < $1.z } }
+        if renderMode == .backToFront {
+            // Every particle, whichever cell made it, furthest first by its depth as drawn
+            // (through the sublayer transform when the layer preserves depth); ties keep their
+            // order.
+            ordered = ordered.enumerated().map { (depth: shownDepth(of: $0.element), index: $0.offset, particle: $0.element) }
+                .sorted { $0.depth != $1.depth ? $0.depth < $1.depth : $0.index < $1.index }
+                .map(\.particle)
+        }
         let additive = renderMode == .additive
         for particle in ordered {
             guard particle.color.a > 0, particle.scale > 0 else { continue }
@@ -539,6 +546,16 @@ extension CAEmitterLayer {
         let w = x * m.m14 + y * m.m24 + z * m.m34 + m.m44
         guard w > 1e-6 else { return nil }
         return (CGPoint(x: px / w + anchor.x, y: py / w + anchor.y), 1 / w)
+    }
+
+    /// How near a particle is drawn, larger nearer: its z on a flat layer, or its depth through
+    /// the sublayer transform about the anchor when the layer preserves depth.
+    func shownDepth(of particle: Particle) -> CGFloat {
+        guard preservesDepth, !CATransform3DIsIdentity(sublayerTransform) else { return particle.z }
+        let m = sublayerTransform
+        let anchor = CGPoint(x: bounds.minX + bounds.width * anchorPoint.x, y: bounds.minY + bounds.height * anchorPoint.y)
+        let x = particle.position.x - anchor.x, y = particle.position.y - anchor.y, z = particle.z
+        return x * m.m13 + y * m.m23 + z * m.m33 + m.m43
     }
 
     /// The colour a particle multiplies its image by, or nil for white (the image as it is).

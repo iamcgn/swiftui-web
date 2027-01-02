@@ -486,3 +486,37 @@ import WebGraphics
         #expect(out.particles.allSatisfy { abs($0.position.y) < 1e-6 && abs($0.position.x - 100) < 1e-6 })
     }
 }
+
+/// backToFront draws every particle, of every cell, furthest first by its depth as drawn:
+/// through the sublayer transform when the layer preserves depth, so a layer turned half way
+/// round about y draws its nearest particles (by their own z) first.
+@Suite @MainActor struct EmitterDrawnDepthTests {
+    @Test func depthFollowsTheSublayerTransform() {
+        let layer = CAEmitterLayer()
+        layer.bounds = CGRect(x: 0, y: 0, width: 100, height: 100)
+        layer.emitterPosition = CGPoint(x: 50, y: 50)
+        layer.renderMode = .backToFront
+        let toward = CAEmitterCell()
+        toward.birthRate = 5
+        toward.lifetime = 10
+        toward.velocity = 20
+        toward.emissionLatitude = .pi / 2
+        let away = CAEmitterCell()
+        away.birthRate = 5
+        away.lifetime = 10
+        away.velocity = 20
+        away.emissionLatitude = -.pi / 2
+        layer.emitterCells = [toward, away]
+        layer.step(2)
+        #expect(layer.particles.count >= 2)
+        #expect(layer.particles.contains { $0.z > 1 } && layer.particles.contains { $0.z < -1 })
+        // Flat: the particle's own z.
+        #expect(layer.particles.allSatisfy { layer.shownDepth(of: $0) == $0.z })
+        // Preserving depth, turned half way round: nearer is further.
+        layer.preservesDepth = true
+        var turned = CATransform3DMakeRotation(.pi, 0, 1, 0)
+        turned.m34 = -1 / 500
+        layer.sublayerTransform = turned
+        #expect(layer.particles.allSatisfy { abs(layer.shownDepth(of: $0) + $0.z) < 0.01 })
+    }
+}
