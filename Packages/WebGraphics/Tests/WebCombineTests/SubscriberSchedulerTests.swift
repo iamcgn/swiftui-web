@@ -43,7 +43,45 @@ private final class OneAtATime: Subscriber {
     func receive(completion: Subscribers.Completion<Never>) { finished = true }
 }
 
+/// A subscriber that asks for nothing until told to, and records what reaches it.
+private final class Later<Failure: Error>: Subscriber {
+    typealias Input = Int
+    var subscription: (any Subscription)?
+    var values: [Int] = []
+    var completion: Subscribers.Completion<Failure>?
+    func receive(subscription: any Subscription) { self.subscription = subscription }
+    func receive(_ input: Int) -> Subscribers.Demand { values.append(input); return .none }
+    func receive(completion: Subscribers.Completion<Failure>) { self.completion = completion }
+}
+
+private struct Overflow: Error, Equatable {}
+
 @MainActor @Suite struct SubscriberSchedulerTests {
+    /// A buffer holds at most its size for a subscriber that hasn't asked, then drops the
+    /// newest, the oldest, or fails after the values it holds, as `whenFull` says.
+    @Test func aBufferKeepsItsSizeAndDoesWhatAFullBufferDoes() {
+        func run<F: Error>(_ whenFull: Publishers.BufferingStrategy<F>, failure: F.Type) -> Later<F> {
+            let subject = PassthroughSubject<Int, F>()
+            let later = Later<F>()
+            subject.buffer(size: 2, prefetch: .byRequest, whenFull: whenFull).subscribe(later)
+            for value in 1...4 { subject.send(value) }
+            later.subscription?.request(.unlimited)
+            return later
+        }
+        #expect(run(.dropNewest, failure: Never.self).values == [1, 2])
+        #expect(run(.dropOldest, failure: Never.self).values == [3, 4])
+        let failing = run(.customError { Overflow() }, failure: Overflow.self)
+        #expect(failing.values == [1, 2])
+        if case .failure(let error) = failing.completion { #expect(error == Overflow()) } else { Issue.record("no failure") }
+        // A subscriber with demand left takes values as they come, so nothing fills.
+        let subject = PassthroughSubject<Int, Never>()
+        let eager = Later<Never>()
+        subject.buffer(size: 1, prefetch: .byRequest, whenFull: .dropNewest).subscribe(eager)
+        eager.subscription?.request(.max(3))
+        for value in 1...3 { subject.send(value) }
+        #expect(eager.values == [1, 2, 3])
+    }
+
     @Test func demandArithmetic() {
         #expect(Subscribers.Demand.max(2) + .max(3) == .max(5))
         #expect(Subscribers.Demand.unlimited + 1 == .unlimited)

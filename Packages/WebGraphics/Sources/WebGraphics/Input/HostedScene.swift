@@ -31,6 +31,10 @@ public protocol HostedScene: AnyObject {
     /// The system's increase-contrast preference (`prefers-contrast: more`, AppKit's
     /// `accessibilityDisplayShouldIncreaseContrast`), set by hosts (sw-dark).
     var hostIncreasesContrast: Bool { get set }
+    /// The system's reduce-transparency and invert-colours preferences (`prefers-reduced-transparency`,
+    /// `inverted-colors`), set by hosts.
+    var hostReducesTransparency: Bool { get set }
+    var hostInvertsColors: Bool { get set }
     /// The user's text size as a content size category short name ("XS" … "AXXXXL"), nil when
     /// the host has none (sw-dynamic-type: iOS Safari exposes it through `-apple-system-body`).
     var hostDynamicTypeSize: String? { get set }
@@ -121,6 +125,8 @@ public protocol HostedScene: AnyObject {
     func setValue(semanticsIdentifier: Int, value: Double)
     /// A custom action of an element (`SemanticsNode.customActions`) performed by assistive technology.
     func performAccessibilityAction(semanticsIdentifier: Int, name: String)
+    /// Assistive technology chose one of an element's choices (`SemanticsNode.choices`), by index.
+    func selectChoice(semanticsIdentifier: Int, index: Int)
     /// What the scene asks of the host's assistive layer since the last frame (announcements,
     /// focus moves posted by the app); the host takes them after syncing its overlay.
     func takeAccessibilityEvents() -> [AccessibilityEvent]
@@ -346,6 +352,8 @@ public struct ColorPanelRequest: Equatable, Sendable {
 }
 
 extension HostedScene {
+    /// Scenes without choice groups ignore it.
+    public func selectChoice(semanticsIdentifier: Int, index: Int) {}
     public func hostElements() -> [HostElement] { [] }
     public func hostElement(_ identifier: Int, sent message: String) {}
     public func hostElement(_ identifier: Int, asked message: String) -> String { "" }
@@ -400,6 +408,15 @@ public enum ContinuousGesturePhase: Sendable {
 public typealias ImageRasterizer = @MainActor (_ list: DisplayList, _ size: CGSize, _ scale: CGFloat) -> Data?
 
 extension HostedScene {
+    /// Scenes without the settings ignore them.
+    public var hostReducesTransparency: Bool {
+        get { false }
+        set {}
+    }
+    public var hostInvertsColors: Bool {
+        get { false }
+        set {}
+    }
     /// Scenes without Dynamic Type ignore the setting.
     public var hostDynamicTypeSize: String? {
         get { nil }

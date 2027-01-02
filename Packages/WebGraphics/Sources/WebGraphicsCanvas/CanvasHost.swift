@@ -244,6 +244,25 @@ public final class CanvasSceneHost {
             _ = media.addEventListener?("change", listener)
             closures.append(listener)
         }
+        // Defaults another tab of the app stores (localStorage's storage event fires in the
+        // other tabs only): this tab's suites take them up, and the views showing them update.
+        let storageListener = JSClosure { [weak self] arguments in
+            guard let event = arguments.first?.object else { return .undefined }
+            let prefix = "swiftuiweb.defaults."
+            MainActor.assumeIsolated {
+                if let key = event.key.string {
+                    guard key.hasPrefix(prefix) else { return }
+                    UserDefaults._hostChanged(suite: String(key.dropFirst(prefix.count)), text: event.newValue.string)
+                } else {
+                    // Another tab cleared the storage: every suite is empty.
+                    for suite in UserDefaults._loadedSuiteNames { UserDefaults._hostChanged(suite: suite, text: nil) }
+                }
+                self?.scheduleFrame()
+            }
+            return .undefined
+        }
+        _ = window.addEventListener?("storage", storageListener)
+        closures.append(storageListener)
         // The scene phase: the page's visibility and the window's focus; the URL's fragment at
         // launch and later changes reach `onOpenURL`.
         scene.hostIsVisible = document.visibilityState.string != "hidden"
@@ -271,6 +290,24 @@ public final class CanvasSceneHost {
             let listener = JSClosure { [weak self] arguments in
                 MainActor.assumeIsolated {
                     self?.scene.hostIncreasesContrast = arguments.first?.matches.boolean ?? false
+                    self?.scheduleFrame()
+                }
+                return .undefined
+            }
+            _ = media.addEventListener?("change", listener)
+            closures.append(listener)
+        }
+        // Reduce transparency and invert colours (Safari's), now and when they change.
+        let watched: [(String, @MainActor (Bool) -> Void)] = [
+            ("(prefers-reduced-transparency: reduce)", { [weak self] on in self?.scene.hostReducesTransparency = on }),
+            ("(inverted-colors: inverted)", { [weak self] on in self?.scene.hostInvertsColors = on }),
+        ]
+        for (query, apply) in watched {
+            guard let media = window.matchMedia?(query).object else { continue }
+            apply(media.matches.boolean ?? false)
+            let listener = JSClosure { [weak self] arguments in
+                MainActor.assumeIsolated {
+                    apply(arguments.first?.matches.boolean ?? false)
                     self?.scheduleFrame()
                 }
                 return .undefined
@@ -1657,6 +1694,9 @@ public final class CanvasSceneHost {
             if previous?.customActions != node.customActions || previous?.rotors != node.rotors {
                 syncActionsAndRotors(of: node, in: element)
             }
+            if previous?.choices != node.choices {
+                syncChoices(of: node, in: element)
+            }
             overlayState[node.identifier] = node
             // Programmatic focus (`FocusState`, a click on a focusable view) moves the host's focus.
             if scene.focusedIdentifier == node.identifier, !(document.activeElement.object === element) {
@@ -1726,7 +1766,8 @@ public final class CanvasSceneHost {
         switch node.role {
         case .slider: return "input"
         case .heading: return "h\(min(max(node.headingLevel ?? 2, 1), 6))"
-        case .text, .image, .group, .list: return "div"
+        // A button's content is presentational: a radio group is a `div` with its radios inside.
+        case .text, .image, .group, .list, .segmented, .radioGroup: return "div"
         default: return "button"
         }
     }
@@ -1779,6 +1820,48 @@ public final class CanvasSceneHost {
         }
     }
 
+    /// A segmented control's or radio group's choices become radios inside its radiogroup, each
+    /// over its segment or button, checked when selected; clicking one (as assistive technology
+    /// does) chooses it. Focus stays on the group, which points at the checked radio
+    /// (`aria-activedescendant`), and the arrow keys move the selection as they do in the scene.
+    private func syncChoices(of node: SemanticsNode, in element: JSObject) {
+        let stale = element.querySelectorAll!("[data-swiftuiweb-choice]").object!
+        var index = 0
+        while let child = stale[index].object {
+            _ = child.remove!()
+            index += 1
+        }
+        let id = node.identifier
+        var active: String?
+        for (offset, choice) in node.choices.enumerated() {
+            let radio = document.createElement!("div").object!
+            let radioID = "swiftuiweb-choice-\(id)-\(offset)"
+            _ = radio.setAttribute!("data-swiftuiweb-choice", "\(offset)")
+            _ = radio.setAttribute!("id", radioID)
+            _ = radio.setAttribute!("role", "radio")
+            _ = radio.setAttribute!("aria-label", choice.label)
+            _ = radio.setAttribute!("aria-checked", choice.isSelected ? "true" : "false")
+            _ = radio.setAttribute!("aria-posinset", "\(offset + 1)")
+            _ = radio.setAttribute!("aria-setsize", "\(node.choices.count)")
+            if !choice.isEnabled { _ = radio.setAttribute!("aria-disabled", "true") }
+            radio.textContent = .string(choice.label)
+            Self.hide(radio)
+            let style = radio.style.object!
+            style.left = .string("\(choice.frame.minX)px")
+            style.top = .string("\(choice.frame.minY)px")
+            style.width = .string("\(choice.frame.width)px")
+            style.height = .string("\(choice.frame.height)px")
+            on(radio, "click") { [weak self] e in
+                _ = e.stopPropagation?()
+                self?.scene.selectChoice(semanticsIdentifier: id, index: offset)
+                self?.scheduleFrame()
+            }
+            _ = element.appendChild!(radio)
+            if choice.isSelected { active = radioID }
+        }
+        if let active { _ = element.setAttribute!("aria-activedescendant", active) } else { _ = element.removeAttribute!("aria-activedescendant") }
+    }
+
     private static func hide(_ element: JSObject) {
         let style = element.style.object!
         style.position = .string("absolute")
@@ -1821,6 +1904,7 @@ public final class CanvasSceneHost {
             _ = element.setAttribute!("aria-haspopup", "listbox")
         case .segmented, .radioGroup:
             _ = element.setAttribute!("role", "radiogroup")
+            _ = element.setAttribute!("tabindex", "0")
         case .image:
             _ = element.setAttribute!("role", "img")
         case .group:
@@ -1839,6 +1923,9 @@ public final class CanvasSceneHost {
         if let description = node.description { _ = element.setAttribute!("title", description) } else { _ = element.removeAttribute!("title") }
         if node.isLive { _ = element.setAttribute!("aria-live", "polite") } else { _ = element.removeAttribute!("aria-live") }
         if let selected = node.isSelected { _ = element.setAttribute!("aria-selected", selected ? "true" : "false") } else { _ = element.removeAttribute!("aria-selected") }
+        // A button with the selected trait (an iOS inline picker's checked row) reads as pressed:
+        // `aria-selected` means nothing on a button.
+        if node.role == .button, node.isSelected == true { _ = element.setAttribute!("aria-pressed", "true") } else { _ = element.removeAttribute!("aria-pressed") }
         if node.isEnabled { _ = element.removeAttribute!("aria-disabled") } else { _ = element.setAttribute!("aria-disabled", "true") }
     }
 
@@ -2224,6 +2311,12 @@ enum IntlBridge {
     nonisolated(unsafe) private static var formatters: [String: JSObject] = [:]
     /// One `Intl.DisplayNames` per locale and kind of code, made on first use.
     nonisolated(unsafe) private static var displayNames: [String: JSObject] = [:]
+    /// One `Intl.Collator` per locale and options, made on first use.
+    nonisolated(unsafe) private static var collators: [String: JSObject] = [:]
+    /// One `TextDecoder` per legacy encoding, made on first use.
+    nonisolated(unsafe) private static var textDecoders: [String: JSObject] = [:]
+    /// One `Intl.ListFormat` per locale, type and width, made on first use.
+    nonisolated(unsafe) private static var listFormats: [String: JSObject] = [:]
 
     static func install() {
         let intl = JSObject.global.Intl
@@ -2258,6 +2351,180 @@ enum IntlBridge {
                 return names.of?(code.replacingOccurrences(of: "_", with: "-")).string
             }
         }
+        // Date names and styles in the languages WebFoundation's tables don't carry.
+        _DateSymbols.host = { language in dateSymbols(language) }
+        _DatePattern.hostStyled = { locale, dateStyle, timeStyle, zone, time in
+            let names = ["", "short", "medium", "long", "full"]
+            let options = JSObject.global.Object.function!.new()
+            if dateStyle > 0, dateStyle < names.count { options.dateStyle = .string(names[dateStyle]) }
+            if timeStyle > 0, timeStyle < names.count { options.timeStyle = .string(names[timeStyle]) }
+            options.timeZone = .string(zone)
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  let constructor = JSObject.global.Intl.DateTimeFormat.function,
+                  let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
+            return format.format?(time * 1000).string
+        }
+        // Greek and Lithuanian case rules, from the browser's locale-aware case mapping.
+        _CaseMapping.hostMap = { text, language, upper in
+            guard let object = JSObject.global.Object.function?(text).object else { return nil }
+            let mapped = upper ? object.toLocaleUpperCase?(language) : object.toLocaleLowerCase?(language)
+            return mapped?.string
+        }
+        // Other languages' sort orders ("ö" after "z" in Swedish).
+        if let constructor = JSObject.global.Intl.Collator.function {
+            _StringCompare.hostCollate = { lhs, rhs, locale, sensitivity, numeric in
+                let key = "\(locale)|\(sensitivity)|\(numeric)"
+                let collator: JSObject
+                if let known = collators[key] {
+                    collator = known
+                } else {
+                    let options = JSObject.global.Object.function!.new()
+                    options.sensitivity = .string(["base", "accent", "case", "variant"][max(0, min(3, sensitivity))])
+                    options.numeric = .boolean(numeric)
+                    guard let made = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
+                    collators[key] = made
+                    collator = made
+                }
+                return collator.compare?(lhs, rhs).number.map { Int($0) }
+            }
+        }
+        // Units' names around a number in languages other than English ("5 Kilometer").
+        _HostUnits.measure = { locale, unit, value, width in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  let constructor = JSObject.global.Intl.NumberFormat.function else { return nil }
+            let options = JSObject.global.Object.function!.new()
+            options.style = .string("unit")
+            options.unit = .string(unit)
+            options.unitDisplay = .string(["long", "short", "narrow"][max(0, min(2, width))])
+            guard let format = try? JSThrowingFunction(constructor).new(locale, options),
+                  let parts = format.formatToParts?(value).object else { return nil }
+            let numberParts: Set<String> = ["integer", "group", "decimal", "fraction", "minusSign", "plusSign"]
+            var before = "", after = "", seenNumber = false
+            for index in 0..<Int(parts.length.number ?? 0) {
+                let type = parts[index].type.string ?? ""
+                let text = parts[index].value.string ?? ""
+                if numberParts.contains(type) { seenNumber = true; after = ""; continue }
+                if seenNumber { after += text } else { before += text }
+            }
+            return (before, after)
+        }
+        // Relative dates in languages other than English ("vor 3 Tagen", "morgen").
+        if let constructor = JSObject.global.Intl.RelativeTimeFormat.function {
+            _RelativeDateText.host = { locale, unit, count, named, width in
+                guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else { return nil }
+                let options = JSObject.global.Object.function!.new()
+                options.numeric = .string(named ? "auto" : "always")
+                options.style = .string(["long", "short", "narrow"][max(0, min(2, width))])
+                guard let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
+                return format.format?(Double(count), unit).string
+            }
+        }
+        // Durations' units in languages other than English ("3 Stunden, 5 Minuten").
+        _HostUnits.host = { locale, amounts, width, integerDigits, fractionDigits in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  let numberFormat = JSObject.global.Intl.NumberFormat.function, let listFormat = JSObject.global.Intl.ListFormat.function else { return nil }
+            let displays = ["long", "short", "short", "narrow"]
+            let listStyles = ["long", "short", "narrow", "narrow"]
+            let index = max(0, min(3, width))
+            var texts: [String] = []
+            for amount in amounts {
+                let options = JSObject.global.Object.function!.new()
+                options.style = .string("unit")
+                options.unit = .string(amount.unit)
+                options.unitDisplay = .string(displays[index])
+                options.minimumIntegerDigits = .number(Double(max(1, min(21, integerDigits))))
+                options.minimumFractionDigits = .number(Double(fractionDigits))
+                options.maximumFractionDigits = .number(Double(fractionDigits))
+                guard let format = try? JSThrowingFunction(numberFormat).new(locale, options),
+                      let text = format.format?(amount.value).string else { return nil }
+                texts.append(text)
+            }
+            let listOptions = JSObject.global.Object.function!.new()
+            listOptions.type = .string("unit")
+            listOptions.style = .string(listStyles[index])
+            guard let list = try? JSThrowingFunction(listFormat).new(locale, listOptions) else { return nil }
+            let array = JSObject.global.Array.function!.new()
+            for text in texts { _ = array.push!(text) }
+            return list.format?(array).string
+        }
+        // International host names through the browser's URL parser (UTS #46 and Punycode).
+        if let urlConstructor = JSObject.global.URL.function {
+            _Punycode.hostToASCII = { host in
+                guard let url = try? JSThrowingFunction(urlConstructor).new("http://" + host + "/") else { return nil }
+                return url.hostname.string
+            }
+        }
+        // Currency symbols in languages other than English ("$ US" in Canadian French).
+        _NumberFormatting.hostCurrencySymbol = { locale, code in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  code.allSatisfy({ $0.isASCII && $0.isLetter }), code.count == 3,
+                  let constructor = JSObject.global.Intl.NumberFormat.function else { return nil }
+            let options = JSObject.global.Object.function!.new()
+            options.style = .string("currency")
+            options.currency = .string(code)
+            guard let format = try? JSThrowingFunction(constructor).new(locale, options),
+                  let parts = format.formatToParts?(1).object else { return nil }
+            for index in 0..<Int(parts.length.number ?? 0) where parts[index].type.string == "currency" { return parts[index].value.string }
+            return nil
+        }
+        // Compact numbers ("1,2 Mio.") in languages other than English.
+        _NumberFormatting.hostCompact = { locale, value, fractions in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  let constructor = JSObject.global.Intl.NumberFormat.function, let number = Double(value) else { return nil }
+            let options = JSObject.global.Object.function!.new()
+            options.notation = .string("compact")
+            if let fractions {
+                options.minimumFractionDigits = .number(Double(fractions.lowerBound))
+                options.maximumFractionDigits = .number(Double(fractions.upperBound))
+            }
+            guard let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
+            return format.format?(number).string
+        }
+        _DatePattern.hostSkeleton = { locale, skeleton, zone, time in
+            guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  let options = dateTimeOptions(skeleton), let constructor = JSObject.global.Intl.DateTimeFormat.function else { return nil }
+            options.timeZone = .string(zone)
+            guard let format = try? JSThrowingFunction(constructor).new(locale, options) else { return nil }
+            return format.format?(time * 1000).string
+        }
+        if JSObject.global.TextDecoder.function != nil {
+            // Text in the East Asian legacy encodings, through the browser's WHATWG tables; a
+            // replacement character means bytes the encoding doesn't hold.
+            _TextEncoding.hostDecode = { bytes, label in
+                let decoder: JSObject
+                if let known = textDecoders[label] {
+                    decoder = known
+                } else {
+                    guard let made = JSObject.global.TextDecoder.function?.new(label) else { return nil }
+                    decoder = made
+                    textDecoders[label] = made
+                }
+                guard let text = decoder.decode?(JSTypedArray<UInt8>(bytes)).string else { return nil }
+                return text.contains("\u{FFFD}") ? nil : text
+            }
+        }
+        if intl.ListFormat.function != nil {
+            // Lists in the languages WebFoundation's table doesn't carry, as CLDR writes them.
+            _ListPatterns.host = { locale, items, or, width in
+                let key = locale + "|" + (or ? "or" : "and") + "|" + String(width)
+                let format: JSObject
+                if let known = listFormats[key] {
+                    format = known
+                } else {
+                    let options = JSObject.global.Object.function!.new()
+                    options.type = .string(or ? "disjunction" : "conjunction")
+                    options.style = .string(width == 1 ? "short" : width == 2 ? "narrow" : "long")
+                    // A malformed locale makes the constructor throw; keep to tag characters.
+                    guard locale.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                          let made = JSObject.global.Intl.ListFormat.function?.new(locale, options) else { return nil }
+                    format = made
+                    listFormats[key] = made
+                }
+                let array = JSObject.global.Array.function!.new()
+                for item in items { _ = array.push!(item) }
+                return format.format?(array).string
+            }
+        }
         let navigator = JSObject.global.navigator
         if let language = navigator.language.string, !language.isEmpty { Locale._hostIdentifier = language }
         if let languages = navigator.languages.object {
@@ -2286,6 +2553,82 @@ enum IntlBridge {
         let count = Int(parts.length.number ?? 0)
         for index in 0..<count where parts[index].type.string == "timeZoneName" { return parts[index].value.string }
         return nil
+    }
+
+    /// Intl.DateTimeFormat's options for an LDML skeleton's fields; nil for a field Intl has no
+    /// option for (quarters, weeks, days of the year).
+    private static func dateTimeOptions(_ skeleton: String) -> JSObject? {
+        let options = JSObject.global.Object.function!.new()
+        var runs: [(Character, Int)] = []
+        for c in skeleton {
+            if let last = runs.last, last.0 == c { runs[runs.count - 1].1 += 1 } else { runs.append((c, 1)) }
+        }
+        func text(_ count: Int) -> String { count >= 5 ? "narrow" : count == 4 ? "long" : "short" }
+        for (c, count) in runs {
+            switch c {
+            case "G": options.era = .string(text(count))
+            case "y", "u": options.year = .string(count == 2 ? "2-digit" : "numeric")
+            case "M", "L": options.month = .string(count == 1 ? "numeric" : count == 2 ? "2-digit" : text(count))
+            case "d": options.day = .string(count == 2 ? "2-digit" : "numeric")
+            case "E", "e", "c": options.weekday = .string(text(max(count, 3)))
+            case "h", "K": options.hour = .string(count == 2 ? "2-digit" : "numeric"); options.hour12 = .boolean(true)
+            case "H", "k": options.hour = .string(count == 2 ? "2-digit" : "numeric"); options.hour12 = .boolean(false)
+            case "j", "J", "C": options.hour = .string(count == 2 ? "2-digit" : "numeric")
+            case "a", "b", "B": break
+            case "m": options.minute = .string(count == 2 ? "2-digit" : "numeric")
+            case "s": options.second = .string(count == 2 ? "2-digit" : "numeric")
+            case "S": options.fractionalSecondDigits = .number(Double(min(count, 3)))
+            case "z": options.timeZoneName = .string(count >= 4 ? "long" : "short")
+            case "v": options.timeZoneName = .string(count >= 4 ? "longGeneric" : "shortGeneric")
+            case "O", "Z", "x", "X": options.timeZoneName = .string(count >= 4 ? "longOffset" : "shortOffset")
+            default: return nil
+            }
+        }
+        return options
+    }
+
+    /// A language's month and weekday names and day periods, as Intl writes them: months in a
+    /// date's context ("15 января") and on their own ("январь"), long and short.
+    private static func dateSymbols(_ language: String) -> _DateSymbols? {
+        guard language.allSatisfy({ $0.isASCII && $0.isLetter }), let constructor = JSObject.global.Intl.DateTimeFormat.function else { return nil }
+        func formatter(_ fields: [(String, String)]) -> JSObject? {
+            let options = JSObject.global.Object.function!.new()
+            options.timeZone = .string("UTC")
+            for (key, value) in fields { options[key] = .string(value) }
+            return try? JSThrowingFunction(constructor).new(language, options)
+        }
+        func part(_ format: JSObject, _ millis: Double, _ type: String) -> String? {
+            guard let parts = format.formatToParts?(millis).object else { return nil }
+            for index in 0..<Int(parts.length.number ?? 0) where parts[index].type.string == type { return parts[index].value.string }
+            return nil
+        }
+        // Mid-month dates of 2021, and the week from Sunday, January 3.
+        let months = (0..<12).map { (1_610_668_800 + Double($0) * 30.44 * 86_400) * 1000 }
+        let days = (0..<7).map { (1_609_632_000 + Double($0) * 86_400) * 1000 }
+        guard let longInDate = formatter([("day", "numeric"), ("month", "long")]), let shortInDate = formatter([("day", "numeric"), ("month", "short")]),
+              let long = formatter([("month", "long")]), let short = formatter([("month", "short")]),
+              let weekday = formatter([("weekday", "long")]), let shortWeekday = formatter([("weekday", "short")]),
+              let hour = formatter([("hour", "numeric"), ("hourCycle", "h12")]) else { return nil }
+        let monthNames = months.compactMap { part(longInDate, $0, "month") }
+        let shortMonthNames = months.compactMap { part(shortInDate, $0, "month") }
+        let standalone = months.compactMap { part(long, $0, "month") }
+        let shortStandalone = months.compactMap { part(short, $0, "month") }
+        let weekdays = days.compactMap { part(weekday, $0, "weekday") }
+        let shortWeekdays = days.compactMap { part(shortWeekday, $0, "weekday") }
+        guard monthNames.count == 12, shortMonthNames.count == 12, standalone.count == 12, shortStandalone.count == 12,
+              weekdays.count == 7, shortWeekdays.count == 7 else { return nil }
+        var symbols = _DateSymbols.english
+        symbols.months = monthNames
+        symbols.shortMonths = shortMonthNames
+        symbols.standaloneMonths = standalone
+        symbols.shortStandaloneMonths = shortStandalone
+        symbols.weekdays = weekdays
+        symbols.shortWeekdays = shortWeekdays
+        symbols.standaloneWeekdays = weekdays
+        symbols.shortStandaloneWeekdays = shortWeekdays
+        if let am = part(hour, 3_600_000, "dayPeriod") { symbols.am = am }
+        if let pm = part(hour, 46_800_000, "dayPeriod") { symbols.pm = pm }
+        return symbols
     }
 
     /// Seconds east of GMT from "GMT", "GMT+2", "GMT-04:00" or "GMT+05:45".

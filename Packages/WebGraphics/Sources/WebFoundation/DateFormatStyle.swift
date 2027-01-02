@@ -81,7 +81,17 @@ extension Date {
         }
 
         public func format(_ value: Date) -> String {
-            _DatePattern.format(pattern, Date.input(value, calendar: calendar, timeZone: timeZone))
+            // Other languages as the browser's Intl writes the same fields.
+            if calendar.identifier == .gregorian {
+                let fields = skeleton.isEmpty
+                    ? _DatePattern.styleSkeleton(date: dateStyle?.rawValue ?? (timeStyle == nil ? 1 : 0), time: timeStyle?.rawValue ?? (dateStyle == nil ? 1 : 0))
+                    : skeleton
+                if let text = _DatePattern.skeletonThroughHost(localeIdentifier: locale.identifier, language: locale.languageCode, skeleton: fields,
+                                                               zone: timeZone.identifier, time: value.timeIntervalSince1970) {
+                    return text
+                }
+            }
+            return _DatePattern.format(pattern, Date.input(value, calendar: calendar, timeZone: timeZone))
         }
 
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
@@ -394,7 +404,7 @@ extension Date {
                                                           units: Set(fields.map(\._unit)))
             return _RelativeDateText.text(components, presentation: presentation == .named ? .named : .numeric,
                                           unitsStyle: _RelativeDateText.UnitsStyle(unitsStyle), smallest: fields.map(\._order).max() ?? 6,
-                                          allowed: Set(fields.map(\._order)))
+                                          allowed: Set(fields.map(\._order)), locale: _RelativeDateText.hostLocale(locale.identifier))
         }
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
     }
@@ -677,7 +687,14 @@ open class DateFormatter: Formatter, @unchecked Sendable {
     }
 
     open func string(from date: Date) -> String {
-        _DatePattern.format(dateFormat ?? "", Date.input(date, calendar: calendar, timeZone: timeZone), symbols: patternSymbols)
+        // Styles in a language the tables don't carry, as the browser's Intl writes them.
+        if explicitFormat == nil, !doesRelativeDateFormatting, calendar.identifier == .gregorian,
+           let text = _DatePattern.styledThroughHost(localeIdentifier: locale.identifier, language: locale.languageCode,
+                                                     dateStyle: Int(dateStyle.rawValue), timeStyle: Int(timeStyle.rawValue),
+                                                     zone: timeZone.identifier, time: date.timeIntervalSince1970) {
+            return text
+        }
+        return _DatePattern.format(dateFormat ?? "", Date.input(date, calendar: calendar, timeZone: timeZone), symbols: patternSymbols)
     }
 
     /// The date in `string`, read by the pattern; nil when it does not fit.
@@ -789,7 +806,8 @@ open class RelativeDateTimeFormatter: Formatter, @unchecked Sendable {
         let math = _CalendarMath(zone: calendar.timeZone.rule, system: calendar.system, firstWeekday: calendar.firstWeekday, minimumDaysInFirstWeek: calendar.minimumDaysInFirstWeek)
         let components = _RelativeDateText.Components(from: referenceDate.timeIntervalSince1970, to: date.timeIntervalSince1970, math: math)
         return _RelativeDateText.text(components, presentation: style.presentation == .named ? .named : .numeric,
-                                      unitsStyle: _RelativeDateText.UnitsStyle(style.unitsStyle), rounding: false)
+                                      unitsStyle: _RelativeDateText.UnitsStyle(style.unitsStyle), rounding: false,
+                                      locale: _RelativeDateText.hostLocale(locale.identifier))
     }
 
     open func localizedString(fromTimeInterval timeInterval: TimeInterval) -> String {

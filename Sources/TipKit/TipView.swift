@@ -63,6 +63,8 @@ struct _TipAppearance {
     var cornerRadius: CGFloat = 13
     var imageSize: CGSize?
     var imageStyle: AnyShapeStyle?
+    /// Whether the views behind a popover tip take presses (`tipBackgroundInteraction`).
+    var backgroundInteraction: PresentationBackgroundInteraction?
 }
 
 private struct _TipAppearanceKey: EnvironmentKey {
@@ -222,6 +224,7 @@ struct _PopoverTipModifier<T: Tip>: ViewModifier {
     let attachmentAnchor: PopoverAttachmentAnchor
     let arrowEdge: Edge
     let action: @Sendable (Tips.Action) -> Void
+    @Environment(\._tipAppearance) private var appearance
 
     nonisolated init(tip: T?, isPresented: Binding<Bool>? = nil, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
                      arrowEdge: Edge, action: @escaping @Sendable (Tips.Action) -> Void) {
@@ -243,6 +246,7 @@ struct _PopoverTipModifier<T: Tip>: ViewModifier {
 
     private func presenting(_ tip: T, on content: Content) -> some View {
         let isPresented = isPresented
+        let interaction = appearance.backgroundInteraction ?? .automatic
         return content.popover(isPresented: Binding(get: { tip.shouldDisplay && (isPresented?.wrappedValue ?? true) },
                                                     set: { shown in
                                                         guard !shown else { return }
@@ -254,6 +258,7 @@ struct _PopoverTipModifier<T: Tip>: ViewModifier {
                 .padding(16)
                 .frame(minWidth: 280, idealWidth: 320, maxWidth: 360))
                 .presentationCompactAdaptation(.popover)
+                .presentationBackgroundInteraction(interaction)
         }
     }
 }
@@ -294,8 +299,11 @@ extension View {
     /// here).
     nonisolated public func tipAnchor<AnchorID: Hashable>(_ anchorID: AnchorID) -> some View { self }
 
-    /// Whether the views behind a popover tip take touches (a page's popover tips leave them so).
-    nonisolated public func tipBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { self }
+    /// Whether the views behind the popover tips inside take presses: enabled, a press beside the
+    /// tip goes to them and the tip stays; otherwise it closes the tip, as a popover's does.
+    nonisolated public func tipBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View {
+        transformEnvironment(\._tipAppearance) { $0.backgroundInteraction = interaction }
+    }
 
     /// How the tip views inside draw their tips.
     nonisolated public func tipViewStyle<S: TipViewStyle>(_ style: S) -> some View {

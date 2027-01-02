@@ -63,6 +63,28 @@ public final class Runtime {
     public var hostColorScheme: ColorScheme = .light {
         didSet { if hostColorScheme != oldValue { requestLayout() } }
     }
+    /// The system's reduce-transparency setting, set by hosts (`prefers-reduced-transparency`);
+    /// the root environment's `accessibilityReduceTransparency` follows it.
+    public var hostReducesTransparency = false {
+        didSet {
+            guard hostReducesTransparency != oldValue else { return }
+            rootEnvironment.accessibilityReduceTransparency = hostReducesTransparency
+            root.environment = rootEnvironment
+            root.reapply?(rootEnvironment)
+            requestFullLayout()
+        }
+    }
+    /// The system's invert-colours setting, set by hosts (`inverted-colors: inverted`, Safari's);
+    /// the root environment's `accessibilityInvertColors` follows it.
+    public var hostInvertsColors = false {
+        didSet {
+            guard hostInvertsColors != oldValue else { return }
+            rootEnvironment.accessibilityInvertColors = hostInvertsColors
+            root.environment = rootEnvironment
+            root.reapply?(rootEnvironment)
+            requestFullLayout()
+        }
+    }
     /// The system's reduce-motion setting, set by hosts (`prefers-reduced-motion`); the root
     /// environment's `accessibilityReduceMotion` follows it.
     public var hostReducesMotion = false {
@@ -140,8 +162,10 @@ public final class Runtime {
     public var scenePhase: ScenePhase { !hostIsVisible ? .background : (hostIsFocused ? .active : .inactive) }
 
     private func applyScenePhase() {
-        guard rootEnvironment.scenePhase != scenePhase else { return }
+        guard rootEnvironment.scenePhase != scenePhase || rootEnvironment.appearsActive != hostIsFocused else { return }
         rootEnvironment.scenePhase = scenePhase
+        // A window that isn't the key one doesn't appear active (the browser window's focus).
+        rootEnvironment.appearsActive = hostIsFocused
         root.environment = rootEnvironment
         root.reapply?(rootEnvironment)
         requestFullLayout()

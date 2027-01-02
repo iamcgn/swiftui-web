@@ -20,7 +20,7 @@ extension Decimal {
         var core = _NumberFormatting()
         public init() {}
         public init(locale: Locale) { core = core.localized(locale) }
-        public func format(_ value: Decimal) -> String { core.format(value._double) }
+        public func format(_ value: Decimal) -> String { core.format(decimalText: value.description) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
@@ -37,7 +37,7 @@ extension Decimal {
             var core = _NumberFormatting(style: .percent)
             public init() {}
             public init(locale: Locale) { core = core.localized(locale) }
-            public func format(_ value: Decimal) -> String { core.format(value._double) }
+            public func format(_ value: Decimal) -> String { core.format(decimalText: value.description) }
             public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
             public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
             public func locale(_ locale: Locale) -> Self { var copy = self; copy.core = core.localized(locale); return copy }
@@ -58,7 +58,7 @@ extension Decimal {
                 currencyCode = code
                 self.locale = locale
             }
-            public func format(_ value: Decimal) -> String { core.format(value._double) }
+            public func format(_ value: Decimal) -> String { core.format(decimalText: value.description) }
             public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
             public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
             public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; copy.core = core.localized(locale); return copy }
@@ -104,7 +104,7 @@ extension Decimal.FormatStyle {
     /// text, its parts marked by the number-format attributes.
     public struct Attributed: WebFoundation.FormatStyle, Hashable, Sendable {
         let render: _NumberFormatting
-        public func format(_ value: Decimal) -> AttributedString { _attributedNumber(render.format(value._double), decimal: render.decimalSeparator, grouping: render.groupingSeparator) }
+        public func format(_ value: Decimal) -> AttributedString { _attributedNumber(render.format(decimalText: value.description), decimal: render.decimalSeparator, grouping: render.groupingSeparator) }
         public func locale(_ locale: Locale) -> Self { self }
     }
     public var attributed: Attributed { Attributed(render: core) }

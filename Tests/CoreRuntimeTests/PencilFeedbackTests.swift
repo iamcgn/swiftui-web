@@ -1,5 +1,5 @@
 // Apple Pencil actions, the iOS 26 sensory feedback forms, tab bar placements and preview
-// orientations: values that compile and compare, and modifiers that leave the view as it is.
+// orientations: values that compile and compare (the feedback's buzz: SensoryFeedbackTests).
 import Testing
 import SwiftUI
 import SwiftUIWebHeadless

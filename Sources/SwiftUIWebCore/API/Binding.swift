@@ -38,9 +38,20 @@ public struct Binding<Value> {
     }
 
     /// The underlying value referenced by the binding variable.
+    ///
+    /// A write through a binding that carries a transaction (`animation(_:)`, `transaction(_:)`)
+    /// is made under that transaction, as inside `withTransaction`, so the state, `@Observable`
+    /// model or `ObservableObject` it reaches updates with it (`Toggle(isOn: $flag.animation())`
+    /// animates). A binding with a default transaction writes under whatever is current.
     public var wrappedValue: Value {
         get { getter() }
-        nonmutating set { setter(newValue, transaction) }
+        nonmutating set {
+            if transaction._isDefault {
+                setter(newValue, transaction)
+            } else {
+                withTransaction(transaction) { setter(newValue, transaction) }
+            }
+        }
     }
 
     /// A projection of the binding value that returns a binding.
@@ -111,6 +122,13 @@ extension Binding {
     }
 }
 
+extension Transaction {
+    /// Whether this is a plain `Transaction()`: no animation, flags, values or completions.
+    fileprivate var _isDefault: Bool {
+        animation == nil && !disablesAnimations && !isContinuous && values.isEmpty && _completions.isEmpty
+    }
+}
+
 extension Binding: Identifiable where Value: Identifiable {
     public var id: Value.ID { wrappedValue.id }
 }
@@ -132,13 +150,16 @@ extension Binding: Collection where Value: MutableCollection {
     public func index(after i: Value.Index) -> Value.Index { wrappedValue.index(after: i) }
 
     public subscript(position: Value.Index) -> Binding<Value.Element> {
-        Binding<Value.Element>(
+        // The element's binding carries the collection's transaction, as a dynamic member's does.
+        var binding = Binding<Value.Element>(
             get: { self.wrappedValue[position] },
             set: { newValue, transaction in
                 var value = self.getter()
                 value[position] = newValue
                 self.setter(value, transaction)
             })
+        binding.transaction = transaction
+        return binding
     }
 }
 

@@ -351,6 +351,13 @@ extension Runtime {
         node.pressEnded(inside: true)
     }
 
+    /// A choice of a segmented or radio-group picker picked by the accessibility overlay.
+    public func selectChoice(semanticsIdentifier: Int, index: Int) {
+        let found = interactiveNodes.first { $0.semantics.identifier == semanticsIdentifier }
+        guard let picker = found as? PickerNode else { return }
+        picker.selectChoice(index)
+    }
+
     package var interactiveNodes: [ViewNode & _Interactive] {
         (toolbar?.interactiveNodes ?? [])
             + root.layoutChildren.flatMap { $0.collectNodes(where: { $0.isInteractiveNode }) }.compactMap { $0 as? (ViewNode & _Interactive) }

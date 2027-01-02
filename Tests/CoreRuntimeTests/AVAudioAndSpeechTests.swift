@@ -38,6 +38,32 @@ import WebFoundation
         _SpeechHost._reset()
     }
 
+    @Test func dataIsTypedByItsSignature() throws {
+        withoutHost()
+        var urls: [String] = []
+        _AVAudioHost.makePlayer = { url in urls.append(url.absoluteString); return FakePlayback() }
+        let samples: [([UInt8], String?, String)] = [
+            (Array("RIFF\u{0}\u{0}\u{0}\u{0}WAVEfmt ".utf8), nil, "audio/wav"),
+            (Array("ID3\u{3}\u{0}".utf8), nil, "audio/mpeg"),
+            ([0xFF, 0xFB, 0x90, 0x00], nil, "audio/mpeg"),
+            ([0xFF, 0xF1, 0x50, 0x80], nil, "audio/aac"),
+            (Array("\u{0}\u{0}\u{0}\u{20}ftypM4A ".utf8), nil, "audio/mp4"),
+            (Array("fLaC".utf8), nil, "audio/flac"),
+            (Array("OggS".utf8), nil, "audio/ogg"),
+            (Array("caff".utf8), nil, "audio/x-caf"),
+            (Array("FORM\u{0}\u{0}\u{0}\u{0}AIFF".utf8), nil, "audio/aiff"),
+            ([1, 2, 3, 4], "com.apple.m4a-audio", "audio/mp4"),
+            ([1, 2, 3, 4], nil, "audio/wav"),
+        ]
+        for (bytes, hint, _) in samples {
+            let player = try AVAudioPlayer(data: Data(bytes), fileTypeHint: hint)
+            _ = player.prepareToPlay()
+        }
+        let types: [String] = urls.map { String($0.dropFirst(5).prefix { $0 != ";" }) }
+        #expect(types == samples.map(\.2))
+        withoutHost()
+    }
+
     @Test func playerPlaysThroughTheHostAndIsInertWithoutOne() throws {
         withoutHost()
         let url = URL(string: "assets/ding.wav")!

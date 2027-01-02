@@ -98,6 +98,70 @@ import SwiftUIWebHeadless
         #expect(seen.last?.0 == 0 && seen.last?.1 == 0)
     }
 
+    /// Records the layout direction its subviews carry.
+    struct DirectionProbe: Layout {
+        let record: (LayoutDirection, LayoutDirection) -> Void
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            record(subviews.layoutDirection, subviews[0..<1].layoutDirection)
+            return CGSize(width: 10, height: 10)
+        }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {}
+    }
+
+    /// `LayoutSubviews.layoutDirection` is the direction the container inherits, as SwiftUI's is.
+    @Test func subviewsCarryTheInheritedLayoutDirection() {
+        var seen: [LayoutDirection] = []
+        let r = Runtime()
+        r.mount(HStack {
+            DirectionProbe(record: { seen += [$0, $1] }) { Color.red }
+            DirectionProbe(record: { seen += [$0, $1] }) { Color.blue }
+                .environment(\.layoutDirection, .rightToLeft)
+        })
+        r.layout(in: CGSize(width: 100, height: 100))
+        #expect(seen.contains(.leftToRight) && seen.contains(.rightToLeft))
+        let rtl = Runtime()
+        var rtlSeen: [LayoutDirection] = []
+        rtl.mount(DirectionProbe(record: { rtlSeen += [$0, $1] }) { Color.red }.environment(\.layoutDirection, .rightToLeft))
+        rtl.layout(in: CGSize(width: 100, height: 100))
+        #expect(!rtlSeen.isEmpty && rtlSeen.allSatisfy { $0 == .rightToLeft })
+    }
+
+    private func frames<V: View>(_ view: V) -> [String: CGRect] {
+        let r = Runtime()
+        r.mount(view)
+        r.layout(in: CGSize(width: 200, height: 100))
+        return r.probeFrames
+    }
+
+    /// `AnyLayout` has the properties of the layout it erases: a spacer in
+    /// `AnyLayout(HStackLayout())` grows along the row and a divider stands upright, as with the
+    /// `HStackLayout` itself.
+    @Test func anyLayoutKeepsTheErasedLayoutsProperties() {
+        let erased = frames(AnyLayout(HStackLayout(spacing: 0)) {
+            Color.red.frame(width: 20, height: 20)._probe("a")
+            Spacer()
+            Divider()._probe("divider")
+            Color.blue.frame(width: 20, height: 20)._probe("b")
+        })
+        let stack = frames(HStackLayout(spacing: 0) {
+            Color.red.frame(width: 20, height: 20)._probe("a")
+            Spacer()
+            Divider()._probe("divider")
+            Color.blue.frame(width: 20, height: 20)._probe("b")
+        })
+        #expect(erased == stack)
+        let divider = erased["divider"] ?? .zero
+        #expect(divider.width < divider.height)
+        #expect((erased["b"]?.minX ?? 0) - (erased["a"]?.maxX ?? 0) > 100)
+        // Nested erasure reads through to the layout underneath.
+        let nested = frames(AnyLayout(AnyLayout(VStackLayout(spacing: 0))) {
+            Color.red.frame(width: 20, height: 20)._probe("a")
+            Divider()._probe("divider")
+        })
+        let column = nested["divider"] ?? .zero
+        #expect(column.width > column.height)
+    }
+
     /// A Swift 6 layout written the way SwiftUI allows: nonisolated methods, and a nonisolated
     /// protocol that `LayoutSubview` satisfies (SwiftUI-Flow does both).
     struct Column: Layout {

@@ -129,11 +129,43 @@ public final class AVPlayerItem: NSObject, @unchecked Sendable {
         url = asset.playbackURL()
         self.asset = asset
     }
-    public var duration: CMTime { .invalid }
-    public var status: AVPlayerItem.Status { .unknown }
+    /// The movie's length once its metadata is read; invalid before.
+    public var duration: CMTime { _loadMetadata(); return loadedDuration }
+    /// The size of the item's picture, zero until the movie's metadata has been read.
+    public var presentationSize: CGSize { _loadMetadata(); return loadedPresentationSize }
+    /// Ready to play once the browser has read the movie's metadata, failed if it can't read the
+    /// movie; unknown before, and where nothing can read it.
+    public var status: AVPlayerItem.Status { _loadMetadata(); return loadedStatus }
+    @ObservationIgnored private var metadataRequested = false
+    private var loadedPresentationSize: CGSize = .zero
+    private var loadedDuration: CMTime = .invalid
+    private var loadedStatus: Status = .unknown
+    private var loadedError: (any Error)?
+
+    /// Starts reading the movie's metadata, once: the first read of the item's status, duration
+    /// or picture size starts it (a layer showing the item reads its size).
+    package func _loadMetadata() {
+        guard !metadataRequested else { return }
+        metadataRequested = true
+        let asset = self.asset
+        Task { @MainActor [weak self] in
+            let read = await asset._readMetadata()
+            guard let self else { return }
+            switch read {
+            case .unavailable: break
+            case .failed:
+                loadedError = AVError(.fileFormatNotRecognized)
+                loadedStatus = .failed
+            case .read(let info):
+                loadedPresentationSize = CGSize(width: CGFloat(max(0, info.width)), height: CGFloat(max(0, info.height)))
+                loadedDuration = AVAsset._time(info.duration)
+                loadedStatus = .readyToPlay
+            }
+        }
+    }
     public enum Status: Int, Sendable { case unknown, readyToPlay, failed }
-    /// Why the item failed (it never has here: the host's element plays it or shows its own error).
-    public var error: (any Error)? { nil }
+    /// Why the item failed: the browser couldn't read the movie.
+    public var error: (any Error)? { loadedError }
     /// How far ahead the player should buffer, in seconds (0 lets it choose; the browser always does).
     public var preferredForwardBufferDuration: TimeInterval = 0
     /// The time ranges loaded so far, each an `NSValue` holding a `CMTimeRange` (the host does

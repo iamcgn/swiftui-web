@@ -70,6 +70,37 @@ import SwiftUIWebHeadless
         #expect(model.deleted == [1])
     }
 
+    struct RowTint: ViewModifier {
+        func body(content: Content) -> some View { content.foregroundStyle(.red) }
+    }
+
+    /// `ForEach(...) { }.modifier(M()).onDelete { }`: a modified `ForEach` is still dynamic
+    /// content, as SwiftUI's `ModifiedContent: DynamicViewContent` is.
+    struct ModifiedRows: View {
+        let model: Model
+        var body: some View {
+            List(selection: Binding(get: { model.selection }, set: { model.selection = $0 })) {
+                ForEach(model.items, id: \.self) { item in Text(item)._probe(item) }
+                    .modifier(RowTint())
+                    .onDelete { model.deleted = Array($0) }
+            }
+        }
+    }
+
+    @Test func aModifiedForEachKeepsItsDataAndDeleteAction() {
+        let rows = ForEach(["Apple", "Banana"], id: \.self) { Text($0) }.modifier(RowTint())
+        let data = rows.data
+        #expect(data == ["Apple", "Banana"])
+        let model = Model()
+        let r = runtime(ModifiedRows(model: model))
+        let list = r.semanticsTree().first { $0.role == .list }!
+        r.focus(semanticsIdentifier: list.identifier)
+        model.selection = "Cherry"
+        relayout(r)
+        #expect(r.keyDown(KeyEvent(key: .delete)))
+        #expect(model.deleted == [2])
+    }
+
     struct Sectioned: View {
         let model: Model
         var body: some View {

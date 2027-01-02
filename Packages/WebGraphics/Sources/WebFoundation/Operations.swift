@@ -86,8 +86,12 @@ open class Operation: NSObject, @unchecked Sendable {
         _queue?._schedule()
     }
 
-    /// Returns at once: blocking the page's one thread would never let the operation finish.
-    open func waitUntilFinished() {}
+    /// Waits by running its queue's work now, on the page's one thread, until this operation
+    /// has finished or nothing more can start (an asynchronous operation still under way, a
+    /// suspended queue, or no queue).
+    open func waitUntilFinished() {
+        _queue?._run { self.isFinished }
+    }
 
     private func _set(executing: Bool) {
         willChangeValue(forKey: "isExecuting")
@@ -145,6 +149,8 @@ open class OperationQueue: NSObject, @unchecked Sendable {
     private var _pending: [Operation] = []
     private var _running: [Operation] = []
     private var _scheduled = false
+    /// How many operations the queue has started, so a wait can tell when it stops moving.
+    private var _started = 0
     /// The newest barrier not yet finished: operations added after it wait for it.
     private weak var _barrier: Operation?
 
@@ -174,6 +180,7 @@ open class OperationQueue: NSObject, @unchecked Sendable {
 
     open func addOperations(_ ops: [Operation], waitUntilFinished wait: Bool) {
         for op in ops { addOperation(op) }
+        if wait { _run { ops.allSatisfy(\.isFinished) } }
     }
 
     /// Runs the block later on the main queue: the page has one thread.
@@ -194,8 +201,21 @@ open class OperationQueue: NSObject, @unchecked Sendable {
         for op in operations { op.cancel() }
     }
 
-    /// Returns at once: blocking the page's one thread would never let the operations run.
-    open func waitUntilAllOperationsAreFinished() {}
+    /// Waits by running the queue's work now, on the page's one thread, until every operation
+    /// has finished or nothing more can start (an asynchronous operation still under way, or a
+    /// suspended queue).
+    open func waitUntilAllOperationsAreFinished() {
+        _run { operationCount == 0 }
+    }
+
+    /// Starts what can start, again and again, until `done` or until a pass starts nothing.
+    func _run(until done: () -> Bool) {
+        while !done() {
+            let started = _started
+            _drain()
+            if _started == started { return }
+        }
+    }
 
     /// Starts what can start on the queue's next turn.
     func _schedule() {
@@ -224,6 +244,7 @@ open class OperationQueue: NSObject, @unchecked Sendable {
             guard let index = best else { return }
             let op = _pending.remove(at: index)
             _running.append(op)
+            _started += 1
             op.start()
         }
     }

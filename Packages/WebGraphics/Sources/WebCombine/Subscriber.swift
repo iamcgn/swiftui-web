@@ -177,13 +177,72 @@ final class _SubjectLink: @unchecked Sendable {
 }
 
 /// What a subscription does with a value its subscriber hasn't asked for.
-enum _DemandPolicy {
+enum _DemandPolicy: @unchecked Sendable {
     /// Holds it until asked, completion after the last held value (a sequence, `Just`).
     case hold
     /// Drops it, and delivers completion at once (`PassthroughSubject`, as Combine's does).
     case drop
     /// Keeps only the newest, and delivers completion at once (`CurrentValueSubject`).
     case keepLatest
+    /// Holds up to `size` values, then does what a full buffer does (`buffer(size:prefetch:whenFull:)`).
+    case bounded(size: Int, whenFull: _BufferFull)
+
+    /// Keeps `value` for later in `held` by this policy (`asked`: the subscriber has demand
+    /// left); the error a full buffer fails with, if it does.
+    func keep<T>(_ value: T, in held: inout [T], asked: Bool) -> (any Error)? {
+        switch self {
+        case .hold: held.append(value)
+        case .drop: if asked { held.append(value) }
+        case .keepLatest: if asked { held.append(value) } else { held = [value] }
+        case .bounded(let size, let whenFull):
+            guard held.count >= Swift.max(0, size) else { held.append(value); return nil }
+            switch whenFull {
+            case .dropNewest: break
+            case .dropOldest:
+                if !held.isEmpty { held.removeFirst() }
+                if size > 0 { held.append(value) }
+            case .fail(let error): return error()
+            }
+        }
+        return nil
+    }
+
+    /// Whether values held at completion are still delivered before it.
+    var deliversHeldValuesBeforeCompletion: Bool {
+        switch self {
+        case .hold, .bounded: true
+        case .drop, .keepLatest: false
+        }
+    }
+}
+
+/// What a full buffer does with another value.
+/// (Its error closure runs on the main actor, where a subscription's values go.)
+enum _BufferFull: @unchecked Sendable {
+    case dropNewest, dropOldest
+    /// Ends the subscription with the error, after the values already held.
+    case fail(() -> any Error)
+}
+
+// Policies compare by kind (and a buffer's size); two failing buffers are alike whatever their
+// errors.
+extension _DemandPolicy: Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.hold, .hold), (.drop, .drop), (.keepLatest, .keepLatest): return true
+        case let (.bounded(a, fullA), .bounded(b, fullB)): return a == b && fullA == fullB
+        default: return false
+        }
+    }
+}
+
+extension _BufferFull: Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.dropNewest, .dropNewest), (.dropOldest, .dropOldest), (.fail, .fail): return true
+        default: return false
+        }
+    }
 }
 
 /// A subject, whose values go to the subscribers that have asked for them as they are sent.
@@ -234,16 +293,18 @@ final class _DemandBridge<Output, Failure: Error>: Subscription, @unchecked Send
     }
 
     private func offer(_ value: Output) {
-        switch policy {
-        case .hold: buffer.append(value)
-        case .drop: if demand > 0 { buffer.append(value) }
-        case .keepLatest: if demand > 0 { buffer.append(value) } else { buffer = [value] }
+        guard completion == nil else { return }
+        if let error = policy.keep(value, in: &buffer, asked: demand > 0), let failure = error as? Failure {
+            upstream?.cancel()
+            upstream = nil
+            return finish(.failure(failure))
         }
         drain()
     }
 
     private func finish(_ completion: Subscribers.Completion<Failure>) {
-        if policy != .hold { buffer = [] }
+        guard self.completion == nil else { return }
+        if !policy.deliversHeldValuesBeforeCompletion { buffer = [] }
         self.completion = completion
         drain()
     }

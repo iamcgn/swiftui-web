@@ -227,7 +227,7 @@ let package = Package(
         // Hashes, HMAC and symmetric keys; haptics on hardware without an engine; the app's calls
         // to its widgets (none on the web). Pure Swift values over WebFoundation.
         .target(name: "CryptoKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "CoreHaptics", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "CoreHaptics", dependencies: ["AVFAudioHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Its preview context conforms to SwiftUI's `PreviewContext`, as Apple's does.
         .target(name: "WidgetKit", dependencies: ["SwiftUI", "SwiftUIWebMacros", "Intents", "AppIntents", "ActivityKit", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Siri's shortcut, interaction and preference types, and the Add to Siri button and sheets.
@@ -307,7 +307,7 @@ let package = Package(
         // The motion manager over the browser's motion events.
         .target(name: "CoreMotionHost", swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "CoreMotion", dependencies: ["CoreMotionHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "AudioToolbox", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "AudioToolbox", dependencies: ["AVFAudioHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // PDF documents and pages over a PDF's data; the files UIGraphicsPDFRenderer wrote draw as recorded.
         .target(name: "PDFKit", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
@@ -443,7 +443,7 @@ let package = Package(
         ),
         .target(
             name: "SwiftUIWebCore",
-            dependencies: ["BackgroundTasksHost", "CoreTransferable", .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebCombine", package: "WebGraphics"), .product(name: "WebGraphics", package: "WebGraphics")],
+            dependencies: ["BackgroundTasksHost", "AVFAudioHost", "CoreTransferable", .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebCombine", package: "WebGraphics"), .product(name: "WebGraphics", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
@@ -489,7 +489,10 @@ let package = Package(
         ),
         .target(
             name: "SwiftUIWebFixtures",
-            dependencies: ["SwiftUI", "FixtureKit", "Charts", "MapKit", "AVKit", "WebKit"],
+            dependencies: ["SwiftUI", "FixtureKit", "Charts", "MapKit", "AVKit", "WebKit",
+                           // The probe's unit and duration names (AccessibilityFixtures.swift): since
+                           // #1597, nothing else links Foundation's less used formats into the gallery.
+                           .product(name: "WebFoundationFormats", package: "WebGraphics", condition: .when(platforms: [.wasi]))],
             path: "Fixtures/Sources",
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
@@ -498,7 +501,7 @@ let package = Package(
         // to load it. Disable overlay lookup for those test builds.
         .testTarget(
             name: "CoreRuntimeTests",
-            dependencies: ["SwiftUI", "MapLibre", "iCarousel", "XBCurlView", "DALinedTextView", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "SentrySwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
+            dependencies: ["SwiftUI", "AVFAudioHost", "MapLibre", "iCarousel", "XBCurlView", "DALinedTextView", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "SentrySwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
             // MemberImportVisibility: on macOS the tests' modules load AppKit, which loads Apple's
             // SwiftUICore, and under Swift 6.4's build system its extension members reached these
@@ -584,7 +587,7 @@ let package = Package(
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
             name: "FrameworkTests",
-            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "MailCore2", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", "FirebaseCore", "FirebaseAuth", "FirebaseFirestore", "FirebaseAnalytics", "Firebase", .target(name: "WebMetal", condition: .when(platforms: [.wasi])),  "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
+            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "MailCore2", "TTProgressHUD", "AlertKit", "DeprecatedAPI", "MapLibre", "FirebaseCore", "FirebaseAuth", "FirebaseFirestore", "FirebaseAnalytics", "Firebase", .target(name: "WebMetal", condition: .when(platforms: [.wasi])),  "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", "AVFAudioHost", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),

@@ -253,6 +253,136 @@ public struct WindowGroup<Content: View> {
     }
 }
 
+// SwiftUI's other title forms: a `Text`, a localized key and any string. Each keeps its title's
+// text as the `String` form does (a key as its table gives it). The `String` overloads above
+// stay, so a literal or a `String` resolves to them exactly as before; the `StringProtocol` form
+// takes the rest (a `Substring`). The `makeContent` forms stay disfavored against `content`, as
+// the `String` ones are, so a trailing closure keeps picking `content`.
+extension WindowGroup {
+    public init(_ title: Text, @ViewBuilder content: () -> Content) {
+        let view = content()
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: title.resolvedString) { _ in AnyView(view) }
+    }
+
+    public init(_ title: Text, id: String, @ViewBuilder content: () -> Content) {
+        let view = content()
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: title.resolvedString) { _ in AnyView(view) }
+    }
+
+    public init<D: Hashable & Codable, C: View>(_ title: Text, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
+    where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: nil, title: title.resolvedString, type: type, content: content)
+    }
+
+    public init<D: Hashable & Codable, C: View>(_ title: Text, id: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
+    where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: id, title: title.resolvedString, type: type, content: content)
+    }
+
+    public init<D: Hashable & Codable, C: View>(_ title: Text, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C,
+                                                defaultValue: @escaping @MainActor () -> D) where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: nil, title: title.resolvedString, type: type, content: content, defaultValue: defaultValue)
+    }
+
+    public init<D: Hashable & Codable, C: View>(_ title: Text, id: String, for type: D.Type = D.self,
+                                                @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C, defaultValue: @escaping @MainActor () -> D)
+    where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: id, title: title.resolvedString, type: type, content: content, defaultValue: defaultValue)
+    }
+
+    @_disfavoredOverload
+    public init(_ title: Text, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: title.resolvedString) { _ in AnyView(makeContent()) }
+    }
+
+    @_disfavoredOverload
+    public init(_ title: Text, id: String, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: title.resolvedString) { _ in AnyView(makeContent()) }
+    }
+
+    public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        let view = content()
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: Text(titleKey).resolvedString) { _ in AnyView(view) }
+    }
+
+    public init(_ titleKey: LocalizedStringKey, id: String, @ViewBuilder content: () -> Content) {
+        let view = content()
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: Text(titleKey).resolvedString) { _ in AnyView(view) }
+    }
+
+    public init<D: Hashable & Codable, C: View>(_ titleKey: LocalizedStringKey, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
+    where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: nil, title: Text(titleKey).resolvedString, type: type, content: content)
+    }
+
+    public init<D: Hashable & Codable, C: View>(_ titleKey: LocalizedStringKey, id: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
+    where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: id, title: Text(titleKey).resolvedString, type: type, content: content)
+    }
+
+    public init<D: Hashable & Codable, C: View>(_ titleKey: LocalizedStringKey, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C,
+                                                defaultValue: @escaping @MainActor () -> D) where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: nil, title: Text(titleKey).resolvedString, type: type, content: content, defaultValue: defaultValue)
+    }
+
+    public init<D: Hashable & Codable, C: View>(_ titleKey: LocalizedStringKey, id: String, for type: D.Type = D.self,
+                                                @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C, defaultValue: @escaping @MainActor () -> D)
+    where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: id, title: Text(titleKey).resolvedString, type: type, content: content, defaultValue: defaultValue)
+    }
+
+    @_disfavoredOverload
+    public init(_ titleKey: LocalizedStringKey, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: Text(titleKey).resolvedString) { _ in AnyView(makeContent()) }
+    }
+
+    @_disfavoredOverload
+    public init(_ titleKey: LocalizedStringKey, id: String, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: Text(titleKey).resolvedString) { _ in AnyView(makeContent()) }
+    }
+
+    public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
+        let view = content()
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: String(title)) { _ in AnyView(view) }
+    }
+
+    public init<S: StringProtocol>(_ title: S, id: String, @ViewBuilder content: () -> Content) {
+        let view = content()
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: String(title)) { _ in AnyView(view) }
+    }
+
+    public init<S: StringProtocol, D: Hashable & Codable, C: View>(_ title: S, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
+    where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: nil, title: String(title), type: type, content: content)
+    }
+
+    public init<S: StringProtocol, D: Hashable & Codable, C: View>(_ title: S, id: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
+    where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: id, title: String(title), type: type, content: content)
+    }
+
+    public init<S: StringProtocol, D: Hashable & Codable, C: View>(_ title: S, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C,
+                                                defaultValue: @escaping @MainActor () -> D) where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: nil, title: String(title), type: type, content: content, defaultValue: defaultValue)
+    }
+
+    public init<S: StringProtocol, D: Hashable & Codable, C: View>(_ title: S, id: String, for type: D.Type = D.self,
+                                                @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C, defaultValue: @escaping @MainActor () -> D)
+    where Content == PresentedWindowContent<D, C> {
+        descriptor = Self.valued(id: id, title: String(title), type: type, content: content, defaultValue: defaultValue)
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: String(title)) { _ in AnyView(makeContent()) }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, id: String, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: String(title)) { _ in AnyView(makeContent()) }
+    }
+}
+
 /// What a window of a value's group shows: its content for the value it was opened with
 /// (`WindowGroup(for:)` makes it, as SwiftUI's does).
 public struct PresentedWindowContent<Data: Decodable & Encodable & Hashable, Content: View>: View {
@@ -278,6 +408,24 @@ public struct Window<Content: View> {
     public init(_ title: String, id: String, @ViewBuilder content: () -> Content) {
         let view = content()
         descriptor = _WindowDescriptor(kind: .window, id: id, title: title) { _ in AnyView(view) }
+    }
+}
+
+extension Window {
+    /// A window titled by a `Text`, a localized key or any string (its title kept as text).
+    public init(_ title: Text, id: String, @ViewBuilder content: () -> Content) {
+        let view = content()
+        descriptor = _WindowDescriptor(kind: .window, id: id, title: title.resolvedString) { _ in AnyView(view) }
+    }
+
+    public init(_ titleKey: LocalizedStringKey, id: String, @ViewBuilder content: () -> Content) {
+        let view = content()
+        descriptor = _WindowDescriptor(kind: .window, id: id, title: Text(titleKey).resolvedString) { _ in AnyView(view) }
+    }
+
+    public init<S: StringProtocol>(_ title: S, id: String, @ViewBuilder content: () -> Content) {
+        let view = content()
+        descriptor = _WindowDescriptor(kind: .window, id: id, title: String(title)) { _ in AnyView(view) }
     }
 }
 

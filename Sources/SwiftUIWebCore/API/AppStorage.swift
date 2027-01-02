@@ -94,6 +94,15 @@ package enum _AppStorageRegistry {
 
     static func add(_ box: _AppStorageBox, to entry: Entry) {
         boxes[entry, default: [:]][ObjectIdentifier(box)] = Weak(box: box)
+        installExternalChanges()
+    }
+
+    /// A key another tab of the app changed updates the views showing it, as a write here does.
+    private static func installExternalChanges() {
+        #if os(WASI)
+        guard UserDefaults._externalChangeHandler == nil else { return }
+        UserDefaults._externalChangeHandler = { defaults, key in didChange(ObjectIdentifier(defaults), key) }
+        #endif
     }
 
     static func remove(_ box: _AppStorageBox, from entry: Entry) {

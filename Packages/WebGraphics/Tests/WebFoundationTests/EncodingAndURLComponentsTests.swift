@@ -12,6 +12,31 @@ import Foundation
         (.utf32BigEndian, .utf32BigEndian), (.utf32LittleEndian, .utf32LittleEndian),
     ]
 
+    /// An international host goes to the host's IDNA when it is a bare name; anything the
+    /// host's parser could read more into stays with the Punycode here.
+    @Test func internationalHostsGoToTheHostsIDNA() {
+        let toASCII: (String) -> String? = { host in host == "Ｂücher.example" ? "xn--bcher-kva.example" : "refused\u{FC}" }
+        #expect(_Punycode.encodedHost("Ｂücher.example", host: toASCII) == "xn--bcher-kva.example")
+        // A non-ASCII answer is not taken.
+        #expect(_Punycode.encodedHost("bücher.example", host: toASCII) == _Punycode.encodedHost("bücher.example", host: nil))
+        #expect(_Punycode.encodedHost("bücher.example/evil", host: { _ in "evil.example" }) != "evil.example")
+        #expect(_Punycode.encodedHost("plain.example", host: { _ in "other" }) == "plain.example")
+    }
+
+    /// The East Asian legacy encodings read through the host's decoder, by their WHATWG labels.
+    @Test func legacyEncodingsReadThroughTheHost() {
+        let saved = _TextEncoding.hostDecode
+        defer { _TextEncoding.hostDecode = saved }
+        _TextEncoding.hostDecode = { bytes, label in "\(label):\(bytes.count)" }
+        #expect(_TextEncoding.decodeThroughHost([0x82, 0xA0], rawValue: String.Encoding.shiftJIS.rawValue) == "shift_jis:2")
+        #expect(_TextEncoding.decodeThroughHost([1], rawValue: String.Encoding.japaneseEUC.rawValue) == "euc-jp:1")
+        #expect(_TextEncoding.decodeThroughHost([1], rawValue: String.Encoding.iso2022JP.rawValue) == "iso-2022-jp:1")
+        #expect(_TextEncoding.decodeThroughHost([1], rawValue: 0x8000_0632) == "gb18030:1")
+        #expect(_TextEncoding.decodeThroughHost([1], rawValue: String.Encoding.symbol.rawValue) == nil)
+        _TextEncoding.hostDecode = nil
+        #expect(_TextEncoding.decodeThroughHost([0x82, 0xA0], rawValue: String.Encoding.shiftJIS.rawValue) == nil)
+    }
+
     @Test(arguments: pairs) func encodingMatchesFoundation(_ pair: (_TextEncoding, String.Encoding)) {
         for text in Self.samples {
             let ours = _TextEncoding.encode(text, as: pair.0)

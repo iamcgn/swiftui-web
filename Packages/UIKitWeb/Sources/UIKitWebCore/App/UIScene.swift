@@ -445,15 +445,28 @@ extension UIKitScene {
     }
 }
 
-// MARK: - Feedback generators (no haptics in a page: every call is a no-op)
+// MARK: - Feedback generators
+// The one motor a page can drive is the browser's vibration call (`navigator.vibrate`, Chrome on
+// Android phones; never a desktop or Safari): the host installs `_vibrate` where it has one, and
+// each feedback buzzes a short pattern, modelled on the Taptic Engine's as SwiftUI's
+// sensoryFeedback is here (one tap, two for success and warning, three for error), not measured.
 // `@preconcurrency`, as Apple's UIKit reaches a Swift 6 toolchain: a Swift 5 mode app makes
 // and fires one from a nonisolated helper (EnvironmentOverrides' `Haptic`, decision 0021).
 
 @preconcurrency @MainActor
 open class UIFeedbackGenerator {
+    /// The host's motor, given on and off times in milliseconds (starting with on); nil, or a
+    /// closure that does nothing, where the device has none.
+    nonisolated(unsafe) public static var _vibrate: ((_ pattern: [Int]) -> Void)?
+
+    /// A tap's length: 10 ms plus 20 for each unit of strength, as CoreHaptics' transient events.
+    nonisolated static func _tap(_ strength: Double) -> Int { 10 + Int((20 * min(max(strength, 0), 1)).rounded()) }
+
     public init() {}
     public init(view: UIView) {}
     open func prepare() {}
+
+    func buzz(_ pattern: [Int]) { Self._vibrate?(pattern) }
 }
 
 @preconcurrency @MainActor
@@ -462,20 +475,36 @@ open class UIImpactFeedbackGenerator: UIFeedbackGenerator {
     public let style: FeedbackStyle
     public init(style: FeedbackStyle = .medium) { self.style = style; super.init() }
     public init(style: FeedbackStyle, view: UIView) { self.style = style; super.init(view: view) }
-    open func impactOccurred() {}
-    open func impactOccurred(intensity: CGFloat) {}
-    open func impactOccurred(at location: CGPoint) {}
+    open func impactOccurred() { impactOccurred(intensity: 1) }
+    open func impactOccurred(intensity: CGFloat) {
+        let strength: Double
+        switch style {
+        case .light: strength = 0.4
+        case .medium: strength = 0.7
+        case .heavy, .rigid: strength = 1
+        case .soft: strength = 0.5
+        }
+        buzz([Self._tap(strength * Double(intensity))])
+    }
+    open func impactOccurred(at location: CGPoint) { impactOccurred() }
+    open func impactOccurred(intensity: CGFloat, at location: CGPoint) { impactOccurred(intensity: intensity) }
 }
 
 @preconcurrency @MainActor
 open class UISelectionFeedbackGenerator: UIFeedbackGenerator {
-    open func selectionChanged() {}
-    open func selectionChanged(at location: CGPoint) {}
+    open func selectionChanged() { buzz([Self._tap(0.2)]) }
+    open func selectionChanged(at location: CGPoint) { selectionChanged() }
 }
 
 @preconcurrency @MainActor
 open class UINotificationFeedbackGenerator: UIFeedbackGenerator {
     public enum FeedbackType: Int, Sendable { case success, warning, error }
-    open func notificationOccurred(_ type: FeedbackType) {}
-    open func notificationOccurred(_ type: FeedbackType, at location: CGPoint) {}
+    open func notificationOccurred(_ type: FeedbackType) {
+        switch type {
+        case .success: buzz([Self._tap(0.5), 80, Self._tap(0.8)])
+        case .warning: buzz([Self._tap(0.8), 100, Self._tap(0.5)])
+        case .error: buzz([Self._tap(0.7), 60, Self._tap(0.7), 60, Self._tap(1)])
+        }
+    }
+    open func notificationOccurred(_ type: FeedbackType, at location: CGPoint) { notificationOccurred(type) }
 }

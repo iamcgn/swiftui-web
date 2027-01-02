@@ -806,7 +806,7 @@ open class URLSessionTask: NSObject, @unchecked Sendable {
     public var countOfBytesClientExpectsToReceive: Int64 = NSURLSessionTransferSizeUnknown
     /// The task's progress: the body's bytes, its total once the response gives a length, and
     /// finished when the task completes.
-    public let progress = Progress(totalUnitCount: -1)
+    public let progress = Progress.discreteProgress(totalUnitCount: -1)
 
     /// The response's head arrived: its expected length is the progress's total.
     func received(head response: HTTPURLResponse) {

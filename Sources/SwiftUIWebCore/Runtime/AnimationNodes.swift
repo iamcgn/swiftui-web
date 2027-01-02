@@ -273,29 +273,134 @@ package final class TransactionScopeNode<Content: View>: TypedNode<ModifiedConte
 @MainActor
 package protocol _TransitionProviding: AnyObject {
     var transition: AnyTransition { get }
+    /// The node that applies the transition's custom parts, for one that has them.
+    var customHost: (any _CustomTransitionHosting)? { get }
 }
 
 @MainActor
 package final class TransitionNode<Content: View>: UnaryLayoutModifierNode<Content, _TransitionModifier>, _TransitionProviding {
     package var transition: AnyTransition { modifier.transition }
+    package weak var customHost: (any _CustomTransitionHosting)?
+}
+
+/// A node that applies an app's own transition to its content for a phase of insertion or removal.
+@MainActor
+package protocol _CustomTransitionHosting: AnyObject {
+    func begin(insertion: Bool, animation: Animation)
+}
+
+/// `transition(_:)` with an app's own transition (a `Transition` type's body, or
+/// `AnyTransition.modifier(active:identity:)`): the content, styled by the custom parts for the
+/// current phase, inside the `TransitionNode` that paints the built-in parts. Inserted under an
+/// animation, it lays out once at `.willAppear` with animation off, then on the next frame moves
+/// to `.identity` under the transition's animation; removed, it moves to `.didDisappear` under it
+/// while its ghost lingers, which the ghost's transition ends.
+@MainActor
+package final class CustomTransitionNode<Content: View>: TypedNode<ModifiedContent<Content, _TransitionModifier>>, _AnimationScoping, _FrameSubscriber, _CustomTransitionHosting {
+    package private(set) var child: TransitionNode<AnyView>!
+    package private(set) var phase: TransitionPhase = .identity
+    package private(set) var scopeAnimation: Animation?
+    package private(set) var scopeGeneration: UInt64 = 0
+    /// The animation the insertion moves to identity with, on the next frame.
+    private var pendingInsertion: Animation?
+
+    init(_ context: _NodeContext<ModifiedContent<Content, _TransitionModifier>>) {
+        super.init(view: context.view, parent: context.parent, runtime: context.runtime, environment: context.environment)
+        runtime.activeAnimationScopes += 1
+        child = TransitionNode<AnyView>(_NodeContext(view: composed(), parent: self, environment: context.environment))
+        child.customHost = self
+    }
+
+    /// The content styled by each custom part for the phase it acts in, inside the transition.
+    private func composed() -> ModifiedContent<AnyView, _TransitionModifier> {
+        let transition = view.modifier.transition
+        var content = AnyView(view.content)
+        for part in transition.customParts() {
+            let partPhase: TransitionPhase
+            switch phase {
+            case .willAppear: partPhase = part.insertion ? .willAppear : .identity
+            case .didDisappear: partPhase = part.removal ? .didDisappear : .identity
+            case .identity: partPhase = .identity
+            }
+            content = part.box.apply(content, partPhase)
+        }
+        return ModifiedContent(content: content, modifier: _TransitionModifier(transition: transition))
+    }
+
+    override package func update(view: ModifiedContent<Content, _TransitionModifier>, environment: EnvironmentValues, force: Bool) {
+        self.view = view
+        self.environment = environment
+        clearNeedsUpdate()
+        child.update(view: composed(), environment: environment, force: force)
+    }
+
+    override package func performUpdate() {
+        clearNeedsUpdate()
+        child.update(view: composed(), environment: environment, force: false)
+    }
+
+    package func begin(insertion: Bool, animation: Animation) {
+        scopeGeneration = runtime.upcomingLayoutPass
+        if insertion {
+            // The active look, laid out as it is, without animating into it.
+            phase = .willAppear
+            scopeAnimation = nil
+            pendingInsertion = animation
+            runtime.subscribeFrames(self)
+        } else {
+            phase = .didDisappear
+            scopeAnimation = animation
+            pendingInsertion = nil
+            runtime.unsubscribeFrames(self)
+        }
+        child.update(view: composed(), environment: environment, force: false)
+    }
+
+    package func frameDidAdvance() {
+        runtime.unsubscribeFrames(self)
+        guard let animation = pendingInsertion, isMounted else { return }
+        pendingInsertion = nil
+        phase = .identity
+        scopeAnimation = animation
+        scopeGeneration = runtime.upcomingLayoutPass
+        invalidate()
+    }
+
+    override package func unmount() {
+        runtime.unsubscribeFrames(self)
+        runtime.activeAnimationScopes -= 1
+        super.unmount()
+    }
+
+    override package var structuralChildren: [ViewNode] { [child] }
+    override package var layoutChildren: [ViewNode] { child.layoutChildren }
+    override package var nodeDescription: String { "CustomTransition" }
 }
 
 extension ViewNode {
-    /// The transition declared on this layout node or on a modifier chain inside it (the
-    /// default, as in SwiftUI, is a fade).
-    package func declaredTransition() -> AnyTransition {
+    /// The node that declares the transition for this layout node: itself or a modifier chain
+    /// inside it.
+    private func transitionProvider() -> (any _TransitionProviding)? {
         var current: ViewNode? = self
         while let node = current {
-            if let provider = node as? any _TransitionProviding { return provider.transition }
+            if let provider = node as? any _TransitionProviding { return provider }
             guard let modifier = node as? any _UnaryLayoutModifier else { break }
             current = modifier.modifiedContent.layoutChildren.first
         }
-        return .opacity
+        return nil
+    }
+
+    /// The transition declared on this layout node or on a modifier chain inside it (the
+    /// default, as in SwiftUI, is a fade).
+    package func declaredTransition() -> AnyTransition {
+        transitionProvider()?.transition ?? .opacity
     }
 
     /// Starts an insertion or removal transition on this node.
     package func beginTransition(insertion: Bool, animation: Animation, onFinish: (@MainActor () -> Void)? = nil) {
-        let transition = declaredTransition()
+        let provider = transitionProvider()
+        let transition = provider?.transition ?? .opacity
+        provider?.customHost?.begin(insertion: insertion, animation: transition.animation ?? animation)
         let effects = transition.effects(insertion: insertion)
         guard !effects.isIdentity || onFinish != nil else { return }
         let presentation = self.presentation ?? NodePresentation()

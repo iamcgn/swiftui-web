@@ -2,9 +2,10 @@
 // phase of its insertion or removal, with the built-in transitions as types of their own and
 // `transition(_:)` taking any of them. Each built-in reads as its `AnyTransition`, which the
 // runtime paints as fades, moves and scales (`TransitionNode`), and its body applies the same
-// effects for the phase it is given. A transition of the app's own enters and leaves as the
-// identity transition, with its animation: its body is not applied by the runtime (decision
-// 0021, as `AnyTransition.modifier(active:identity:)`), though `apply(content:phase:)` returns it.
+// effects for the phase it is given. A transition of the app's own is applied through its body:
+// the view enters from `.willAppear` to `.identity` and leaves from `.identity` to
+// `.didDisappear` under the transition's animation (`CustomTransitionNode`), as
+// `AnyTransition.modifier(active:identity:)` is.
 
 /// The phases a view passes through as it is inserted and removed by a transition.
 @frozen
@@ -82,12 +83,15 @@ package protocol _AnyTransitionConvertible {
 }
 
 extension AnyTransition {
-    /// The transition, type-erased. An app's own transition leaves the view as it is here.
+    /// The transition, type-erased; an app's own transition keeps its body.
     nonisolated public init<T: Transition>(_ transition: T) {
         if let convertible = transition as? any _AnyTransitionConvertible {
             self = convertible._anyTransition
         } else {
-            self = AnyTransition(kind: .custom)
+            nonisolated(unsafe) let transition = transition
+            self = AnyTransition(kind: .custom(_CustomTransitionBox { content, phase in
+                AnyView(transition.body(content: PlaceholderContentView<T>(content: content), phase: phase))
+            }))
         }
     }
 

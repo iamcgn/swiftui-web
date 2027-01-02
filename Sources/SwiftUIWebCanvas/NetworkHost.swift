@@ -36,6 +36,16 @@ enum NetworkHost {
         _ = JSObject.global.addEventListener?("online", changed)
         _ = JSObject.global.addEventListener?("offline", changed)
         FetchTask.retained.append(changed)
+        // The Network Information API (Chrome): the kind of link, its speed and Save-Data, for
+        // Network's paths and Core Telephony's radio technology; its changes are changes too.
+        if let connection = JSObject.global.navigator.connection.object {
+            _WebNetworkStatus.connection = {
+                guard let connection = JSObject.global.navigator.connection.object else { return nil }
+                return _WebConnection(type: connection.type.string, effectiveType: connection.effectiveType.string,
+                                      saveData: connection.saveData.boolean ?? false)
+            }
+            _ = connection.addEventListener?("change", changed)
+        }
     }
 }
 

@@ -199,6 +199,21 @@ extension Duration {
             public static var microseconds: Unit { Unit(seconds: 0.000_001, narrow: "μs", abbreviated: ("μs", "μs"), wide: ("microsecond", "microseconds")) }
             public static var nanoseconds: Unit { Unit(seconds: 0.000_000_001, narrow: "ns", abbreviated: ("ns", "ns"), wide: ("nanosecond", "nanoseconds")) }
 
+            /// CLDR's name for the unit, as Intl takes it.
+            var cldrName: String? {
+                switch seconds {
+                case 604_800: return "week"
+                case 86_400: return "day"
+                case 3_600: return "hour"
+                case 60: return "minute"
+                case 1: return "second"
+                case 0.001: return "millisecond"
+                case 0.000_001: return "microsecond"
+                case 0.000_000_001: return "nanosecond"
+                default: return nil
+                }
+            }
+
             /// The unit's length in nanoseconds, a whole number (so whole units divide exactly).
             var nanoseconds: Double { (seconds * 1_000_000_000).rounded() }
 
@@ -261,6 +276,13 @@ extension Duration {
 
         public func format(_ value: Duration) -> String {
             let shown = _pieces(value)
+            // Another language's unit names and list, from the host.
+            let amounts = shown.pieces.compactMap { piece in piece.unit.cldrName.flatMap { name in Double(piece.number).map { (unit: name, value: $0) } } }
+            if amounts.count == shown.pieces.count,
+               let text = _HostUnits.text(localeIdentifier: locale.identifier, amounts: amounts, width: unitWidth.kind.rawValue,
+                                          integerDigits: max(1, zeroValueUnitsDisplay.length ?? 1), fractionDigits: fractionalPartDisplay.length) {
+                return shown.sign + text
+            }
             return shown.sign + shown.pieces.map { $0.number + ($0.spaced ? " " : "") + $0.name }.joined(separator: shown.separator)
         }
 
