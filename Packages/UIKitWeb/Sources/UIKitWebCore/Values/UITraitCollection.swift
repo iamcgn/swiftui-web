@@ -71,7 +71,29 @@ public enum UISceneCaptureState: Int, Sendable {
 
 /// The style of list a view is in.
 public enum UIListEnvironment: Int, Sendable {
-    case unspecified = 0, none, plain, grouped, insetGrouped, sidebar
+    case unspecified = 0, none, plain, grouped, insetGrouped, sidebar, sidebarPlain
+}
+
+extension UIListEnvironment {
+    /// The environment a list layout's appearance sets for its cells and supplementary views.
+    init(_ appearance: UICollectionLayoutListConfiguration.Appearance) {
+        switch appearance {
+        case .plain: self = .plain
+        case .grouped: self = .grouped
+        case .insetGrouped: self = .insetGrouped
+        case .sidebar: self = .sidebar
+        case .sidebarPlain: self = .sidebarPlain
+        }
+    }
+
+    /// The environment a table view's style sets for its cells, headers and footers.
+    init(_ style: UITableView.Style) {
+        switch style {
+        case .plain: self = .plain
+        case .grouped: self = .grouped
+        case .insetGrouped: self = .insetGrouped
+        }
+    }
 }
 
 extension UIImage {
